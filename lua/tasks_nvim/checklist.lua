@@ -396,6 +396,29 @@ local function list_lock(name)
   return name == "." .. M.LIST_FILE .. ".lock" or name == "." .. M.LIST_FILE .. ".lock.takeover"
 end
 
+---Age in seconds after which an old lock file inside a list folder counts as left behind by a writer that died (the
+---`stale_s` of `lib.nvim.fs.with_lock`, which took such a file over before the lock moved beside the folder).
+M.OLD_LOCK_STALE_S = 10
+
+---Whether the old lock file `name` in `dir` is held by a writer of the old version: a young one is; one older than
+---`OLD_LOCK_STALE_S` is the rest of a crash and is removed (the caller holds the list's lock), so it never blocks the
+---list for good.
+---@param dir string
+---@param name string
+---@return boolean held
+local function old_lock_held(dir, name)
+  local path = dir .. "/" .. name
+  local stat = uv.fs_stat(path)
+  if not stat then
+    return false
+  end
+  if os.time() - stat.mtime.sec < M.OLD_LOCK_STALE_S then
+    return true
+  end
+  fsio.remove(path)
+  return false
+end
+
 ---Delete a list that holds no entries (an entry is never lost by deleting its list: delete the entries first).
 ---Check and removal, the folder included, run under the list's lock (`lock_target`, beside the folder), the one `add`
 ---takes before it creates an entry: an entry added at the same moment either comes first (the list holds it:
@@ -422,10 +445,10 @@ function M.list_delete(id, opts)
     end
     local leftovers = {}
     for name, kind in vim.fs.dir(l.dir) do
-      if list_lock(name) then
+      if list_lock(name) and old_lock_held(l.dir, name) then
         return nil, id .. " is locked by another writer", { code = "locked", retryable = true }
       end
-      if name ~= M.LIST_FILE then
+      if name ~= M.LIST_FILE and not list_lock(name) then
         if kind == "file" and system_file(name) then
           leftovers[#leftovers + 1] = l.dir .. "/" .. name
         else
@@ -855,9 +878,12 @@ function M.add(list, title, opts)
     local count = 0
     for name in vim.fs.dir(l.dir) do
       if list_lock(name) then
-        return nil, list .. " is locked by another writer", { code = "locked", retryable = true }
+        if old_lock_held(l.dir, name) then
+          return nil, list .. " is locked by another writer", { code = "locked", retryable = true }
+        end
+      else
+        count = count + 1
       end
-      count = count + 1
     end
     if count > M.MAX_ENTRIES then
       return nil,

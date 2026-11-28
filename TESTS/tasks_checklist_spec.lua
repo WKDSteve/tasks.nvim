@@ -341,4 +341,24 @@ return function(H)
       "free again: the delete goes through"
     )
   end
+
+  -- an old lock file in the folder that a writer of the old version left when it died (older than OLD_LOCK_STALE_S):
+  -- the rest of a crash, not a holder. Before, it blocked the list for good ("locked", retryable, never freed).
+  for _, op in ipairs({ "add", "delete" }) do
+    local stale = one({ op = "checklist_new", title = "Alter Rest " .. op })
+    local lock = root .. "/" .. stale.id .. "/.list.md.lock"
+    H.write(lock, "died")
+    local past = os.time() - checklist.OLD_LOCK_STALE_S - 60
+    vim.uv.fs_utime(lock, past, past)
+    if op == "add" then
+      local stale_made, aerr = checklist.add(stale.id, "Geht durch", { root = root, wait_ms = 100 })
+      ok(stale_made ~= nil, "add: a stale old lock does not block: " .. tostring(aerr))
+      eq(#checklist.entries(root, stale.id), 1, "add: the entry is there")
+    else
+      local stale_gone, derr = checklist.list_delete(stale.id, { root = root, wait_ms = 100 })
+      ok(stale_gone ~= nil, "delete: a stale old lock does not block: " .. tostring(derr))
+      ok(not fsio.is_dir(root .. "/" .. stale.id), "delete: the folder is gone")
+    end
+    ok(not fsio.is_file(lock), op .. ": the stale lock file is removed")
+  end
 end
