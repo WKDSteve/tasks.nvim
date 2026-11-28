@@ -58,6 +58,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The parse cache of the meeting files (`meetings.from_file`) was emptied whenever it overflowed (2000 entries), as
+  the one of the task files was: with more meetings than that it never served a file. It now keeps what it has once
+  full (`meetings.PARSE_CACHE_MAX`) and drops the entries of files that are gone (at most every 5 minutes). Spec
+  `tasks_meetings_parse_cache_spec`.
 - The parse cache of `model.from_file` was emptied whenever it overflowed (5000 entries): on a vault with more task
   files than that every snapshot parsed every file again. It now holds up to `model.PARSE_CACHE_MAX` (20000, about
   4 KB each); once full, it drops the entries of files that are gone (`done` moves every file; at most every

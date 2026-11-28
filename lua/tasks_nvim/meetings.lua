@@ -812,13 +812,36 @@ end
 ---@type table<string, { sec: integer, nsec: integer, size: integer, key: string, meeting: Tasks.Meeting }>
 local parsed_files = {}
 local parsed_count = 0
-local PARSED_MAX = 2000
+
+---Entries kept at most. A full table takes no new file but keeps what it has: clearing it on overflow emptied it on
+---every scan of a vault with more meetings than this, so nothing was ever served from it.
+M.PARSE_CACHE_MAX = 2000
+
+---A full table drops the entries of files that are gone at most this often (seconds): the look is a stat per entry.
+M.PARSE_CACHE_PRUNE_SECONDS = 300
+local pruned_at = nil
+
+---Drop the entries whose file is gone, when the last such look is long enough ago.
+local function prune_parsed()
+  local now = os.time()
+  if pruned_at and now - pruned_at < M.PARSE_CACHE_PRUNE_SECONDS then
+    return
+  end
+  pruned_at = now
+  local uv = vim.uv or vim.loop
+  for path in pairs(parsed_files) do
+    if not uv.fs_lstat(path) then
+      parsed_files[path] = nil
+      parsed_count = parsed_count - 1
+    end
+  end
+end
 ---A file this young may still change without its mtime moving (FAT: 2 s): never trusted from the cache.
 local RACY_SECONDS = 2
 
 ---Forget every parsed meeting.
 function M.reset_cache()
-  parsed_files, parsed_count = {}, 0
+  parsed_files, parsed_count, pruned_at = {}, 0, nil
 end
 
 ---Read one meeting file from disk. An unreadable file or a link yields an invalid meeting, never a raise.
@@ -863,14 +886,17 @@ function M.from_file(path, ctx)
   local m = M.parse(text, full)
   m.etag = fsio.etag(text)
   if st and mtime and st.type == "file" and mtime.sec < os.time() - RACY_SECONDS then
-    if parsed_files[path] == nil then
-      if parsed_count >= PARSED_MAX then
-        parsed_files, parsed_count = {}, 0
-      end
-      parsed_count = parsed_count + 1
+    local known = parsed_files[path] ~= nil
+    if not known and parsed_count >= M.PARSE_CACHE_MAX then
+      prune_parsed()
     end
-    parsed_files[path] =
-      { sec = mtime.sec, nsec = mtime.nsec, size = st.size, key = key, meeting = vim.deepcopy(m) }
+    if known or parsed_count < M.PARSE_CACHE_MAX then
+      if not known then
+        parsed_count = parsed_count + 1
+      end
+      parsed_files[path] =
+        { sec = mtime.sec, nsec = mtime.nsec, size = st.size, key = key, meeting = vim.deepcopy(m) }
+    end
   end
   return m
 end
