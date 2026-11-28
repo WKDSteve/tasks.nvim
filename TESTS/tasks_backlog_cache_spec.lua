@@ -171,8 +171,21 @@ return function(H)
       model.from_file(p, { area = "lib.nvim", location = "backlog" })
     end
   end
+  eq(parses, 5, "four files, three kept: the second round parses only the one that did not fit")
+
+  -- full of a file that is gone (`done` moves files): the dead entry makes room for a new one
+  ok(os.remove(paths[1]))
+  -- the look for dead entries is spaced out (a stat per entry); here it may run again at once
+  local prune_seconds = model.PARSE_CACHE_PRUNE_SECONDS
+  model.PARSE_CACHE_PRUNE_SECONDS = 0
+  parses = 0
+  for _ = 1, 2 do
+    model.from_file(paths[4], { area = "lib.nvim", location = "backlog" })
+  end
+  eq(parses, 1, "the dead entry was dropped, the new file is kept: the second look is no parse")
+
   model.parse_text = parse_text
+  model.PARSE_CACHE_PRUNE_SECONDS = prune_seconds
   model.PARSE_CACHE_MAX = max
   model.reset_parse_cache()
-  eq(parses, 5, "four files, three kept: the second round parses only the one that did not fit")
 end

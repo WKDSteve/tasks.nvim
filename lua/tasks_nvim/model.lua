@@ -2017,13 +2017,34 @@ local parsed_count = 0
 ---overflow emptied it on every scan of a vault with more files than this, so nothing was ever served from it.
 M.PARSE_CACHE_MAX = 20000
 
+---A full table drops the entries of files that are gone (`done` moves every finished file, so a long-running engine
+---gathers dead paths) at most this often (seconds): the look is a stat per entry.
+M.PARSE_CACHE_PRUNE_SECONDS = 300
+local pruned_at = nil
+
+---Drop the entries whose file is gone, when the last such look is long enough ago.
+local function prune_parsed()
+  local now = os.time()
+  if pruned_at and now - pruned_at < M.PARSE_CACHE_PRUNE_SECONDS then
+    return
+  end
+  pruned_at = now
+  local uv = vim.uv or vim.loop
+  for path in pairs(parsed) do
+    if not uv.fs_lstat(path) then
+      parsed[path] = nil
+      parsed_count = parsed_count - 1
+    end
+  end
+end
+
 ---A file this young may still change within the timestamp's resolution (FAT: 2 s) without its mtime moving, so
 ---it is never trusted from the cache (the same rule git applies to "racily clean" files).
 local RACY_SECONDS = 2
 
 ---Forget every parsed file (specs that rewrite a file within the racy window need no call: such files are not cached).
 function M.reset_parse_cache()
-  parsed, parsed_count = {}, 0
+  parsed, parsed_count, pruned_at = {}, 0, nil
 end
 
 ---@param ctx table
@@ -2087,6 +2108,9 @@ function M.from_file(path, ctx)
   task.etag = fsio.etag(text)
   if st and mtime and st.type == "file" and mtime.sec < os.time() - RACY_SECONDS then
     local known = parsed[path] ~= nil
+    if not known and parsed_count >= M.PARSE_CACHE_MAX then
+      prune_parsed()
+    end
     if known or parsed_count < M.PARSE_CACHE_MAX then
       if not known then
         parsed_count = parsed_count + 1

@@ -60,7 +60,8 @@ the version is not tagged yet (the repository is not published).
 
 - The parse cache of `model.from_file` was emptied whenever it overflowed (5000 entries): on a vault with more task
   files than that every snapshot parsed every file again. It now holds up to `model.PARSE_CACHE_MAX` (20000, about
-  4 KB each) and, once full, keeps what it has. A repeated snapshot of a vault with 6000 files: 5.9 s -> 1.8 s. Spec
+  4 KB each); once full, it drops the entries of files that are gone (`done` moves every file; at most every
+  5 minutes) and keeps the rest. A repeated snapshot of a vault with 6000 files: 5.9 s -> 1.8 s. Spec
   `tasks_backlog_cache_spec`.
 - `check --sources --fix` no longer replaces a page by a broader overview of its section without a word: a permanent redirect to a path with fewer segments in the same section (`/a/b/c` to `/a/b`) is `kept` (`broader page: check by hand`), `--allow-broader` takes it; without `--fix` the `redirected` line says the same (`sources.broader`). A sideways move (`/a/b/c` to `/a/b/d`) is fixed as before. Spec `tasks_sources_spec`.
 - `check --sources --fix` no longer pins an evergreen link to today's version: a permanent redirect that only changes the query (`?view=aspnetcore-11.0`) or lands on a path with a version or date segment the link did not have (`/docs/2026-07-28/...`, `latest` turned into a number) is `kept` with the reason; `--allow-version-pin` takes such moves (`sources.pins_version`). Spec `tasks_sources_spec`.
