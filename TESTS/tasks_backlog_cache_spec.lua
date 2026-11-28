@@ -149,6 +149,26 @@ return function(H)
   eq(doc.total, 4, "a new finished task is counted on the next call")
   eq(doc.items[1].done, "2026-11-28")
 
+  -- ── tasks.history reads through it too: `done` and `created` of the day ──────────────────────────────────────
+  ---@return table point  the day 2026-11-28
+  local function history_day()
+    local h = assert(
+      contract.history(
+        { area = "lib.nvim", since = "2026-11-28", ["until"] = "2026-11-28" },
+        { root = root }
+      )
+    )
+    return h.points[1]
+  end
+  history_day()
+  before = cache.counts.hits
+  local day = history_day()
+  ok(cache.counts.hits > before, "tasks.history asks the cache")
+  eq(day.done, 3, "gamma, delta and epsilon were finished on the day")
+  write(tasks_dir .. "/2026-11-28_zeta.md", "Zeta")
+  settle(tasks_dir)
+  eq(history_day().done, 4, "a new finished task is counted on the next call")
+
   cache.clock = os.time
   cache.reset()
 

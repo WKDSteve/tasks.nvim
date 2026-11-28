@@ -106,6 +106,8 @@ the version is not tagged yet (the repository is not published).
   0.7-1.5 s on a vault of 4400 finished tasks; a file edited in place is seen after at most `SWEEP_SECONDS` (60).
   `vault.areas` reads the marker file once per listing, not once per folder (35 ms -> 15 ms). Spec
   `tasks_backlog_cache_spec`.
+- `tasks.history` reads the finished tasks through `tasks_nvim.backlog_cache` too: a repeated call over all areas
+  takes 0.2-0.3 s instead of 0.9-1.2 s (the rest is the open tasks). Spec `tasks_backlog_cache_spec`.
 - `tasks ci` shows the hints of `check` (severity `info`, e.g. `link-repo-absent`) as `info` lines in its log; they never count, the exit code stays the same, `--strict` included.
 - `tasks index <area> --staged` checks out only the vault's top files and the area's `ROADMAP/` from the staging area instead of the whole vault (`checkout-index --all` of about 8000 files): about 1.5 s instead of 15 s in the real vault. The rows name blockers by id, so no other area is read.
 - `tasks set <id> key=value` takes the id of an open learning path, plan or project as well (when no open task has it) and changes the frontmatter of that file, as `path_set` / `plan_set` / `project_set` do: `tasks set <path> project=<id> status=doing` no longer ends with "no such open task". `tasks-ops/1` (additive): `path_set` takes `tags` (a list; `on-workstation` / `not-on-workstation` go to the promoted tasks).

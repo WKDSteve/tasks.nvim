@@ -2776,11 +2776,15 @@ function M.history(params, opts)
         for _, t in ipairs(open or {}) do
           count(created, t.created)
         end
-        local finished, ferr = scan.backlog(a.name, { root = root })
+        -- kept between calls while no Backlog folder of the area changes (`tasks_nvim.backlog_cache`)
+        local finished, ferr = backlog_cache.entries(root, a.name)
+        if finished == nil then
+          ferr = { tostring(ferr) }
+        end
         note(ferr)
-        for _, t in ipairs(finished or {}) do
-          count(created, t.created)
-          count(done, model.done_date(t.path))
+        for _, entry in ipairs(finished or {}) do
+          count(created, entry.task.created)
+          count(done, entry.done)
         end
       end
     end
