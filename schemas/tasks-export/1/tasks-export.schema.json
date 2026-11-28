@@ -4293,6 +4293,7 @@
         "slug": { "type": "string" },
         "title": { "type": "string" },
         "done": { "$ref": "#/$defs/Date" },
+        "created": { "$ref": "#/$defs/Date", "description": "The day the task was made (`created:` of the file); absent when the file has none. Capability `finished_created`." },
         "kind": { "$ref": "#/$defs/Kind" },
         "prio": { "type": "integer", "minimum": 1, "maximum": 3 },
         "effort": { "$ref": "#/$defs/Effort" },
@@ -4334,6 +4335,11 @@
           "type": "integer",
           "minimum": 0,
           "description": "Tasks without an effort (not counted in `effort_days`)."
+        },
+        "created_in_window": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Of the tasks that match, those whose `created` lies in the same window `since`..`until` too (made and finished in it); an open side of the window holds every day, so without a window it counts those with a `created`. Capability `finished_created`."
         },
         "by_area": {
           "type": "array",

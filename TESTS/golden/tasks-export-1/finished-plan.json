@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:b1bb5f010e61408a",
+  "digest": "sha256:89eae9d7040012ec",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -15,6 +15,7 @@
         "lib.nvim@def5678",
         "buffer-ctx.nvim@1234abc"
       ],
+      "created": "2026-01-01",
       "done": "2025-12-30",
       "done_in": "lib.nvim@def5678",
       "effort": "2d",
@@ -73,6 +74,7 @@
         "week": "2025-12-29"
       }
     ],
+    "created_in_window": 1,
     "effort_days": 2,
     "without_effort": 0
   },

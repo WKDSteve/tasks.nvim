@@ -83,6 +83,7 @@ M.CAPABILITIES = {
   "find",
   "finished",
   "finished_ci",
+  "finished_created",
   "groupings",
   "hello",
   "history",
@@ -2472,7 +2473,9 @@ end
 ---`undated` and is only in the figures when no window is asked for. Every figure covers all the tasks that match, the
 ---page (`items`, newest first) only what `limit` and `offset` ask for. The area is the one the file is in now. `plan` (a
 ---plan id) keeps the tasks that name that plan. `ci` (a list of `pending`, `green`, `red` and `none`, capability
----`finished_ci`) keeps the tasks whose CI state is one of them, `none` for a task without `ci`.
+---`finished_ci`) keeps the tasks whose CI state is one of them, `none` for a task without `ci`. Every entry carries the
+---day it was made (`created`, when the file has one) and `stats.created_in_window` counts the tasks that were made in
+---the same window as well (capability `finished_created`; an open side of the window holds every day).
 ---@param params? { area?: string, plan?: string, since?: string, until?: string, limit?: integer, offset?: integer, ci?: string[] }
 ---@param opts? { root?: string }
 ---@return table|nil doc
@@ -2589,13 +2592,21 @@ function M.finished(params, opts)
     end
     return a.id < b.id
   end)
-  local days, without = 0, 0
+  local days, without, created_inside = 0, 0, 0
   for _, t in ipairs(matching) do
     local d = model.effort_days(t.effort)
     if d then
       days = days + d
     else
       without = without + 1
+    end
+    -- also created in the window (capability `finished_created`): an open side of the window holds every day
+    if
+      model.is_date(t.created)
+      and (params.since == nil or t.created >= params.since)
+      and (params["until"] == nil or t.created <= params["until"])
+    then
+      created_inside = created_inside + 1
     end
   end
   local items = {}
@@ -2608,6 +2619,8 @@ function M.finished(params, opts)
       slug = t.slug,
       title = t.title,
       done = dates[t],
+      -- the day it was made (capability `finished_created`); only when the file says so
+      created = model.is_date(t.created) and t.created or nil,
       kind = model.is_kind(t.kind) and t.kind or nil,
       prio = t.prio,
       effort = d and t.effort or nil,
@@ -2640,6 +2653,7 @@ function M.finished(params, opts)
   doc.stats = json.object({
     effort_days = days_sum(days),
     without_effort = without,
+    created_in_window = created_inside,
     by_area = count_by(matching, "area", function(t)
       return t.area
     end),

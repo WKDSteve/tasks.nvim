@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `finished_created`): every entry of `tasks.finished` carries `created` (the
+  day the task was made, when the file has one), and `stats.created_in_window` counts the tasks of the window that were
+  made in it too, without reading the pages. An overview counts "made in the window" as the open tasks of the snapshot
+  made in it plus this figure; before, tasks made and finished on the same day were missing. Spec
+  `tasks_finished_created_spec`, goldens `finished*`.
 - `path-new --from` takes the images and badges (`assets/...`) that lie beside the draft: `check` counts them as there
   (`Tasks.PathCheckCtx.assets_dir`, `check.asset_file`), the path is written as a folder and the files are copied
   (`copied` / `would-copy` lines, `Tasks.PathDraftResult.assets`, `folder`). Before, every badge was refused as

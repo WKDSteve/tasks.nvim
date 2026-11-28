@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:b01f7f35d3f64286",
+  "digest": "sha256:459661e9ca822b2c",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -10,6 +10,7 @@
   "items": [
     {
       "area": "cascade.nvim",
+      "created": "2026-01-01",
       "done": "2025-12-31",
       "effort": "M",
       "effort_days": 1,
@@ -64,6 +65,7 @@
         "week": "2025-12-29"
       }
     ],
+    "created_in_window": 1,
     "effort_days": 1,
     "without_effort": 0
   },

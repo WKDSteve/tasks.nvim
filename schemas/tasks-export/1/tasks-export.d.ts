@@ -2264,6 +2264,10 @@ export interface FinishedItem {
   slug: string;
   title: string;
   done?: Date;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  created?: string;
   kind?: Kind;
   prio?: number;
   effort?: Effort;
@@ -2299,6 +2303,10 @@ export interface FinishedStats {
    * Tasks without an effort (not counted in `effort_days`).
    */
   without_effort: number;
+  /**
+   * Of the tasks that match, those whose `created` lies in the same window `since`..`until` too (made and finished in it); an open side of the window holds every day, so without a window it counts those with a `created`. Capability `finished_created`.
+   */
+  created_in_window?: number;
   by_area: {
     area: string;
     count: number;

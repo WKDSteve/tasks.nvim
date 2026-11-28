@@ -210,6 +210,8 @@ mutate("a link of a kind nobody defined", "links", (d) => (d.pairs[0].edges[0].k
 mutate("a pair of areas without its count", "links", (d) => delete d.pairs[0].count);
 mutate("a touched task with one area", "links", (d) => (d.tasks[0].areas = ["a"]));
 mutate("a finished task with a made-up day", "finished", (d) => (d.items[0].done = "yesterday"));
+mutate("a finished task made on a made-up day", "finished", (d) => (d.items[0].created = "last week"));
+mutate("a negative count of tasks made in the window", "finished-window", (d) => (d.stats.created_in_window = -1));
 mutate("a count row with a key nobody defined", "finished", (d) => (d.stats.by_area[0].colour = "red"));
 mutate("a history without its points", "history", (d) => delete d.points);
 mutate("a history point with a level but no states", "history", (d) => delete d.points[2].by_state);

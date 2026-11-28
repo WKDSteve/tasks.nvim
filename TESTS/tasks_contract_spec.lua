@@ -95,6 +95,7 @@ return function(H)
     "eff_prio",
     "etag",
     "finished_ci",
+    "finished_created",
     "icon",
     "if_match",
     "meeting_agenda_proposals",
