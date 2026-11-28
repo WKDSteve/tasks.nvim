@@ -169,6 +169,47 @@ return function(H)
   settle(tasks_dir)
   eq(history_day().done, 4, "a new finished task is counted on the next call")
 
+  -- ── the snapshot reads through it: the reminders of finished tasks and the finished items of the projects ─────
+  local projects = require("tasks_nvim.projects")
+  local function reminder_ids()
+    local snap = assert(contract.snapshot({ root = root }))
+    return vim.tbl_map(function(r)
+      return r.id
+    end, snap.reminders)
+  end
+  H.write(
+    tasks_dir .. "/2026-11-28_eta.md",
+    F.text(F.meta("Eta", "done", { { "created", "2026-11-20" }, { "remind", "2026-12-05" } }))
+  )
+  assert(uv.fs_utime(tasks_dir .. "/2026-11-28_eta.md", NOW - 5000, NOW - 5000))
+  settle(tasks_dir)
+  eq(reminder_ids(), { "lib.nvim/eta" }, "a finished task with a reminder is in the snapshot")
+  before = cache.counts.hits
+  eq(reminder_ids(), { "lib.nvim/eta" })
+  ok(cache.counts.hits > before, "the snapshot asks the cache")
+  H.write(
+    tasks_dir .. "/2026-11-28_theta.md",
+    F.text(F.meta("Theta", "done", { { "created", "2026-11-20" }, { "remind", "2026-12-01" } }))
+  )
+  assert(uv.fs_utime(tasks_dir .. "/2026-11-28_theta.md", NOW - 5000, NOW - 5000))
+  settle(tasks_dir)
+  eq(
+    reminder_ids(),
+    { "lib.nvim/theta", "lib.nvim/eta" },
+    "a new reminder is seen, the oldest date first"
+  )
+  local slugs = {}
+  for _, item in ipairs(projects.finished_items({ root = root })) do
+    slugs[item.slug] = true
+  end
+  ok(
+    slugs.theta and slugs.zeta and slugs.alpha,
+    "projects.finished_items gives every finished task"
+  )
+  before = cache.counts.hits
+  projects.finished_items({ root = root })
+  ok(cache.counts.hits > before, "projects.finished_items asks the cache")
+
   cache.clock = os.time
   cache.reset()
 

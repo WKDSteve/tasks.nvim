@@ -303,8 +303,20 @@ M.REMINDERS_MAX = 100
 ---@return string[] errors  folders that were not read (they lead out of the vault), relative to the vault
 local function done_reminders(root)
   local out = {}
-  local found, _, walk_errors = scan.backlog_reminders({ root = root })
-  for _, task in ipairs(found or {}) do
+  -- the finished tasks kept between calls (`tasks_nvim.backlog_cache`): a stat per Backlog folder, not per file
+  local found, walk_errors = {}, {}
+  for _, a in ipairs(vault.areas(root)) do
+    local tasks, errors = backlog_cache.tasks(root, a.name)
+    for _, e in ipairs(type(errors) == "table" and errors or { errors }) do
+      walk_errors[#walk_errors + 1] = e
+    end
+    for _, task in ipairs(tasks or {}) do
+      if model.is_date(task.remind) then
+        found[#found + 1] = task
+      end
+    end
+  end
+  for _, task in ipairs(found) do
     out[#out + 1] = json.object({
       id = task.id,
       area = task.area,

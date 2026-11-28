@@ -110,6 +110,10 @@ the version is not tagged yet (the repository is not published).
   0.7-1.5 s on a vault of 4400 finished tasks; a file edited in place is seen after at most `SWEEP_SECONDS` (60).
   `vault.areas` reads the marker file once per listing, not once per folder (35 ms -> 15 ms). Spec
   `tasks_backlog_cache_spec`.
+- The snapshot reads the finished tasks through `tasks_nvim.backlog_cache` too: the reminders of finished tasks (no
+  longer a stat per Backlog file) and `projects.finished_items` (every caller of it: projects, milestones, requires,
+  learning paths). A repeated snapshot of a vault with 6000 task files: 1.3-1.45 s -> 0.6-0.7 s, the first one
+  4.4 s -> 3.0 s. `backlog_cache.tasks` gives them in path order. Spec `tasks_backlog_cache_spec`.
 - `tasks.history` reads the finished tasks through `tasks_nvim.backlog_cache` too: a repeated call over all areas
   takes 0.2-0.3 s instead of 0.9-1.2 s (the rest is the open tasks). Spec `tasks_backlog_cache_spec`.
 - `tasks ci` shows the hints of `check` (severity `info`, e.g. `link-repo-absent`) as `info` lines in its log; they never count, the exit code stays the same, `--strict` included.

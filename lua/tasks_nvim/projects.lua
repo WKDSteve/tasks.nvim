@@ -12,10 +12,10 @@
 ---
 --- Not its job: finishing a project (the done chain), the contract documents, the views.
 
+local backlog_cache = require("tasks_nvim.backlog_cache")
 local fsio = require("tasks_nvim.fsio")
 local model = require("tasks_nvim.model")
 local plans = require("tasks_nvim.plans")
-local scan = require("tasks_nvim.scan")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
 
@@ -309,8 +309,9 @@ function M.finished_kind(item)
   return M.is_finished_plan(item) and "plan" or "task"
 end
 
----Every finished item of every area's Backlog (finished tasks and closed plan files), through the parse cache.
----@param opts? { root?: string, link_resolver?: Tasks.LinkResolver }
+---Every finished item of every area's Backlog (finished tasks and closed plan files), kept between calls while no
+---Backlog folder of the area changes (`tasks_nvim.backlog_cache`). The items are shared between calls: read only.
+---@param opts? { root?: string }
 ---@return Tasks.Task[]
 function M.finished_items(opts)
   opts = opts or {}
@@ -319,9 +320,8 @@ function M.finished_items(opts)
   if not root then
     return out
   end
-  local resolver = opts.link_resolver or wikilinks.resolver(root)
   for _, a in ipairs(vault.areas(root)) do
-    for _, item in ipairs(scan.backlog(a.name, { root = root, link_resolver = resolver }) or {}) do
+    for _, item in ipairs(backlog_cache.tasks(root, a.name) or {}) do
       out[#out + 1] = item
     end
   end

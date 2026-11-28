@@ -43,6 +43,7 @@ M.clock = os.time
 ---@class Tasks.BacklogCacheEntry
 ---@field dirs table<string, string|false>  # Folder -> its mtime stamp (`false`: it did not exist).
 ---@field entries Tasks.BacklogEntry[]      # Newest `done` first, the same day by id; undated ones last.
+---@field tasks Tasks.Task[]                # The same tasks in the order `scan.backlog` gives (path order).
 ---@field errors string[]
 ---@field swept number                     # `M.clock()` of the scan.
 ---@field trusted boolean                  # False when a folder was too young to be trusted.
@@ -120,6 +121,7 @@ local function build(root, area)
   return {
     dirs = dirs,
     entries = entries,
+    tasks = tasks,
     errors = type(errors) == "table" and errors or {},
     swept = M.clock(),
     trusted = not young,
@@ -140,25 +142,46 @@ local function still_valid(entry)
   return true
 end
 
+---@param root string
+---@param area string
+---@return Tasks.BacklogCacheEntry|nil entry
+---@return string|nil err
+local function lookup(root, area)
+  local key = root .. "\0" .. area
+  local entry = cache[key]
+  if entry and still_valid(entry) then
+    M.counts.hits = M.counts.hits + 1
+    return entry, nil
+  end
+  local fresh, err = build(root, area)
+  cache[key] = fresh
+  return fresh, err
+end
+
 ---The finished tasks of `area` in the vault `root`, newest `done` first (undated last), with the scan's errors.
 ---@param root string
 ---@param area string
 ---@return Tasks.BacklogEntry[]|nil entries  # shared between calls: read only
 ---@return string[]|string errors            # the scan's errors, or the failure when `entries` is nil
 function M.entries(root, area)
-  local key = root .. "\0" .. area
-  local entry = cache[key]
-  if entry and still_valid(entry) then
-    M.counts.hits = M.counts.hits + 1
-    return entry.entries, entry.errors
-  end
-  local fresh, err = build(root, area)
-  if not fresh then
-    cache[key] = nil
+  local entry, err = lookup(root, area)
+  if not entry then
     return nil, err or "cannot read the Backlog"
   end
-  cache[key] = fresh
-  return fresh.entries, fresh.errors
+  return entry.entries, entry.errors
+end
+
+---The finished tasks of `area` as `scan.backlog` gives them (path order), with the scan's errors.
+---@param root string
+---@param area string
+---@return Tasks.Task[]|nil tasks  # shared between calls: read only
+---@return string[]|string errors  # the scan's errors, or the failure when `tasks` is nil
+function M.tasks(root, area)
+  local entry, err = lookup(root, area)
+  if not entry then
+    return nil, err or "cannot read the Backlog"
+  end
+  return entry.tasks, entry.errors
 end
 
 return M
