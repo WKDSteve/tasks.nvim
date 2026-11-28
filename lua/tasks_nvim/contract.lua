@@ -23,6 +23,7 @@
 --- command line (`cli`).
 
 local doc_mod = require("lib.nvim.contract.doc")
+local backlog_cache = require("tasks_nvim.backlog_cache")
 local check = require("tasks_nvim.check")
 local done_flow = require("tasks_nvim.done_flow")
 local error_codes = require("lib.nvim.contract.errors")
@@ -2563,14 +2564,17 @@ function M.finished(params, opts)
   local matching, undated, incomplete = {}, 0, {}
   local dates = {}
   for _, name in ipairs(names) do
-    local tasks, errors = scan.backlog(name, { root = root })
+    -- kept between calls while no Backlog folder of the area changes (`tasks_nvim.backlog_cache`)
+    local entries, errors = backlog_cache.entries(root, name)
     if type(errors) == "table" then
       for _, e in ipairs(errors) do
         incomplete[#incomplete + 1] = redact(root, tostring(e))
       end
+    elseif entries == nil then
+      incomplete[#incomplete + 1] = redact(root, tostring(errors))
     end
-    for _, t in ipairs(tasks or {}) do
-      local date = model.done_date(t.path)
+    for _, entry in ipairs(entries or {}) do
+      local t, date = entry.task, entry.done
       if date == nil then
         undated = undated + 1
       end

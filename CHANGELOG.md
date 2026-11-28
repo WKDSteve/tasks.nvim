@@ -58,6 +58,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The parse cache of `model.from_file` was emptied whenever it overflowed (5000 entries): on a vault with more task
+  files than that every snapshot parsed every file again. It now holds up to `model.PARSE_CACHE_MAX` (20000, about
+  4 KB each) and, once full, keeps what it has. A repeated snapshot of a vault with 6000 files: 5.9 s -> 1.8 s. Spec
+  `tasks_backlog_cache_spec`.
 - `check --sources --fix` no longer replaces a page by a broader overview of its section without a word: a permanent redirect to a path with fewer segments in the same section (`/a/b/c` to `/a/b`) is `kept` (`broader page: check by hand`), `--allow-broader` takes it; without `--fix` the `redirected` line says the same (`sources.broader`). A sideways move (`/a/b/c` to `/a/b/d`) is fixed as before. Spec `tasks_sources_spec`.
 - `check --sources --fix` no longer pins an evergreen link to today's version: a permanent redirect that only changes the query (`?view=aspnetcore-11.0`) or lands on a path with a version or date segment the link did not have (`/docs/2026-07-28/...`, `latest` turned into a number) is `kept` with the reason; `--allow-version-pin` takes such moves (`sources.pins_version`). Spec `tasks_sources_spec`.
 - `check --sources` no longer counts a link to a single-page app as alive: a 2xx from a host that answers 200 for any path (`sources.SPA_HOSTS`, starting with `help.sap.com`; `--spa-host=<h,...>` adds hosts) is `unverified` ("SPA: check in the browser", cell `Single-Page-App, Inhalt im Browser prüfen <date>`), counted on its own and no reason for exit 1. Spec `tasks_sources_spec`.
@@ -96,6 +100,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- `tasks.finished` keeps the finished tasks of each area between calls (new module `tasks_nvim.backlog_cache`): a call
+  that finds every Backlog folder as it was stats the folders, not the 4000+ files, and answers in 30-60 ms instead of
+  0.7-1.5 s on a vault of 4400 finished tasks; a file edited in place is seen after at most `SWEEP_SECONDS` (60).
+  `vault.areas` reads the marker file once per listing, not once per folder (35 ms -> 15 ms). Spec
+  `tasks_backlog_cache_spec`.
 - `tasks ci` shows the hints of `check` (severity `info`, e.g. `link-repo-absent`) as `info` lines in its log; they never count, the exit code stays the same, `--strict` included.
 - `tasks index <area> --staged` checks out only the vault's top files and the area's `ROADMAP/` from the staging area instead of the whole vault (`checkout-index --all` of about 8000 files): about 1.5 s instead of 15 s in the real vault. The rows name blockers by id, so no other area is read.
 - `tasks set <id> key=value` takes the id of an open learning path, plan or project as well (when no open task has it) and changes the frontmatter of that file, as `path_set` / `plan_set` / `project_set` do: `tasks set <path> project=<id> status=doing` no longer ends with "no such open task". `tasks-ops/1` (additive): `path_set` takes `tags` (a list; `on-workstation` / `not-on-workstation` go to the promoted tasks).

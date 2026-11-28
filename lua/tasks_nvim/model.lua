@@ -2013,8 +2013,9 @@ end
 local parsed = {}
 local parsed_count = 0
 
----Entries kept at most; the table is dropped when it overflows (it refills on the next scan).
-local PARSED_MAX = 5000
+---Entries kept at most (about 4 KB each). A full table takes no new file but keeps what it has: clearing it on
+---overflow emptied it on every scan of a vault with more files than this, so nothing was ever served from it.
+M.PARSE_CACHE_MAX = 20000
 
 ---A file this young may still change within the timestamp's resolution (FAT: 2 s) without its mtime moving, so
 ---it is never trusted from the cache (the same rule git applies to "racily clean" files).
@@ -2085,14 +2086,14 @@ function M.from_file(path, ctx)
   -- the version of exactly the bytes that were parsed (a later write compares against it; no second read, no race)
   task.etag = fsio.etag(text)
   if st and mtime and st.type == "file" and mtime.sec < os.time() - RACY_SECONDS then
-    if parsed[path] == nil then
-      if parsed_count >= PARSED_MAX then
-        parsed, parsed_count = {}, 0
+    local known = parsed[path] ~= nil
+    if known or parsed_count < M.PARSE_CACHE_MAX then
+      if not known then
+        parsed_count = parsed_count + 1
       end
-      parsed_count = parsed_count + 1
+      parsed[path] =
+        { sec = mtime.sec, nsec = mtime.nsec, size = st.size, ctx = key, task = vim.deepcopy(task) }
     end
-    parsed[path] =
-      { sec = mtime.sec, nsec = mtime.nsec, size = st.size, ctx = key, task = vim.deepcopy(task) }
   end
   return task
 end
