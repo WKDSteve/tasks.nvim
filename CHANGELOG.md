@@ -66,6 +66,13 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Contacts: `contacts.scrub` let a number through whose last digits look like a day (`+49 30 1234-56-78`), and an
+  address with letters beyond ASCII (`jörg@müller.de`) or a `/` in its local part only in part. An import refuses a
+  record whose name is an address or a number (Outlook writes the address as `FN` without a name) instead of making a
+  contact whose id names it, and cleans the notes of control characters (ESC, C1, U+2028/2029; a lone CR ends a line).
+  The undo of `contact_delete` takes a file with CRLF line ends (it was refused as a control character), and an error
+  of a contact op scrubs its `details` too, without a slug suggestion made of an address. Specs
+  `tasks_contacts_spec`, `tasks_contacts_io_spec`.
 - The parse cache of the meeting files (`meetings.from_file`) was emptied whenever it overflowed (2000 entries), as
   the one of the task files was: with more meetings than that it never served a file. It now keeps what it has once
   full (`meetings.PARSE_CACHE_MAX`) and drops the entries of files that are gone (at most every 5 minutes). Spec
