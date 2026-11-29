@@ -33,6 +33,8 @@ export type TasksExport =
   | Contacts
   | ContactDocument
   | ContactsExport
+  | Reports
+  | ReportDocument
   | Checklists
   | ChecklistDocument
   | Paths
@@ -1215,6 +1217,43 @@ export type ContactsExport = Head & {
    */
   text: string;
   incomplete: string[];
+};
+/**
+ * tasks.reports: the reports and reference works of the vault or of an area, by area, newest first. Capability `reports`.
+ */
+export type Reports = Head & {
+  kind: "tasks.reports";
+  rev: Rev;
+  digest: Digest;
+  area?: string;
+  /**
+   * The `kind` asked for.
+   */
+  report_kind?: "report" | "reference";
+  items: ReportEntry[];
+  /**
+   * Folders that lead out of the vault (not read).
+   */
+  incomplete: string[];
+};
+/**
+ * tasks.report: one report or reference work with its text and the table of its references. Capability `reports`.
+ */
+export type ReportDocument = Head & {
+  kind: "tasks.report";
+  rev: Rev;
+  digest: Digest;
+  report: ReportEntry;
+  /**
+   * The whole file (LF), untrusted Markdown.
+   */
+  text: string;
+  text_truncated: boolean;
+  /**
+   * @maxItems 2000
+   */
+  refs: ReportRef[];
+  refs_truncated?: true;
 };
 /**
  * tasks.checklists: the checklists of the vault (`_list-<slug>/`), by title, with how many entries each holds and how many are open. Capability `checklists`; written with `checklist_new`, `checklist_set`, `checklist_delete`.
@@ -2684,6 +2723,59 @@ export interface ContactEntry {
   etag?: Etag;
   valid: boolean;
   problems: Problem[];
+}
+/**
+ * A report (`<area>/ROADMAP/reports/`) or reference work (`<area>/ROADMAP/nachschlagewerke/`). A file that does not follow the form is listed all the same.
+ */
+export interface ReportEntry {
+  /**
+   * `<area>/<file name without .md>`.
+   */
+  id: string;
+  area: string;
+  kind: "report" | "reference";
+  /**
+   * `title:` of the frontmatter, else the first `# ` line, else the file name. Untrusted text.
+   */
+  title: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  date?: string;
+  /**
+   * The file, relative to the vault.
+   */
+  file: string;
+  /**
+   * The files of the folders beside it that belong to it (named like it, or like it with more after `-` or `_`), relative to the folder of the report.
+   *
+   * @maxItems 100
+   */
+  files: string[];
+  files_truncated?: true;
+}
+/**
+ * A reference of a report that leads somewhere: the raw string as it stands in the text (a front end finds it in the Markdown it parses) and its target. Only targets that exist are listed.
+ */
+export interface ReportRef {
+  raw: string;
+  kind: "task" | "report" | "file" | "commit";
+  /**
+   * task, report: the id; file: the path relative to the vault.
+   */
+  target?: string;
+  /**
+   * A task that is finished.
+   */
+  done?: true;
+  /**
+   * commit: the repository as written.
+   */
+  repo?: string;
+  /**
+   * commit: as written, not looked up.
+   */
+  sha?: string;
 }
 /**
  * One entry of a checklist (`_list-<list>/<slug>.md`, capability `checklists`): a short note without the weight of a task. With attachments it is in the folder form (`_list-<list>/<slug>/<slug>.md`, `assets/<kind>/...`).

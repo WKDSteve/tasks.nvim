@@ -1,0 +1,57 @@
+{
+  "area": "lib.nvim",
+  "digest": "sha256:120ab9e818a704a3",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "area": "lib.nvim",
+      "date": "2026-01-10",
+      "file": "lib.nvim/ROADMAP/reports/2026-01-10_golden-report.md",
+      "files": [
+        "2026-01-10_golden-report-daten/data.csv"
+      ],
+      "id": "lib.nvim/2026-01-10_golden-report",
+      "kind": "report",
+      "title": "Golden report"
+    },
+    {
+      "area": "lib.nvim",
+      "date": "2026-01-09",
+      "file": "lib.nvim/ROADMAP/nachschlagewerke/status.md",
+      "files": [],
+      "id": "lib.nvim/status",
+      "kind": "reference",
+      "title": "Status"
+    },
+    {
+      "area": "lib.nvim",
+      "date": "2026-01-05",
+      "file": "lib.nvim/ROADMAP/reports/2026-01-05_older.md",
+      "files": [],
+      "id": "lib.nvim/2026-01-05_older",
+      "kind": "report",
+      "title": "Older report"
+    },
+    {
+      "area": "lib.nvim",
+      "file": "lib.nvim/ROADMAP/reports/notes-without-day.md",
+      "files": [],
+      "id": "lib.nvim/notes-without-day",
+      "kind": "report",
+      "title": "notes-without-day"
+    }
+  ],
+  "kind": "tasks.reports",
+  "plugin": "tasks.nvim",
+  "rev": "rev:2f391b",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

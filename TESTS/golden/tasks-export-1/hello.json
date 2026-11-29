@@ -91,6 +91,8 @@
     "reorder",
     "repeat",
     "repeat_steps",
+    "report",
+    "reports",
     "requires",
     "rounds",
     "set_body",

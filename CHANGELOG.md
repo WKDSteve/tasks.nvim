@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `reports`): the methods `tasks.reports` (the reports and reference works of
+  the vault or an area, by area and newest first, with title, day and the files of the folders that belong to them; a
+  file without the form is listed all the same) and `tasks.report` (the text of one and the table of its references that
+  lead somewhere: tasks open or finished, other reports, files of the vault, commits as `repo@sha`; the raw string and
+  its target, no offsets). The command line: `tasks reports [area] [--kind=] [--format=json]` and `tasks report <id>`.
+  Module `tasks_nvim.reports`, spec `tasks_reports_spec`, goldens `reports`, `report`.
 - `tasks-export/1` (additive, capability `activity`): the method `tasks.activity` counts per day or week (`by`, a
   week from Monday) the tasks made (open or finished, by `created`) and finished (the day in the Backlog file name),
   the balance and the ratio (none when nothing was made), the effort of both (tasks without one counted beside) and

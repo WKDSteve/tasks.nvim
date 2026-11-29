@@ -10,7 +10,7 @@
 --- is `unsupported_schema`; `params` may be left out too. A parameter the method does not know is `invalid_argument`:
 --- a request that is silently half-understood is worse than one that is refused. A request is at most 256 KiB.
 ---
---- Read methods (`hello`, `snapshot`, `list`, `task`, `next`, `areas`, `finished`, `history`, `activity`, `links`, `groupings`, `waits`, `meetings`, `meeting`, `meeting_parse`, `contacts`, `contact`, `contacts_export`,
+--- Read methods (`hello`, `snapshot`, `list`, `task`, `next`, `areas`, `finished`, `history`, `activity`, `links`, `groupings`, `waits`, `meetings`, `meeting`, `meeting_parse`, `contacts`, `contact`, `contacts_export`, `reports`, `report`,
 --- `paths`, `path`, `milestones`, `milestone`, `done_preview`) and the write door `ops`
 --- (`tasks_nvim.ops`: the fields of the request are its own, `null` is kept because it means "remove" in a patch).
 ---
@@ -296,6 +296,19 @@ local methods = {
     required = { "id" },
     run = function(params, opts)
       return contract.contact(params.id, opts)
+    end,
+  },
+  reports = {
+    params = { area = "string", kind = "string" },
+    run = function(params, opts)
+      return contract.reports(params, opts)
+    end,
+  },
+  report = {
+    params = { id = "string" },
+    required = { "id" },
+    run = function(params, opts)
+      return contract.report(params.id, opts)
     end,
   },
   paths = {

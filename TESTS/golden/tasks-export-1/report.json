@@ -1,0 +1,63 @@
+{
+  "digest": "sha256:7c15ac2a873d2b3f",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.report",
+  "plugin": "tasks.nvim",
+  "refs": [
+    {
+      "kind": "report",
+      "raw": "../nachschlagewerke/status.md",
+      "target": "lib.nvim/status"
+    },
+    {
+      "kind": "file",
+      "raw": "2026-01-10_golden-report-daten/data.csv",
+      "target": "lib.nvim/ROADMAP/reports/2026-01-10_golden-report-daten/data.csv"
+    },
+    {
+      "kind": "task",
+      "raw": "lib.nvim/alpha",
+      "target": "lib.nvim/alpha"
+    },
+    {
+      "done": true,
+      "kind": "task",
+      "raw": "lib.nvim/old-done",
+      "target": "lib.nvim/old-done"
+    },
+    {
+      "kind": "report",
+      "raw": "lib.nvim/2026-01-05_older",
+      "target": "lib.nvim/2026-01-05_older"
+    },
+    {
+      "kind": "commit",
+      "raw": "tasks.nvim@1a2b3c4d",
+      "repo": "tasks.nvim",
+      "sha": "1a2b3c4d"
+    }
+  ],
+  "report": {
+    "area": "lib.nvim",
+    "date": "2026-01-10",
+    "file": "lib.nvim/ROADMAP/reports/2026-01-10_golden-report.md",
+    "files": [
+      "2026-01-10_golden-report-daten/data.csv"
+    ],
+    "id": "lib.nvim/2026-01-10_golden-report",
+    "kind": "report",
+    "title": "Golden report"
+  },
+  "rev": "rev:6559b0",
+  "schema": 1,
+  "text": "# Golden report\n\nOpen `lib.nvim/alpha`, finished `lib.nvim/old-done`, a typo `lib.nvim/no-such-task`.\nSee [the status](../nachschlagewerke/status.md), [the data](2026-01-10_golden-report-daten/data.csv),\n[outside](../../../../outside.txt), [gone](gone.csv) and [the web](https://example.org/x).\nCommit tasks.nvim@1a2b3c4d, a mail rick@deadbeef.com, the older report `lib.nvim/2026-01-05_older`.\n",
+  "text_truncated": false,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -198,6 +198,11 @@ commands:
   contacts export --format=vcf|csv [<area>] [--tag=] [--org=] [--version=3|4] [--delimiter=] [--bom] [--raw] [--out=<file>]
                                           the contacts as one vCard or CSV text (stdout, or the file); a CSV cell that
                                           starts like a spreadsheet formula gets a leading ' (--raw: written as is)
+  reports [area] [--kind=report|reference] [--format=json]
+                                          the reports (ROADMAP/reports) and reference works (ROADMAP/nachschlagewerke),
+                                          by area, newest first: id, day, kind, title (tasks.reports)
+  report <area>/<name> [--format=json]    the text of a report and the references in it that lead somewhere: tasks
+                                          (open or finished), reports, files of the vault, commits (tasks.report)
   plan-close <area>/<slug>                finish a plan by hand (refused while a member task is open); the project it
                                           belongs to is finished after it when nothing else holds it open
   project-close <area>/<slug>             finish a project by hand (refused while an own task, or an open plan or
@@ -667,6 +672,8 @@ local SPECS = {
     value = { "tag", "org", "format", "area", "as", "delimiter", "version", "out", "lang" },
     flag = { "dry-run", "bom", "raw" },
   },
+  reports = { value = { "kind", "format" }, flag = {} },
+  report = { value = { "format" }, flag = {} },
   index = { value = {}, flag = { "check", "all", "staged", "no-history" } },
   hook = { value = {}, flag = {} },
   push = { value = { "attempts" }, flag = { "dry-run", "no-sync" } },
@@ -2877,6 +2884,59 @@ commands.contacts = function(ctx)
   end
   for _, c in ipairs(doc.items or {}) do
     ctx.say(("%s\t%s\t%s"):format(c.id, c.name, c.org or ""))
+  end
+  return 0
+end
+
+---`tasks reports [area] [--kind=report|reference] [--format=json]`: the reports and reference works (`tasks.reports`).
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands.reports = function(ctx)
+  local opt = ctx.args.opt
+  if #ctx.args.pos > 1 then
+    ctx.warn("error: usage: reports [area] [--kind=report|reference] [--format=json]")
+    return 2
+  end
+  local doc, err = contract.reports({
+    area = ctx.args.pos[1],
+    kind = opt.kind --[[@as string|nil]],
+  }, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  for _, r in ipairs(doc.items or {}) do
+    ctx.say(("%s\t%s\t%s\t%s"):format(r.id, r.date or "", r.kind, r.title))
+  end
+  return 0
+end
+
+---`tasks report <area>/<name> [--format=json]`: the text of a report and its references (`tasks.report`).
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands.report = function(ctx)
+  local id = ctx.args.pos[1]
+  if not id or #ctx.args.pos > 1 then
+    ctx.warn("error: usage: report <area>/<name> [--format=json]")
+    return 2
+  end
+  local doc, err = contract.report(id, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if ctx.args.opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  ctx.say(("%s\t%s\t%s"):format(doc.report.id, doc.report.date or "", doc.report.title))
+  for _, ref in ipairs(doc.refs or {}) do
+    local target = ref.kind == "commit" and (ref.repo .. "@" .. ref.sha) or ref.target
+    ctx.say(("ref\t%s\t%s%s"):format(ref.kind, target, ref.done and "\tdone" or ""))
   end
   return 0
 end

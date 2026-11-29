@@ -63,6 +63,10 @@ return function(H)
     "push",
     -- `relink` mends the links of a vault once from a shell; done, reopen, move and folderize keep them by themselves
     "relink",
+    -- `reports` and `report` list and read the reports and reference works for a shell or a hub; the editor opens the
+    -- files themselves (tasks-desktop has the tab Documents)
+    "report",
+    "reports",
     "show",
   }
   local ONLY_COMPOSER = {

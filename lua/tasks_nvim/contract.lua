@@ -152,6 +152,8 @@ M.CAPABILITIES = {
   "reorder",
   "repeat",
   "repeat_steps",
+  "report",
+  "reports",
   "requires",
   "rounds",
   "set_body",
@@ -4276,6 +4278,115 @@ local function path_entry(root, f, text, idx, finished, levels)
     entry[k] = v
   end
   return with_links_and_assets(entry, f)
+end
+
+---The entry of a report or reference work in a document: no path of this machine, only its place in the vault.
+---@param root string
+---@param r Tasks.Report
+---@return table
+local function report_entry(root, r)
+  return {
+    id = r.id,
+    area = r.area,
+    kind = r.kind,
+    title = clip(r.title, M.LIMITS.title),
+    date = r.date,
+    file = relative(root, r.path) or vim.fs.basename(r.path),
+    files = r.files,
+    files_truncated = r.files_truncated or nil,
+  }
+end
+
+---`tasks.reports`: the reports (`ROADMAP/reports/`) and reference works (`ROADMAP/nachschlagewerke/`) of the vault or
+---of one area (a group stands for its members), by area, newest first. `kind` narrows to `report` or `reference`. A file
+---that does not follow the form is listed all the same (its title from the file name). Capability `reports`.
+---@param params? { area?: string, kind?: string }
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.reports(params, opts)
+  params = params or {}
+  if params.kind ~= nil and params.kind ~= "report" and params.kind ~= "reference" then
+    return nil, bad_argument("kind must be report or reference")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local area_set
+    if params.area ~= nil then
+      local scope = vault.area_scope(root, params.area)
+      if not scope then
+        return nil,
+          {
+            code = "not_found",
+            message = "unknown area: " .. fsio.clean(tostring(params.area)),
+            retryable = false,
+          }
+      end
+      area_set = scope.set
+    end
+    local list, errors = require("tasks_nvim.reports").all(root, area_set)
+    local doc = M.head("tasks.reports", root)
+    -- the filter is `report_kind` in the document: `kind` is the kind of the document itself
+    doc.area, doc.report_kind = params.area, params.kind
+    local items, lines = {}, {}
+    for _, r in ipairs(list) do
+      if params.kind == nil or r.kind == params.kind then
+        items[#items + 1] = report_entry(root, r)
+        -- over the texts and the files listed, not the times of the files (a copy of the vault has the same revision)
+        lines[#lines + 1] = r.id .. "\t" .. r.etag .. "\t" .. table.concat(r.files, "|")
+      end
+    end
+    doc.items = items
+    doc.incomplete = vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, errors)
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+---`tasks.report`: one report or reference work with its text (cut at `body_bytes`) and the table of its references that
+---lead somewhere (`refs`: the raw string as it stands in the text, its kind `task`, `report`, `file` or `commit`, and its
+---target). The table has no offsets: a front end finds the raw strings in the Markdown it parses itself. Capability
+---`reports`.
+---@param id string
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.report(id, opts)
+  if type(id) ~= "string" or not id:find("/", 1, true) then
+    return nil, bad_argument("expected <area>/<name>")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local reports = require("tasks_nvim.reports")
+    local r, text = reports.find(root, id)
+    if not r then
+      return nil, { code = "not_found", message = redact(root, tostring(text)), retryable = false }
+    end
+    text = text or ""
+    local refs, refs_cut = reports.refs(root, r, text)
+    local truncated = #text > M.LIMITS.body_bytes
+    if truncated then
+      text = text:sub(1, M.LIMITS.body_bytes)
+    end
+    local doc = M.head("tasks.report", root)
+    doc.report = report_entry(root, r)
+    doc.text = text
+    doc.text_truncated = truncated
+    doc.refs = refs
+    doc.refs_truncated = refs_cut or nil
+    local lines = { r.id, builder.rev_of({ text }) }
+    for _, ref in ipairs(refs) do
+      lines[#lines + 1] = ref.raw .. "\t" .. ref.kind .. "\t" .. tostring(ref.done or "")
+    end
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
 end
 
 ---`tasks.paths`: the open learning paths of the vault or of one area (an area group stands for its members), each with

@@ -92,6 +92,12 @@
       "$ref": "#/$defs/ContactsExport"
     },
     {
+      "$ref": "#/$defs/Reports"
+    },
+    {
+      "$ref": "#/$defs/ReportDocument"
+    },
+    {
       "$ref": "#/$defs/Checklists"
     },
     {
@@ -1474,6 +1480,74 @@
           }
         },
         "history_truncated": { "const": true, "description": "More meetings than the list holds." }
+      },
+      "unevaluatedProperties": false
+    },
+    "ReportEntry": {
+      "description": "A report (`<area>/ROADMAP/reports/`) or reference work (`<area>/ROADMAP/nachschlagewerke/`). A file that does not follow the form is listed all the same.",
+      "type": "object",
+      "required": ["id", "area", "kind", "title", "file", "files"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[^/]+/[^/]+$", "description": "`<area>/<file name without .md>`." },
+        "area": { "type": "string" },
+        "kind": { "enum": ["report", "reference"] },
+        "title": { "type": "string", "description": "`title:` of the frontmatter, else the first `# ` line, else the file name. Untrusted text." },
+        "date": { "$ref": "#/$defs/Date", "description": "The day the file name starts with; of a reference work the day of its `Stand` line." },
+        "file": { "type": "string", "description": "The file, relative to the vault." },
+        "files": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "The files of the folders beside it that belong to it (named like it, or like it with more after `-` or `_`), relative to the folder of the report.",
+          "items": { "type": "string" }
+        },
+        "files_truncated": { "const": true }
+      },
+      "additionalProperties": false
+    },
+    "Reports": {
+      "description": "tasks.reports: the reports and reference works of the vault or of an area, by area, newest first. Capability `reports`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "items", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.reports" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "area": { "type": "string" },
+        "report_kind": { "enum": ["report", "reference"], "description": "The `kind` asked for." },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/ReportEntry" } },
+        "incomplete": { "type": "array", "items": { "type": "string" }, "description": "Folders that lead out of the vault (not read)." }
+      },
+      "unevaluatedProperties": false
+    },
+    "ReportRef": {
+      "description": "A reference of a report that leads somewhere: the raw string as it stands in the text (a front end finds it in the Markdown it parses) and its target. Only targets that exist are listed.",
+      "type": "object",
+      "required": ["raw", "kind"],
+      "properties": {
+        "raw": { "type": "string" },
+        "kind": { "enum": ["task", "report", "file", "commit"] },
+        "target": { "type": "string", "description": "task, report: the id; file: the path relative to the vault." },
+        "done": { "const": true, "description": "A task that is finished." },
+        "repo": { "type": "string", "description": "commit: the repository as written." },
+        "sha": { "type": "string", "pattern": "^[0-9a-fA-F]{7,40}$", "description": "commit: as written, not looked up." }
+      },
+      "additionalProperties": false
+    },
+    "ReportDocument": {
+      "description": "tasks.report: one report or reference work with its text and the table of its references. Capability `reports`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "report", "text", "text_truncated", "refs"],
+      "properties": {
+        "kind": { "const": "tasks.report" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "report": { "$ref": "#/$defs/ReportEntry" },
+        "text": { "type": "string", "description": "The whole file (LF), untrusted Markdown." },
+        "text_truncated": { "type": "boolean" },
+        "refs": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/ReportRef" } },
+        "refs_truncated": { "const": true }
       },
       "unevaluatedProperties": false
     },

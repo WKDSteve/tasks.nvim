@@ -1268,6 +1268,13 @@ on the version the buffer read: an entry changed elsewhere in between is refused
 Attachments of an entry: `:Tasks attach _list-<list>/<slug> <file>`. Headless: `tasks call` with those operations and
 the documents `tasks.checklists` / `tasks.checklist`.
 
+### Headless: `reports` and `report`
+
+The reports and reference works of the vault ([Reports](ENGINE.md#reports-roadmapreports-and-roadmapnachschlagewerke)):
+`tasks reports [<area>] [--kind=report|reference] [--format=json]` lists them by area, newest first (id, day, kind,
+title; `tasks.reports`), `tasks report <area>/<name> [--format=json]` shows one with the references in it that lead
+somewhere, one line `ref <kind> <target>` each (`tasks.report`).
+
 ### Headless: `contact` and `contacts`
 
 The contacts of the vault (`<area>/CONTACTS/`, [Contacts](ENGINE.md#contacts-contacts)): `tasks contact new <area>

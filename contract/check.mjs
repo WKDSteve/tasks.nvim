@@ -193,6 +193,14 @@ mutate("a contact problem without a code", "contacts", (d) => delete d.items[1].
 mutate("a contacts page without a total", "contacts", (d) => delete d.total);
 mutate("a contact document without its notes", "contact", (d) => delete d.notes);
 mutate("a contact document that cuts nothing out", "contact", (d) => delete d.body_truncated);
+mutate("a report of an unknown kind", "reports", (d) => (d.items[0].kind = "memo"));
+mutate("a report without a title", "reports", (d) => delete d.items[0].title);
+mutate("a report whose id is no id", "reports", (d) => (d.items[0].id = "status"));
+mutate("a report list without its kind", "reports", (d) => delete d.kind);
+mutate("a report document without its references", "report", (d) => delete d.refs);
+mutate("a reference of an unknown kind", "report", (d) => (d.refs[0].kind = "url"));
+mutate("a reference without its raw text", "report", (d) => delete d.refs[0].raw);
+mutate("a commit whose sha is no hex", "report", (d) => (d.refs.find((r) => r.kind === "commit").sha = "zzzzzzz"));
 mutate("an inverse of a contact that is no operation", "result-contacts", (d) => (d.results[0].inverse.op = "contact_rename"));
 mutate("a participant whose contact is no id", "meeting-participants", (d) => (d.participants[0].contact = "rick"));
 mutate("a participant with one candidate", "meeting-participants", (d) => (d.participants[1].contact_candidates = ["lib.nvim/anna-muster"]));

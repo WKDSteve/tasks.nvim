@@ -632,6 +632,22 @@ the contact (the latest first, at most one list page, `history_truncated` beyond
 is, its `role` and `present`; the `rev` follows the history and the contacts that share an address. `tasks.contacts`
 (the list) carries no history, so listing stays one read of the contacts.
 
+### Reports (`ROADMAP/reports/` and `ROADMAP/nachschlagewerke/`)
+
+A report tells of an occasion (`<area>/ROADMAP/reports/YYYY-MM-DD_<topic>.md`, never revised), a reference work is kept
+up to date (`<area>/ROADMAP/nachschlagewerke/<topic>.md`, a line `Stand YYYY-MM-DD` near its top). `tasks_nvim.reports`
+lists both (`tasks.reports`) and reads one (`tasks.report`). The id is `<area>/<file name without .md>`; the title comes
+from `title:` of a frontmatter, else the first `# ` line, else the file name, so a file that does not follow the form is
+listed all the same. Files that belong to a report lie in a folder beside it named like it, or like it with more after
+`-` or `_` (`2026-11-17_spike-zero-copy-rohdaten/` beside `2026-11-17_spike-zero-copy.md`); a folder fits the report
+with the longest such name. A folder that is a link is not read.
+
+The references of a report are a table from the raw string to its target, without offsets: an id `<area>/<slug>` of a
+task (open, or finished in the Backlog) or of another report, a relative link address to a report or a file of the vault
+(resolved relative to the report; percent escapes like `%20` read), and `repo@sha` (7 to 40 hex digits, not followed by
+a dot or more of a word: a mail address is none). Only what exists is listed; a typo, a file that is gone, a path that
+leaves the vault (also through a link) and a web address stay text. Rule ids are a later step.
+
 ### Learning paths (`ROADMAP/paths/`)
 
 A learning path organises knowledge where a plan organises work: `<area>/ROADMAP/paths/<slug>.md` (the folder form

@@ -549,6 +549,37 @@ function G.write_contacts(root)
   write(dir .. "/bad-zone.md", "---\nname: Bad Zone\ntz: Vienna\n---\n\nWrong zone.\n")
 end
 
+---Write the reports of the golden cases `reports` and `report` into `root`: a report with every kind of reference (a
+---task open and finished, a typo, a reference work, a file in its folder of data, a link out of the vault, a web
+---address, a commit, a mail address that is no commit, another report by its id), an older one with a frontmatter
+---title, one with neither day nor heading, and a reference work with its day in a `Stand` line.
+---@param root string
+function G.write_reports(root)
+  local function write(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  local dir = root .. "/lib.nvim/ROADMAP/reports"
+  write(
+    dir .. "/2026-01-10_golden-report.md",
+    table.concat({
+      "# Golden report",
+      "",
+      "Open `lib.nvim/alpha`, finished `lib.nvim/old-done`, a typo `lib.nvim/no-such-task`.",
+      "See [the status](../nachschlagewerke/status.md), [the data](2026-01-10_golden-report-daten/data.csv),",
+      "[outside](../../../../outside.txt), [gone](gone.csv) and [the web](https://example.org/x).",
+      "Commit tasks.nvim@1a2b3c4d, a mail rick@deadbeef.com, the older report `lib.nvim/2026-01-05_older`.",
+      "",
+    }, "\n")
+  )
+  write(dir .. "/2026-01-10_golden-report-daten/data.csv", "a;b\n1;2\n")
+  write(dir .. "/2026-01-05_older.md", "---\ntitle: Older report\n---\n\nNo heading in the text.\n")
+  write(dir .. "/notes-without-day.md", "Just notes, no heading.\n")
+  write(root .. "/lib.nvim/ROADMAP/nachschlagewerke/status.md", "# Status\n\nStand 2026-01-09\n")
+end
+
 ---The contacts of `write_contacts` and two meetings whose participants resolve to them: by a name that links to the
 ---contact, by the address, and a line no contact has (golden cases `meeting-participants`, `contact-history`).
 ---@param root string
@@ -1115,6 +1146,28 @@ G.cases = {
     request = function(root)
       G.write_contacts(root)
       return '{"params":{"id":"lib.nvim/rick-beispiel"}}'
+    end,
+  },
+  {
+    -- the reports and reference works of an area (capability `reports`): newest first, one without the form all the
+    -- same (its title from the file name), the files of its folder of data
+    name = "reports",
+    method = "reports",
+    fresh = true,
+    request = function(root)
+      G.write_reports(root)
+      return '{"params":{"area":"lib.nvim"}}'
+    end,
+  },
+  {
+    -- one report with its text and the references that lead somewhere (capability `reports`): a typo, a file that is
+    -- gone, a link out of the vault, a web address and a mail address are not in the table
+    name = "report",
+    method = "report",
+    fresh = true,
+    request = function(root)
+      G.write_reports(root)
+      return '{"params":{"id":"lib.nvim/2026-01-10_golden-report"}}'
     end,
   },
   {
