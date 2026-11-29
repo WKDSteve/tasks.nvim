@@ -119,6 +119,14 @@ return function(H)
     "is sha256:1234567890123456, made on sha256:0000000000000000"
   )
   eq(contacts.scrub("created 2026-10-20, call " .. PHONE), "created 2026-10-20, call <redacted>")
+  -- a number whose last digits look like a day is still a number: the day is kept only where no digit leads up to it
+  eq(contacts.scrub("tz is no time zone: +49 30 1234-56-78"), "tz is no time zone: <redacted>")
+  eq(contacts.scrub("call 0664 2026-11-29 now"), "call <redacted> now")
+  eq(contacts.scrub("from 2026-11-29 to 2026-11-30"), "from 2026-11-29 to 2026-11-30")
+  -- an address with letters beyond ASCII or a sign of the local part a mail allows is taken out whole
+  eq(contacts.scrub("tz: jörg@müller.de"), "tz: <redacted>")
+  eq(contacts.scrub("write first/last@example.org, please"), "write <redacted>, please")
+  eq(contacts.scrub("<rick@example.org>"), "<<redacted>>")
 
   -- ── check: one code each, and no message names the mail or the number ──
   contact_file("lib.nvim", "good", text)

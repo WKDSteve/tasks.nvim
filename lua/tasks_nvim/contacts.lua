@@ -79,17 +79,26 @@ end
 ---@return string
 function M.scrub(text)
   text = tostring(text)
-  -- a mail address: everything around an `@` up to the next blank or bracket
-  text = text:gsub("[%w%.%%%+%-_]*@[%w%.%-_]+", M.REDACTED)
+  -- a mail address: everything around an `@` up to the next blank, bracket, quote, comma or semicolon (letters beyond
+  -- ASCII and every sign a local part may have, `/` or `=`, are part of it)
+  text = text:gsub("[^%s<>%(%)%[%]{}\"',;]*@[^%s<>%(%)%[%]{}\"',;]+", M.REDACTED)
   -- what has digits but is no number of a person stays: the version tag of a file (`sha256:` and 16 hex digits, a
-  -- conflict names two) and a calendar day
+  -- conflict names two) and a calendar day that stands alone (no digit or sign of a number leads up to it or follows
+  -- it: `+49 30 1234-56-78` ends in the shape of a day and is a number)
   local kept = {}
   local function keep(s)
     kept[#kept + 1] = s
     return "\1" .. #kept .. "\1"
   end
   text = text:gsub("sha256:%x+", keep)
-  text = text:gsub("%d%d%d%d%-%d%d%-%d%d", keep)
+  text = text:gsub("()(%d%d%d%d%-%d%d%-%d%d)()", function(from, day, to)
+    local before = text:sub(1, from - 1):match("([%d%+%-%./%(%)])%s*$")
+    local after = text:sub(to):match("^%s*([%d%-%./%(%)])")
+    if before or after then
+      return day
+    end
+    return keep(day)
+  end)
   -- a phone number: seven digits at least, with the signs a number is written with
   text = text:gsub("%+?[%d%(][%d%s%-%./%(%)]*%d", function(run)
     if #run:gsub("%D", "") >= 7 then
