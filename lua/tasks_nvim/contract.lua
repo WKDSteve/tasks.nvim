@@ -23,6 +23,7 @@
 --- command line (`cli`).
 
 local doc_mod = require("lib.nvim.contract.doc")
+local activity = require("tasks_nvim.activity")
 local backlog_cache = require("tasks_nvim.backlog_cache")
 local check = require("tasks_nvim.check")
 local done_flow = require("tasks_nvim.done_flow")
@@ -60,6 +61,7 @@ M.ENGINE_VERSION = "0.1.0-dev"
 ---(`set` and `new` take the key, `list` and `order` filter by it), `waits` is the overview of those keys.
 ---@type string[]
 M.CAPABILITIES = {
+  "activity",
   "add_steps",
   "agent_answer",
   "answer",
@@ -2696,23 +2698,17 @@ M.HISTORY_MAX_POINTS = 800
 ---The days `history` covers when no `since` is asked for (up to `until`, both included).
 M.HISTORY_DEFAULT_DAYS = 90
 
----The figures of the overview over time (`tasks_nvim.history`): one point per day or week of the window, oldest
----first. A point carries the level of the day (`open`, `by_status`, `by_state`, `with_effort`, `with_value`,
----`effort_days`, `value`: the sum over the areas of the last row each of them has up to that day; absent before the
----first row, unknown is never 0), `recorded` (a row of the areas asked for was written on that day: a level without
----it is the one carried over) and the two figures the files themselves give for every day: `done` (tasks finished on it, the
----day in the name of the Backlog file) and `created` (tasks whose `created` is that day, open or finished). A week
----is named by its Monday: its level is the one of its last day in the window, `done` and `created` are its sums.
----`area` (an area or an area group) narrows all of it. The series lies outside the revision, as in `tasks.finished`.
----@param params? { area?: string, since?: string, until?: string, resolution?: string }
----@param opts? { root?: string, today?: string }
----@return table|nil doc
----@return Tasks.ContractError|string|nil err
-function M.history(params, opts)
-  params = params or {}
-  opts = opts or {}
+---The window of a series (`history`, `activity`): `since` and `until` (days, both included), `until` today by default
+---and `since` the `HISTORY_DEFAULT_DAYS` up to it; at most `HISTORY_MAX_POINTS` days or weeks.
+---@param params table
+---@param opts { today?: string }
+---@param step "day"|"week"
+---@return string|nil since
+---@return string|nil until_
+---@return Tasks.ContractError|nil err
+local function day_window(params, opts, step)
   local function bad(message)
-    return nil, { code = "invalid_argument", message = message, retryable = false }
+    return nil, nil, { code = "invalid_argument", message = message, retryable = false }
   end
   local today = opts.today or model.today()
   if not model.is_date(today) then
@@ -2732,14 +2728,7 @@ function M.history(params, opts)
   if since > until_ then
     return bad("since is after until")
   end
-  local resolution = params.resolution or "day"
-  if resolution ~= "day" and resolution ~= "week" then
-    return bad("resolution must be day or week")
-  end
-  local n_points = model.days_between(since, until_) + 1
-  if resolution == "week" then
-    n_points = model.days_between(week_start(since), week_start(until_)) / 7 + 1
-  end
+  local n_points = activity.count(since, until_, step)
   if n_points > M.HISTORY_MAX_POINTS then
     return bad(
       ("the window holds %d points, at most %d: ask for weeks or for fewer days"):format(
@@ -2748,32 +2737,93 @@ function M.history(params, opts)
       )
     )
   end
+  return since, until_, nil
+end
+
+---The areas an `area` parameter (an area or an area group) names, or nil for the whole vault.
+---@param root string
+---@param area string|nil
+---@return table<string, boolean>|nil set
+---@return Tasks.ContractError|nil err
+local function area_set_of(root, area)
+  if area == nil then
+    return nil, nil
+  end
+  local scope = vault.area_scope(root, area)
+  if not scope then
+    return nil,
+      { code = "not_found", message = "unknown area: " .. tostring(area), retryable = false }
+  end
+  return scope.set, nil
+end
+
+---What the files of the areas say: the open tasks and the entries of the Backlogs (`{ task, done }`). What could not
+---be read is added to `incomplete` (relative to the vault).
+---@param root string
+---@param area_set table<string, boolean>|nil
+---@param incomplete string[]
+---@return Tasks.Task[] open
+---@return table[] finished
+local function window_files(root, area_set, incomplete)
+  local function note(errors)
+    if type(errors) == "table" then
+      for _, e in ipairs(errors) do
+        incomplete[#incomplete + 1] = redact(root, tostring(e))
+      end
+    end
+  end
+  local open_all, finished_all = {}, {}
+  for _, a in ipairs(vault.areas(root)) do
+    if area_set == nil or area_set[a.name] then
+      local open, oerr = scan.area(a.name, { root = root })
+      note(oerr)
+      vim.list_extend(open_all, open or {})
+      -- kept between calls while no Backlog folder of the area changes (`tasks_nvim.backlog_cache`)
+      local finished, ferr = backlog_cache.entries(root, a.name)
+      if finished == nil then
+        ferr = { tostring(ferr) }
+      end
+      note(ferr)
+      vim.list_extend(finished_all, finished or {})
+    end
+  end
+  return open_all, finished_all
+end
+
+---The figures of the overview over time (`tasks_nvim.history`): one point per day or week of the window, oldest
+---first. A point carries the level of the day (`open`, `by_status`, `by_state`, `with_effort`, `with_value`,
+---`effort_days`, `value`: the sum over the areas of the last row each of them has up to that day; absent before the
+---first row, unknown is never 0), `recorded` (a row of the areas asked for was written on that day: a level without
+---it is the one carried over) and the two figures the files themselves give for every day: `done` (tasks finished on it, the
+---day in the name of the Backlog file) and `created` (tasks whose `created` is that day, open or finished). A week
+---is named by its Monday: its level is the one of its last day in the window, `done` and `created` are its sums.
+---`area` (an area or an area group) narrows all of it. The series lies outside the revision, as in `tasks.finished`.
+---@param params? { area?: string, since?: string, until?: string, resolution?: string }
+---@param opts? { root?: string, today?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.history(params, opts)
+  params = params or {}
+  opts = opts or {}
+  local resolution = params.resolution or "day"
+  if resolution ~= "day" and resolution ~= "week" then
+    return nil,
+      { code = "invalid_argument", message = "resolution must be day or week", retryable = false }
+  end
+  local since, until_, werr = day_window(params, opts, resolution)
+  if not since then
+    return nil, werr
+  end
   local root, rerr = vault.root(opts)
   if not root then
     return nil, rerr
   end
   return fsio.read_scope(function()
-    local area_set = nil
-    if params.area ~= nil then
-      local scope = vault.area_scope(root, params.area)
-      if not scope then
-        return nil,
-          {
-            code = "not_found",
-            message = "unknown area: " .. tostring(params.area),
-            retryable = false,
-          }
-      end
-      area_set = scope.set
+    local area_set, aerr = area_set_of(root, params.area)
+    if aerr then
+      return nil, aerr
     end
     local incomplete = {}
-    local function note(errors)
-      if type(errors) == "table" then
-        for _, e in ipairs(errors) do
-          incomplete[#incomplete + 1] = redact(root, tostring(e))
-        end
-      end
-    end
     -- what the files say about every day: finished (the date in the name), created (the `created:` line)
     local done, created = {}, {}
     local function count(into, day)
@@ -2781,24 +2831,13 @@ function M.history(params, opts)
         into[day] = (into[day] or 0) + 1
       end
     end
-    for _, a in ipairs(vault.areas(root)) do
-      if area_set == nil or area_set[a.name] then
-        local open, oerr = scan.area(a.name, { root = root })
-        note(oerr)
-        for _, t in ipairs(open or {}) do
-          count(created, t.created)
-        end
-        -- kept between calls while no Backlog folder of the area changes (`tasks_nvim.backlog_cache`)
-        local finished, ferr = backlog_cache.entries(root, a.name)
-        if finished == nil then
-          ferr = { tostring(ferr) }
-        end
-        note(ferr)
-        for _, entry in ipairs(finished or {}) do
-          count(created, entry.task.created)
-          count(done, entry.done)
-        end
-      end
+    local open, finished = window_files(root, area_set, incomplete)
+    for _, t in ipairs(open) do
+      count(created, t.created)
+    end
+    for _, entry in ipairs(finished) do
+      count(created, entry.task.created)
+      count(done, entry.done)
     end
     local read = history.read(root)
     local levels = history.levels(read.rows, since, until_, area_set)
@@ -2844,6 +2883,93 @@ function M.history(params, opts)
     doc.first = levels.first
     doc.last = levels.last
     doc.points = json.memo(points)
+    doc.incomplete = incomplete
+    return seal(doc, nil), nil
+  end)
+end
+
+---A row of `tasks.activity` as the document writes it.
+---@param r Tasks.ActivityRow
+---@return table
+local function activity_row(r)
+  return json.object({
+    start = r.start,
+    ["end"] = r["end"],
+    created = r.created,
+    finished = r.finished,
+    balance = r.balance,
+    ratio = r.ratio,
+    effort_days_done = r.effort_days_done,
+    done_without_effort = r.done_without_effort,
+    effort_days_new = r.effort_days_new,
+    new_without_effort = r.new_without_effort,
+    lead_days = json.object({
+      count = r.lead_days.count,
+      missing = r.lead_days.missing,
+      median = r.lead_days.median,
+      p90 = r.lead_days.p90,
+    }),
+  })
+end
+
+---What happened per day or week (capability `activity`, `tasks_nvim.activity`): tasks made (`created`, open or
+---finished), tasks finished (the day in the name of the Backlog file), the balance, the effort of both and the lead
+---time of the finished ones, one row per day or week of the window, oldest first, and the sum. The window is the one
+---of `history` (default: the 90 days up to today; at most 800 rows). A Backlog file without a day in its name is
+---counted under `undated` and in no row. Fetched once, the rows can be played back without asking again.
+---@param params? { area?: string, since?: string, until?: string, by?: string }
+---@param opts? { root?: string, today?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.activity(params, opts)
+  params = params or {}
+  opts = opts or {}
+  local by = params.by or "day"
+  if by ~= "day" and by ~= "week" then
+    return nil, { code = "invalid_argument", message = "by must be day or week", retryable = false }
+  end
+  local since, until_, werr = day_window(params, opts, by)
+  if not since then
+    return nil, werr
+  end
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  return fsio.read_scope(function()
+    local area_set, aerr = area_set_of(root, params.area)
+    if aerr then
+      return nil, aerr
+    end
+    local incomplete = {}
+    local open, finished = window_files(root, area_set, incomplete)
+    local made, done, undated = {}, {}, 0
+    for _, t in ipairs(open) do
+      if model.is_date(t.created) then
+        made[#made + 1] = { created = t.created, effort = t.effort }
+      end
+    end
+    for _, entry in ipairs(finished) do
+      local t = entry.task
+      if model.is_date(t.created) then
+        made[#made + 1] = { created = t.created, effort = t.effort }
+      end
+      if entry.done == nil then
+        undated = undated + 1
+      else
+        done[#done + 1] = { done = entry.done, created = t.created, effort = t.effort }
+      end
+    end
+    local result =
+      activity.rows({ since = since, ["until"] = until_, by = by, made = made, finished = done })
+    local doc = M.head("tasks.activity", root)
+    doc.since = since
+    doc["until"] = until_
+    doc.by = by
+    doc.area = params.area
+    doc.rows = json.memo(vim.tbl_map(activity_row, result.rows))
+    doc.total = activity_row(result.total)
+    doc.undated = undated
     doc.incomplete = incomplete
     return seal(doc, nil), nil
   end)

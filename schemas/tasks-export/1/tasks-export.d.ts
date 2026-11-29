@@ -20,6 +20,7 @@ export type TasksExport =
   | Areas
   | Finished
   | History
+  | Activity
   | Links
   | Groupings
   | Views
@@ -837,6 +838,30 @@ export type History = Head & {
   points: HistoryPoint[];
   /**
    * What was skipped: a line of the series that is no row (`<file>:<line>: <why>`, relative to the vault), a folder that could not be read.
+   */
+  incomplete: string[];
+};
+/**
+ * tasks.activity (capability `activity`): what happened per day or week of the window `since`..`until` (both included; default: the 90 days up to today; at most 800 rows), oldest first, and the sum (`total`): tasks created and finished, the balance, the effort of both and the lead time. It comes from the files alone (no series, no git), so a reader fetches it once and plays it back. `undated` counts the Backlog files without a day in their name: in no row. Lies outside the revision, as `tasks.finished` does.
+ */
+export type Activity = Head & {
+  kind: "tasks.activity";
+  digest: Digest;
+  since: Date;
+  until: Date;
+  by: "day" | "week";
+  /**
+   * The area or area group asked for; absent for the whole vault.
+   */
+  area?: string;
+  /**
+   * @maxItems 800
+   */
+  rows: ActivityRow[];
+  total: ActivityRow;
+  undated: number;
+  /**
+   * What was skipped: a folder or a file that could not be read; the rest is still the answer.
    */
   incomplete: string[];
 };
@@ -2384,6 +2409,42 @@ export interface HistoryPoint {
    * The sum of the written values of the open tasks.
    */
   value?: number;
+}
+/**
+ * One day, or one week from Monday to Sunday cut to the window, of `tasks.activity` (or the sum of the window, `total`). `created` counts the tasks, open or finished, whose `created` is a day of the row; `finished` the tasks whose Backlog file names a day of the row.
+ */
+export interface ActivityRow {
+  start: Date;
+  end: Date;
+  created: number;
+  finished: number;
+  /**
+   * finished minus created: positive when the backlog shrinks.
+   */
+  balance: number;
+  /**
+   * finished per created, to the hundredth; absent when nothing was created (no quotient of 0).
+   */
+  ratio?: number;
+  /**
+   * The sum of the written efforts of the finished tasks, in days.
+   */
+  effort_days_done: number;
+  done_without_effort: number;
+  /**
+   * The sum of the written efforts of the created tasks, in days.
+   */
+  effort_days_new: number;
+  new_without_effort: number;
+  /**
+   * The lead time of the finished tasks, whole days from `created` to the day in the name of the Backlog file. `missing` counts the finished tasks without a `created` day or with one after that day (never estimated); `median` and `p90` (nearest rank) are absent when `count` is 0.
+   */
+  lead_days: {
+    count: number;
+    missing: number;
+    median?: number;
+    p90?: number;
+  };
 }
 /**
  * One link between the open tasks of two areas, seen from the task it starts at. `to` is the other task (`blocked_by`, `after`) or the plan (`plan`); `ref` is the ref as written (`refs`).

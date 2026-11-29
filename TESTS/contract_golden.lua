@@ -1253,6 +1253,18 @@ G.cases = {
     method = "history",
     request = '{"params":{"area":"lib.nvim","since":"2025-12-22","until":"2026-01-04","resolution":"week"}}',
   },
+  -- what happened per day and per week (capability `activity`): made, finished, balance, effort and lead time over the
+  -- turn of the year of the fixture; the shipped feature was made after it was finished (a lead time that is missing)
+  {
+    name = "activity",
+    method = "activity",
+    request = '{"params":{"since":"2025-12-29","until":"2026-01-02"}}',
+  },
+  {
+    name = "activity-weeks",
+    method = "activity",
+    request = '{"params":{"since":"2025-12-24","until":"2026-01-06","by":"week"}}',
+  },
   { name = "error-unsupported-schema", method = "list", request = '{"schema":2}' },
   { name = "error-unknown-parameter", method = "list", request = '{"params":{"colour":"red"}}' },
   { name = "donepreview", method = "done_preview", request = '{"params":{"id":"lib.nvim/delta"}}' },

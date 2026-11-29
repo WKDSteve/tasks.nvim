@@ -263,6 +263,10 @@ commands:
   hook install|status                     the vault's pre-commit hook (<git-common-dir>/hooks/pre-commit): refuses a
                                           commit whose staged TASKS.md is stale (index --staged --check); never
                                           overwrites another pre-commit hook
+  activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week] [--format=tsv|json]
+                                          tasks made and finished per day or week (a week from Monday), the balance
+                                          (finished minus made), the effort of both and the lead time (median, p90,
+                                          days; tasks without created counted, not guessed); default: last 90 days
   history [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--resolution=day|week] [--format=tsv|json]
                                           the overview figures over time (open, ready, with value, ...; default: the
                                           last 90 days); '-' is a day before the first row, '*' a day with a row

@@ -1,0 +1,118 @@
+{
+  "by": "day",
+  "digest": "sha256:65d0c3f2cb0ceff7",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.activity",
+  "plugin": "tasks.nvim",
+  "rows": [
+    {
+      "balance": 0,
+      "created": 0,
+      "done_without_effort": 0,
+      "effort_days_done": 0,
+      "effort_days_new": 0,
+      "end": "2025-12-29",
+      "finished": 0,
+      "lead_days": {
+        "count": 0,
+        "missing": 0
+      },
+      "new_without_effort": 0,
+      "start": "2025-12-29"
+    },
+    {
+      "balance": 1,
+      "created": 0,
+      "done_without_effort": 0,
+      "effort_days_done": 2,
+      "effort_days_new": 0,
+      "end": "2025-12-30",
+      "finished": 1,
+      "lead_days": {
+        "count": 0,
+        "missing": 1
+      },
+      "new_without_effort": 0,
+      "start": "2025-12-30"
+    },
+    {
+      "balance": 1,
+      "created": 0,
+      "done_without_effort": 0,
+      "effort_days_done": 1,
+      "effort_days_new": 0,
+      "end": "2025-12-31",
+      "finished": 1,
+      "lead_days": {
+        "count": 0,
+        "missing": 1
+      },
+      "new_without_effort": 0,
+      "start": "2025-12-31"
+    },
+    {
+      "balance": -21,
+      "created": 21,
+      "done_without_effort": 0,
+      "effort_days_done": 0,
+      "effort_days_new": 7.75,
+      "end": "2026-01-01",
+      "finished": 0,
+      "lead_days": {
+        "count": 0,
+        "missing": 0
+      },
+      "new_without_effort": 13,
+      "ratio": 0,
+      "start": "2026-01-01"
+    },
+    {
+      "balance": 2,
+      "created": 0,
+      "done_without_effort": 2,
+      "effort_days_done": 0,
+      "effort_days_new": 0,
+      "end": "2026-01-02",
+      "finished": 2,
+      "lead_days": {
+        "count": 2,
+        "median": 1,
+        "missing": 0,
+        "p90": 1
+      },
+      "new_without_effort": 0,
+      "start": "2026-01-02"
+    }
+  ],
+  "schema": 1,
+  "since": "2025-12-29",
+  "total": {
+    "balance": -17,
+    "created": 21,
+    "done_without_effort": 2,
+    "effort_days_done": 3,
+    "effort_days_new": 7.75,
+    "end": "2026-01-02",
+    "finished": 4,
+    "lead_days": {
+      "count": 2,
+      "median": 1,
+      "missing": 2,
+      "p90": 1
+    },
+    "new_without_effort": 13,
+    "ratio": 0.19,
+    "start": "2025-12-29"
+  },
+  "undated": 1,
+  "until": "2026-01-02",
+  "vault": {
+    "id": "vault"
+  }
+}

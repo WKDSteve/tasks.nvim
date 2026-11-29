@@ -219,6 +219,12 @@ mutate("a history point with a state nobody defined", "history", (d) => (d.point
 mutate("a history point that counts below zero", "history", (d) => (d.points[2].open = -1));
 mutate("a history by a resolution nobody defined", "history-weeks", (d) => (d.resolution = "month"));
 mutate("a history point with a made-up day", "history-weeks", (d) => (d.points[0].day = "last week"));
+mutate("an activity without its total", "activity", (d) => delete d.total);
+mutate("an activity row without its balance", "activity", (d) => delete d.rows[0].balance);
+mutate("an activity row with a field nobody defined", "activity", (d) => (d.rows[0].surprise = 1));
+mutate("an activity row that counts below zero", "activity", (d) => (d.rows[0].finished = -1));
+mutate("an activity lead time with a median but no p90", "activity-weeks", (d) => delete d.rows[1].lead_days.p90);
+mutate("an activity by a step nobody defined", "activity-weeks", (d) => (d.by = "month"));
 mutate("rows of the series as text", "result-dry-run", (d) => (d.results.at(-1).rows = "one"));
 mutate("a finding with a severity nobody defined", "check", (d) => (d.findings[0].severity = "fatal"));
 mutate("a plan graph without its edges", "planfor", (d) => delete d.edges);

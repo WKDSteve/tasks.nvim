@@ -17,6 +17,7 @@
 ---  - `list --done`: the finished tasks of the Backlogs (tab-separated, like the open ones)
 ---  - `history [<area>]`: the series of the overview figures (`tasks.history`) as lines or as the document;
 ---    `history record` writes down the figures of today, `history backfill` fills past days from git
+---  - `activity [<area>]`: made, finished, balance, effort and lead time per day or week (`tasks.activity`)
 ---
 --- Reads, except `call ops` (the write door; exit 1 when an operation failed). Not its job: the documents (`contract`),
 --- the request check (`api`).
@@ -759,6 +760,80 @@ local function run_history(ctx)
   return 0
 end
 
+---The columns of `activity` in its tab-separated form, after the first and the last day of the row.
+local ACTIVITY_COLUMNS = {
+  "created",
+  "finished",
+  "balance",
+  "ratio",
+  "effort_days_new",
+  "new_without_effort",
+  "effort_days_done",
+  "done_without_effort",
+}
+
+---`activity [<area>]`: what happened per day or week as lines (the sum last, `total`), or the `tasks.activity`
+---document.
+---@param ctx Tasks.CliCtx
+---@return integer
+local function run_activity(ctx)
+  local opt = ctx.args.opt
+  local format = opt.format or "tsv"
+  if format ~= "tsv" and format ~= "json" then
+    ctx.warn("error: --format must be tsv or json")
+    return 2
+  end
+  if #ctx.args.pos > 1 then
+    ctx.warn("error: activity takes at most one area")
+    return 2
+  end
+  local doc, err = contract.activity({
+    area = ctx.args.pos[1],
+    since = opt.since,
+    ["until"] = opt["until"],
+    by = opt.by,
+  }, { root = ctx.eo.root, today = ctx.eo.today })
+  if format == "json" then
+    return emit(ctx, doc, err)
+  end
+  if not doc then
+    local e = type(err) == "table" and err or { message = tostring(err) }
+    ctx.warn("error: " .. tostring(e.message))
+    return exit_code(e.code)
+  end
+  ctx.say(
+    "# start	end	"
+      .. table.concat(ACTIVITY_COLUMNS, "	")
+      .. "	lead_median	lead_p90	lead_count	lead_missing"
+  )
+  local function line(r, label)
+    local cells = { label or r.start, r["end"] }
+    for _, name in ipairs(ACTIVITY_COLUMNS) do
+      local v = r[name]
+      cells[#cells + 1] = v == nil and "-" or tostring(v)
+    end
+    local lead = r.lead_days
+    cells[#cells + 1] = lead.median == nil and "-" or tostring(lead.median)
+    cells[#cells + 1] = lead.p90 == nil and "-" or tostring(lead.p90)
+    cells[#cells + 1] = tostring(lead.count)
+    cells[#cells + 1] = tostring(lead.missing)
+    ctx.say(table.concat(cells, "	"))
+  end
+  for _, r in ipairs(doc.rows) do
+    line(r)
+  end
+  line(doc.total, "total")
+  if doc.undated > 0 then
+    ctx.warn(
+      ("warn: %d finished task(s) without a day in the file name, in no row"):format(doc.undated)
+    )
+  end
+  for _, e in ipairs(doc.incomplete) do
+    ctx.warn("warn: skipped " .. fsio.clean(e))
+  end
+  return 0
+end
+
 ---@param commands table<string, fun(ctx: Tasks.CliCtx): integer>
 ---@param specs table<string, Tasks.CliSpec>
 ---@param helpers Tasks.CliContractHelpers
@@ -767,6 +842,8 @@ function M.register(commands, specs, helpers)
   commands.call = run_call
   specs.history = { value = { "since", "until", "resolution", "format" }, flag = { "dry-run" } }
   commands.history = run_history
+  specs.activity = { value = { "since", "until", "by", "format" }, flag = {} }
+  commands.activity = run_activity
   specs.show = { value = { "format" }, flag = {} }
   commands.show = run_show
   specs.plans = { value = {}, flag = { "tree" } }

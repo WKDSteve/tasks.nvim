@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `activity`): the method `tasks.activity` counts per day or week (`by`, a
+  week from Monday) the tasks made (open or finished, by `created`) and finished (the day in the Backlog file name),
+  the balance and the ratio (none when nothing was made), the effort of both (tasks without one counted beside) and
+  the lead time (median and 90th percentile in days; tasks without a usable `created` counted as `missing`, never
+  estimated), and the sum of the window. Fetched once, a window plays back without asking again. The command line
+  reads it with `tasks activity [area] --since= --until= --by=day|week --format=tsv|json`. `tasks.history` shares the
+  window check and the reading of the files with it (`tasks_nvim.activity`). Spec `tasks_activity_spec`, goldens
+  `activity*`.
 - `tasks-export/1` (additive, capability `finished_created`): every entry of `tasks.finished` carries `created` (the
   day the task was made, when the file has one), and `stats.created_in_window` counts the tasks of the window that were
   made in it too, without reading the pages. An overview counts "made in the window" as the open tasks of the snapshot
