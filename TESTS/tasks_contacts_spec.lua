@@ -431,6 +431,34 @@ return function(H)
   H.write(root .. "/lib.nvim/CONTACTS/with-files/assets/card.txt", "card")
   eq(one({ op = "contact_delete", id = "lib.nvim/with-files" }).error.code, "conflict")
   ok(H.exists(root .. "/lib.nvim/CONTACTS/with-files/assets/card.txt"))
+  -- a contact file with CRLF line ends (written on Windows) comes back by the undo of its delete, its text kept
+  H.write(
+    root .. "/lib.nvim/CONTACTS/carl-crlf.md",
+    "---\r\nname: Carl Crlf\r\nrole: Lead\r\n---\r\n\r\nKnows the old setup.\r\n\r\n## Notizen\r\nLikes tea.\r\n"
+  )
+  local carl = read("lib.nvim/carl-crlf")
+  local carl_gone = one({ op = "contact_delete", id = "lib.nvim/carl-crlf", if_match = carl.etag })
+  ok(carl_gone.ok, vim.inspect(carl_gone))
+  local carl_back = one(carl_gone.inverse)
+  ok(carl_back.ok, vim.inspect(carl_back))
+  local carl_text = assert(io.open(read("lib.nvim/carl-crlf").path, "rb")):read("*a")
+  has(carl_text, "role: Lead")
+  has(carl_text, "Knows the old setup.")
+  has(carl_text, "Likes tea.")
+
+  -- an error names no address or number, not in its details either (the word a slug was refused for)
+  local bad_slug =
+    one({ op = "contact_new", area = "lib.nvim", name = "Mail Slug", slug = "rick@example.org" })
+  eq(bad_slug.error.code, "invalid_argument", vim.inspect(bad_slug))
+  ok(not vim.json.encode(bad_slug):find("rick@", 1, true), vim.json.encode(bad_slug))
+  ok(
+    not vim.json.encode(bad_slug):find("example-org", 1, true),
+    "no suggestion made of the address"
+  )
+  local bad_number =
+    one({ op = "contact_new", area = "lib.nvim", name = "Number Slug", slug = "0664 1234567" })
+  eq(bad_number.error.code, "invalid_argument", vim.inspect(bad_number))
+  ok(not vim.json.encode(bad_number):find("1234567", 1, true), vim.json.encode(bad_number))
 
   -- ── move_area: a contact keeps its place, only its id is in the way ──
   F.task(H, root, "lib.nvim", "rick", F.meta("Rick task", "open"))

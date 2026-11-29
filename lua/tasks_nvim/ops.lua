@@ -3891,7 +3891,27 @@ local function contact_failure(ctx, err, info)
     return refuse("conflict", message, { actual = info.actual, expected = info.expected })
   end
   if info and info.code then
-    return refuse(info.code, message, info.details)
+    -- the details name what was refused (the word a slug was refused for): scrubbed like the message; a value that held
+    -- an address or a number takes its suggestion along (`rick-example-org` is the address in the form of a slug)
+    local details = info.details
+    if type(details) == "table" then
+      local clean, personal = {}, false
+      for k, v in pairs(details) do
+        if type(v) == "string" then
+          local s = contacts.scrub(contract.redact(ctx.root, v))
+          personal = personal or s ~= v
+          clean[k] = s
+        else
+          clean[k] = v
+        end
+      end
+      if personal and clean.suggestion ~= nil then
+        message = message:gsub("; try '[^']*'", "")
+        clean.suggestion = nil
+      end
+      details = clean
+    end
+    return refuse(info.code, message, details)
   end
   return refuse("io", message)
 end
@@ -4064,7 +4084,9 @@ local function do_contact_delete(op, ctx)
       id = r.id,
       name = c.name,
       fields = json.object(fields),
-      body = vim.trim(c.body),
+      -- the body as the file holds it may end its lines with CRLF; contact_new takes LF only (a CR is a control
+      -- character to it), so the undo of a delete of a file written on Windows was refused
+      body = vim.trim(require("tasks_nvim.fsio").lf(c.body)),
     })
   end
   return entry
