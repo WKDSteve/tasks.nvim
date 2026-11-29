@@ -417,4 +417,40 @@ return function(H)
   eq(read_call("contacts_export", { format = "pdf" }).code, "invalid_argument")
   eq(read_call("contacts_export", { format = "vcf", bom = true }).code, "invalid_argument")
   eq(read_call("contacts_export", { format = "csv", area = "nope" }).code, "not_found")
+
+  -- a record whose name is a number or an address (Outlook writes the address when there is no name) is refused, and
+  -- neither the report nor an id names it: the id of a contact goes to a phone even where its data does not
+  local card = function(fn, more)
+    return "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:" .. fn .. "\r\n" .. (more or "") .. "END:VCARD\r\n"
+  end
+  local named = assert(
+    io_.import_text(
+      card("+49 171 1234567") .. card("john.doe@example.org", "EMAIL:john.doe@example.org\r\n"),
+      "cascade.nvim",
+      { root = root, format = "vcf" }
+    )
+  )
+  eq(#named.created, 0, vim.inspect(named))
+  eq(#named.refused, 2, vim.inspect(named))
+  no_personal(vim.json.encode(named), "the report of names that are a number or an address")
+  ok(
+    not contacts.find("cascade.nvim/49-171-1234567", { root = root }),
+    "no contact made of the number"
+  )
+
+  -- the notes of an import take no control character (ESC, a line separator) and no lone CR into the file
+  local noted = assert(
+    io_.import_text(
+      card("Nora Notes", "NOTE:clear\27[2J screen\226\128\168next\\nline\r\n"),
+      "cascade.nvim",
+      { root = root, format = "vcf" }
+    )
+  )
+  eq(#noted.created, 1, vim.inspect(noted))
+  local nora = assert(contacts.find(noted.created[1].id, { root = root }))
+  local nora_text = assert(io.open(nora.path, "rb")):read("*a")
+  ok(not nora_text:find("\27", 1, true), "no ESC in the file")
+  ok(not nora_text:find("\226\128\168", 1, true), "no line separator in the file")
+  has(nora_text, "screen")
+  has(nora_text, "line")
 end

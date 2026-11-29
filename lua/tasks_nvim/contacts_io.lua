@@ -844,6 +844,12 @@ function M.import_records(area, records, opts)
     or contacts.NOTES_HEADINGS[1]
   for _, rec in ipairs(records) do
     local name = rec.name and vim.trim(fsio.clean(rec.name)) or nil
+    -- a name that holds an address or a number (Outlook writes the address where there is no name) would put it into
+    -- the report and into the id, which a phone gets even where the data of the contact is not released
+    local personal = name ~= nil and contacts.scrub(name) ~= name
+    if personal then
+      name = contacts.scrub(name --[[@as string]])
+    end
     local function note_problems()
       for _, t in ipairs(rec.problems) do
         rep.problems[#rep.problems + 1] =
@@ -853,6 +859,10 @@ function M.import_records(area, records, opts)
     if rec.fatal or not name or name == "" then
       note_problems()
       rep.refused[#rep.refused + 1] = { index = rec.index, name = name, reason = "no name" }
+    elseif personal then
+      note_problems()
+      rep.refused[#rep.refused + 1] =
+        { index = rec.index, name = name, reason = "the name is a mail address or a phone number" }
     else
       local fields = fields_of(rec)
       local dup
@@ -868,7 +878,14 @@ function M.import_records(area, records, opts)
       else
         local body
         if rec.notes ~= "" then
-          body = "\n" .. notes_heading .. "\n\n" .. vim.trim(fsio.lf(rec.notes)) .. "\n"
+          -- the notes are text of a file from elsewhere: a lone CR ends a line, every other control character
+          -- (ESC, C1) and the line and paragraph separators of Unicode become a blank, as `contact_new` would refuse them
+          local notes = fsio.lf(rec.notes):gsub("\r", "\n")
+          notes = notes
+            :gsub("[%z\1-\8\11-\31\127]", " ")
+            :gsub("\194[\128-\159]", " ")
+            :gsub("\226\128[\168\169]", " ")
+          body = "\n" .. notes_heading .. "\n\n" .. vim.trim(notes) .. "\n"
         end
         local made, err, info = contact_write.new(area, {
           root = opts.root,
