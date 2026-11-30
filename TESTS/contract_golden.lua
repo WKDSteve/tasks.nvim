@@ -580,6 +580,31 @@ function G.write_reports(root)
   write(root .. "/lib.nvim/ROADMAP/nachschlagewerke/status.md", "# Status\n\nStand 2026-01-09\n")
 end
 
+---Write the rules-vault of the golden cases `report-rules` and `rule` beside `root` (not in the vault: a rules-vault is
+---a vault of its own) and a report that names its rules: one found once, a typo, and one two rulesets have.
+---@param root string
+---@return string rules  the rules-vault
+function G.write_rules(root)
+  local function write(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  local rules = vim.fs.dirname(root) .. "/golden-rules-vault"
+  write(
+    rules .. "/rulesets/work/_rules/ABC/ABC-12.md",
+    "---\nid: ABC-12\nseverity: critical\nfamily: ABC\n---\n\n#### `ABC-12` - Shared checkouts stay untouched\n\nThe text of the rule.\n"
+  )
+  write(rules .. "/rulesets/work/_rules/DUP/DUP-01.md", "# `DUP-01` - In work\n")
+  write(rules .. "/rulesets/web/_rules/DUP/DUP-01.md", "# `DUP-01` - In web\n")
+  write(
+    root .. "/lib.nvim/ROADMAP/reports/2026-01-11_golden-rules.md",
+    "# Golden rules\n\nKept by `ABC-12`; a typo ABC-13 and DUP-01 of two rulesets stay text.\n"
+  )
+  return rules
+end
+
 ---The contacts of `write_contacts` and two meetings whose participants resolve to them: by a name that links to the
 ---contact, by the address, and a line no contact has (golden cases `meeting-participants`, `contact-history`).
 ---@param root string
@@ -1168,6 +1193,34 @@ G.cases = {
     request = function(root)
       G.write_reports(root)
       return '{"params":{"id":"lib.nvim/2026-01-10_golden-report"}}'
+    end,
+  },
+  {
+    -- a report that names rules, with a rules-vault (capability `rule`): the rule found once is a reference with its
+    -- ruleset; a typo and an id of two rulesets are text
+    name = "report-rules",
+    method = "report",
+    fresh = true,
+    request = function(root)
+      G.write_rules(root)
+      return '{"params":{"id":"lib.nvim/2026-01-11_golden-rules"}}'
+    end,
+    rules_vault = function(root)
+      return vim.fs.dirname(root) .. "/golden-rules-vault"
+    end,
+  },
+  {
+    -- one rule of the rules-vault by its id (capability `rule`): the entry with its title (the heading without its id)
+    -- and severity, and the text
+    name = "rule",
+    method = "rule",
+    fresh = true,
+    request = function(root)
+      G.write_rules(root)
+      return '{"params":{"id":"ABC-12"}}'
+    end,
+    rules_vault = function(root)
+      return vim.fs.dirname(root) .. "/golden-rules-vault"
     end,
   },
   {
@@ -1802,7 +1855,7 @@ G.cases = {
 }
 
 ---The variables besides `TASKS_*` the engine reads that name this machine's setup or session.
-G.MACHINE_VARS = { NVIM_CONFIG_DIR = true, CLAUDE_CODE_SESSION_ID = true }
+G.MACHINE_VARS = { NVIM_CONFIG_DIR = true, CLAUDE_CODE_SESSION_ID = true, RULES_VAULT = true }
 
 ---Run `fn` with the clock and the engine info fixed, then put them back.
 ---@generic T
@@ -1848,7 +1901,7 @@ end
 
 ---The readable canonical text of one case.
 ---@param root string
----@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil }
+---@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil, rules_vault: (fun(root: string): string)|nil }
 ---@param build? fun(): string  # Makes a vault of its own, for a case that writes.
 ---@return string
 function G.render(root, case, build)
@@ -1860,7 +1913,12 @@ function G.render(root, case, build)
   if type(request) == "function" then
     request = request(root)
   end
+  -- a rules-vault of the case's own, by the setting (`fixed` empties `$RULES_VAULT` and puts the setting back after)
+  local rules = case.rules_vault and case.rules_vault(root) or nil
   return G.fixed(function()
+    if rules then
+      require("tasks_nvim.config").merge({ lists = {}, reports = { rules_vault = rules } })
+    end
     local text = require("tasks_nvim.api").call(
       case.method,
       request,

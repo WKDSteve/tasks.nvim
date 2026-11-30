@@ -202,7 +202,9 @@ commands:
                                           the reports (ROADMAP/reports) and reference works (ROADMAP/nachschlagewerke),
                                           by area, newest first: id, day, kind, title (tasks.reports)
   report <area>/<name> [--format=json]    the text of a report and the references in it that lead somewhere: tasks
-                                          (open or finished), reports, files of the vault, commits (tasks.report)
+                                          (open or finished), reports, files of the vault, commits, rules (tasks.report)
+  rule <ID> [--format=json]               a rule of the rules-vault (setting reports.rules_vault or $RULES_VAULT) by
+                                          its id: id, ruleset, title, then its text (tasks.rule)
   plan-close <area>/<slug>                finish a plan by hand (refused while a member task is open); the project it
                                           belongs to is finished after it when nothing else holds it open
   project-close <area>/<slug>             finish a project by hand (refused while an own task, or an open plan or
@@ -674,6 +676,7 @@ local SPECS = {
   },
   reports = { value = { "kind", "format" }, flag = {} },
   report = { value = { "format" }, flag = {} },
+  rule = { value = { "format" }, flag = {} },
   index = { value = {}, flag = { "check", "all", "staged", "no-history" } },
   hook = { value = {}, flag = {} },
   push = { value = { "attempts" }, flag = { "dry-run", "no-sync" } },
@@ -2938,6 +2941,29 @@ commands.report = function(ctx)
     local target = ref.kind == "commit" and (ref.repo .. "@" .. ref.sha) or ref.target
     ctx.say(("ref\t%s\t%s%s"):format(ref.kind, target, ref.done and "\tdone" or ""))
   end
+  return 0
+end
+
+---`tasks rule <ID> [--format=json]`: a rule of the rules-vault by its id (`tasks.rule`).
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands.rule = function(ctx)
+  local id = ctx.args.pos[1]
+  if not id or #ctx.args.pos > 1 then
+    ctx.warn("error: usage: rule <ID> [--format=json]")
+    return 2
+  end
+  local doc, err = contract.rule(id, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if ctx.args.opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  ctx.say(("%s\t%s\t%s"):format(doc.rule.id, doc.rule.ruleset, doc.rule.title))
+  ctx.out(doc.text)
   return 0
 end
 

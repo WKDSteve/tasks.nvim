@@ -1273,7 +1273,9 @@ the documents `tasks.checklists` / `tasks.checklist`.
 The reports and reference works of the vault ([Reports](ENGINE.md#reports-roadmapreports-and-roadmapnachschlagewerke)):
 `tasks reports [<area>] [--kind=report|reference] [--format=json]` lists them by area, newest first (id, day, kind,
 title; `tasks.reports`), `tasks report <area>/<name> [--format=json]` shows one with the references in it that lead
-somewhere, one line `ref <kind> <target>` each (`tasks.report`).
+somewhere, one line `ref <kind> <target>` each (`tasks.report`). `tasks rule <ID> [--format=json]` shows a rule the
+reports name (`ABC-12`): its id, ruleset and title, then its text (`tasks.rule`), read from the rules-vault the setting
+`reports.rules_vault` or `$RULES_VAULT` names (`<rules-vault>/rulesets/<ruleset>/_rules/<FAMILY>/<ID>.md`).
 
 ### Headless: `contact` and `contacts`
 

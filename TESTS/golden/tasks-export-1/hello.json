@@ -95,6 +95,7 @@
     "reports",
     "requires",
     "rounds",
+    "rule",
     "set_body",
     "set_section",
     "snapshot",

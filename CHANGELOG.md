@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `rule`): rule ids in reports (`ABC-12`) are references (`kind: rule`, with
+  the `ruleset`) when the rules-vault has the id once, and `tasks.rule` reads one rule by its id (title, severity,
+  text). The rules-vault is the new setting `reports.rules_vault`, else `$RULES_VAULT`; without one rule ids stay
+  text. The command line: `tasks rule <ID> [--format=json]`.
 - `tasks-export/1` (additive, capability `reports`): the methods `tasks.reports` (the reports and reference works of
   the vault or an area, by area and newest first, with title, day and the files of the folders that belong to them; a
   file without the form is listed all the same) and `tasks.report` (the text of one and the table of its references that

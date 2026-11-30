@@ -311,6 +311,13 @@ local methods = {
       return contract.report(params.id, opts)
     end,
   },
+  rule = {
+    params = { id = "string" },
+    required = { "id" },
+    run = function(params, opts)
+      return contract.rule(params.id, opts)
+    end,
+  },
   paths = {
     params = { area = "string", include_done = "boolean", levels = "boolean" },
     required = {},

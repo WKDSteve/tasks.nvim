@@ -48,6 +48,7 @@ local SCHEMA = {
   ai = "ai",
   new = { open_after = "open_after", private_areas = "string_list", private_vaults = "string_list" },
   open = { web_dir = "string" },
+  reports = { rules_vault = "string" },
   keys = {
     dashboard = "keymap",
     dashboard_input = "keymap",

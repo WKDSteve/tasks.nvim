@@ -67,6 +67,8 @@ return function(H)
     -- files themselves (tasks-desktop has the tab Documents)
     "report",
     "reports",
+    -- `rule` shows a rule of the rules-vault the reports name, for a shell or a hub
+    "rule",
     "show",
   }
   local ONLY_COMPOSER = {

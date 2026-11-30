@@ -1,0 +1,25 @@
+{
+  "digest": "sha256:0e1aba2f3c74fd6d",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.rule",
+  "plugin": "tasks.nvim",
+  "rev": "rev:c3f106",
+  "rule": {
+    "family": "ABC",
+    "id": "ABC-12",
+    "ruleset": "work",
+    "severity": "critical",
+    "title": "Shared checkouts stay untouched"
+  },
+  "schema": 1,
+  "text": "\n#### `ABC-12` - Shared checkouts stay untouched\n\nThe text of the rule.\n",
+  "text_truncated": false,
+  "vault": {
+    "id": "vault"
+  }
+}

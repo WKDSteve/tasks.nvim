@@ -646,7 +646,13 @@ The references of a report are a table from the raw string to its target, withou
 task (open, or finished in the Backlog) or of another report, a relative link address to a report or a file of the vault
 (resolved relative to the report; percent escapes like `%20` read), and `repo@sha` (7 to 40 hex digits, not followed by
 more of a word or by a dot and more of a word: a mail address is none, a commit at the end of a sentence is one). A link address in angle brackets may hold blanks (`[x](<a b.md>)`); nothing hidden of the vault (a part of the path that starts with a dot) is a reference. Only what exists is listed; a typo, a file that is gone, a path that
-leaves the vault (also through a link) and a web address stay text. Rule ids are a later step.
+leaves the vault (also through a link) and a web address stay text.
+
+A rule id (`ABC-12`: capital letters, a dash, a number, as a whole word) is a reference when the rules-vault has it
+once: `<rules-vault>/rulesets/<ruleset>/_rules/<FAMILY>/<ID>.md`, the file in exactly that spelling, no link and no
+hidden ruleset. The rules-vault is the setting `reports.rules_vault`, else `$RULES_VAULT`; without either a rule id
+stays text and nothing fails (the web variant has none). An id two rulesets have leads nowhere: the reader could not
+know which is meant. `tasks.rule` reads one rule (title, severity, text); the engine does not start the `rules` CLI.
 
 ### Learning paths (`ROADMAP/paths/`)
 

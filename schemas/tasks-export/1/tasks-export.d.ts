@@ -35,6 +35,7 @@ export type TasksExport =
   | ContactsExport
   | Reports
   | ReportDocument
+  | RuleDocument
   | Checklists
   | ChecklistDocument
   | Paths
@@ -1254,6 +1255,20 @@ export type ReportDocument = Head & {
    */
   refs: ReportRef[];
   refs_truncated?: true;
+};
+/**
+ * tasks.rule: one rule of the rules-vault (setting `reports.rules_vault`, else `$RULES_VAULT`) by its id, with its text. An id that is not there, that two rulesets have, or no rules-vault at all is `not_found`. Capability `rule`.
+ */
+export type RuleDocument = Head & {
+  kind: "tasks.rule";
+  rev: Rev;
+  digest: Digest;
+  rule: RuleEntry;
+  /**
+   * The Markdown below the frontmatter (LF), untrusted.
+   */
+  text: string;
+  text_truncated: boolean;
 };
 /**
  * tasks.checklists: the checklists of the vault (`_list-<slug>/`), by title, with how many entries each holds and how many are open. Capability `checklists`; written with `checklist_new`, `checklist_set`, `checklist_delete`.
@@ -2759,9 +2774,9 @@ export interface ReportEntry {
  */
 export interface ReportRef {
   raw: string;
-  kind: "task" | "report" | "file" | "commit";
+  kind: "task" | "report" | "file" | "commit" | "rule";
   /**
-   * task, report: the id; file: the path relative to the vault.
+   * task, report: the id; file: the path relative to the vault; rule: the id of the rule (capability `rule`).
    */
   target?: string;
   /**
@@ -2776,6 +2791,20 @@ export interface ReportRef {
    * commit: as written, not looked up.
    */
   sha?: string;
+  /**
+   * rule: the ruleset of the rules-vault that has it (only one does).
+   */
+  ruleset?: string;
+}
+/**
+ * A rule of the rules-vault: its id, the ruleset that has it, its family (the part before the number), its title (its first heading without the id) and its severity when the file names one.
+ */
+export interface RuleEntry {
+  id: string;
+  ruleset: string;
+  family: string;
+  title: string;
+  severity?: string;
 }
 /**
  * One entry of a checklist (`_list-<list>/<slug>.md`, capability `checklists`): a short note without the weight of a task. With attachments it is in the folder form (`_list-<list>/<slug>/<slug>.md`, `assets/<kind>/...`).

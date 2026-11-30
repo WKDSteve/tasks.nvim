@@ -201,6 +201,10 @@ mutate("a report document without its references", "report", (d) => delete d.ref
 mutate("a reference of an unknown kind", "report", (d) => (d.refs[0].kind = "url"));
 mutate("a reference without its raw text", "report", (d) => delete d.refs[0].raw);
 mutate("a commit whose sha is no hex", "report", (d) => (d.refs.find((r) => r.kind === "commit").sha = "zzzzzzz"));
+mutate("a rule reference with a key the contract does not know", "report-rules", (d) => (d.refs[0].set = "work"));
+mutate("a rule whose id is no rule id", "rule", (d) => (d.rule.id = "abc-12"));
+mutate("a rule without its ruleset", "rule", (d) => delete d.rule.ruleset);
+mutate("a rule document without its text", "rule", (d) => delete d.text);
 mutate("an inverse of a contact that is no operation", "result-contacts", (d) => (d.results[0].inverse.op = "contact_rename"));
 mutate("a participant whose contact is no id", "meeting-participants", (d) => (d.participants[0].contact = "rick"));
 mutate("a participant with one candidate", "meeting-participants", (d) => (d.participants[1].contact_candidates = ["lib.nvim/anna-muster"]));

@@ -1,8 +1,9 @@
--- @scans-data: lists the report folders of the vault
+-- @scans-data: lists the report folders of the vault and the rulesets of the rules-vault
 ---Reports and reference works of the vault: `<area>/ROADMAP/reports/<YYYY-MM-DD>_<topic>.md` (a report of an occasion)
 ---and `<area>/ROADMAP/nachschlagewerke/<topic>.md` (a reference kept up to date). `all` lists them, `read` gives the text
 ---of one with a table of the references in it that lead somewhere: a task (open or finished), another report, a file
----of the vault, a commit (`repo@sha`, recognized, not looked up). The table maps the raw string as it stands in the
+---of the vault, a commit (`repo@sha`, recognized, not looked up), a rule of the rules-vault (`ABC-12`, found once).
+---The table maps the raw string as it stands in the
 ---text to its target; it holds no offsets, a front end finds the raw strings in the Markdown it parses itself. What does
 ---not exist (a typo, a file that is gone, a path that leaves the vault) is not in the table and stays text.
 local fm = require("lib.nvim.markdown.frontmatter")
@@ -288,6 +289,150 @@ function M.find(root, id)
   return nil, "no such report: " .. fsio.clean(tostring(id))
 end
 
+-- ── rules ──
+-- A report names rules by their id (`ABC-12`). The rules live in a rules-vault beside the tasks vault, one file each:
+-- `<rules-vault>/rulesets/<ruleset>/_rules/<FAMILY>/<ID>.md`. Which rules-vault: `setup({ reports = { rules_vault } })`,
+-- else `$RULES_VAULT`; with neither (the web variant, a machine without one) a rule id is plain text, never an error.
+-- An id that two rulesets both have leads nowhere: the reader would not know which one is meant.
+
+---The form of a rule id: a family of capital letters, a dash, a number.
+M.RULE_ID = "^(%u+)%-(%d+)$"
+---At most this many different rule ids of one report are looked up (each look is a few file stats).
+M.MAX_RULE_LOOKS = 500
+
+---The rules-vault the setting or `$RULES_VAULT` names, when it is a folder with `rulesets/`.
+---@return string|nil
+function M.rules_root()
+  local cfg = require("tasks_nvim.config").get()
+  local dir = cfg.reports and cfg.reports.rules_vault or nil
+  if dir == nil or dir == "" then
+    dir = vim.env.RULES_VAULT
+  end
+  if type(dir) ~= "string" or dir == "" then
+    return nil
+  end
+  dir = fsio.norm(dir)
+  if not fsio.is_dir(dir .. "/rulesets") then
+    return nil
+  end
+  return dir
+end
+
+---The rulesets of a rules-vault: the folders of `rulesets/` (no link, nothing hidden), sorted.
+---@param rules string
+---@return string[]
+local function rulesets(rules)
+  local _, sets = listing(rules .. "/rulesets")
+  return sets
+end
+
+---Where the rule `id` is: its file and its ruleset; `nil` when the id has not the form, no ruleset has it, or two do.
+---@param rules string  the rules-vault (`rules_root`)
+---@param id string
+---@param sets? string[]  the rulesets, when the caller has them already
+---@return { file: string, ruleset: string, family: string }|nil
+function M.locate_rule(rules, id, sets)
+  local family = type(id) == "string" and id:match(M.RULE_ID)
+  if not family or #id > 100 then
+    return nil
+  end
+  local found
+  for _, set in ipairs(sets or rulesets(rules)) do
+    local dir = rules .. "/rulesets/" .. set .. "/_rules/" .. family
+    local path = dir .. "/" .. id .. ".md"
+    -- the exact spelling (a case-insensitive disk would find `abc-12.md` for `ABC-12`), no link
+    if
+      fsio.is_file(path)
+      and not fsio.is_link(path)
+      and vim.tbl_contains((listing(dir)), id .. ".md")
+    then
+      if found then
+        return nil
+      end
+      found = { file = path, ruleset = set, family = family }
+    end
+  end
+  return found
+end
+
+---The heading of a rule says its id and then its title (`` #### `ABC-12` — Title ``): the title alone.
+---@param heading string
+---@param id string
+---@return string
+local function rule_title(heading, id)
+  local h = heading
+  for _, lead in ipairs({ "`" .. id .. "`", id }) do
+    if h:sub(1, #lead) == lead then
+      h = h:sub(#lead + 1)
+      break
+    end
+  end
+  -- what stands between the id and the title: blanks and a dash (an em dash, an en dash or a hyphen) or a colon
+  h = h:gsub("^%s*", "")
+  for _, sep in ipairs({ "\226\128\148", "\226\128\147", "-", ":" }) do
+    if h:sub(1, #sep) == sep then
+      h = h:sub(#sep + 1)
+      break
+    end
+  end
+  h = fsio.trim(h)
+  return h ~= "" and h or heading
+end
+
+---@class Tasks.Rule
+---@field id string
+---@field ruleset string
+---@field family string
+---@field title string
+---@field severity? string
+---@field text string   the Markdown below the frontmatter (LF)
+---@field etag string   the version of the file
+
+---The rule `id` of the rules-vault `rules`: its title (from its first heading, without the id), its severity
+---(frontmatter) and its text.
+---@param rules string
+---@param id string
+---@return Tasks.Rule|nil rule
+---@return string|nil err
+function M.rule(rules, id)
+  local at = M.locate_rule(rules, id)
+  if not at then
+    return nil, "no such rule: " .. fsio.clean(tostring(id))
+  end
+  local text = fsio.read(at.file)
+  if not text then
+    return nil, "no such rule: " .. fsio.clean(tostring(id))
+  end
+  text = fsio.lf(text)
+  local parsed = fm.parse(text)
+  local body, severity = text, nil
+  if parsed and parsed.has_block then
+    body = parsed.body or ""
+    local s = parsed.meta and parsed.meta.severity
+    if type(s) == "string" and fsio.trim(s) ~= "" then
+      severity = fsio.trim(fsio.clean(s))
+    end
+  end
+  local title = id
+  for line in (body .. "\n"):gmatch("([^\n]*)\n") do
+    local h = line:match("^#+%s+(.-)%s*$")
+    if h and h ~= "" then
+      title = rule_title(fsio.clean(h), id)
+      break
+    end
+  end
+  return {
+    id = id,
+    ruleset = at.ruleset,
+    family = at.family,
+    title = title,
+    severity = severity,
+    text = body,
+    etag = fsio.etag(text),
+  },
+    nil
+end
+
 ---A path relative to a folder, resolved without the disk: `..` walks up, `.` stays; `nil` when it climbs above `base`'s
 ---root or is absolute.
 ---@param base string  a folder, `/`-separated
@@ -423,6 +568,32 @@ function M.refs(root, report, text)
       and not repo:match("%.$")
     then
       add({ raw = repo .. "@" .. sha, kind = "commit", repo = repo, sha = sha })
+    end
+  end
+
+  -- rules: `ABC-12`, a whole word (not the end of `x-ABC-12` nor the start of `ABC-12-3`), found in the rules-vault
+  -- (`rules_root`); without one, or for an id two rulesets have, nothing
+  local rules = M.rules_root()
+  if rules then
+    local sets, rule_looked, looks = rulesets(rules), {}, 0
+    for at, id, after in text:gmatch("()(%u+%-%d+)()") do
+      local prev_char = at > 1 and text:sub(at - 1, at - 1) or ""
+      local next_char = text:sub(after, after)
+      local next_two = text:sub(after, after + 1)
+      if
+        not rule_looked[id]
+        and not prev_char:match("[%w_%-/@%.]")
+        and not next_char:match("[%w_]")
+        and not next_two:match("^%-%w")
+        and looks < M.MAX_RULE_LOOKS
+      then
+        rule_looked[id] = true
+        looks = looks + 1
+        local found = M.locate_rule(rules, id, sets)
+        if found then
+          add({ raw = id, kind = "rule", target = id, ruleset = found.ruleset })
+        end
+      end
     end
   end
   return out, cut

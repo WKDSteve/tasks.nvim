@@ -156,6 +156,7 @@ M.CAPABILITIES = {
   "reports",
   "requires",
   "rounds",
+  "rule",
   "set_body",
   "set_section",
   "snapshot",
@@ -4348,9 +4349,9 @@ function M.reports(params, opts)
 end
 
 ---`tasks.report`: one report or reference work with its text (cut at `body_bytes`) and the table of its references that
----lead somewhere (`refs`: the raw string as it stands in the text, its kind `task`, `report`, `file` or `commit`, and its
----target). The table has no offsets: a front end finds the raw strings in the Markdown it parses itself. Capability
----`reports`.
+---lead somewhere (`refs`: the raw string as it stands in the text, its kind `task`, `report`, `file`, `commit` or `rule`,
+---and its target; a rule with its `ruleset`, only with a rules-vault, capability `rule`). The table has no offsets: a
+---front end finds the raw strings in the Markdown it parses itself. Capability `reports`.
 ---@param id string
 ---@param opts? { root?: string }
 ---@return table|nil doc
@@ -4387,6 +4388,55 @@ function M.report(id, opts)
       lines[#lines + 1] = ref.raw .. "\t" .. ref.kind .. "\t" .. tostring(ref.done or "")
     end
     return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+---`tasks.rule`: one rule of the rules-vault (`setup({ reports = { rules_vault } })`, else `$RULES_VAULT`) by its id: the
+---entry (`id`, `ruleset`, `family`, `title`, `severity`?) and its Markdown text (cut at `body_bytes`). An id that is not
+---there, that two rulesets have, or no rules-vault at all is `not_found`. Capability `rule`.
+---@param id string
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.rule(id, opts)
+  if type(id) ~= "string" or not id:match(require("tasks_nvim.reports").RULE_ID) then
+    return nil, bad_argument("expected a rule id like ABC-12")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local reports = require("tasks_nvim.reports")
+    local rules = reports.rules_root()
+    if not rules then
+      return nil,
+        {
+          code = "not_found",
+          message = "no rules-vault (setting reports.rules_vault or $RULES_VAULT)",
+          retryable = false,
+        }
+    end
+    local r, err = reports.rule(rules, id)
+    if not r then
+      return nil, { code = "not_found", message = fsio.clean(tostring(err)), retryable = false }
+    end
+    local text = r.text
+    local truncated = #text > M.LIMITS.body_bytes
+    if truncated then
+      text = text:sub(1, M.LIMITS.body_bytes)
+    end
+    local doc = M.head("tasks.rule", root)
+    doc.rule = {
+      id = r.id,
+      ruleset = r.ruleset,
+      family = r.family,
+      title = clip(r.title, M.LIMITS.title),
+      severity = r.severity,
+    }
+    doc.text = text
+    doc.text_truncated = truncated
+    return seal(doc, builder.rev_of({ r.id, r.ruleset, r.etag })), nil
   end)
 end
 

@@ -98,6 +98,9 @@
       "$ref": "#/$defs/ReportDocument"
     },
     {
+      "$ref": "#/$defs/RuleDocument"
+    },
+    {
       "$ref": "#/$defs/Checklists"
     },
     {
@@ -1526,11 +1529,12 @@
       "required": ["raw", "kind"],
       "properties": {
         "raw": { "type": "string" },
-        "kind": { "enum": ["task", "report", "file", "commit"] },
-        "target": { "type": "string", "description": "task, report: the id; file: the path relative to the vault." },
+        "kind": { "enum": ["task", "report", "file", "commit", "rule"] },
+        "target": { "type": "string", "description": "task, report: the id; file: the path relative to the vault; rule: the id of the rule (capability `rule`)." },
         "done": { "const": true, "description": "A task that is finished." },
         "repo": { "type": "string", "description": "commit: the repository as written." },
-        "sha": { "type": "string", "pattern": "^[0-9a-fA-F]{7,40}$", "description": "commit: as written, not looked up." }
+        "sha": { "type": "string", "pattern": "^[0-9a-fA-F]{7,40}$", "description": "commit: as written, not looked up." },
+        "ruleset": { "type": "string", "description": "rule: the ruleset of the rules-vault that has it (only one does)." }
       },
       "additionalProperties": false
     },
@@ -1548,6 +1552,34 @@
         "text_truncated": { "type": "boolean" },
         "refs": { "type": "array", "maxItems": 2000, "items": { "$ref": "#/$defs/ReportRef" } },
         "refs_truncated": { "const": true }
+      },
+      "unevaluatedProperties": false
+    },
+    "RuleEntry": {
+      "description": "A rule of the rules-vault: its id, the ruleset that has it, its family (the part before the number), its title (its first heading without the id) and its severity when the file names one.",
+      "type": "object",
+      "required": ["id", "ruleset", "family", "title"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[A-Z]+-[0-9]+$" },
+        "ruleset": { "type": "string" },
+        "family": { "type": "string", "pattern": "^[A-Z]+$" },
+        "title": { "type": "string", "maxLength": 300 },
+        "severity": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "RuleDocument": {
+      "description": "tasks.rule: one rule of the rules-vault (setting `reports.rules_vault`, else `$RULES_VAULT`) by its id, with its text. An id that is not there, that two rulesets have, or no rules-vault at all is `not_found`. Capability `rule`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "rule", "text", "text_truncated"],
+      "properties": {
+        "kind": { "const": "tasks.rule" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "rule": { "$ref": "#/$defs/RuleEntry" },
+        "text": { "type": "string", "description": "The Markdown below the frontmatter (LF), untrusted." },
+        "text_truncated": { "type": "boolean" }
       },
       "unevaluatedProperties": false
     },
