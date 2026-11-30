@@ -75,6 +75,34 @@ local function cells_of(line)
   return out
 end
 
+---The line of the head of a `## Quellen` table that has no column `Geprüft` (LP-07: what was not opened says
+---"ungeprüft"), or nil: no such section, no table in it, or the column is there. The first table of the section counts.
+---@param text string
+---@return integer|nil line
+function M.checked_column_missing(text)
+  local lines = vim.split((text:gsub("\r\n", "\n")), "\n", { plain = true })
+  local in_section, fence = false, false
+  for lnum, line in ipairs(lines) do
+    if line:match("^%s*```") or line:match("^%s*~~~") then
+      fence = not fence
+    elseif not fence then
+      local heading = line:match("^##%s+(.-)%s*$")
+      if heading then
+        in_section = heading:lower() == "quellen"
+      elseif in_section and line:match("^%s*|") then
+        for _, c in ipairs(cells_of(line)) do
+          local name = c:lower()
+          if name == "geprüft" or name == "geprueft" then
+            return nil
+          end
+        end
+        return lnum
+      end
+    end
+  end
+  return nil
+end
+
 ---The rows of the `## Quellen` table that carry a web link, with the column `Geprüft` found by its heading. A table
 ---without that column has no rows to report on (nothing to fill).
 ---@param text string

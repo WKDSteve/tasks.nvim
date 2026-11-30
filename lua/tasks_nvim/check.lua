@@ -1364,6 +1364,22 @@ function M.path_file_findings(findings, hints, p, c)
       }
     end
   end
+  -- a Quellen table without the column `Geprüft`: an unopened source would look checked (LP-07); a hint, since paths
+  -- written before the rule have none
+  local source_text = c.text or fsio.read(p.path)
+  local head = source_text and require("tasks_nvim.sources").checked_column_missing(source_text)
+  if head then
+    hints[#hints + 1] = {
+      code = "sources-checked-column-missing",
+      severity = "info",
+      area = p.area,
+      path = p.path,
+      id = p.id,
+      message = ('line %d: the Quellen table has no column Geprüft: add it, with the date of the check or "ungeprüft" (LP-07)'):format(
+        head
+      ),
+    }
+  end
   -- an exercise point (`Üben: …`) with no task text is only a title: nothing to do, nothing to prove (a hint, since
   -- paths converted from the old plans have many; one line per path, not one per point)
   local vague = {}

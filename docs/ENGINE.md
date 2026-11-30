@@ -716,7 +716,8 @@ a non-empty `Ergebnis` (`LP-04`): `lernbaum.set_state(…, "learned")` refuses i
 (the other parts stay byte for byte), and `paths.point(id, ref, "learned", nil, { result = "…" })` writes the result and
 ticks the point in one call. `seen`, `dropped`, `blocked` and a point without a block behave as before. `check` hints
 `path-exercise-vague` (one line per path) for exercise points without a task text; it is a hint because paths converted
-from old plans have hundreds.
+from old plans have hundreds. It hints `sources-checked-column-missing` (with the line) when the first table under
+`## Quellen` has no column `Geprüft` (`LP-07`: a source nobody opened says "ungeprüft"); the learning template has it.
 
 #### XP, levels and rewards (optional)
 
