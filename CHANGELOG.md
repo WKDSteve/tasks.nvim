@@ -83,6 +83,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Reports: the table of references takes a link to a task file (`ROADMAP/tasks/x.md`, a folder task, a finished task
+  in `Backlog/`) as the task, not as a file; gives a link in another case (on a disk that ignores case) the target in
+  the spelling of the disk, so its report id is one `tasks.report` finds; takes a report folder of a folder that is no
+  area as files only; reads a link address with balanced or escaped parentheses (`x_(1).md`) whole; and finds a report
+  id with a dot in its name (`ALL/2026-11-30_v1.2`).
 - Contacts: `contacts.scrub` let a number through whose last digits look like a day (`+49 30 1234-56-78`), and an
   address with letters beyond ASCII (`jörg@müller.de`) or a `/` in its local part only in part. An import refuses a
   record whose name is an address or a number (Outlook writes the address as `FN` without a name) instead of making a

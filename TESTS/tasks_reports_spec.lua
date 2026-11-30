@@ -13,6 +13,7 @@ return function(H)
   local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
   local api = require("tasks_nvim.api")
   local cli = require("tasks_nvim.cli")
+  local fsio_is_file = require("tasks_nvim.fsio").is_file
 
   local root = F.vault(H)
   F.task(H, root, "lib.nvim", "alpha", F.meta("Alpha", "open"))
@@ -234,6 +235,108 @@ return function(H)
   H.write(dir .. "/2026-01-10_spike-daten/new.csv", "n\n")
   local rev_after = call("report", { id = "lib.nvim/2026-01-10_spike" }).rev
   ok(rev_before ~= rev_after, "a file added to its folder is a new revision")
+
+  -- ── links to tasks, other spellings, folders that are no area, parentheses and dots ──
+  local cdir = root .. "/cascade.nvim/ROADMAP/reports"
+  H.write(
+    root .. "/lib.nvim/ROADMAP/tasks/beta/beta.md",
+    "---\ntitle: Beta\nstatus: open\n---\n\nA folder task.\n"
+  )
+  H.write(root .. "/_x/ROADMAP/reports/r.md", "# In a folder that is no area\n")
+  H.write(cdir .. "/2026-01-11_v1.2.md", "# Version 1.2\n")
+  H.write(cdir .. "/2026-01-12_edges-daten/x_(1).md", "# One\n")
+  H.write(cdir .. "/2026-01-12_edges-daten/y(2).md", "# Two\n")
+  H.write(
+    cdir .. "/2026-01-12_edges.md",
+    table.concat({
+      "# Edges",
+      "",
+      "[task](../../../lib.nvim/ROADMAP/tasks/alpha.md) [folder task](../../../lib.nvim/ROADMAP/tasks/beta/beta.md)",
+      "[finished](../../../lib.nvim/Backlog/TASKS/2026-01-02_old-done.md)",
+      "[no area](../../../_x/ROADMAP/reports/r.md)",
+      "[upper](../../../LIB.NVIM/ROADMAP/REPORTS/2026-01-05_OLDER.md) [tool](../../../TOOLS/TOOL.md)",
+      "[paren](2026-01-12_edges-daten/x_(1).md) [escaped](2026-01-12_edges-daten/y\\(2\\).md)",
+      "[unbalanced](2026-01-12_edges-daten/x_(1.md) and more)",
+      "The release cascade.nvim/2026-01-11_v1.2. A file name lib.nvim/alpha.md stays the task.",
+      "",
+    }, "\n")
+  )
+  local edges = {}
+  for _, r in ipairs(call("report", { id = "cascade.nvim/2026-01-12_edges" }).refs) do
+    edges[r.raw] = r
+  end
+  -- 1. a link to a task file is the task, open (file or folder) or finished
+  eq(edges["../../../lib.nvim/ROADMAP/tasks/alpha.md"], {
+    raw = "../../../lib.nvim/ROADMAP/tasks/alpha.md",
+    kind = "task",
+    target = "lib.nvim/alpha",
+  }, "a link to a task file")
+  eq(edges["../../../lib.nvim/ROADMAP/tasks/beta/beta.md"].target, "lib.nvim/beta", "a folder task")
+  eq(edges["../../../lib.nvim/ROADMAP/tasks/beta/beta.md"].kind, "task")
+  eq(edges["../../../lib.nvim/Backlog/TASKS/2026-01-02_old-done.md"], {
+    raw = "../../../lib.nvim/Backlog/TASKS/2026-01-02_old-done.md",
+    kind = "task",
+    target = "lib.nvim/old-done",
+    done = true,
+  }, "a link to a finished task")
+  -- 2. a link in another case reaches the file on a disk that ignores case: the target has the spelling on disk
+  if fsio_is_file(root .. "/TOOLS/TOOL.md") then
+    eq(edges["../../../LIB.NVIM/ROADMAP/REPORTS/2026-01-05_OLDER.md"], {
+      raw = "../../../LIB.NVIM/ROADMAP/REPORTS/2026-01-05_OLDER.md",
+      kind = "report",
+      target = "lib.nvim/2026-01-05_older",
+    }, "a report in another case")
+    eq(
+      call("report", { id = "lib.nvim/2026-01-05_older" }).report.title,
+      "Older report",
+      "its id is found"
+    )
+    eq(edges["../../../TOOLS/TOOL.md"].target, "TOOLS/tool.md", "a file in another case")
+  else
+    eq(
+      edges["../../../LIB.NVIM/ROADMAP/REPORTS/2026-01-05_OLDER.md"],
+      nil,
+      "a disk that keeps case"
+    )
+    eq(edges["../../../TOOLS/TOOL.md"], nil, "a disk that keeps case")
+  end
+  -- 3. a report folder outside an area is no report, only a file
+  eq(edges["../../../_x/ROADMAP/reports/r.md"], {
+    raw = "../../../_x/ROADMAP/reports/r.md",
+    kind = "file",
+    target = "_x/ROADMAP/reports/r.md",
+  }, "a folder that is no area")
+  -- 4. parentheses in a link address (balanced or escaped) and a dot in the name of a report
+  eq(
+    edges["2026-01-12_edges-daten/x_(1).md"].target,
+    "cascade.nvim/ROADMAP/reports/2026-01-12_edges-daten/x_(1).md",
+    "balanced parentheses"
+  )
+  eq(
+    edges["2026-01-12_edges-daten/y(2).md"].target,
+    "cascade.nvim/ROADMAP/reports/2026-01-12_edges-daten/y(2).md",
+    "escaped parentheses"
+  )
+  eq(edges["2026-01-12_edges-daten/x_(1"], nil, "no half address")
+  eq(edges["2026-01-12_edges-daten/x_(1.md"], nil, "unbalanced: no link")
+  eq(edges["cascade.nvim/2026-01-11_v1.2"], {
+    raw = "cascade.nvim/2026-01-11_v1.2",
+    kind = "report",
+    target = "cascade.nvim/2026-01-11_v1.2",
+  }, "a report with a dot in its name, at the end of a sentence")
+  eq(edges["cascade.nvim/2026-01-11_v1"], nil, "not cut at the dot")
+  eq(edges["lib.nvim/alpha"].kind, "task", "a task id before a file extension")
+  -- many `](` that no `)` closes, and many `<` no `>` closes, are read in linear time
+  for name, unit in pairs({
+    ["2026-01-13_unclosed"] = "](a ",
+    ["2026-01-13_unclosed-angle"] = "](<a ",
+  }) do
+    H.write(cdir .. "/" .. name .. ".md", "# Unclosed\n\n" .. unit:rep(20000) .. "\n")
+    local started = vim.uv.hrtime()
+    eq(call("report", { id = "cascade.nvim/" .. name }).refs, {}, name)
+    local ms = (vim.uv.hrtime() - started) / 1e6
+    ok(ms < 3000, ("%s took %d ms"):format(name, ms))
+  end
 
   -- ── the command line ──
   local function run(argv)

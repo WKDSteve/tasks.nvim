@@ -491,6 +491,103 @@ local function word_then(text, sep, tail)
   end
 end
 
+---The path `rel` below the folder `base` in the spelling of the disk. A disk that ignores case (Windows) finds
+---`TOOLS/TOOL.md` for `TOOLS/tool.md`: the target of a link would then be a second name for one file, and an id made of
+---it one `find` (exact spelling) refuses. Each part takes the one entry of its folder that equals it ignoring case; it
+---stays as written when there is none or more than one.
+---@param base string
+---@param rel string
+---@param cache table<string, { set: table<string, boolean>, list: string[] }>  the entries of each folder, read once
+---@return string
+local function spelled(base, rel, cache)
+  local uv = vim.uv or vim.loop
+  local parts = {}
+  for seg in rel:gmatch("[^/]+") do
+    local entries = cache[base]
+    if entries == nil then
+      entries = { set = {}, list = {} }
+      local handle = uv.fs_scandir(base)
+      while handle do
+        local name = uv.fs_scandir_next(handle)
+        if not name then
+          break
+        end
+        entries.set[name] = true
+        entries.list[#entries.list + 1] = name
+      end
+      cache[base] = entries
+    end
+    local pick = seg
+    if not entries.set[seg] then
+      local low, found, n = seg:lower(), seg, 0
+      for _, name in ipairs(entries.list) do
+        if name:lower() == low then
+          found, n = name, n + 1
+        end
+      end
+      if n == 1 then
+        pick = found
+      end
+    end
+    parts[#parts + 1] = pick
+    base = base .. "/" .. pick
+  end
+  return table.concat(parts, "/")
+end
+
+---The link destinations of a Markdown text, in order: `[text](<with blank>)`, or a run without blanks in which
+---parentheses are balanced or escaped (`x_(1).md`, `y\(2\).md`) and that a `)` closes, its escapes resolved. Each
+---destination is read once, and a `](` inside one starts no other (the text is read in linear time: the closing `)` is
+---looked for once and then known up to where it stands, and an unclosed `<` ends where its line does).
+---@param text string
+---@return string[]
+local function destinations(text)
+  local out, pos = {}, 1
+  -- the first `)` at or after `close_from`; `false` when there is none
+  local close_at, close_from = nil, 0
+  local function closes(j)
+    if close_at == nil or (close_at and close_at < j) or (close_at == false and j < close_from) then
+      close_at, close_from = text:find(")", j, true) or false, j
+    end
+    return close_at ~= false
+  end
+  while true do
+    local s = text:find("](", pos, true)
+    if not s then
+      return out
+    end
+    local i = select(2, text:find("^%s*", s + 2)) + 1
+    if text:sub(i, i) == "<" then
+      local stop = text:find("[>\n]", i + 1) or #text + 1
+      if text:sub(stop, stop) == ">" and stop > i + 1 then
+        out[#out + 1] = text:sub(i + 1, stop - 1)
+      end
+      pos = stop
+    else
+      local buf, depth, j = {}, 0, i
+      while true do
+        local c = text:sub(j, j)
+        if c == "" or c:match("[%s%c<>]") then
+          break
+        elseif c == "\\" and text:sub(j + 1, j + 1):match("%p") then
+          buf[#buf + 1] = text:sub(j + 1, j + 1)
+          j = j + 2
+        elseif c == ")" and depth == 0 then
+          break
+        else
+          depth = depth + (c == "(" and 1 or c == ")" and -1 or 0)
+          buf[#buf + 1] = c
+          j = j + 1
+        end
+      end
+      pos = j
+      if #buf > 0 and depth == 0 and closes(j) then
+        out[#out + 1] = table.concat(buf)
+      end
+    end
+  end
+end
+
 ---Percent escapes of a link address (`%20`), as Markdown writes a blank in a path.
 ---@param s string
 ---@return string
@@ -527,24 +624,49 @@ function M.refs(root, report, text)
     end
     out[#out + 1] = ref
   end
-  -- a document of the vault, by its path: a report or reference work, or a file
+  -- a document of the vault, by its path: a report or reference work, a task (open or finished), or a file; the path
+  -- in the spelling of the disk (`spelled`), and only a folder that is an area holds documents with an id
+  local nroot, dirs = fsio.norm(root), {}
   local function by_path(raw, abs)
-    if not abs or not fsio.is_inside(fsio.norm(root), fsio.norm(abs)) then
+    if not abs or not fsio.is_inside(nroot, fsio.norm(abs)) then
       return
     end
     if not fsio.is_file(abs) or vault.leaves(root, fsio.dirname(abs)) or fsio.is_link(abs) then
       return
     end
-    local rel = fsio.norm(abs):sub(#fsio.norm(root) + 2)
+    local rel = spelled(nroot, fsio.norm(abs):sub(#nroot + 2), dirs)
     -- nothing hidden of the vault (`.git/config`, `.claude/`): a dot at the start of any part of the path
     if ("/" .. rel):find("/%.") then
       return
     end
-    local area, folder, name = rel:match("^([^/]+)/ROADMAP/([^/]+)/([^/]+)%.md$")
-    if area and (folder == "reports" or folder == "nachschlagewerke") then
-      local kind = folder == "reports" and "report" or "reference"
-      add({ raw = raw, kind = "report", target = M.id_of(area, kind, name) })
-      return
+    local area, rest = rel:match("^([^/]+)/(.+)$")
+    if area and is_area(area) then
+      local folder, name = rest:match("^ROADMAP/([^/]+)/([^/]+)%.md$")
+      if folder == "reports" or folder == "nachschlagewerke" then
+        local kind = folder == "reports" and "report" or "reference"
+        add({ raw = raw, kind = "report", target = M.id_of(area, kind, name) })
+        return
+      end
+      -- an open task: `ROADMAP/tasks/<slug>.md` or `ROADMAP/tasks/<slug>/<slug>.md`, the file the task is read from
+      local slug = folder == "tasks" and name or nil
+      local outer, inner = rest:match("^ROADMAP/tasks/([^/]+)/([^/]+)%.md$")
+      if outer and outer == inner then
+        slug = outer
+      end
+      if slug and vault.valid_slug(slug) then
+        local path = vault.resolve_task(root, area, slug)
+        if path and fsio.norm(path):sub(#nroot + 2) == rel then
+          add({ raw = raw, kind = "task", target = area .. "/" .. slug })
+          return
+        end
+      end
+      -- a finished task: `Backlog/TASKS/<day>_<slug>.md` (or `FEATURES`)
+      local done = rest:match("^Backlog/TASKS/%d%d%d%d%-%d%d%-%d%d_([^/]+)%.md$")
+        or rest:match("^Backlog/FEATURES/%d%d%d%d%-%d%d%-%d%d_([^/]+)%.md$")
+      if done and vault.valid_slug(done) and finished(area .. "/" .. done) then
+        add({ raw = raw, kind = "task", target = area .. "/" .. done, done = true })
+        return
+      end
     end
     add({ raw = raw, kind = "file", target = rel })
   end
@@ -560,26 +682,40 @@ function M.refs(root, report, text)
       end
     end
   end
-  for addr in text:gmatch("%]%(%s*<([^>\n]+)>") do
-    link(addr)
-  end
-  for addr in text:gmatch("%]%(%s*([^%)%s<>]+)[^%)]*%)") do
+  for _, addr in ipairs(destinations(text)) do
     link(addr)
   end
 
-  -- ids: `<area>/<slug>` of a task (open or finished) or of a report (`ALL/2026-11-27_topic`); every id is looked up
-  -- once, found or not (a typo a thousand times is one look)
+  -- ids: `<area>/<slug>` of a task (open or finished) or of a report (`ALL/2026-11-27_topic`, `ALL/2026-11-27_v1.2`);
+  -- every id is looked up once, found or not (a typo a thousand times is one look)
   local looked = {}
-  for _, area, name in word_then(text, "/", "[%w][%w_%-]*") do
+  local function id_ref(area, name)
     local id = area .. "/" .. name
-    if not looked[id] and is_area(area) then
-      looked[id] = true
+    if looked[id] == nil then
+      local ref = false ---@type table|false
       if vault.valid_slug(name) and vault.resolve_task(root, area, name) then
-        add({ raw = id, kind = "task", target = id })
+        ref = { raw = id, kind = "task", target = id }
       elseif vault.valid_slug(name) and finished(id) then
-        add({ raw = id, kind = "task", target = id, done = true })
+        ref = { raw = id, kind = "task", target = id, done = true }
       elseif M.find(root, id) ~= nil then
-        add({ raw = id, kind = "report", target = id })
+        ref = { raw = id, kind = "report", target = id }
+      end
+      looked[id] = ref
+    end
+    return looked[id]
+  end
+  for _, area, word in word_then(text, "/", "[%w][%w_%.%-]*") do
+    if is_area(area) then
+      -- the name with its dots (a report `v1.2`) but not the one that ends a sentence; else the part before the first
+      -- dot (`lib.nvim/alpha.md` names the task `alpha`)
+      local name = word:gsub("%.+$", "")
+      local ref = id_ref(area, name)
+      local short = name:match("^([^%.]+)%.")
+      if not ref and short then
+        ref = id_ref(area, short)
+      end
+      if ref then
+        add(ref)
       end
     end
   end
