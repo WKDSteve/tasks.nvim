@@ -72,12 +72,26 @@ return function(H)
     "Review Phase 3: docs/reviews/phase-3.md und Gate 3",
     "numbered parts: a series"
   )
-  series_pair(
-    "tosca-cloud-selbstcheck-wiederholen",
-    "Lernpfad Tosca Cloud: Selbstcheck wiederholen",
-    "tosca-cloud-agents-selbstcheck-wiederholen",
-    "Lernpfad Tosca Cloud Agents: Selbstcheck wiederholen",
-    "one word put in: a series"
+  -- a word put in or appended is how a duplicate grows: never a series
+  ok(
+    near_dup.score(
+      sig("pre-push-gate-prueft-arbeitsbaum", "pre-push Gate prüft Arbeitsbaum"),
+      sig(
+        "pre-push-gate-prueft-arbeitsbaum-geteilter-vault",
+        "pre-push Gate prüft Arbeitsbaum geteilter Vault"
+      )
+    ),
+    "two words appended: a near duplicate"
+  )
+  ok(
+    near_dup.score(
+      sig("tosca-cloud-selbstcheck-wiederholen", "Lernpfad Tosca Cloud: Selbstcheck wiederholen"),
+      sig(
+        "tosca-cloud-agents-selbstcheck-wiederholen",
+        "Lernpfad Tosca Cloud Agents: Selbstcheck wiederholen"
+      )
+    ),
+    "one word put in: a near duplicate"
   )
   ok(
     near_dup.score(

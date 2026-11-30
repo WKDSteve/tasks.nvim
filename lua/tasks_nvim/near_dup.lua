@@ -11,13 +11,14 @@
 --- built from, `pre-push-prueft-arbeitsbaum-im-geteilten-vault` and
 --- `pre-push-gate-des-tasks-vault-prueft-den-arbeitsbaum-statt`, scores 0.36 on the titles and 0.63 on the slugs).
 ---
---- A series is no duplicate: two word lists (of the titles or of the slugs) one or two edits apart (a word put in,
---- taken out or swapped: `nightly-kanal-fuer-x` / `stable-kanal-fuer-x`, `review-phase-2` / `review-phase-3`,
---- `Lernpfad Tosca Cloud` / `Lernpfad Tosca Cloud Agents`) are written that way on purpose. Titles whose word lists
---- are equal (they differ only in case, punctuation or filler words) are no series: they are always reported.
+--- A series is no duplicate: two word lists (of the titles or of the slugs) of the same length with one or two words
+--- swapped in place (`nightly-kanal-fuer-x` / `stable-kanal-fuer-x`, `review-phase-2` / `review-phase-3`) are
+--- written that way on purpose. A word put in or taken out is no series, and titles whose word lists are equal (they
+--- differ only in case, punctuation or filler words) are always reported.
 ---
---- Measured on 2026-11-30 (`TESTS/tasks_near_dup_spec.lua` keeps the cases): over the tasks-vault (1418 open tasks)
---- and the tricentis-vault the rule reports nothing, and it reports the pair above.
+--- Measured on 2026-11-30 (`TESTS/tasks_near_dup_spec.lua` keeps the cases): the tasks-vault (1418 open tasks) gives
+--- no hint, the tricentis-vault two (`Lernpfad Tosca Cloud` / `Lernpfad Tosca Cloud Agents`, a word put in), and the
+--- pair above is found.
 local vault = require("tasks_nvim.vault")
 
 local M = {}
@@ -122,44 +123,27 @@ local function jaccard(a, b)
   return shared / (a.n + b.n - shared), shared
 end
 
----The word edit distance of two lists (insert, delete, swap one word), or `cap + 1` once it is over `cap`.
----@param a string[]
----@param b string[]
----@param cap integer
----@return integer
-local function distance(a, b, cap)
-  if math.abs(#a - #b) > cap then
-    return cap + 1
-  end
-  local prev = {}
-  for j = 0, #b do
-    prev[j] = j
-  end
-  for i = 1, #a do
-    local cur, low = { [0] = i }, i
-    for j = 1, #b do
-      local cost = a[i] == b[j] and 0 or 1
-      local v = math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost)
-      cur[j] = v
-      if v < low then
-        low = v
-      end
-    end
-    if low > cap then
-      return cap + 1
-    end
-    prev = cur
-  end
-  return prev[#b]
-end
-
----One or two words apart (`SERIES_MAX_EDITS`), never zero.
+---Same length, one or two words swapped in place (`SERIES_MAX_EDITS`), never zero. A word put in or taken out is
+---never a series: that is how a duplicate grows ("... prüft Arbeitsbaum" / "... prüft Arbeitsbaum im geteilten Vault").
+---Any word may be the swapped one, not only a number: `nightly-kanal-fuer-x` / `stable-kanal-fuer-x` is a series of
+---the tasks-vault nine times over (measured 2026-11-30; with numbers only, 20 such pairs over both vaults).
 ---@param a string[]
 ---@param b string[]
 ---@return boolean
 local function series(a, b)
-  local d = distance(a, b, M.SERIES_MAX_EDITS)
-  return d > 0 and d <= M.SERIES_MAX_EDITS
+  if #a ~= #b then
+    return false
+  end
+  local diff = 0
+  for i = 1, #a do
+    if a[i] ~= b[i] then
+      diff = diff + 1
+      if diff > M.SERIES_MAX_EDITS then
+        return false
+      end
+    end
+  end
+  return diff > 0
 end
 
 ---@param a Tasks.NearDupWords
