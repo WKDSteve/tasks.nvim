@@ -160,7 +160,7 @@ local methods = {
     end,
   },
   find = {
-    params = { refs = "string_list" },
+    params = { refs = "string_list", code = "string_list" },
     run = function(params, opts)
       return contract.find(params, opts)
     end,

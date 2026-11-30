@@ -150,6 +150,7 @@ return function(H)
     "contacts_import",
     "waits_for",
     "xp",
+    "code_places",
   }) do
     table.insert(expected_caps, feature)
   end

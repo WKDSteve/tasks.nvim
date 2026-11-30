@@ -1210,4 +1210,17 @@ function M.describe(changes, max)
   return table.concat(parts, "; ")
 end
 
+---The folders that hold the repos by name (`<base>/<repo>`), as `compute` takes them: `opts.repo_bases`, else
+---`staleness.repo_bases` of `setup()`, else next to the vault and below `$REPOS_DIR`. Empty without a vault.
+---@param opts? Tasks.StalenessOpts
+---@return string[]
+function M.repo_bases(opts)
+  opts = opts or {}
+  local root = opts.root and fsio.norm(opts.root) or vault.root()
+  if not root then
+    return {}
+  end
+  return make_ctx(opts, root).repo_bases
+end
+
 return M

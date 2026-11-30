@@ -52,6 +52,7 @@
 ---@field link_problems? Tasks.LinkProblem[]  # The bare `[[slug]]` references that name no id or several (`check`: `wikilink-dangling`, `wikilink-ambiguous`).
 ---@field refs string[]
 ---@field links string[]               # Web addresses (`http://` or `https://`), apart from `refs`.
+---@field code string[]                # Places in code (`[<repo>:]<path>[#<name>]`, `tasks_nvim.code_places`), apart from `refs`.
 ---@field plan_steps? Tasks.StepsSummary  # The optional `## Plan` section: steps, how many are ticked (nil without the section).
 ---@field sheets? Tasks.SheetsSummary  # The test-sheet block of testing.nvim (`tasks_nvim.sheets`); nil without the block.
 ---@field done_in? string
@@ -154,6 +155,7 @@
 ---@field folder? boolean             # Create a folder task (`<slug>/<slug>.md`) so assets can be attached.
 ---@field refs? string[]|string       # Paths or `repo@commit`; a string is split at commas.
 ---@field web_links? string[]|string  # The `links` frontmatter: web addresses (`http://`, `https://`); a string is split at commas.
+---@field code? string[]|string       # The `code` frontmatter: places in code (`tasks_nvim.code_places`); a string is split at commas.
 ---@field icon? string                # The `icon` frontmatter: an emoji, a file below `assets/` or a word (`model.icon_of`).
 ---@field cover? string               # The `cover` frontmatter: a picture below `assets/` of the task folder.
 ---@field rules? string[]|string      # Rule ids the task fulfils (`ERR-03`); a string is split at commas.

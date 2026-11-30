@@ -8,8 +8,13 @@
 --- Namespaced refs (`<ns>:<key>`, a registered namespace such as `testing-finding` or `rules-target`) are what other
 --- tools put into `refs:` to find "their" task again without a database; this is the lookup for them.
 ---
+--- `by_code` is the same lookup for the places of `code:` (`tasks_nvim.code_places`): the way back from a docmap node to
+--- the tasks about it. A place asked for names its repo; it covers a place of a task in that repo that is the same node,
+--- a node below it or a function of it (`code_places.covers`).
+---
 --- Not its job: writing a ref (`mutate`, the ops door), judging one (`ops.bad_ref`).
 
+local code_places = require("tasks_nvim.code_places")
 local scan = require("tasks_nvim.scan")
 local vault = require("tasks_nvim.vault")
 
@@ -26,6 +31,7 @@ M.MAX_REFS = 50
 ---@field location "open"|"done"   # A meeting: `open` while planned, `done` when done or cancelled.
 ---@field kind "task"|"meeting"
 ---@field title? string
+---@field place? string    # `by_code`: the place of the task (as written) that the place asked for covers
 
 ---The tasks that name any of `refs`, open ones first, then by id, a task once per ref it holds; and the meetings that
 ---name one of them (in `tasks:` or behind a follow-up, `-> <id>`), unless `opts.tasks_only`.
@@ -112,6 +118,78 @@ function M.by_refs(refs, opts)
       return a.id < b.id
     end
     return a.ref < b.ref
+  end)
+  return out
+end
+
+---The tasks whose `code:` holds a place that one of `places` covers (`code_places.covers`), open ones first, then by id,
+---a task once per (place asked for, place of the task). A place asked for that is no place, or names no repo, is left
+---out (the contract refuses it before).
+---@param places string[]
+---@param opts? { root?: string }
+---@return Tasks.FindMatch[]
+function M.by_code(places, opts)
+  local root = vault.root(opts)
+  local out = {}
+  if not root then
+    return out
+  end
+  local wanted = {} ---@type { raw: string, place: Tasks.CodePlace }[]
+  local seen_want = {}
+  for _, raw in ipairs(places) do
+    local place = code_places.parse(raw)
+    if place and place.repo and not seen_want[raw] then
+      seen_want[raw] = true
+      wanted[#wanted + 1] = { raw = raw, place = place }
+    end
+  end
+  if #wanted == 0 then
+    return out
+  end
+  local scan_opts = { root = root }
+  ---@param tasks Tasks.Task[]|nil
+  ---@param location "open"|"done"
+  local function take(tasks, location)
+    for _, t in ipairs(tasks or {}) do
+      local seen = {}
+      for _, have_raw in ipairs(t.code or {}) do
+        local have = code_places.parse(have_raw)
+        if have then
+          for _, w in ipairs(wanted) do
+            local key = w.raw .. "\n" .. have_raw
+            if not seen[key] and code_places.covers(w.place, have, t.area) then
+              seen[key] = true
+              out[#out + 1] = {
+                ref = w.raw,
+                place = have_raw,
+                id = t.id,
+                area = t.area,
+                status = type(t.status) == "string" and t.status or "unknown",
+                location = location,
+                kind = "task",
+                title = t.title,
+              }
+            end
+          end
+        end
+      end
+    end
+  end
+  for _, area in ipairs(vault.area_names(root)) do
+    take(scan.area(area, scan_opts), "open")
+    take(scan.backlog(area, scan_opts), "done")
+  end
+  table.sort(out, function(a, b)
+    if a.location ~= b.location then
+      return a.location == "open"
+    end
+    if a.id ~= b.id then
+      return a.id < b.id
+    end
+    if a.ref ~= b.ref then
+      return a.ref < b.ref
+    end
+    return a.place < b.place
   end)
   return out
 end

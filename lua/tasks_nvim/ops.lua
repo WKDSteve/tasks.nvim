@@ -15,7 +15,7 @@
 ---    (`tasks_nvim.edges`)
 ---  - `new` { area, title, fields?, body? }: create a task; `body` (text, at most 20000 characters) replaces the template
 ---    sections of the file; `fields` are the keys (kind, prio, effort, tags, category, severity, value, actor, due, start, repeat, repeat_from, repeat_after, summary,
----    refs, links, status, slug, after, plan, phase); `after`, `plan` and `phase` are judged as `set` judges them
+---    refs, links, code, status, slug, after, plan, phase); `after`, `plan` and `phase` are judged as `set` judges them
 ---    (`tasks_nvim.edges`: a target that exists nowhere, a plan that is no plan file, a phase not in its `phase_order`)
 ---  - `reorder` { id, after?, before?, group?, if_match? }: move a task inside its group (`batch.reorder`)
 ---  - `done` { id, confirm, done_in?, commits?, remind? }: finish a task (`commits`: `repo@sha` entries added to the task's own). `confirm` is the token of `done_preview` for the version of the
@@ -512,6 +512,7 @@ local NEW_FIELDS = {
   summary = true,
   refs = true,
   links = true,
+  code = true,
   icon = true,
   cover = true,
   status = true,

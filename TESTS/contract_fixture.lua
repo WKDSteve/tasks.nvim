@@ -181,6 +181,8 @@ function M.build(H)
     { "blocked_by", "[lib.nvim/old-done]" },
     { "refs", "[lib.nvim@abc1234, lua/x.lua]" },
     { "links", "[https://example.org/docs#intro, http://example.com]" },
+    -- places in code (capability `code_places`): one in the area's repo, one in another repo
+    { "code", "[lua/cascade/init.lua#M.setup, lib.nvim:lua/x.lua]" },
     -- an emoji icon (capability `icon`), U+1F980 written as bytes so the file stays ASCII
     { "icon", "\240\159\166\128" },
   }, "blocked", "Theta was blocked by a finished task")

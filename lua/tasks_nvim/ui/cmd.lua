@@ -2076,6 +2076,7 @@ function M.task_new(ctx)
       status = values.status,
       waits_for = values.waits_for,
       web_links = values.links,
+      code = ctx.kv.code,
       icon = values.icon,
       cover = values.cover,
       -- a list: a string would be split at the commas of a file name (`a,b.lua`)

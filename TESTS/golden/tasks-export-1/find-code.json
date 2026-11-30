@@ -1,0 +1,35 @@
+{
+  "digest": "sha256:abeb18ae126919e7",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.find",
+  "matches": [
+    {
+      "area": "cascade.nvim",
+      "id": "cascade.nvim/theta",
+      "kind": "task",
+      "location": "open",
+      "place": "lua/cascade/init.lua#M.setup",
+      "ref": "cascade.nvim:lua",
+      "status": "blocked"
+    },
+    {
+      "area": "cascade.nvim",
+      "id": "cascade.nvim/theta",
+      "kind": "task",
+      "location": "open",
+      "place": "lib.nvim:lua/x.lua",
+      "ref": "lib.nvim:lua/x.lua",
+      "status": "blocked"
+    }
+  ],
+  "plugin": "tasks.nvim",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -11,7 +11,8 @@
 ---  - `frontmatter-missing`, `frontmatter-invalid`, `title-missing`,
 ---    `status-missing`, `field-type`: the file cannot be read as a task
 ---  - `unknown-status`, `unknown-kind`, `unknown-category`, `unknown-severity`,
----    `bad-prio`, `bad-effort`, `bad-date`, `bad-link` (a `links` entry that is no http(s) address)
+---    `bad-prio`, `bad-effort`, `bad-date`, `bad-link` (a `links` entry that is no http(s) address),
+---    `bad-code` (a `code` place that breaks a rule of `tasks_nvim.code_places`)
 ---  - `start-after-due`: the `start` date is later than the `due` date
 ---  - `bad-time`: `remind_at` is not a time of day (`HH:MM`); `remind-at-without-remind` (warning): `remind_at` and no
 ---    `remind` day; `bad-email`: a `remind_to` entry is no e-mail address (or more than 10); `remind-to-without-remind`
@@ -20,6 +21,9 @@
 ---    `ux` (vault rule R19: the category is the one source for "touches the surface", a tag only says which part)
 ---  - `outcome-without-reason`, `outcome-on-open-task` (hints, severity `info`): an outcome `seen` / `not-applicable`
 ---    without `outcome_reason` (open or finished); an outcome on an open task (allowed: a note made in advance)
+---  - `code-place-stale` (a hint, severity `info`): a place of `code:` of an open task that the docmap map of its repo
+---    (`<repo>/docs/map/module_map.json`) does not name, the node or, with `#<name>`, the function; fail-open: a repo
+---    without a map says nothing (`tasks_nvim.code_places`)
 ---  - `title-near-duplicate` (a hint, severity `info`): two open tasks of one area whose titles (or slugs) share most
 ---    of their words (`tasks_nvim.near_dup`: measure, threshold, series); on the newer one, naming the older
 ---  - `summary-missing` (a hint, severity `info`): an open task whose summary is empty (no `summary:`, no line of real
@@ -145,6 +149,7 @@
 ---
 --- Not its job: fixing anything (`index.write_area` regenerates an index).
 
+local code_places = require("tasks_nvim.code_places")
 local contacts = require("tasks_nvim.contacts")
 local exercise = require("tasks_nvim.exercise")
 local fsio = require("tasks_nvim.fsio")
@@ -163,6 +168,7 @@ local plans = require("tasks_nvim.plans")
 local projects = require("tasks_nvim.projects")
 local index = require("tasks_nvim.index")
 local scan = require("tasks_nvim.scan")
+local staleness = require("tasks_nvim.staleness")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
 
@@ -173,6 +179,7 @@ local M = {}
 ---@field area? string      # Check one area (blockers are still resolved vault-wide).
 ---@field today? string     # `YYYY-MM-DD`: the day `overdue` is judged against (default: today).
 ---@field ui_words? boolean # `false`: no `ui-word-without-ux` hints (default: on).
+---@field repo_bases? string[]  # Folders that hold the repos by name, for `code-place-stale` (default: as `--stale=refs`).
 
 ---@class Tasks.CheckResult
 ---@field findings Tasks.Finding[]
@@ -2367,6 +2374,28 @@ function M.run(opts)
   local words = opts.ui_words
   if words == nil then
     words = M.ui_words_on(root)
+  end
+  -- a place in code a docmap map does not know (moved, renamed, gone): a hint, fail-open (no map: nothing to say)
+  local with_code = {}
+  for _, name in ipairs(names) do
+    for _, t in ipairs(by_area[name] and by_area[name].tasks or {}) do
+      if t.status ~= "done" and #(t.code or {}) > 0 then
+        with_code[#with_code + 1] = t
+      end
+    end
+  end
+  if #with_code > 0 then
+    local bases = opts.repo_bases or staleness.repo_bases({ root = root })
+    for _, s in ipairs(code_places.stale(with_code, bases)) do
+      hints[#hints + 1] = {
+        code = "code-place-stale",
+        severity = "info",
+        area = s.task.area,
+        path = s.task.path,
+        id = s.task.id,
+        message = code_places.stale_message(s),
+      }
+    end
   end
   for _, name in ipairs(names) do
     -- two open tasks of the area with nearly one title: a hint on the newer one (a suspicion, never a warning)

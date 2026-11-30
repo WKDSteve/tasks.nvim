@@ -210,6 +210,8 @@ return function(H)
         "actor",
         "after",
         "category",
+        -- `code=` in the editor, as `links=`
+        "code",
         "context",
         -- history written down later: a shell flag, not a field of the form
         "cover",

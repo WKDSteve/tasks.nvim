@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:e24d1083acb39661",
+  "digest": "sha256:ce4486cb4bdac8fc",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -32,7 +32,7 @@
   "next_offset": 4,
   "offset": 1,
   "plugin": "tasks.nvim",
-  "rev": "rev:def89c",
+  "rev": "rev:5c5b6b",
   "schema": 1,
   "total": 14,
   "vault": {

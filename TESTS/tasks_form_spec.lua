@@ -276,6 +276,9 @@ return function(H)
       and name ~= "repeat_from"
       and name ~= "repeat_after"
       and name ~= "xp"
+      -- the places in code: `code=` of `:Tasks new` and the command line, `set`; the forms have no line for them yet
+      -- (`tasks.nvim/formular-zeile-code-fuer-code-stellen`)
+      and name ~= "code"
     then
       engine_new[#engine_new + 1] = name
     end

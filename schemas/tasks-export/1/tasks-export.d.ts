@@ -979,7 +979,7 @@ export type Waits = Head & {
  */
 export type WaitsKey = string;
 /**
- * tasks.find: the tasks, open and finished, whose `refs` name one of the refs asked for (capability `find`). Open tasks first, then by id.
+ * tasks.find: the tasks, open and finished, whose `refs` name one of the refs asked for (capability `find`), and with `code` (capability `code_places`) whose `code` holds a place one of the places asked for covers (the same node, a node below it, a function of it). Open tasks first, then by id.
  */
 export type Find = Head & {
   kind: "tasks.find";
@@ -2163,6 +2163,12 @@ export interface TaskEntry {
    * Web addresses of the task (`http://` or `https://`), apart from `refs`. Only when the task lists any.
    */
   links?: string[];
+  /**
+   * Places in code the task is about (capability `code_places`), each `[<repo>:]<repo-relative path>[#<name>]`: the id of a docmap node and the declared name of a function in it, no line number. Without `<repo>` the repo of the task's area (the repo named like the area). `<repo>:` alone is the root of a repo. Only when the task names any; a place that breaks a rule is the task's `bad-code` problem and is left out.
+   *
+   * @maxItems 50
+   */
+  code?: string[];
   icon?: Icon;
   cover?: Cover;
   summary: string;
@@ -2563,10 +2569,11 @@ export interface ViewSelect {
   query?: string;
 }
 /**
- * A task that names a ref: the ref, the task (id, area, status) and where it is, `open` (ROADMAP) or `done` (Backlog). Never a path. A meeting (`kind` `meeting`, capability `meeting_ops`) matches a task id it names in `tasks:` or behind a follow-up; it is `open` while planned.
+ * A task that names a ref: the ref, the task (id, area, status) and where it is, `open` (ROADMAP) or `done` (Backlog). Never a path. A meeting (`kind` `meeting`, capability `meeting_ops`) matches a task id it names in `tasks:` or behind a follow-up; it is `open` while planned. A match of a place asked for in `code` (capability `code_places`) has the place asked for as `ref` and the task's place it covers as `place`.
  */
 export interface FindMatch {
   ref: string;
+  place?: string;
   id: string;
   area: string;
   status: string;

@@ -25,6 +25,7 @@ local sheets = require("tasks_nvim.sheets")
 local steps = require("tasks_nvim.steps")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
+local code_places = require("tasks_nvim.code_places")
 
 local M = {}
 
@@ -1451,6 +1452,7 @@ function M.parse_text(text, ctx)
     after = {},
     refs = {},
     links = {},
+    code = {},
     summary = "",
     meta = {},
     errors = errors,
@@ -1607,6 +1609,16 @@ function M.parse_text(text, ctx)
       if not M.is_web_link(link) then
         bad("bad-link", ("links entry '%s' is not an http:// or https:// address"):format(link))
       end
+    end
+    task.code = as_list(meta.code, "code", bad)
+    for _, place in ipairs(task.code) do
+      local why = code_places.problem(place)
+      if why then
+        bad("bad-code", why)
+      end
+    end
+    if #task.code > code_places.MAX then
+      bad("bad-code", ("code holds %d places; at most %d"):format(#task.code, code_places.MAX))
     end
     task.category = as_list(meta.category, "category", bad)
     for _, c in ipairs(task.category) do

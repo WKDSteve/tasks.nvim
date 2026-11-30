@@ -33,6 +33,7 @@ local fsio = require("tasks_nvim.fsio")
 local history = require("tasks_nvim.history")
 local json = require("lib.nvim.json.canonical")
 local links = require("tasks_nvim.links")
+local code_places = require("tasks_nvim.code_places")
 local contacts = require("tasks_nvim.contacts")
 local meetings = require("tasks_nvim.meetings")
 local model = require("tasks_nvim.model")
@@ -74,6 +75,7 @@ M.CAPABILITIES = {
   "checklists",
   "ci",
   "claims",
+  "code_places",
   "competences",
   "contact",
   "contacts",
@@ -458,6 +460,14 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
     -- client draws `links` clickable
     links = (function()
       local ok = vim.tbl_filter(model.is_web_link, task.links or {})
+      return #ok > 0 and ok or nil
+    end)(),
+    -- the places in code (`[<repo>:]<path>[#<name>]`); only when the task names some (capability `code_places`). A
+    -- hand-written place that breaks a rule is a `bad-code` problem of the task and is not handed on: a client opens it
+    code = (function()
+      local ok = vim.tbl_filter(function(p)
+        return code_places.problem(p) == nil
+      end, task.code or {})
       return #ok > 0 and ok or nil
     end)(),
     -- what the task stands for; only when the file has it (capability `icon`)
@@ -2171,33 +2181,51 @@ local function match_entry(m)
     status = m.status,
     location = m.location,
     kind = m.kind,
+    place = m.place,
   })
 end
 
----Which tasks name these refs, open or finished: `tasks.find` (`matches`: ref, id, area, status, location).
----@param params { refs?: string[] }
+---Which tasks name these refs, open or finished: `tasks.find` (`matches`: ref, id, area, status, location). With
+---`code` (capability `code_places`) also the tasks whose `code:` holds a place one of these covers (`find.by_code`;
+---`ref` is the place asked for, `place` the task's).
+---@param params { refs?: string[], code?: string[] }
 ---@param opts? { root?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|nil err
 function M.find(params, opts)
   params = params or {}
   local refs = params.refs
+  local places = params.code
   local finder = require("tasks_nvim.find")
-  if type(refs) ~= "table" or #refs == 0 then
+  if refs ~= nil and type(refs) ~= "table" or places ~= nil and type(places) ~= "table" then
+    return nil,
+      { code = "invalid_argument", message = "find: refs and code are lists", retryable = false }
+  end
+  refs, places = refs or {}, places or {}
+  if #refs == 0 and #places == 0 then
     return nil,
       {
         code = "invalid_argument",
-        message = "find needs refs: a list of one or more",
+        message = "find needs refs or code: a list of one or more",
         retryable = false,
       }
   end
-  if #refs > finder.MAX_REFS then
+  if #refs + #places > finder.MAX_REFS then
     return nil,
       {
         code = "invalid_argument",
-        message = ("find: at most %d refs"):format(finder.MAX_REFS),
+        message = ("find: at most %d refs and places"):format(finder.MAX_REFS),
         retryable = false,
       }
+  end
+  for _, raw in ipairs(places) do
+    local place, perr = code_places.parse(raw)
+    if place and not place.repo then
+      perr = ("code place '%s' names no repo: find asks for <repo>:<path>[#<name>]"):format(raw)
+    end
+    if perr then
+      return nil, { code = "invalid_argument", message = "find: " .. perr, retryable = false }
+    end
   end
   for _, ref in ipairs(refs) do
     if type(ref) ~= "string" or ref == "" or #ref > 300 or ref:find("%c") then
@@ -2215,7 +2243,11 @@ function M.find(params, opts)
   end
   return fsio.read_scope(function()
     local doc = M.head("tasks.find", root)
-    doc.matches = vim.tbl_map(match_entry, finder.by_refs(refs, { root = root }))
+    local found = #refs > 0 and finder.by_refs(refs, { root = root }) or {}
+    if #places > 0 then
+      vim.list_extend(found, finder.by_code(places, { root = root }))
+    end
+    doc.matches = vim.tbl_map(match_entry, found)
     return seal(doc, nil), nil
   end)
 end

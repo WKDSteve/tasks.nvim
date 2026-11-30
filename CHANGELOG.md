@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The frontmatter field `code:` (capability `code_places` of `tasks-export/1`, additive): the places in code a task
+  is about, each `[<repo>:]<repo-relative path>[#<name>]` in the notation of docmap (node id, declared function name, no
+  line number; without `<repo>` the repo of the area). At most 50 places of 300 bytes; absolute paths, drive letters,
+  `..`, control characters and a `<repo>` outside `[A-Za-z0-9._-]` are refused (`tasks_nvim.code_places`). Written by
+  `tasks new --code=`, `tasks set <id> code=...`, `:Tasks set`, and `new` / `set` of `tasks-ops/1`; task entries carry
+  `code`. `check` reports `bad-code` and the hint `code-place-stale` (a place the docmap map of its repo does not
+  name; fail-open). `call find { code = ["<repo>:<path>[#<name>]"] }` finds the tasks about a node, the nodes below it
+  and its functions (the way back from docmap; matches carry `place`). Spec `tasks_code_places_spec`.
 - `check` hints `title-near-duplicate` (severity `info`, in `result.hints`) on the newer of two open tasks of one area
   whose titles or slugs share most of their words (Jaccard index 0.6, at least 3 words; a series, one or two words
   swapped in place, is none; a word put in never makes one), and `tasks new` warns `warn: title-near-duplicate: ...` with the same test (`tasks_nvim.near_dup`).

@@ -716,6 +716,7 @@ local FIELD_DESC = {
   effort = "Size: XS to XL, or days such as 0.5d",
   tags = "Free labels, comma-separated; filter with --tag",
   links = "Web addresses (http or https), comma-separated; paths go in refs",
+  code = "Places in code, [repo:]path[#name] each (docmap node, function), comma-separated",
   icon = "What it stands for: one emoji, assets/<file> or a word (handshake)",
   cover = "A large picture below assets/ (png, jpg, webp, svg)",
   due = "Deadline as YYYY-MM-DD (optional); the reminder is remind",
@@ -767,6 +768,7 @@ local function set_kv()
     summary = "One-line summary shown in the index",
     blocked_by = "Tasks that must finish first (ids, comma-separated)",
     refs = "Files the task is about; --stale=refs watches them",
+    code = FIELD_DESC.code,
     rules = "Rule ids a ruleset task brings code in line with",
     done_in = "Commit(s) that delivered the task",
     commits = "Every commit made for the task, repo@sha each (replaces the list)",
@@ -865,6 +867,7 @@ local function nested_routes()
         { key = "effort", type = "STRING", values = model.EFFORTS, desc = FIELD_DESC.effort },
         { key = "tags", type = "TASK_TAGS", desc = FIELD_DESC.tags },
         { key = "links", type = "STRING", desc = FIELD_DESC.links },
+        { key = "code", type = "STRING", desc = FIELD_DESC.code },
         { key = "icon", type = "STRING", desc = FIELD_DESC.icon },
         { key = "cover", type = "STRING", desc = FIELD_DESC.cover },
         {

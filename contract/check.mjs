@@ -96,6 +96,9 @@ mutate(
   (d) => (d.tasks[0].readiness.state = "maybe"),
 );
 mutate("a prio of 4", "snapshot", (d) => (d.tasks[0].prio = 4));
+mutate("an empty code place", "snapshot", (d) => (d.tasks.find((t) => t.code).code = [""]));
+mutate("51 code places", "snapshot", (d) => (d.tasks.find((t) => t.code).code = Array(51).fill("lua/x.lua")));
+mutate("a code place of 301 characters", "snapshot", (d) => (d.tasks.find((t) => t.code).code = ["a".repeat(301)]));
 mutate("a ladder of 13 intervals", "task-ladder", (d) => (d.task.repeat = Array(13).fill("1w").join(",")));
 mutate("a ladder with a space", "task-ladder", (d) => (d.task.repeat = "1w, 4w"));
 mutate("a round 0 of a ladder", "task-ladder", (d) => (d.task.repeat_step = 0));

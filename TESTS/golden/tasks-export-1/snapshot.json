@@ -46,7 +46,7 @@
     "listed": 14,
     "unlisted": 2
   },
-  "digest": "sha256:9f7b817c60f088bc",
+  "digest": "sha256:1d97754eca6036b3",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -208,7 +208,7 @@
       "title": "Old and done"
     }
   ],
-  "rev": "rev:def89c",
+  "rev": "rev:5c5b6b",
   "schema": 1,
   "tasks": [
     {
@@ -469,8 +469,12 @@
         "lib.nvim/old-done"
       ],
       "category": [],
+      "code": [
+        "lua/cascade/init.lua#M.setup",
+        "lib.nvim:lua/x.lua"
+      ],
       "created": "2026-01-01",
-      "etag": "sha256:df150f9cf67ce4e3",
+      "etag": "sha256:345868f21cd7a435",
       "file": "cascade.nvim/ROADMAP/tasks/theta.md",
       "folder": false,
       "group": "blocked|-",

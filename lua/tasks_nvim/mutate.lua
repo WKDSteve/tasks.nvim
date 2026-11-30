@@ -26,6 +26,7 @@ local checkpoint = require("lib.nvim.checkpoint")
 local fm = require("lib.nvim.markdown.frontmatter")
 
 local claims = require("tasks_nvim.claims")
+local code_places = require("tasks_nvim.code_places")
 local fsio = require("tasks_nvim.fsio")
 local gitbusy = require("tasks_nvim.gitbusy")
 local index = require("tasks_nvim.index")
@@ -387,7 +388,7 @@ local function check_lang(lang)
 end
 
 ---Frontmatter keys in the order concept section 3 shows them.
----@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, refs?: string[], links?: string[], created: string, updated: string }
+---@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, refs?: string[], links?: string[], code?: string[], created: string, updated: string }
 ---@return table[] pairs
 local function meta_pairs(meta)
   local pairs_ = {
@@ -474,6 +475,9 @@ local function meta_pairs(meta)
   end
   if meta.links then
     pairs_[#pairs_ + 1] = { "links", meta.links }
+  end
+  if meta.code then
+    pairs_[#pairs_ + 1] = { "code", meta.code }
   end
   if meta.icon then
     pairs_[#pairs_ + 1] = { "icon", meta.icon }
@@ -805,6 +809,7 @@ local SETTABLE = {
   "phase",
   "refs",
   "links",
+  "code",
   "icon",
   "cover",
   "rules",
@@ -1055,6 +1060,7 @@ local FIELD_NORMALIZERS = {
     return value
   end,
   links = list_or_remove(link_list),
+  code = list_or_remove(code_places.list),
   icon = icon_field,
   cover = cover_field,
   category = list_or_remove(category_list),
@@ -1515,6 +1521,14 @@ function M.new(area, opts)
     end
     links = #list > 0 and list or nil
   end
+  local code
+  if opts.code ~= nil then
+    local list, cerr = code_places.list(opts.code)
+    if not list then
+      return nil, cerr
+    end
+    code = #list > 0 and list or nil
+  end
   -- what the task stands for: an icon and a large picture (checked as `set` checks them)
   local icon, cover
   if opts.icon ~= nil then
@@ -1665,6 +1679,7 @@ function M.new(area, opts)
       repeat_after = opts.repeat_after,
       refs = refs,
       links = links,
+      code = code,
       icon = icon,
       cover = cover,
       rules = rules,
