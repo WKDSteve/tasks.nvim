@@ -468,7 +468,8 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
       local ok = vim.tbl_filter(function(p)
         return code_places.problem(p) == nil
       end, task.code or {})
-      return #ok > 0 and ok or nil
+      -- a hand-written file with more places than allowed is `bad-code`; the entry keeps the schema's limit
+      return #ok > 0 and vim.list_slice(ok, 1, code_places.MAX) or nil
     end)(),
     -- what the task stands for; only when the file has it (capability `icon`)
     icon = M.icon_entry(task.icon),

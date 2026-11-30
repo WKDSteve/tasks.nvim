@@ -196,6 +196,22 @@ return function(H)
   -- a hand-written bad place is a problem of the task and is not handed on
   eq(entry_of("lib.nvim/hand-code").code, { "lua/ok.lua" })
   eq(entry_of("lib.nvim/hand-code").valid, false)
+  -- more places than allowed: the file's problem, and the entry keeps the limit of the schema
+  local places = {}
+  for i = 1, 51 do
+    places[i] = "lua/p" .. i .. ".lua"
+  end
+  F.task(
+    H,
+    root,
+    "lib.nvim",
+    "too-many-code",
+    F.meta("Many", "open", { { "code", "[" .. table.concat(places, ", ") .. "]" } })
+  )
+  eq(assert(scan.find("lib.nvim/too-many-code", { root = root })).error_codes, { "bad-code" })
+  local many_entry = entry_of("lib.nvim/too-many-code")
+  eq(#many_entry.code, 50, "at most 50 places in an entry")
+  eq(many_entry.code[50], "lua/p50.lua", "the first 50, in order")
   local hello = vim.json.decode((api.call("hello", { params = {} }, { root = root })))
   ok(vim.tbl_contains(hello.capabilities, "code_places"), "capability code_places")
 
