@@ -177,7 +177,7 @@ local function from_file(root, area, folder, file, md, folders)
   local title, body = title_of(text, name)
   local files, cut = files_beside(root, dir, name, md, folders)
   return {
-    id = area .. "/" .. name,
+    id = M.id_of(area, folder.kind, name),
     area = area,
     name = name,
     kind = folder.kind,
@@ -226,12 +226,28 @@ function M.all(root, areas)
     if (x.date or "") ~= (y.date or "") then
       return (x.date or "") > (y.date or "")
     end
-    return x.name < y.name
+    if x.name ~= y.name then
+      return x.name < y.name
+    end
+    return x.id < y.id
   end)
   return out, errors
 end
 
----The report or reference work `<area>/<name>`, with its text (LF).
+---The prefix of the name in the id of a reference work: a report and a reference work of one name are two documents.
+M.REFERENCE_PREFIX = "ref:"
+
+---The id of a document: `<area>/<name>` for a report, `<area>/ref:<name>` for a reference work (no file name holds
+---a `:`, so the two never meet).
+---@param area string
+---@param kind string
+---@param name string
+---@return string
+function M.id_of(area, kind, name)
+  return area .. "/" .. (kind == "reference" and M.REFERENCE_PREFIX or "") .. name
+end
+
+---The report `<area>/<name>` or reference work `<area>/ref:<name>`, with its text (LF).
 ---@param root string
 ---@param id string
 ---@return Tasks.Report|nil report
@@ -241,14 +257,23 @@ function M.find(root, id)
   if not area or not vault.has_area(root, area) then
     return nil, "no such report: " .. fsio.clean(tostring(id))
   end
+  local wanted = "report"
+  if name:sub(1, #M.REFERENCE_PREFIX) == M.REFERENCE_PREFIX then
+    wanted, name = "reference", name:sub(#M.REFERENCE_PREFIX + 1)
+  end
   -- a name is one file name of the folder: no separator, no way up, no hidden file
-  if name:find("[\\:]") or name:match("^%.") or name:find("%.%.") then
+  if name == "" or name:find("[\\:]") or name:match("^%.") or name:find("%.%.") then
     return nil, "no such report: " .. fsio.clean(tostring(id))
   end
   for _, folder in ipairs(M.FOLDERS) do
     local dir = root .. "/" .. area .. "/ROADMAP/" .. folder.dir
     local path = dir .. "/" .. name .. ".md"
-    if fsio.is_file(path) and not fsio.is_link(path) and not vault.leaves(root, dir) then
+    if
+      folder.kind == wanted
+      and fsio.is_file(path)
+      and not fsio.is_link(path)
+      and not vault.leaves(root, dir)
+    then
       -- the exact spelling (a case-insensitive disk would find `X.md` for `x`)
       local md, folders = listing(dir)
       if vim.tbl_contains(md, name .. ".md") then
@@ -304,7 +329,7 @@ end
 function M.refs(root, report, text)
   local out, seen, cut = {}, {}, false
   local finished = scan.finished_lookup({ root = root })
-  local areas, reports_by_id = {}, nil
+  local areas = {}
   local function is_area(name)
     if areas[name] == nil then
       areas[name] = vault.valid_area(name) and vault.has_area(root, name) or false
@@ -331,56 +356,65 @@ function M.refs(root, report, text)
       return
     end
     local rel = fsio.norm(abs):sub(#fsio.norm(root) + 2)
+    -- nothing hidden of the vault (`.git/config`, `.claude/`): a dot at the start of any part of the path
+    if ("/" .. rel):find("/%.") then
+      return
+    end
     local area, folder, name = rel:match("^([^/]+)/ROADMAP/([^/]+)/([^/]+)%.md$")
     if area and (folder == "reports" or folder == "nachschlagewerke") then
-      add({ raw = raw, kind = "report", target = area .. "/" .. name })
+      local kind = folder == "reports" and "report" or "reference"
+      add({ raw = raw, kind = "report", target = M.id_of(area, kind, name) })
       return
     end
     add({ raw = raw, kind = "file", target = rel })
   end
 
-  -- relative link addresses: `[text](../x.md)`, `![](x.png)`, `<…>` around them; a web address and `#…` are not ours
-  for addr in text:gmatch("%]%(%s*<?([^%)%s>]+)>?[^%)]*%)") do
+  -- relative link addresses: `[text](../x.md)`, `![](x.png)`, `<a b.md>` (a blank only inside angle brackets); a web
+  -- address and `#…` are not ours. `raw` is the address as a person reads it, percent escapes decoded (`with%20blank`
+  -- and `<with blank>` are one `with blank`): what a Markdown reader asks for (markdown-it's `normalizeLinkText`)
+  local function link(addr)
     if not addr:match("^%a[%w+.-]*:") and not addr:match("^#") and not addr:match("^//") then
       local path = unescape((addr:gsub("[#?].*$", "")))
       if path ~= "" then
-        by_path(addr, join(fsio.norm(report.dir), path))
+        by_path(unescape(addr), join(fsio.norm(report.dir), path))
       end
     end
   end
+  for addr in text:gmatch("%]%(%s*<([^>\n]+)>") do
+    link(addr)
+  end
+  for addr in text:gmatch("%]%(%s*([^%)%s<>]+)[^%)]*%)") do
+    link(addr)
+  end
 
-  -- ids: `<area>/<slug>` of a task (open or finished) or of a report (`ALL/2026-11-27_topic`)
+  -- ids: `<area>/<slug>` of a task (open or finished) or of a report (`ALL/2026-11-27_topic`); every id is looked up
+  -- once, found or not (a typo a thousand times is one look)
+  local looked = {}
   for area, name in text:gmatch("([%w][%w%._%-]*)/([%w][%w_%-]*)") do
-    if is_area(area) then
-      local id = area .. "/" .. name
-      if not seen[id] then
-        if vault.valid_slug(name) and vault.resolve_task(root, area, name) then
-          add({ raw = id, kind = "task", target = id })
-        elseif vault.valid_slug(name) and finished(id) then
-          add({ raw = id, kind = "task", target = id, done = true })
-        else
-          if reports_by_id == nil then
-            reports_by_id = {}
-          end
-          if reports_by_id[id] == nil then
-            reports_by_id[id] = M.find(root, id) ~= nil
-          end
-          if reports_by_id[id] then
-            add({ raw = id, kind = "report", target = id })
-          end
-        end
+    local id = area .. "/" .. name
+    if not looked[id] and is_area(area) then
+      looked[id] = true
+      if vault.valid_slug(name) and vault.resolve_task(root, area, name) then
+        add({ raw = id, kind = "task", target = id })
+      elseif vault.valid_slug(name) and finished(id) then
+        add({ raw = id, kind = "task", target = id, done = true })
+      elseif M.find(root, id) ~= nil then
+        add({ raw = id, kind = "report", target = id })
       end
     end
   end
 
-  -- commits: `repo@sha`, seven to forty hex digits, not followed by more of a word or a dot (a mail address is none)
+  -- commits: `repo@sha`, seven to forty hex digits, not followed by more of a word (a dot that ends a sentence is
+  -- fine, `x@deadbeef.com` is a mail address)
   for at, repo, sha, after in text:gmatch("()([%w][%w%._%-]*)@(%x+)()") do
     local next_char = text:sub(after, after)
+    local after_dot = text:sub(after + 1, after + 1)
     local prev_char = at > 1 and text:sub(at - 1, at - 1) or ""
     if
       #sha >= 7
       and #sha <= 40
-      and not next_char:match("[%w%.@]")
+      and not next_char:match("[%w@]")
+      and not (next_char == "." and after_dot:match("[%w]"))
       and not prev_char:match("[%w%.%-_@]")
       and not repo:match("%.$")
     then

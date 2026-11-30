@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:7c15ac2a873d2b3f",
+  "digest": "sha256:3c7cc7dced8e6444",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -12,7 +12,7 @@
     {
       "kind": "report",
       "raw": "../nachschlagewerke/status.md",
-      "target": "lib.nvim/status"
+      "target": "lib.nvim/ref:status"
     },
     {
       "kind": "file",
@@ -53,7 +53,7 @@
     "kind": "report",
     "title": "Golden report"
   },
-  "rev": "rev:6559b0",
+  "rev": "rev:8bcb72",
   "schema": 1,
   "text": "# Golden report\n\nOpen `lib.nvim/alpha`, finished `lib.nvim/old-done`, a typo `lib.nvim/no-such-task`.\nSee [the status](../nachschlagewerke/status.md), [the data](2026-01-10_golden-report-daten/data.csv),\n[outside](../../../../outside.txt), [gone](gone.csv) and [the web](https://example.org/x).\nCommit tasks.nvim@1a2b3c4d, a mail rick@deadbeef.com, the older report `lib.nvim/2026-01-05_older`.\n",
   "text_truncated": false,

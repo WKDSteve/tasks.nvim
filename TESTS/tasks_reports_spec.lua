@@ -35,11 +35,19 @@ return function(H)
       "[out](../../../../outside.txt) [abs](/etc/passwd) [web](https://example.org/x) [anchor](#top)",
       "[the tool](../../../TOOLS/tool.md) [blank](2026-01-10_spike-daten/with%20blank.txt)",
       "lib.nvim@1a2b3c4 tasks.nvim@deadbeefcafe mail rick@deadbeef.com short x@abc12 `lib.nvim/2026-01-05_older`",
+      "[angle](<2026-01-10_spike-daten/with blank.txt>) [hidden](../../../.hidden/x.txt) [same](../nachschlagewerke/same.md)",
+      "A typo a hundred times: " .. ("lib.nvim/alpah "):rep(100),
+      "Landed in cascade.nvim@abcdef1. [overview](2026-01-10_spike-daten/Übersicht.md)",
       "",
     }, "\n")
   )
+  -- a report and a reference work of one name are two documents
+  H.write(dir .. "/same.md", "# Same report\n")
+  H.write(root .. "/lib.nvim/ROADMAP/nachschlagewerke/same.md", "# Same reference\n")
+  H.write(root .. "/.hidden/x.txt", "hidden\n")
   H.write(dir .. "/2026-01-10_spike-daten/a.csv", "a;b\n")
   H.write(dir .. "/2026-01-10_spike-daten/with blank.txt", "x\n")
+  H.write(dir .. "/2026-01-10_spike-daten/Übersicht.md", "# Übersicht\n")
   H.write(dir .. "/2026-01-10_spike-daten/deep/b.json", "{}\n")
   -- a folder of a longer report name belongs to that one, not to the shorter
   H.write(dir .. "/2026-01-10_spike-zwei.md", "# Spike zwei\n")
@@ -63,9 +71,11 @@ return function(H)
   eq(ids, {
     "lib.nvim/2026-01-10_spike",
     "lib.nvim/2026-01-10_spike-zwei",
-    "lib.nvim/status",
+    "lib.nvim/ref:status",
     "lib.nvim/2026-01-05_older",
     "lib.nvim/no-form",
+    "lib.nvim/ref:same",
+    "lib.nvim/same",
   })
   local by = {}
   for _, r in ipairs(list.items) do
@@ -77,15 +87,25 @@ return function(H)
     "2026-01-10_spike-daten/a.csv",
     "2026-01-10_spike-daten/deep/b.json",
     "2026-01-10_spike-daten/with blank.txt",
+    "2026-01-10_spike-daten/Übersicht.md",
   })
   eq(by["lib.nvim/2026-01-10_spike-zwei"].files, { "2026-01-10_spike-zwei-daten/c.csv" })
   eq(by["lib.nvim/2026-01-05_older"].title, "Older report", "the title of the frontmatter")
   eq(by["lib.nvim/no-form"].title, "no-form", "a file without the form: its name")
   eq(by["lib.nvim/no-form"].date, nil)
-  eq(by["lib.nvim/status"].kind, "reference")
-  eq(by["lib.nvim/status"].date, "2026-01-09", "a reference work: the day of its Stand line")
+  eq(by["lib.nvim/ref:status"].kind, "reference")
+  eq(by["lib.nvim/ref:status"].date, "2026-01-09", "a reference work: the day of its Stand line")
   ok(not list_text:find(root, 1, true), "no path of this machine")
-  eq(#call("reports", { area = "lib.nvim", kind = "reference" }).items, 1)
+  eq(#call("reports", { area = "lib.nvim", kind = "reference" }).items, 2)
+  -- one name in both folders: two ids, each opens its own document
+  eq(call("report", { id = "lib.nvim/same" }).report.title, "Same report")
+  eq(call("report", { id = "lib.nvim/ref:same" }).report.title, "Same reference")
+  eq(
+    call("report", { id = "lib.nvim/ref:2026-01-05_older" }).code,
+    "not_found",
+    "a report is no reference work"
+  )
+  eq(call("report", { id = "lib.nvim/ref:" }).code, "not_found")
   eq(call("reports", { kind = "memo" }).code, "invalid_argument")
   eq(call("reports", { area = "nope" }).code, "not_found")
 
@@ -100,16 +120,34 @@ return function(H)
   eq(refs["lib.nvim/alpha"], { raw = "lib.nvim/alpha", kind = "task", target = "lib.nvim/alpha" })
   eq(refs["lib.nvim/old-done"].done, true)
   eq(refs["../nachschlagewerke/status.md"].kind, "report")
-  eq(refs["../nachschlagewerke/status.md"].target, "lib.nvim/status")
+  eq(refs["../nachschlagewerke/status.md"].target, "lib.nvim/ref:status")
+  eq(
+    refs["../nachschlagewerke/same.md"].target,
+    "lib.nvim/ref:same",
+    "the reference work, not the report of its name"
+  )
+  eq(
+    refs["2026-01-10_spike-daten/with blank.txt"].target,
+    "lib.nvim/ROADMAP/reports/2026-01-10_spike-daten/with blank.txt",
+    "a blank inside angle brackets"
+  )
+  eq(refs["../../../.hidden/x.txt"], nil, "nothing hidden of the vault")
+  eq(
+    refs["cascade.nvim@abcdef1"],
+    { raw = "cascade.nvim@abcdef1", kind = "commit", repo = "cascade.nvim", sha = "abcdef1" },
+    "a commit at the end of a sentence"
+  )
   eq(
     refs["2026-01-10_spike-daten/a.csv"].target,
     "lib.nvim/ROADMAP/reports/2026-01-10_spike-daten/a.csv"
   )
   eq(
-    refs["2026-01-10_spike-daten/with%20blank.txt"].target,
+    refs["2026-01-10_spike-daten/with blank.txt"].target,
     "lib.nvim/ROADMAP/reports/2026-01-10_spike-daten/with blank.txt",
-    "a blank written as %20"
+    "a blank written as %20: raw as a person reads it, the form a Markdown reader asks for"
   )
+  eq(refs["2026-01-10_spike-daten/with%20blank.txt"], nil, "not the encoded form")
+  eq(refs["2026-01-10_spike-daten/Übersicht.md"].kind, "file", "letters beyond ASCII as written")
   eq(refs["../../../TOOLS/tool.md"], {
     raw = "../../../TOOLS/tool.md",
     kind = "file",
@@ -170,6 +208,25 @@ return function(H)
   end
   eq(call("report", { id = "nothing" }).code, "invalid_argument")
 
+  -- a typo a hundred times is looked up once
+  local vault_mod = require("tasks_nvim.vault")
+  local resolve, asked = vault_mod.resolve_task, 0
+  vault_mod.resolve_task = function(r, area, slug)
+    if area == "lib.nvim" and slug == "alpah" then
+      asked = asked + 1
+    end
+    return resolve(r, area, slug)
+  end
+  call("report", { id = "lib.nvim/2026-01-10_spike" })
+  vault_mod.resolve_task = resolve
+  eq(asked, 1, "one look for the typo, not one per time it stands there")
+
+  -- the revision of a report covers the files that belong to it
+  local rev_before = call("report", { id = "lib.nvim/2026-01-10_spike" }).rev
+  H.write(dir .. "/2026-01-10_spike-daten/new.csv", "n\n")
+  local rev_after = call("report", { id = "lib.nvim/2026-01-10_spike" }).rev
+  ok(rev_before ~= rev_after, "a file added to its folder is a new revision")
+
   -- ── the command line ──
   local function run(argv)
     local out, err = {}, {}
@@ -186,7 +243,7 @@ return function(H)
   end
   local listed = run({ "reports", "lib.nvim", "--kind=reference" })
   eq(listed.code, 0, listed.err)
-  has(listed.out, "lib.nvim/status\t2026-01-09\treference\tStatus")
+  has(listed.out, "lib.nvim/ref:status\t2026-01-09\treference\tStatus")
   local shown = run({ "report", "lib.nvim/2026-01-10_spike" })
   eq(shown.code, 0, shown.err)
   has(shown.out, "ref\ttask\tlib.nvim/old-done\tdone")
