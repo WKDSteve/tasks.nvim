@@ -83,6 +83,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Reports: the `README.md` of a folder `reports/` or `nachschlagewerke/` (any case) describes the folder and is no
+  document: `tasks.reports` does not list it, `tasks.report` does not find it, a link to it is a file.
 - Reports: the table of references takes a link to a task file (`ROADMAP/tasks/x.md`, a folder task, a finished task
   in `Backlog/`) as the task, not as a file; gives a link in another case (on a disk that ignores case) the target in
   the spelling of the disk, so its report id is one `tasks.report` finds; takes a report folder of a folder that is no

@@ -338,6 +338,43 @@ return function(H)
     ok(ms < 3000, ("%s took %d ms"):format(name, ms))
   end
 
+  -- a README.md (any case) describes its folder and is no document of it; a link to it is a file
+  H.write(cdir .. "/README.md", "# Reports\n")
+  H.write(
+    root .. "/cascade.nvim/ROADMAP/nachschlagewerke/Readme.md",
+    "# Nachschlagewerke\n\nStand 2026-01-01\n"
+  )
+  local cascade_ids = vim.tbl_map(function(r)
+    return r.id
+  end, call("reports", { area = "cascade.nvim" }).items)
+  ok(
+    vim.tbl_contains(cascade_ids, "cascade.nvim/2026-01-12_edges"),
+    "the list has the reports of the area"
+  )
+  for _, id in ipairs(cascade_ids) do
+    ok(not id:lower():find("readme", 1, true), id .. " is the README of its folder")
+  end
+  eq(call("report", { id = "cascade.nvim/README" }).code, "not_found", "a README is no report")
+  eq(
+    call("report", { id = "cascade.nvim/ref/Readme" }).code,
+    "not_found",
+    "a README is no reference work"
+  )
+  H.write(
+    cdir .. "/2026-01-14_readme-link.md",
+    "# Link\n\n[folder](README.md) [references](../nachschlagewerke/Readme.md)\n"
+  )
+  local readme_refs = {}
+  for _, r in ipairs(call("report", { id = "cascade.nvim/2026-01-14_readme-link" }).refs) do
+    readme_refs[r.raw] = r
+  end
+  eq(readme_refs["README.md"], {
+    raw = "README.md",
+    kind = "file",
+    target = "cascade.nvim/ROADMAP/reports/README.md",
+  }, "a link to a README is a file")
+  eq(readme_refs["../nachschlagewerke/Readme.md"].kind, "file", "in any case")
+
   -- ── the command line ──
   local function run(argv)
     local out, err = {}, {}

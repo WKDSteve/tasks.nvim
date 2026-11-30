@@ -82,7 +82,14 @@ local function date_of(kind, name, text)
   return nil
 end
 
----The Markdown files and the folders directly in a folder, each sorted (a link is neither).
+---Whether a file is the `README.md` of its folder (any case): it describes the folder and is no document of it.
+---@param name string  the file name
+---@return boolean
+local function is_readme(name)
+  return name:lower() == "readme.md"
+end
+
+---The Markdown files (no `README.md`) and the folders directly in a folder, each sorted (a link is neither).
 ---@param dir string
 ---@return string[] markdown
 ---@return string[] folders
@@ -92,7 +99,7 @@ local function listing(dir)
     return md, folders
   end
   for name, kind in vim.fs.dir(dir) do
-    if kind == "file" and name:match("%.md$") then
+    if kind == "file" and name:match("%.md$") and not is_readme(name) then
       md[#md + 1] = name
     elseif kind == "directory" and not name:match("^%.") then
       folders[#folders + 1] = name
@@ -642,7 +649,7 @@ function M.refs(root, report, text)
     local area, rest = rel:match("^([^/]+)/(.+)$")
     if area and is_area(area) then
       local folder, name = rest:match("^ROADMAP/([^/]+)/([^/]+)%.md$")
-      if folder == "reports" or folder == "nachschlagewerke" then
+      if (folder == "reports" or folder == "nachschlagewerke") and not is_readme(name .. ".md") then
         local kind = folder == "reports" and "report" or "reference"
         add({ raw = raw, kind = "report", target = M.id_of(area, kind, name) })
         return
