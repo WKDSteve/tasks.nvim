@@ -636,7 +636,7 @@ is, its `role` and `present`; the `rev` follows the history and the contacts tha
 
 A report tells of an occasion (`<area>/ROADMAP/reports/YYYY-MM-DD_<topic>.md`, never revised), a reference work is kept
 up to date (`<area>/ROADMAP/nachschlagewerke/<topic>.md`, a line `Stand YYYY-MM-DD` near its top). `tasks_nvim.reports`
-lists both (`tasks.reports`) and reads one (`tasks.report`). The id is `<area>/<file name without .md>` of a report and `<area>/ref:<file name without .md>` of a reference work (one name in both folders is two documents); the title comes
+lists both (`tasks.reports`) and reads one (`tasks.report`). The id is `<area>/<file name without .md>` of a report and `<area>/ref/<file name without .md>` of a reference work (one name in both folders is two documents); the title comes
 from `title:` of a frontmatter, else the first `# ` line, else the file name, so a file that does not follow the form is
 listed all the same. Files that belong to a report lie in a folder beside it named like it, or like it with more after
 `-` or `_` (`2026-11-17_spike-zero-copy-rohdaten/` beside `2026-11-17_spike-zero-copy.md`); a folder fits the report

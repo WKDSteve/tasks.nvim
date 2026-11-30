@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:3c7cc7dced8e6444",
+  "digest": "sha256:08ca0b2171da83a9",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -12,7 +12,7 @@
     {
       "kind": "report",
       "raw": "../nachschlagewerke/status.md",
-      "target": "lib.nvim/ref:status"
+      "target": "lib.nvim/ref/status"
     },
     {
       "kind": "file",

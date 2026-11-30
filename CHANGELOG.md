@@ -10,7 +10,7 @@ the version is not tagged yet (the repository is not published).
 - `tasks-export/1` (additive, capability `reports`): the methods `tasks.reports` (the reports and reference works of
   the vault or an area, by area and newest first, with title, day and the files of the folders that belong to them; a
   file without the form is listed all the same) and `tasks.report` (the text of one and the table of its references that
-  lead somewhere; a reference work has the id `<area>/ref:<name>`, so a report and a reference work of one name are two
+  lead somewhere; a reference work has the id `<area>/ref/<name>`, so a report and a reference work of one name are two
   documents: tasks open or finished, other reports, files of the vault, commits as `repo@sha`; the raw string and
   its target, no offsets). The command line: `tasks reports [area] [--kind=] [--format=json]` and `tasks report <id>`.
   Module `tasks_nvim.reports`, spec `tasks_reports_spec`, goldens `reports`, `report`.

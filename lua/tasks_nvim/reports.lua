@@ -234,11 +234,12 @@ function M.all(root, areas)
   return out, errors
 end
 
----The prefix of the name in the id of a reference work: a report and a reference work of one name are two documents.
-M.REFERENCE_PREFIX = "ref:"
+---The part between the area and the name in the id of a reference work: a report and a reference work of one name are
+---two documents.
+M.REFERENCE_PREFIX = "ref/"
 
----The id of a document: `<area>/<name>` for a report, `<area>/ref:<name>` for a reference work (no file name holds
----a `:`, so the two never meet).
+---The id of a document: `<area>/<name>` for a report, `<area>/ref/<name>` for a reference work (no file name holds a
+---`/`, so the two never meet; the id has only signs a query of a hub takes as plain text).
 ---@param area string
 ---@param kind string
 ---@param name string
@@ -247,19 +248,22 @@ function M.id_of(area, kind, name)
   return area .. "/" .. (kind == "reference" and M.REFERENCE_PREFIX or "") .. name
 end
 
----The report `<area>/<name>` or reference work `<area>/ref:<name>`, with its text (LF).
+---The report `<area>/<name>` or reference work `<area>/ref/<name>`, with its text (LF).
 ---@param root string
 ---@param id string
 ---@return Tasks.Report|nil report
 ---@return string|nil text_or_err
 function M.find(root, id)
-  local area, name = tostring(id):match("^([^/]+)/([^/]+)$")
+  local area, name = tostring(id):match("^([^/]+)/(.+)$")
   if not area or not vault.has_area(root, area) then
     return nil, "no such report: " .. fsio.clean(tostring(id))
   end
   local wanted = "report"
   if name:sub(1, #M.REFERENCE_PREFIX) == M.REFERENCE_PREFIX then
     wanted, name = "reference", name:sub(#M.REFERENCE_PREFIX + 1)
+  end
+  if name:find("/", 1, true) then
+    return nil, "no such report: " .. fsio.clean(tostring(id))
   end
   -- a name is one file name of the folder: no separator, no way up, no hidden file
   if name == "" or name:find("[\\:]") or name:match("^%.") or name:find("%.%.") then

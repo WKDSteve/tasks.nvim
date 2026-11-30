@@ -2729,7 +2729,7 @@ export interface ContactEntry {
  */
 export interface ReportEntry {
   /**
-   * `<area>/<file name without .md>` of a report, `<area>/ref:<file name without .md>` of a reference work.
+   * `<area>/<file name without .md>` of a report, `<area>/ref/<file name without .md>` of a reference work.
    */
   id: string;
   area: string;

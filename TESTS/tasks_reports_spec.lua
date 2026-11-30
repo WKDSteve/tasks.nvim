@@ -71,10 +71,10 @@ return function(H)
   eq(ids, {
     "lib.nvim/2026-01-10_spike",
     "lib.nvim/2026-01-10_spike-zwei",
-    "lib.nvim/ref:status",
+    "lib.nvim/ref/status",
     "lib.nvim/2026-01-05_older",
     "lib.nvim/no-form",
-    "lib.nvim/ref:same",
+    "lib.nvim/ref/same",
     "lib.nvim/same",
   })
   local by = {}
@@ -93,19 +93,23 @@ return function(H)
   eq(by["lib.nvim/2026-01-05_older"].title, "Older report", "the title of the frontmatter")
   eq(by["lib.nvim/no-form"].title, "no-form", "a file without the form: its name")
   eq(by["lib.nvim/no-form"].date, nil)
-  eq(by["lib.nvim/ref:status"].kind, "reference")
-  eq(by["lib.nvim/ref:status"].date, "2026-01-09", "a reference work: the day of its Stand line")
+  eq(by["lib.nvim/ref/status"].kind, "reference")
+  eq(by["lib.nvim/ref/status"].date, "2026-01-09", "a reference work: the day of its Stand line")
   ok(not list_text:find(root, 1, true), "no path of this machine")
+  -- an id has only the signs a query of a hub takes as plain text (letters, digits, `.`, `_`, `-`, `/`)
+  for _, id in ipairs(ids) do
+    ok(id:match("^[%w%._%-/]+$") ~= nil, id .. " has a sign a query refuses")
+  end
   eq(#call("reports", { area = "lib.nvim", kind = "reference" }).items, 2)
   -- one name in both folders: two ids, each opens its own document
   eq(call("report", { id = "lib.nvim/same" }).report.title, "Same report")
-  eq(call("report", { id = "lib.nvim/ref:same" }).report.title, "Same reference")
+  eq(call("report", { id = "lib.nvim/ref/same" }).report.title, "Same reference")
   eq(
-    call("report", { id = "lib.nvim/ref:2026-01-05_older" }).code,
+    call("report", { id = "lib.nvim/ref/2026-01-05_older" }).code,
     "not_found",
     "a report is no reference work"
   )
-  eq(call("report", { id = "lib.nvim/ref:" }).code, "not_found")
+  eq(call("report", { id = "lib.nvim/ref/" }).code, "not_found")
   eq(call("reports", { kind = "memo" }).code, "invalid_argument")
   eq(call("reports", { area = "nope" }).code, "not_found")
 
@@ -120,10 +124,10 @@ return function(H)
   eq(refs["lib.nvim/alpha"], { raw = "lib.nvim/alpha", kind = "task", target = "lib.nvim/alpha" })
   eq(refs["lib.nvim/old-done"].done, true)
   eq(refs["../nachschlagewerke/status.md"].kind, "report")
-  eq(refs["../nachschlagewerke/status.md"].target, "lib.nvim/ref:status")
+  eq(refs["../nachschlagewerke/status.md"].target, "lib.nvim/ref/status")
   eq(
     refs["../nachschlagewerke/same.md"].target,
-    "lib.nvim/ref:same",
+    "lib.nvim/ref/same",
     "the reference work, not the report of its name"
   )
   eq(
@@ -203,6 +207,10 @@ return function(H)
     "lib.nvim/gone",
     "nope/x",
     "lib.nvim/.hidden",
+    "lib.nvim/ref/../2026-01-05_older",
+    "lib.nvim/ref/ref/status",
+    "lib.nvim/a/b",
+    "lib.nvim/ref",
   }) do
     eq(call("report", { id = id }).code, "not_found", id)
   end
@@ -243,7 +251,7 @@ return function(H)
   end
   local listed = run({ "reports", "lib.nvim", "--kind=reference" })
   eq(listed.code, 0, listed.err)
-  has(listed.out, "lib.nvim/ref:status\t2026-01-09\treference\tStatus")
+  has(listed.out, "lib.nvim/ref/status\t2026-01-09\treference\tStatus")
   local shown = run({ "report", "lib.nvim/2026-01-10_spike" })
   eq(shown.code, 0, shown.err)
   has(shown.out, "ref\ttask\tlib.nvim/old-done\tdone")

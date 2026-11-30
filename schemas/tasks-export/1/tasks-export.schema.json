@@ -1488,7 +1488,7 @@
       "type": "object",
       "required": ["id", "area", "kind", "title", "file", "files"],
       "properties": {
-        "id": { "type": "string", "pattern": "^[^/]+/[^/]+$", "description": "`<area>/<file name without .md>` of a report, `<area>/ref:<file name without .md>` of a reference work." },
+        "id": { "type": "string", "pattern": "^[^/]+/(ref/)?[^/]+$", "description": "`<area>/<file name without .md>` of a report, `<area>/ref/<file name without .md>` of a reference work." },
         "area": { "type": "string" },
         "kind": { "enum": ["report", "reference"] },
         "title": { "type": "string", "description": "`title:` of the frontmatter, else the first `# ` line, else the file name. Untrusted text." },
