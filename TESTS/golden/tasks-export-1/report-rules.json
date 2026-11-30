@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:c05fbb0e8aeafe62",
+  "digest": "sha256:136e0b2a177c10c0",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -25,7 +25,7 @@
     "kind": "report",
     "title": "Golden rules"
   },
-  "rev": "rev:42a644",
+  "rev": "rev:5cb5b4",
   "schema": 1,
   "text": "# Golden rules\n\nKept by `ABC-12`; a typo ABC-13 and DUP-01 of two rulesets stay text.\n",
   "text_truncated": false,

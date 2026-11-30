@@ -460,6 +460,37 @@ local function join(base, rel)
   return lead .. table.concat(parts, "/")
 end
 
+---The matches of `()([%w][%w%._%-]*)` .. `sep` .. `(tail)()` in `text`, the ones `gmatch` gives, in linear time: a
+---word starts at the first letter or digit of a run of `[%w._-]`, and the run is read once. `gmatch` would start again
+---at every letter of a run that no `sep` follows and read the rest of it each time: the square of its length (a long
+---hash or a data URI in a report held the engine for minutes).
+---@param text string
+---@param sep string  one character
+---@param tail string  the pattern after `sep`
+---@return function iterator  each match: its position, the word, the tail, the position after the tail
+local function word_then(text, sep, tail)
+  local pos = 1
+  local after_sep = "^" .. tail
+  return function()
+    while true do
+      local s, e = text:find("[%w%._%-]+", pos)
+      if not s then
+        return nil
+      end
+      pos = e + 1
+      if text:sub(e + 1, e + 1) == sep then
+        local first = text:sub(s, e):find("%w")
+        local t = first and text:match(after_sep, e + 2)
+        if t then
+          local at = s + first - 1
+          pos = e + 2 + #t
+          return at, text:sub(at, e), t, pos
+        end
+      end
+    end
+  end
+end
+
 ---Percent escapes of a link address (`%20`), as Markdown writes a blank in a path.
 ---@param s string
 ---@return string
@@ -539,7 +570,7 @@ function M.refs(root, report, text)
   -- ids: `<area>/<slug>` of a task (open or finished) or of a report (`ALL/2026-11-27_topic`); every id is looked up
   -- once, found or not (a typo a thousand times is one look)
   local looked = {}
-  for area, name in text:gmatch("([%w][%w%._%-]*)/([%w][%w_%-]*)") do
+  for _, area, name in word_then(text, "/", "[%w][%w_%-]*") do
     local id = area .. "/" .. name
     if not looked[id] and is_area(area) then
       looked[id] = true
@@ -555,7 +586,7 @@ function M.refs(root, report, text)
 
   -- commits: `repo@sha`, seven to forty hex digits, not followed by more of a word (a dot that ends a sentence is
   -- fine, `x@deadbeef.com` is a mail address)
-  for at, repo, sha, after in text:gmatch("()([%w][%w%._%-]*)@(%x+)()") do
+  for at, repo, sha, after in word_then(text, "@", "%x+") do
     local next_char = text:sub(after, after)
     local after_dot = text:sub(after + 1, after + 1)
     local prev_char = at > 1 and text:sub(at - 1, at - 1) or ""
@@ -572,18 +603,38 @@ function M.refs(root, report, text)
   end
 
   -- rules: `ABC-12`, a whole word (not the end of `x-ABC-12` nor the start of `ABC-12-3`), found in the rules-vault
-  -- (`rules_root`); without one, or for an id two rulesets have, nothing
+  -- (`rules_root`); without one, or for an id two rulesets have, nothing. An underscore beside it is Markdown emphasis
+  -- (`_ABC-12_`, `__ABC-12__`) unless a letter or digit stands beyond it (`snake_ABC-12`). A match starts only where a
+  -- run of capitals starts (`%f[%u]`): one inside a long run would try the whole rest of it again, at every letter.
   local rules = M.rules_root()
   if rules then
     local sets, rule_looked, looks = rulesets(rules), {}, 0
-    for at, id, after in text:gmatch("()(%u+%-%d+)()") do
+    for at, id, after in text:gmatch("()%f[%u](%u+%-%d+)()") do
       local prev_char = at > 1 and text:sub(at - 1, at - 1) or ""
+      local beyond_prev = prev_char
+      if prev_char == "_" then
+        local k = at - 1
+        while k > 1 and text:sub(k - 1, k - 1) == "_" do
+          k = k - 1
+        end
+        beyond_prev = k > 1 and text:sub(k - 1, k - 1) or ""
+      end
       local next_char = text:sub(after, after)
+      local beyond_next = next_char
+      if next_char == "_" then
+        local k = after
+        while text:sub(k + 1, k + 1) == "_" do
+          k = k + 1
+        end
+        beyond_next = text:sub(k + 1, k + 1)
+      end
       local next_two = text:sub(after, after + 1)
       if
         not rule_looked[id]
-        and not prev_char:match("[%w_%-/@%.]")
-        and not next_char:match("[%w_]")
+        and not prev_char:match("[%w%-/@%.]")
+        and not (prev_char == "_" and beyond_prev:match("[%w%-/@%.]"))
+        and not next_char:match("%w")
+        and not (next_char == "_" and beyond_next:match("%w"))
         and not next_two:match("^%-%w")
         and looks < M.MAX_RULE_LOOKS
       then

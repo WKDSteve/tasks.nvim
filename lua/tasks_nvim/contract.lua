@@ -4385,7 +4385,13 @@ function M.report(id, opts)
     -- the text, the files that belong to it and the references: a file added to its folder is a new revision
     local lines = { r.id, r.etag, table.concat(r.files, "|") }
     for _, ref in ipairs(refs) do
-      lines[#lines + 1] = ref.raw .. "\t" .. ref.kind .. "\t" .. tostring(ref.done or "")
+      -- a rule that moved to another ruleset is a new revision (only rules carry one: the other lines stay as they were)
+      lines[#lines + 1] = ref.raw
+        .. "\t"
+        .. ref.kind
+        .. "\t"
+        .. tostring(ref.done or "")
+        .. (ref.ruleset and ("\t" .. ref.ruleset) or "")
     end
     return seal(doc, builder.rev_of(lines)), nil
   end)
