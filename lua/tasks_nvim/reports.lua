@@ -711,15 +711,28 @@ function M.refs(root, report, text)
     end
     return looked[id]
   end
-  for _, area, word in word_then(text, "/", "[%w][%w_%.%-]*") do
+  -- the name with its dots (a report `v1.2`) but not the one that ends a sentence; else the part before the first dot
+  -- (`lib.nvim/alpha.md` names the task `alpha`)
+  local function named(area, prefix, word)
+    local name = word:gsub("%.+$", "")
+    local ref = id_ref(area, prefix .. name)
+    local short = name:match("^([^%.]+)%.")
+    if not ref and short then
+      ref = id_ref(area, prefix .. short)
+    end
+    return ref
+  end
+  local ref_word = M.REFERENCE_PREFIX:sub(1, -2)
+  for _, area, word, after in word_then(text, "/", "[%w][%w_%.%-]*") do
     if is_area(area) then
-      -- the name with its dots (a report `v1.2`) but not the one that ends a sentence; else the part before the first
-      -- dot (`lib.nvim/alpha.md` names the task `alpha`)
-      local name = word:gsub("%.+$", "")
-      local ref = id_ref(area, name)
-      local short = name:match("^([^%.]+)%.")
-      if not ref and short then
-        ref = id_ref(area, short)
+      -- `<area>/ref/<name>` is a reference work or nothing, never the report or task `ref` (the name is read once more
+      -- by the scan, as the start of a run: twice, not the square)
+      local rest = word == ref_word and text:match("^/([%w][%w_%.%-]*)", after)
+      local ref
+      if rest then
+        ref = named(area, M.REFERENCE_PREFIX, rest)
+      else
+        ref = named(area, "", word)
       end
       if ref then
         add(ref)

@@ -550,7 +550,7 @@ function G.write_contacts(root)
 end
 
 ---Write the reports of the golden cases `reports` and `report` into `root`: a report with every kind of reference (a
----task open and finished, a typo, a reference work, a file in its folder of data, a link out of the vault, a web
+---task open and finished, a typo, a reference work by its link and by its id, a file in its folder of data, a link out of the vault, a web
 ---address, a commit, a mail address that is no commit, another report by its id), an older one with a frontmatter
 ---title, one with neither day nor heading, and a reference work with its day in a `Stand` line.
 ---@param root string
@@ -571,6 +571,7 @@ function G.write_reports(root)
       "See [the status](../nachschlagewerke/status.md), [the data](2026-01-10_golden-report-daten/data.csv),",
       "[outside](../../../../outside.txt), [gone](gone.csv) and [the web](https://example.org/x).",
       "Commit tasks.nvim@1a2b3c4d, a mail rick@deadbeef.com, the older report `lib.nvim/2026-01-05_older`.",
+      "The reference work by its id `lib.nvim/ref/status`.",
       "",
     }, "\n")
   )

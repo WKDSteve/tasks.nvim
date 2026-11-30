@@ -338,6 +338,62 @@ return function(H)
     ok(ms < 3000, ("%s took %d ms"):format(name, ms))
   end
 
+  -- ── the id of a reference work in running text: `<area>/ref/<name>` ──
+  -- a report named `ref` beside it: `<area>/ref/<name>` never means that report, `<area>/ref` alone does
+  H.write(cdir .. "/ref.md", "# A report named ref\n")
+  H.write(
+    root .. "/cascade.nvim/ROADMAP/nachschlagewerke/glossary.md",
+    "# Glossary\n\nStand 2026-01-01\n"
+  )
+  H.write(
+    cdir .. "/2026-01-15_ref-ids.md",
+    table.concat({
+      "# Reference ids",
+      "",
+      "The glossary `cascade.nvim/ref/glossary` and again cascade.nvim/ref/glossary.",
+      "The file cascade.nvim/ref/glossary.md, the reference work lib.nvim/ref/same, the task `lib.nvim/alpha`.",
+      "Gone: `cascade.nvim/ref/missing`, `lib.nvim/ref/2026-01-05_older`, `nope/ref/glossary`.",
+      "",
+    }, "\n")
+  )
+  local refids = {}
+  for _, r in ipairs(call("report", { id = "cascade.nvim/2026-01-15_ref-ids" }).refs) do
+    refids[r.raw] = r
+  end
+  eq(refids["cascade.nvim/ref/glossary"], {
+    raw = "cascade.nvim/ref/glossary",
+    kind = "report",
+    target = "cascade.nvim/ref/glossary",
+  }, "a reference work by its id, in backticks and at the end of a sentence")
+  eq(
+    refids["lib.nvim/ref/same"].target,
+    "lib.nvim/ref/same",
+    "the reference work, not the report of its name"
+  )
+  eq(refids["lib.nvim/alpha"].kind, "task", "a task beside it")
+  eq(refids["cascade.nvim/ref"], nil, "`<area>/ref/<name>` never names the report `ref`")
+  eq(refids["cascade.nvim/ref/missing"], nil, "no reference work of that name: nothing")
+  eq(refids["lib.nvim/ref/2026-01-05_older"], nil, "a report is no reference work")
+  eq(refids["nope/ref/glossary"], nil, "an area that is none")
+  eq(vim.tbl_count(refids), 3, vim.inspect(refids))
+  -- `<area>/ref` alone (no name after it) is the report `ref`
+  H.write(
+    cdir .. "/2026-01-15_ref-alone.md",
+    "# Alone\n\nThe report cascade.nvim/ref. And cascade.nvim/ref/ too.\n"
+  )
+  eq(call("report", { id = "cascade.nvim/2026-01-15_ref-alone" }).refs, {
+    { raw = "cascade.nvim/ref", kind = "report", target = "cascade.nvim/ref" },
+  }, "`<area>/ref` alone")
+  -- many `<area>/ref/` one after the other are read in linear time
+  H.write(
+    cdir .. "/2026-01-15_ref-many.md",
+    "# Many\n\n" .. ("cascade.nvim/ref/"):rep(20000) .. "\n"
+  )
+  local ref_started = vim.uv.hrtime()
+  call("report", { id = "cascade.nvim/2026-01-15_ref-many" })
+  local ref_ms = (vim.uv.hrtime() - ref_started) / 1e6
+  ok(ref_ms < 3000, ("many ref ids took %d ms"):format(ref_ms))
+
   -- a README.md (any case) describes its folder and is no document of it; a link to it is a file
   H.write(cdir .. "/README.md", "# Reports\n")
   H.write(

@@ -91,6 +91,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Reports: the id of a reference work in the text of a report (`lib.nvim/ref/status`) is a reference; before only a
+  link to its file was. `<area>/ref/<name>` names a reference work or nothing, never the report or task `ref`
+  (`<area>/ref` alone still names that one).
 - Reports: the `README.md` of a folder `reports/` or `nachschlagewerke/` (any case) describes the folder and is no
   document: `tasks.reports` does not list it, `tasks.report` does not find it, a link to it is a file.
 - Reports: the table of references takes a link to a task file (`ROADMAP/tasks/x.md`, a folder task, a finished task
