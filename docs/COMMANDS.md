@@ -366,6 +366,10 @@ also in a vault with its own `TEMPLATES/task.md`. A line break inside a value do
 `tasks new` writes the file as asked even when the `plan`, `project` or `phase` it names exists nowhere yet (a plan may follow), and says
 so on stderr as `warn: <id>: plan X is no plan file ...`; `tasks check` reports it later as `plan-unknown` and the like.
 
+When the title nearly repeats that of an open task of the same area, `tasks new` still writes the task and says so on
+stderr, once per such task: `warn: title-near-duplicate: the title is nearly that of open task <id> ("<title>")`. The
+test is the one of the `check` hint `title-near-duplicate` (`docs/ENGINE.md`); finished tasks do not count.
+
 ### `:Tasks set <id> key=value ...`
 
 Changes frontmatter of an *open* task and sets `updated` -- but only when something really

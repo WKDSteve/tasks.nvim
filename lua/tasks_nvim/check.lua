@@ -20,6 +20,8 @@
 ---    `ux` (vault rule R19: the category is the one source for "touches the surface", a tag only says which part)
 ---  - `outcome-without-reason`, `outcome-on-open-task` (hints, severity `info`): an outcome `seen` / `not-applicable`
 ---    without `outcome_reason` (open or finished); an outcome on an open task (allowed: a note made in advance)
+---  - `title-near-duplicate` (a hint, severity `info`): two open tasks of one area whose titles (or slugs) share most
+---    of their words (`tasks_nvim.near_dup`: measure, threshold, series); on the newer one, naming the older
 ---  - `summary-missing` (a hint, severity `info`): an open task whose summary is empty (no `summary:`, no line of real
 ---    text in the body: an image line, a comment, a heading or a checklist is none), so its index cell stays empty
 ---  - `ui-word-without-ux` (a hint, `result.hints`, severity `info`): a word of `M.UI_WORDS` in the title of an open task
@@ -155,6 +157,7 @@ local lernbaum = require("tasks_nvim.lernbaum")
 local mdlinks = require("tasks_nvim.mdlinks")
 local meetings = require("tasks_nvim.meetings")
 local model = require("tasks_nvim.model")
+local near_dup = require("tasks_nvim.near_dup")
 local plan = require("tasks_nvim.plan")
 local plans = require("tasks_nvim.plans")
 local projects = require("tasks_nvim.projects")
@@ -2350,6 +2353,17 @@ function M.run(opts)
     words = M.ui_words_on(root)
   end
   for _, name in ipairs(names) do
+    -- two open tasks of the area with nearly one title: a hint on the newer one (a suspicion, never a warning)
+    for _, pair in ipairs(near_dup.pairs(by_area[name] and by_area[name].tasks or {})) do
+      hints[#hints + 1] = {
+        code = "title-near-duplicate",
+        severity = "info",
+        area = pair.b.area,
+        path = pair.b.path,
+        id = pair.b.id,
+        message = near_dup.message(pair.a),
+      }
+    end
     for _, t in ipairs(by_area[name] and by_area[name].tasks or {}) do
       ui_findings(findings, hints, t, words)
       -- an open task whose index cell would stay empty: nothing of real text in the file (a body that starts with a

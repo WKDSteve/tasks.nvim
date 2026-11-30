@@ -3355,6 +3355,24 @@ local function report_index(ctx, res)
   end
 end
 
+---After `new`: open tasks of the area whose title the new one nearly repeats (`check`'s hint `title-near-duplicate`).
+---The task is written all the same: a likeness is a suspicion. `warn: title-near-duplicate: <msg>` per task.
+---@param ctx Tasks.CliCtx
+---@param id string  # the new task
+---@param title string
+---@param root string|nil
+local function near_duplicate_warnings(ctx, id, title, root)
+  local area, slug = vault.parse_id(id)
+  if not area then
+    return
+  end
+  local tasks = require("tasks_nvim.scan").area(area, { root = root })
+  local near_dup = require("tasks_nvim.near_dup")
+  for _, m in ipairs(near_dup.matches(title, slug, tasks or {}, id)) do
+    ctx.warn("warn: title-near-duplicate: " .. near_dup.message(m.task))
+  end
+end
+
 function commands.new(ctx)
   local args, eo = ctx.args, ctx.eo
   local opt = args.opt
@@ -3441,6 +3459,7 @@ function commands.new(ctx)
         ctx.warn("warn: " .. res.id .. ": " .. problem.message)
       end
     end
+    near_duplicate_warnings(ctx, res.id, title, eo.root)
     report_index(ctx, res)
   end
   return 0

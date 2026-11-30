@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `check` hints `title-near-duplicate` (severity `info`, in `result.hints`) on the newer of two open tasks of one area
+  whose titles or slugs share most of their words (Jaccard index 0.6, at least 3 words; a series one or two words
+  apart is none), and `tasks new` warns `warn: title-near-duplicate: ...` with the same test (`tasks_nvim.near_dup`).
+  Over the whole tasks-vault (1418 open tasks) the test adds about 70 ms. Spec `tasks_near_dup_spec`.
 - `tasks-export/1` (additive, capability `rule`): rule ids in reports (`ABC-12`) are references (`kind: rule`, with
   the `ruleset`) when the rules-vault has the id once, and `tasks.rule` reads one rule by its id (title, severity,
   text). The rules-vault is the new setting `reports.rules_vault`, else `$RULES_VAULT`; without one rule ids stay
