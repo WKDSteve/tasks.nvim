@@ -42,6 +42,18 @@ function M.task_xp(tree, root)
   return out
 end
 
+---The tree of the section `## Lernpunkte` of a task file (a point promoted from a path brings its subtree there), with
+---the XP of the tasks its arrows name, as a path's tree has them.
+---@param text string  The whole file.
+---@param root string
+---@return Tasks.LernTree
+function M.task_file_tree(text, root)
+  local parsed = fm.parse(text)
+  local tree = lernbaum.parse(parsed and parsed.body or "")
+  lernbaum.set_task_xp(tree, M.task_xp(tree, root))
+  return tree
+end
+
 ---Give a path file the XP of its promoted tasks and evaluate its levels (`level_state`). Without a root (a file read
 ---on its own) only the points' own XP count.
 ---@param f Tasks.PlanFile
@@ -261,8 +273,7 @@ function M.tree_of(id, opts)
   end
   local task = require("tasks_nvim.mutate").find_open(id, root)
   local text = task and fsio.read(task.path)
-  local parsed = text and fm.parse(text)
-  return parsed and lernbaum.parse(parsed.body or "") or nil
+  return text and M.task_file_tree(text, root) or nil
 end
 
 ---Change the body of an open path under the lock of its file, every byte before the body (the frontmatter) as it was

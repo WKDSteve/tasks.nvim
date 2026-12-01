@@ -4998,13 +4998,16 @@ function M.task_tree(id, opts)
     if not task then
       return nil, { code = "not_found", message = redact(root, tostring(err)), retryable = false }
     end
-    local text = fsio.read(task.path) or ""
-    local parsed = require("lib.nvim.markdown.frontmatter").parse(text)
+    local text = fsio.read(task.path)
+    if not text then
+      return nil,
+        { code = "not_found", message = redact(root, "cannot read " .. task.id), retryable = false }
+    end
     local lernbaum = require("tasks_nvim.lernbaum")
-    local tree = lernbaum.parse(parsed and parsed.body or "")
+    local tree = require("tasks_nvim.paths").task_file_tree(text, root)
     local doc = M.head("tasks.task_tree", root)
     doc.id = task.id
-    doc.title = task.title
+    doc.title = clip(task.title or "", M.LIMITS.title)
     doc.etag = fsio.etag(text)
     doc.has_tree = tree.has_section
     doc.nodes = node_entries(tree, lernbaum)

@@ -74,6 +74,49 @@ return function(H)
   eq(none.nodes, {})
   eq(none.progress.total, 0)
 
+  -- a point promoted on: the XP of its task count as in a path (`xp`, where they come from), and the title is clipped
+  H.write(
+    dir .. "/weiter.md",
+    table.concat({
+      "---",
+      "title: " .. string.rep("W", 600),
+      "status: open",
+      "xp: 30",
+      "created: 2026-01-02",
+      "updated: 2026-01-02",
+      "---",
+      "",
+      "Text.",
+      "",
+    }, "\n")
+  )
+  H.write(
+    dir .. "/uebergabe.md",
+    table.concat({
+      "---",
+      "title: Uebergabe",
+      "status: open",
+      "created: 2026-01-01",
+      "updated: 2026-01-05",
+      "---",
+      "",
+      "## Lernpunkte",
+      "",
+      "- [ ] Weiter -> lib.nvim/weiter {#weiter}",
+      "",
+    }, "\n")
+  )
+  local promoted = call("task_tree", { id = "lib.nvim/uebergabe" })
+  eq(promoted.nodes[1].promoted, "lib.nvim/weiter")
+  eq(promoted.nodes[1].xp, 30, "the XP of the task the arrow names")
+  eq(promoted.nodes[1].xp_from, "task")
+  ok(promoted.xp ~= nil, "the tree has XP")
+  local weiter = call("task_tree", { id = "lib.nvim/weiter" })
+  ok(
+    vim.fn.strchars(weiter.title) <= require("tasks_nvim.contract").LIMITS.title,
+    "the title is clipped"
+  )
+
   -- the refusals: a task that is not there, a path (not a task), a malformed id
   local _, missing = call("task_tree", { id = "lib.nvim/nope" })
   eq(missing, "not_found")
