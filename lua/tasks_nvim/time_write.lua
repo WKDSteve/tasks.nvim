@@ -36,7 +36,7 @@ local M = {}
 ---optional info table); a day without a file is an empty day.
 ---@param area string
 ---@param date string
----@param transform fun(day: Tasks.TimeDay): table[]|nil, string|nil, table|nil
+---@param transform fun(day: Tasks.TimeDay): table[]|false|nil, string|nil, table|nil  # `false`: nothing to change
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string }
 ---@return Tasks.TimeEdit|nil
 ---@return string|nil err
@@ -51,6 +51,10 @@ function M.edit_day(area, date, transform, opts)
   end
   if not model.is_date(date) then
     return nil, "the day is not a date (YYYY-MM-DD)", { code = "invalid_argument" }
+  end
+  -- a zone that is none would be written into the file, and the engine would not write that day again
+  if opts.tz ~= nil and not require("tasks_nvim.meetings").is_tz(opts.tz) then
+    return nil, "tz is no time zone (Area/City or UTC)", { code = "invalid_argument" }
   end
   local dir = vault.time_dir(root, area)
   if fsio.is_dir(dir) and vault.leaves(root, dir) then
@@ -110,6 +114,11 @@ function M.edit_day(area, date, transform, opts)
         { code = "invalid_argument" }
     end
     local entries, terr, tinfo = transform(day)
+    -- `false`: the change changes nothing (an import that added, replaced and removed nothing): the file stays as it
+    -- is, also when it was written by hand in another shape
+    if entries == false then
+      return true
+    end
     if not entries then
       return nil, terr or "the change cannot be made", tinfo or { code = "invalid_argument" }
     end
@@ -390,6 +399,9 @@ function M.import(area, doc, opts)
     local merged
     local r, err, info = M.edit_day(area, date, function(day)
       merged = te.merge(day.entries, read.by_day[date] or {}, read.source)
+      if merged.added + merged.replaced + merged.removed == 0 then
+        return false
+      end
       return merged.entries
     end, { root = root, today = opts.today, dry_run = opts.dry_run, tz = read.tz })
     local id = area .. "/" .. date

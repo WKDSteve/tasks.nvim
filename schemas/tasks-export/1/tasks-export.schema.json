@@ -1398,6 +1398,7 @@
         "types": { "type": "array", "items": { "type": "string" }, "description": "The types this engine knows, in its order." },
         "reasons": { "type": "array", "items": { "type": "string" }, "description": "The reasons of an absence this engine knows." },
         "items": { "type": "array", "items": { "$ref": "#/$defs/TimeEntryItem" } },
+        "truncated": { "const": true, "description": "The window holds more entries than one read lists (5000); `sums` and `totals` still count them all. Ask for a smaller window." },
         "sums": { "type": "array", "items": { "$ref": "#/$defs/TimeSum" } },
         "totals": { "type": "array", "items": { "$ref": "#/$defs/TimeSum" } },
         "problems": {

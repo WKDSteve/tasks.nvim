@@ -392,4 +392,66 @@ return function(H)
   })
   eq(res.error.code, "invalid_argument")
   has(res.error.message, "mend it first")
+
+  -- ── review fixes ──
+  -- a zone that is none is refused before it reaches a file (the day could not be written again)
+  res = one({
+    op = "time_add",
+    area = AREA,
+    date = "2026-12-20",
+    tz = "Nowhere",
+    entry = { start = "10:00", ["end"] = "11:00", type = "work" },
+  })
+  eq(res.error.code, "invalid_argument", vim.inspect(res))
+  ok(vim.fn.filereadable(path_of("2026-12-20")) == 0, "nothing written")
+
+  -- an import that changes nothing leaves a file written by hand in its own shape
+  local imported = assert(te.validate({
+    start = "09:00",
+    ["end"] = "10:00",
+    type = "work",
+    title = "Case 3",
+    source = "demo",
+    key = "h1",
+  }))
+  local by_hand = table.concat({
+    "---",
+    "date: 2026-12-21",
+    "---",
+    "",
+    "",
+    te.entry_line(vim.tbl_extend("force", imported, { sum = te.sum_of(imported) })),
+    "",
+  }, "\n")
+  H.write(path_of("2026-12-21"), by_hand)
+  res = one({
+    op = "time_import",
+    area = AREA,
+    doc = doc_of({
+      {
+        date = "2026-12-21",
+        start = "09:00",
+        ["end"] = "10:00",
+        type = "work",
+        title = "Case 3",
+        key = "h1",
+      },
+    }),
+  })
+  eq(res.outcome, "unchanged", vim.inspect(res))
+  eq(res.report.unchanged, 1)
+  eq(H.read(path_of("2026-12-21")), by_hand, "the file keeps its shape")
+
+  -- one read lists at most MAX_ITEMS entries; the sums count them all
+  local max = te.MAX_ITEMS
+  te.MAX_ITEMS = 2
+  local cut = call("time_entries", { since = "2026-12-01", ["until"] = "2026-12-31" })
+  te.MAX_ITEMS = max
+  eq(#cut.items, 2)
+  eq(cut.truncated, true)
+  local counted = 0
+  for _, s in ipairs(cut.totals) do
+    counted = counted + s.count
+  end
+  ok(counted > 2, "the totals count every entry: " .. counted)
 end

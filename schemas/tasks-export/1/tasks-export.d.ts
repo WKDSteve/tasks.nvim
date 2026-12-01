@@ -1242,6 +1242,10 @@ export type TimeEntries = Head & {
    */
   reasons: string[];
   items: TimeEntryItem[];
+  /**
+   * The window holds more entries than one read lists (5000); `sums` and `totals` still count them all. Ask for a smaller window.
+   */
+  truncated?: true;
   sums: TimeSum[];
   totals: TimeSum[];
   problems: {

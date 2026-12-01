@@ -73,6 +73,9 @@ M.MAX_IMPORT = 5000
 ---Most days one import or one read covers.
 M.MAX_DAYS = 400
 
+---Most entries one read lists (`tasks.time_entries`, then `truncated`); the sums count them all.
+M.MAX_ITEMS = 5000
+
 local TYPE_SET, REASON_SET, CERTAINTY_SET = {}, {}, {}
 for _, t in ipairs(M.TYPES) do
   TYPE_SET[t] = true

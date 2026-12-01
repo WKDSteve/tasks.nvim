@@ -3907,29 +3907,35 @@ function M.time_entries(params, opts)
       return a.e.n < b.e.n
     end)
     local items, sums, totals, sum_at, total_at = {}, {}, {}, {}, {}
-    for _, row in ipairs(rows) do
+    local truncated = false
+    for i, row in ipairs(rows) do
       local e, day = row.e, row.day
-      items[#items + 1] = json.object({
-        id = day.id .. "#" .. e.n,
-        day = day.id,
-        area = day.area,
-        date = day.date,
-        all_day = e.all_day,
-        start = e.start,
-        ["end"] = e["end"],
-        minutes = e.minutes,
-        type = e.type,
-        reason = e.reason,
-        title = e.title,
-        tags = vim.list_slice(e.tags, 1),
-        note = e.note ~= "" and e.note or nil,
-        source = e.source,
-        key = e.key,
-        certainty = e.certainty,
-        edited = e.edited,
-        tz = day.tz,
-        etag = day.etag,
-      })
+      -- the items stop at the limit; the sums go on over every entry of the window
+      if i > te.MAX_ITEMS then
+        truncated = true
+      else
+        items[#items + 1] = json.object({
+          id = day.id .. "#" .. e.n,
+          day = day.id,
+          area = day.area,
+          date = day.date,
+          all_day = e.all_day,
+          start = e.start,
+          ["end"] = e["end"],
+          minutes = e.minutes,
+          type = e.type,
+          reason = e.reason,
+          title = e.title,
+          tags = vim.list_slice(e.tags, 1),
+          note = e.note ~= "" and e.note or nil,
+          source = e.source,
+          key = e.key,
+          certainty = e.certainty,
+          edited = e.edited,
+          tz = day.tz,
+          etag = day.etag,
+        })
+      end
       local k = day.date .. "\t" .. e.type
       if not sum_at[k] then
         sum_at[k] = { date = day.date, type = e.type, minutes = 0, days = 0, count = 0 }
@@ -3956,6 +3962,7 @@ function M.time_entries(params, opts)
     doc.area, doc.type, doc.tag, doc.source = params.area, params.type, params.tag, params.source
     doc.types = vim.list_slice(te.TYPES, 1)
     doc.reasons = vim.list_slice(te.REASONS, 1)
+    doc.truncated = truncated or nil
     doc.items = items
     doc.sums = vim.tbl_map(json.object, sums)
     doc.totals = vim.tbl_map(json.object, totals)
