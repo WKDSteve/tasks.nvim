@@ -1,0 +1,148 @@
+{
+  "digest": "sha256:606e04480d64d6e5",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "etag": "sha256:71348f38c5ef7680",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "has_tree": true,
+  "id": "lib.nvim/lernstoff",
+  "kind": "tasks.task_tree",
+  "nodes": [
+    {
+      "children": 4,
+      "closed": false,
+      "depth": 0,
+      "derived": "partial",
+      "index": 1,
+      "key": "tabellen",
+      "label": "Tabellen",
+      "line": 6,
+      "mark": " ",
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 1,
+        "open": 2,
+        "seen": 1,
+        "total": 4
+      },
+      "state": "open"
+    },
+    {
+      "children": 0,
+      "closed": true,
+      "depth": 1,
+      "derived": "learned",
+      "index": 2,
+      "label": "[Referenz](https://www.lua.org/manual/5.4/#2.5.7)",
+      "line": 7,
+      "link": "https://www.lua.org/manual/5.4/#2.5.7",
+      "mark": "x",
+      "note": "Notiz: `#` zählt nur die Folge.",
+      "parent": 1,
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 1,
+        "open": 0,
+        "seen": 0,
+        "total": 1
+      },
+      "state": "learned",
+      "xp_suggest": 15
+    },
+    {
+      "children": 0,
+      "closed": true,
+      "depth": 1,
+      "derived": "seen",
+      "index": 3,
+      "label": "Metatabellen",
+      "line": 9,
+      "mark": "~",
+      "parent": 1,
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 0,
+        "seen": 1,
+        "total": 1
+      },
+      "reason": "später",
+      "state": "seen",
+      "xp_suggest": 15
+    },
+    {
+      "children": 0,
+      "closed": false,
+      "depth": 1,
+      "derived": "open",
+      "index": 4,
+      "key": "weiter",
+      "label": "Weiterführend",
+      "line": 10,
+      "mark": " ",
+      "parent": 1,
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 1,
+        "seen": 0,
+        "total": 1
+      },
+      "promoted": "lib.nvim/weiterfuehrend",
+      "state": "open",
+      "xp_suggest": 15
+    },
+    {
+      "children": 0,
+      "closed": false,
+      "depth": 1,
+      "derived": "open",
+      "index": 5,
+      "key": "tabellen",
+      "label": "Doppelt",
+      "line": 11,
+      "mark": " ",
+      "parent": 1,
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 1,
+        "seen": 0,
+        "total": 1
+      },
+      "state": "open",
+      "xp_suggest": 15
+    }
+  ],
+  "plugin": "tasks.nvim",
+  "progress": {
+    "blocked": 0,
+    "dropped": 0,
+    "learned": 1,
+    "open": 2,
+    "seen": 1,
+    "total": 4
+  },
+  "rev": "rev:c5a2b5",
+  "schema": 1,
+  "title": "Lernstoff",
+  "tree_problems": [
+    {
+      "code": "path-duplicate-key",
+      "key": "tabellen",
+      "line": 11,
+      "message": "key {#tabellen} is already on line 6"
+    }
+  ],
+  "vault": {
+    "id": "vault"
+  }
+}

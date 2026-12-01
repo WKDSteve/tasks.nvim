@@ -68,6 +68,47 @@ local function write_learning_paths(root)
   )
 end
 
+---Two open tasks for the golden cases `task-tree` and `task-tree-none`: one with a learning tree of its own (what a point
+---promoted from a path brings along: a note, a link, a state with its reason, a point promoted on, a key used twice) and
+---one without the section.
+---@param root string
+local function write_task_with_tree(root)
+  local dir = root .. "/lib.nvim/ROADMAP/tasks"
+  vim.fn.mkdir(dir, "p")
+  local function put(path, text)
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  put(
+    dir .. "/lernstoff.md",
+    table.concat({
+      "---",
+      "title: Lernstoff",
+      "status: open",
+      "created: 2026-01-01",
+      "updated: 2026-01-05",
+      "---",
+      "",
+      "Aus einem Punkt eines Pfads befördert.",
+      "",
+      "## Lernpunkte",
+      "",
+      "- [ ] Tabellen {#tabellen}",
+      "  - [x] [Referenz](https://www.lua.org/manual/5.4/#2.5.7)",
+      "    > Notiz: `#` zählt nur die Folge.",
+      "  - [~] Metatabellen \226\128\147 Grund: später",
+      "  - [ ] Weiterführend \226\134\146 lib.nvim/weiterfuehrend {#weiter}",
+      "  - [ ] Doppelt {#tabellen}",
+      "",
+    }, "\n")
+  )
+  put(
+    dir .. "/ohne-baum.md",
+    "---\ntitle: Ohne Baum\nstatus: open\ncreated: 2026-01-02\nupdated: 2026-01-02\n---\n\nNur Text.\n"
+  )
+end
+
 ---Learning paths and projects that build on each other, for the golden cases `paths-requires`, `snapshot-requires`
 ---and `result-requires`: a path that waits under the hard gate (levels, the line of the whole path held open), one
 ---whose requirement is finished, one naming an id that exists nowhere, an id of another vault and a broken entry, and a
@@ -909,6 +950,27 @@ G.cases = {
     request = function(root)
       write_learning_paths(root)
       return '{"params":{"id":"lib.nvim/lua-lernen"}}'
+    end,
+  },
+  {
+    -- the tree of an open task, the section `## Lernpunkte` of its file (capability `task_tree`): the points as
+    -- `tasks.path` has them, the version of the file for `if_match`, a problem of the tree (a key used twice)
+    name = "task-tree",
+    method = "task_tree",
+    fresh = true,
+    request = function(root)
+      write_task_with_tree(root)
+      return '{"params":{"id":"lib.nvim/lernstoff"}}'
+    end,
+  },
+  {
+    -- a task without `## Lernpunkte`: no tree, no error (capability `task_tree`)
+    name = "task-tree-none",
+    method = "task_tree",
+    fresh = true,
+    request = function(root)
+      write_task_with_tree(root)
+      return '{"params":{"id":"lib.nvim/ohne-baum"}}'
     end,
   },
   {

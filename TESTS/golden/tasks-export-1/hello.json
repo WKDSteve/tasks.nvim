@@ -102,6 +102,7 @@
     "snapshot",
     "task",
     "task_finished",
+    "task_tree",
     "tick_step",
     "time_entries",
     "time_ops",

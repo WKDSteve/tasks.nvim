@@ -1,0 +1,30 @@
+{
+  "digest": "sha256:ed483392a8bdb109",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "etag": "sha256:20de339a2f758663",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "has_tree": false,
+  "id": "lib.nvim/ohne-baum",
+  "kind": "tasks.task_tree",
+  "nodes": [],
+  "plugin": "tasks.nvim",
+  "progress": {
+    "blocked": 0,
+    "dropped": 0,
+    "learned": 0,
+    "open": 0,
+    "seen": 0,
+    "total": 0
+  },
+  "rev": "rev:6040ad",
+  "schema": 1,
+  "title": "Ohne Baum",
+  "tree_problems": [],
+  "vault": {
+    "id": "vault"
+  }
+}

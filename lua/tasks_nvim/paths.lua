@@ -245,10 +245,32 @@ function M.close(id, opts)
   return res, err, info
 end
 
+---The learning tree of an open path, or else of the section `## Lernpunkte` of an open task (what a point promoted from
+---a path brings along); nil when neither exists.
+---@param id string
+---@param opts? { root?: string }
+---@return Tasks.LernTree|nil
+function M.tree_of(id, opts)
+  local root = vault.root(opts)
+  if not root then
+    return nil
+  end
+  local file = M.find(id, { root = root })
+  if file then
+    return file.tree
+  end
+  local task = require("tasks_nvim.mutate").find_open(id, root)
+  local text = task and fsio.read(task.path)
+  local parsed = text and fm.parse(text)
+  return parsed and lernbaum.parse(parsed.body or "") or nil
+end
+
 ---Change the body of an open path under the lock of its file, every byte before the body (the frontmatter) as it was
 ---and `updated` set when the text changed. `change(body)` gives the new body, or nil with an error and its info.
 ---@param id string
----@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---With `opts.task_ok` an open task is edited the same way when no path has the id: the section `## Lernpunkte` of a
+---task is a tree like a path's (a promoted point brings its subtree there).
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, task_ok?: boolean }
 ---@param change fun(body: string, result: table): string|nil, string|nil, table|nil
 ---@return table|nil result  # `id`, `path`, `etag_before`, `etag_after`, `changed` and what `change` put in it.
 ---@return string|nil err
@@ -259,6 +281,14 @@ local function edit_body(id, opts, change)
     return nil, rerr
   end
   local file, ferr = M.find(id, { root = root })
+  if not file and opts.task_ok == true then
+    local task = require("tasks_nvim.mutate").find_open(id, root)
+    if task then
+      file = { id = task.id, path = task.path }
+    else
+      ferr = "no open learning path or task: " .. tostring(id)
+    end
+  end
   if not file then
     return nil, ferr, { code = "not_found" }
   end
@@ -359,7 +389,9 @@ end
 ---@return table|nil info  # `{ code = "not_found"|"invalid_argument"|"conflict" }`
 function M.point(id, ref, state, reason, opts)
   opts = opts or {}
-  local res, err, info = edit_body(id, opts, function(body, result)
+  -- a point of an open task's own `## Lernpunkte` is written like one of a path
+  local edit_opts = vim.tbl_extend("force", opts, { task_ok = true })
+  local res, err, info = edit_body(id, edit_opts, function(body, result)
     local tree = lernbaum.parse(body)
     if state == nil and opts.note == nil and opts.xp == nil and opts.result == nil then
       return nil,

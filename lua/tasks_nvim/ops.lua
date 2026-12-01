@@ -2278,10 +2278,10 @@ local function do_node_set(op, ctx)
     return refuse("invalid_argument", "result contains a control character")
   end
   local paths = require("tasks_nvim.paths")
-  local before = paths.find(op.id, { root = ctx.root })
+  local before_tree = paths.tree_of(op.id, { root = ctx.root })
   local old
-  if before and before.tree then
-    local n = require("tasks_nvim.lernbaum").node(before.tree, ref)
+  if before_tree then
+    local n = require("tasks_nvim.lernbaum").node(before_tree, ref)
     old = n and { state = n.state, reason = n.reason, note = n.note, xp = n.xp_own } or nil
     if old then
       old.safety = n.safety_eff ~= nil

@@ -119,6 +119,9 @@
       "$ref": "#/$defs/PathDocument"
     },
     {
+      "$ref": "#/$defs/TaskTree"
+    },
+    {
       "$ref": "#/$defs/LearnNext"
     },
     {
@@ -1042,6 +1045,39 @@
             "additionalProperties": false
           }
         },
+        "tree_problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["code", "line", "message"],
+            "properties": {
+              "code": { "type": "string", "pattern": "^path-" },
+              "line": { "type": "integer", "minimum": 1 },
+              "key": { "type": "string" },
+              "message": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "TaskTree": {
+      "description": "tasks.task_tree: the learning tree of an open task, the section `## Lernpunkte` of its file, as a flat list in document order (the points of tasks.path). `etag` is the version of the task file, the `if_match` of `node_set`, `promote` and `unpromote` with this task as the container. A task without the section has `has_tree: false` and no points. Capability `task_tree`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "id", "title", "etag", "has_tree", "nodes", "progress", "tree_problems"],
+      "properties": {
+        "kind": { "const": "tasks.task_tree" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "id": { "type": "string", "description": "The task, `<area>/<slug>`." },
+        "title": { "type": "string", "description": "The title of the task (untrusted)." },
+        "etag": { "$ref": "#/$defs/Etag" },
+        "has_tree": { "type": "boolean", "description": "The file has a `## Lernpunkte` section." },
+        "nodes": { "type": "array", "items": { "$ref": "#/$defs/PathNode" } },
+        "progress": { "$ref": "#/$defs/PathProgress" },
+        "xp": { "$ref": "#/$defs/PathXp", "description": "The XP of the tree; only when a point carries XP. Capability `xp`." },
         "tree_problems": {
           "type": "array",
           "items": {

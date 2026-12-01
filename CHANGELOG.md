@@ -7,6 +7,13 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `task_tree`): the method `task_tree { id }` gives `tasks.task_tree`, the learning
+  tree of an open task (the section `## Lernpunkte` of its file, where a point promoted from a path brings its
+  subtree): the same points as `tasks.path`, the version of the file (`etag`, the `if_match` of `node_set`, `promote`
+  and `unpromote` with the task as container), the progress and the problems of the tree. A task without the section
+  has `has_tree: false` and no points. Before, only a path's tree could be read through the contract. Golden
+  `task-tree` and `task-tree-none`, spec `tasks_contract_task_tree_spec`. `node_set` writes a point of such a tree too
+  (`id` is the task; before, only a path was found: `no such open path`), with the same `inverse` and `if_match`.
 - `tasks-export/1` (additive, capability `code_places`): the method `code_places { id }` gives `tasks.code_places`,
   the places of an open task's `code:` resolved for a front end: each with its repo (the area's when the place names
   none), `docmap` (`found`, `stale` or `no_map`: whether `<repo>/docs/map/module_map.json` below the repo folders

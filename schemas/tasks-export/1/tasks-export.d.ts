@@ -42,6 +42,7 @@ export type TasksExport =
   | ChecklistDocument
   | Paths
   | PathDocument
+  | TaskTree
   | LearnNext
   | LearnNotes
   | LearnEvidence
@@ -1443,6 +1444,36 @@ export type PathDocument = Head & {
     line: number;
     message: string;
   }[];
+  tree_problems: {
+    code: string;
+    line: number;
+    key?: string;
+    message: string;
+  }[];
+};
+/**
+ * tasks.task_tree: the learning tree of an open task, the section `## Lernpunkte` of its file, as a flat list in document order (the points of tasks.path). `etag` is the version of the task file, the `if_match` of `node_set`, `promote` and `unpromote` with this task as the container. A task without the section has `has_tree: false` and no points. Capability `task_tree`.
+ */
+export type TaskTree = Head & {
+  kind: "tasks.task_tree";
+  rev: Rev;
+  digest: Digest;
+  /**
+   * The task, `<area>/<slug>`.
+   */
+  id: string;
+  /**
+   * The title of the task (untrusted).
+   */
+  title: string;
+  etag: Etag;
+  /**
+   * The file has a `## Lernpunkte` section.
+   */
+  has_tree: boolean;
+  nodes: PathNode[];
+  progress: PathProgress;
+  xp?: PathXp4;
   tree_problems: {
     code: string;
     line: number;
@@ -3349,6 +3380,28 @@ export interface PathLevel {
    */
   given: boolean;
   reached: boolean;
+}
+/**
+ * XP of a tree or a point (capability `xp`): learned counts in full, seen half (rounded down), dropped leaves sum and maximum.
+ */
+export interface PathXp4 {
+  earned: number;
+  /**
+   * Every leaf but the dropped ones.
+   */
+  possible: number;
+  /**
+   * The XP of the open and blocked leaves.
+   */
+  open: number;
+  /**
+   * Leaves (not dropped) with XP.
+   */
+  points: number;
+  /**
+   * Leaves (not dropped) without XP.
+   */
+  missing: number;
 }
 /**
  * A learning point as the learning views over all paths carry it: where it stands, its stage (the root it stands below) and what its marks say.

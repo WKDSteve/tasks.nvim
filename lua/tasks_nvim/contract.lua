@@ -164,6 +164,7 @@ M.CAPABILITIES = {
   "snapshot",
   "task",
   "task_finished",
+  "task_tree",
   "tick_step",
   "time_entries",
   "time_ops",
@@ -4833,6 +4834,58 @@ function M.paths(params, opts)
   end)
 end
 
+---The points of a learning tree as the documents carry them (`tasks.path`, `tasks.task_tree`): a flat list in document
+---order, each point with its position, its own state and the one derived from its leaves, its progress and what is
+---written on it.
+---@param tree Tasks.LernTree
+---@param lernbaum table  `tasks_nvim.lernbaum`
+---@return table[]
+local function node_entries(tree, lernbaum)
+  return vim.tbl_map(function(n)
+    local leaf = #n.children == 0
+    return json.object({
+      -- capability `xp`: a leaf's XP and where they come from, a suggestion for one without; the XP of every node
+      -- when the tree has any
+      xp = n.xp,
+      xp_from = n.xp_from,
+      xp_suggest = (leaf and not n.xp) and lernbaum.suggest_xp({ depth = n.depth }) or nil,
+      xp_progress = tree.has_xp and xp_entry(n.xp_progress) or nil,
+      index = n.index,
+      line = n.line,
+      depth = n.depth,
+      parent = n.parent and n.parent.index or nil,
+      children = #n.children,
+      mark = n.mark,
+      state = n.state,
+      derived = n.derived,
+      closed = n.closed,
+      label = n.label,
+      key = n.key,
+      reason = n.reason,
+      promoted = n.promoted,
+      link = n.link,
+      image = n.image,
+      note = n.note,
+      progress = progress_entry(n.progress),
+      -- capability `optional_points`: the point is `{optional}`, or below one
+      optional = n.in_optional or nil,
+      -- capability `path_marks`: the machines the point is for (its own or its parent's), and `{safety}` on it or
+      -- above it
+      machine = n.machine_eff and vim.list_slice(n.machine_eff, 1) or nil,
+      safety = n.safety_eff and true or nil,
+    })
+  end, tree.nodes)
+end
+
+---The problems of a learning tree (`path-...` codes), each with its line and, where it has one, its key.
+---@param tree Tasks.LernTree
+---@return table[]
+local function problem_entries(tree)
+  return vim.tbl_map(function(p)
+    return json.object({ code = p.code, line = p.line, key = p.key, message = p.message })
+  end, tree.problems)
+end
+
 ---`tasks.path`: one learning path with its body (cut at `body_bytes`) and its tree as a flat list in document order:
 ---each point with its position (`index`, `parent`, `depth`), its own state and the one derived from its leaves, its
 ---progress, its key, reason, arrow, link, image and note, and the problems of the tree (`path-...` codes).
@@ -4869,44 +4922,9 @@ function M.path(id, opts)
     doc.path = json.object(path_entry(root, f, text, idx))
     doc.body = body
     doc.body_truncated = truncated
-    doc.nodes = vim.tbl_map(function(n)
-      local leaf = #n.children == 0
-      return json.object({
-        -- capability `xp`: a leaf's XP and where they come from, a suggestion for one without; the XP of every node
-        -- when the tree has any
-        xp = n.xp,
-        xp_from = n.xp_from,
-        xp_suggest = (leaf and not n.xp) and lernbaum.suggest_xp({ depth = n.depth }) or nil,
-        xp_progress = tree.has_xp and xp_entry(n.xp_progress) or nil,
-        index = n.index,
-        line = n.line,
-        depth = n.depth,
-        parent = n.parent and n.parent.index or nil,
-        children = #n.children,
-        mark = n.mark,
-        state = n.state,
-        derived = n.derived,
-        closed = n.closed,
-        label = n.label,
-        key = n.key,
-        reason = n.reason,
-        promoted = n.promoted,
-        link = n.link,
-        image = n.image,
-        note = n.note,
-        progress = progress_entry(n.progress),
-        -- capability `optional_points`: the point is `{optional}`, or below one
-        optional = n.in_optional or nil,
-        -- capability `path_marks`: the machines the point is for (its own or its parent's), and `{safety}` on it or
-        -- above it
-        machine = n.machine_eff and vim.list_slice(n.machine_eff, 1) or nil,
-        safety = n.safety_eff and true or nil,
-      })
-    end, tree.nodes)
+    doc.nodes = node_entries(tree, lernbaum)
     doc.progress = progress_entry(tree.progress)
-    doc.tree_problems = vim.tbl_map(function(p)
-      return json.object({ code = p.code, line = p.line, key = p.key, message = p.message })
-    end, tree.problems)
+    doc.tree_problems = problem_entries(tree)
     doc.xp = tree.has_xp and xp_entry(tree.xp) or nil
     -- capability `path_hours`: the sessions of `## Zeitplan` (the points with planned hours, `path_schedule.rows`),
     -- each with its hours, so a page can open a path's sessions; only when the path has hours
@@ -4954,6 +4972,46 @@ function M.path(id, opts)
     vim.list_extend(rev_lines, task_xp_lines(f))
     vim.list_extend(rev_lines, requires_rev_lines({ f }, idx))
     return seal(doc, builder.rev_of(rev_lines)), nil
+  end)
+end
+
+---`tasks.task_tree`: the learning tree of an open task, the section `## Lernpunkte` of its file (a point promoted from
+---a path brings its subtree there, and the task can promote on): the same flat list of points as `tasks.path`, the
+---version of the file (`etag`, the `if_match` of `node_set`, `promote` and `unpromote` with this task as the
+---container), the progress and the problems of the tree. A task without the section has `has_tree: false` and no
+---points.
+---@param id string
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.task_tree(id, opts)
+  local area, slug, perr = vault.parse_id(tostring(id))
+  if not area or not slug then
+    return nil, bad_argument(perr or "expected <area>/<slug>")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local task, err = require("tasks_nvim.mutate").find_open(id, root)
+    if not task then
+      return nil, { code = "not_found", message = redact(root, tostring(err)), retryable = false }
+    end
+    local text = fsio.read(task.path) or ""
+    local parsed = require("lib.nvim.markdown.frontmatter").parse(text)
+    local lernbaum = require("tasks_nvim.lernbaum")
+    local tree = lernbaum.parse(parsed and parsed.body or "")
+    local doc = M.head("tasks.task_tree", root)
+    doc.id = task.id
+    doc.title = task.title
+    doc.etag = fsio.etag(text)
+    doc.has_tree = tree.has_section
+    doc.nodes = node_entries(tree, lernbaum)
+    doc.progress = progress_entry(tree.progress)
+    doc.tree_problems = problem_entries(tree)
+    doc.xp = tree.has_xp and xp_entry(tree.xp) or nil
+    return seal(doc, builder.rev_of({ task.id .. "\t" .. doc.etag })), nil
   end)
 end
 

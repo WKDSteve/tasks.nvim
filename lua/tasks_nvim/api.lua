@@ -353,6 +353,13 @@ local methods = {
       return contract.path(params.id, opts)
     end,
   },
+  task_tree = {
+    params = { id = "string" },
+    required = { "id" },
+    run = function(params, opts)
+      return contract.task_tree(params.id, opts)
+    end,
+  },
   learn_history = {
     params = {
       since = "string",
