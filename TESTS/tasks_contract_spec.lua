@@ -151,7 +151,7 @@ return function(H)
     "contacts_import",
     "waits_for",
     "xp",
-    "code_places",
+    -- `code_places` is a method now (it also names the field `code:`): it comes with the methods
   }) do
     table.insert(expected_caps, feature)
   end

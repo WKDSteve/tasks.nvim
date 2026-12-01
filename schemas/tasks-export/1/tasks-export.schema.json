@@ -104,6 +104,9 @@
       "$ref": "#/$defs/RuleDocument"
     },
     {
+      "$ref": "#/$defs/CodePlacesDocument"
+    },
+    {
       "$ref": "#/$defs/Checklists"
     },
     {
@@ -1715,6 +1718,46 @@
         "rule": { "$ref": "#/$defs/RuleEntry" },
         "text": { "type": "string", "description": "The Markdown below the frontmatter (LF), untrusted." },
         "text_truncated": { "type": "boolean" }
+      },
+      "unevaluatedProperties": false
+    },
+    "CodePlaceResolved": {
+      "description": "A place in code of a task (`code:`) as the engine finds it: its repo (the area's when the place names none), whether the docmap map of that repo knows it, and its address on GitHub. No path of the machine.",
+      "type": "object",
+      "required": ["place", "repo", "path", "docmap"],
+      "properties": {
+        "place": { "type": "string", "maxLength": 300, "description": "As written in `code:`." },
+        "repo": { "type": "string", "maxLength": 200, "description": "The repo folder name; the area's name when the place names no repo." },
+        "path": { "type": "string", "maxLength": 300, "description": "Repo-relative, `/` between the parts; empty: the root of the repo." },
+        "name": { "type": "string", "description": "The declared name of a function in the node, behind `#`." },
+        "docmap": {
+          "enum": ["found", "stale", "no_map"],
+          "description": "`found`: `<repo>/docs/map/module_map.json` names the node (and the function); `stale`: the map is there and does not; `no_map`: no map (or one that cannot be read)."
+        },
+        "github": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}$",
+          "description": "The repository on GitHub: from `<vault>/commit-links.json`, else from `meta.repo_url` of the map."
+        },
+        "github_file": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}(/blob/HEAD/[A-Za-z0-9._~%/-]+)?$",
+          "description": "The file or folder on GitHub (`<github>/blob/HEAD/<path>`, each part percent-encoded); the root of the repo is the repository."
+        }
+      },
+      "additionalProperties": false
+    },
+    "CodePlacesDocument": {
+      "description": "tasks.code_places: the places in code an open task names (`code:`), each resolved: its repo, the state of the docmap map of that repo, its address on GitHub. Capability `code_places`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "id", "places"],
+      "properties": {
+        "kind": { "const": "tasks.code_places" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "id": { "type": "string" },
+        "places": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/CodePlaceResolved" } }
       },
       "unevaluatedProperties": false
     },

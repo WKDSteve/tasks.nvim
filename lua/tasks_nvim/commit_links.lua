@@ -162,4 +162,19 @@ function M.url(map, repo, sha)
   return ("https://github.com/%s/%s/commit/%s"):format(at.owner, at.repo, sha:lower())
 end
 
+---The address of a listed repository on GitHub: `https://github.com/<owner>/<repo>`, else `nil`.
+---@param map table<string, { owner: string, repo: string }>  from `load`
+---@param repo string
+---@return string|nil
+function M.repo_url(map, repo)
+  if type(repo) ~= "string" then
+    return nil
+  end
+  local at = map[repo:lower()]
+  if not at then
+    return nil
+  end
+  return ("https://github.com/%s/%s"):format(at.owner, at.repo)
+end
+
 return M

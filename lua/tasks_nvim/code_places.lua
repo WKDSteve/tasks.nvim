@@ -13,9 +13,12 @@
 --- * `list` reads a value as `set` and `new` take it (a list or a comma string, once each, at most `MAX`);
 --- * `stale` finds the places a docmap map (`<repos>/<repo>/docs/map/module_map.json`) does not know: the hint
 ---   `code-place-stale` of `tasks check`, fail-open (no map, an unreadable map: nothing to say);
---- * `covers` decides whether a place asked for (`call find { code = [...] }`) covers a place of a task.
+--- * `covers` decides whether a place asked for (`call find { code = [...] }`) covers a place of a task;
+--- * `resolve` gives each place of a task its repo, the state of its map and its address on GitHub (the method
+---   `code_places` of the contract, what a front end shows).
 ---
---- Not its job: opening a place (the hub of tasks-desktop does that), reading a map other than to look up ids.
+--- Not its job: opening a place (the hub of tasks-desktop does that), reading a map other than to look up ids and its
+--- `meta.repo_url`.
 
 local fsio = require("tasks_nvim.fsio")
 
@@ -209,7 +212,23 @@ local function read_map(file)
       known[node.id] = fns
     end
   end
-  return known
+  return known, M.github_url(type(doc.meta) == "table" and doc.meta.repo_url or nil)
+end
+
+---A repository address on GitHub as a map names it (`meta.repo_url`): `https://github.com/<owner>/<repo>` with plain
+---names, a trailing `/` or `.git` dropped; anything else (another host, a path below the repo, a token) is `nil`.
+---@param url any
+---@return string|nil
+function M.github_url(url)
+  if type(url) ~= "string" or #url > 200 then
+    return nil
+  end
+  local s = url:gsub("/$", ""):gsub("%.git$", "")
+  local owner, repo = s:match("^https://github%.com/([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)$")
+  if not owner or #owner > 39 or #repo > 100 or repo == "." or repo == ".." then
+    return nil
+  end
+  return ("https://github.com/%s/%s"):format(owner, repo)
 end
 
 ---@class Tasks.CodePlaceStale
@@ -257,6 +276,83 @@ function M.stale(tasks, repo_bases)
           end
         end
       end
+    end
+  end
+  return out
+end
+
+---@class Tasks.CodePlaceResolved
+---@field place string   # As written in `code:`.
+---@field repo string    # The repo it is in (the area's when the place names none).
+---@field path string    # Repo-relative; "" is the root.
+---@field name? string   # The function, behind `#`.
+---@field docmap "found"|"stale"|"no_map"  # The map of the repo names it, does not, or there is no map.
+---@field github? string # The repository on GitHub.
+---@field github_file? string # The file or folder on GitHub (`<github>/blob/HEAD/<path>`; the root: the repository).
+
+---A path for an address: every part percent-encoded but letters, digits and `. _ ~ -`, the parts joined by `/`.
+---@param path string
+---@return string
+local function url_path(path)
+  local parts = {}
+  for part in (path .. "/"):gmatch("(.-)/") do
+    parts[#parts + 1] = part:gsub("[^A-Za-z0-9._~-]", function(c)
+      return ("%%%02X"):format(c:byte())
+    end)
+  end
+  return table.concat(parts, "/")
+end
+
+---The places of the task `task` (its `code:`), each with its repo, whether the docmap map of that repo knows it, and its
+---address on GitHub: from `links` (`commit_links.load` of the vault), else from the map's `meta.repo_url`. A place that
+---breaks a rule is left out. One read per map; nothing is opened.
+---@param task Tasks.Task
+---@param repo_bases string[]  # Folders that hold the repos by name.
+---@param links table<string, { owner: string, repo: string }>  # `commit_links.load` of the vault.
+---@return Tasks.CodePlaceResolved[]
+function M.resolve(task, repo_bases, links)
+  local commit_links = require("tasks_nvim.commit_links")
+  local maps = {} ---@type table<string, { known: table|false, url: string|nil }>
+  local function map_of(repo)
+    if maps[repo] == nil then
+      maps[repo] = { known = false }
+      if repo:match("^[A-Za-z0-9._-]+$") then
+        for _, base in ipairs(repo_bases) do
+          local dir = fsio.norm(base) .. "/" .. repo
+          if fsio.is_dir(dir) then
+            local known, url = read_map(dir .. "/docs/map/module_map.json")
+            maps[repo] = { known = known or false, url = url }
+            break
+          end
+        end
+      end
+    end
+    return maps[repo]
+  end
+  local out = {}
+  for _, raw in ipairs(task.code or {}) do
+    local place = M.parse(raw)
+    if place then
+      local repo = M.repo_of(place, task.area)
+      local map = map_of(repo)
+      local docmap = "no_map"
+      if map.known then
+        local fns = place.path == "" and {} or map.known[place.path]
+        docmap = (place.path == "" or (fns and (not place.name or fns[place.name]))) and "found"
+          or "stale"
+      end
+      local github = commit_links.repo_url(links, repo) or map.url
+      out[#out + 1] = {
+        place = raw,
+        repo = repo,
+        path = place.path,
+        name = place.name,
+        docmap = docmap,
+        github = github,
+        github_file = github
+            and (place.path == "" and github or (github .. "/blob/HEAD/" .. url_path(place.path)))
+          or nil,
+      }
     end
   end
   return out

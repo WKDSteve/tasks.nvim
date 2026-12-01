@@ -623,6 +623,47 @@ function G.write_reports(root)
   write(root .. "/lib.nvim/ROADMAP/nachschlagewerke/status.md", "# Status\n\nStand 2026-01-09\n")
 end
 
+---Write what the golden case `code-places` reads: a task with places in code, the docmap map of its area's repo in a
+---folder of repos beside `root` (`meta.repo_url` names it on GitHub), a repo without a map, and `commit-links.json`
+---of the vault naming that one.
+---@param root string
+---@return string repos  the folder that holds the repos
+function G.write_code(root)
+  local function write(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  local repos = vim.fs.dirname(root) .. "/golden-repos"
+  write(
+    repos .. "/lib.nvim/docs/map/module_map.json",
+    vim.json.encode({
+      meta = { repo_url = "https://github.com/golden-owner/lib.nvim" },
+      nodes = { { id = "lua/x.lua", functions = { { name = "M.read" } } }, { id = "lua" } },
+    })
+  )
+  vim.fn.mkdir(repos .. "/cascade.nvim", "p")
+  write(
+    root .. "/commit-links.json",
+    '{ "version": 1, "github": { "golden-links": ["cascade.nvim"] } }\n'
+  )
+  write(
+    root .. "/lib.nvim/ROADMAP/tasks/golden-code.md",
+    table.concat({
+      "---",
+      "title: Golden code",
+      "status: open",
+      "code: [lua/x.lua#M.read, lua/x.lua#M.gone, lua/old.lua, cascade.nvim:lua/c.lua, lib.nvim:]",
+      "---",
+      "",
+      "The places in code.",
+      "",
+    }, "\n")
+  )
+  return repos
+end
+
 ---Write the rules-vault of the golden cases `report-rules` and `rule` beside `root` (not in the vault: a rules-vault is
 ---a vault of its own) and a report that names its rules: one found once, a typo, and one two rulesets have.
 ---@param root string
@@ -1276,6 +1317,20 @@ G.cases = {
     end,
     rules_vault = function(root)
       return vim.fs.dirname(root) .. "/golden-rules-vault"
+    end,
+  },
+  {
+    -- the places in code of a task (capability `code_places`): found, a function the map does not know, a node it does
+    -- not know, a repo without a map (GitHub from commit-links.json), the root of a repo; the repos are the case's own
+    name = "code-places",
+    method = "code_places",
+    fresh = true,
+    request = function(root)
+      G.write_code(root)
+      return '{"params":{"id":"lib.nvim/golden-code"}}'
+    end,
+    repo_bases = function(root)
+      return { vim.fs.dirname(root) .. "/golden-repos" }
     end,
   },
   {
@@ -2019,7 +2074,7 @@ end
 
 ---The readable canonical text of one case.
 ---@param root string
----@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil, rules_vault: (fun(root: string): string)|nil }
+---@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil, rules_vault: (fun(root: string): string)|nil, repo_bases: (fun(root: string): string[])|nil }
 ---@param build? fun(): string  # Makes a vault of its own, for a case that writes.
 ---@return string
 function G.render(root, case, build)
@@ -2033,15 +2088,25 @@ function G.render(root, case, build)
   end
   -- a rules-vault of the case's own, by the setting (`fixed` empties `$RULES_VAULT` and puts the setting back after)
   local rules = case.rules_vault and case.rules_vault(root) or nil
+  -- the folders of repos of the case's own (the setting `staleness.repo_bases`; never `$REPOS_DIR` of this machine)
+  local bases = case.repo_bases and case.repo_bases(root) or nil
+  local config = require("tasks_nvim.config")
+  local staleness_cfg = vim.deepcopy(config.get().staleness or {})
   return G.fixed(function()
     if rules then
-      require("tasks_nvim.config").merge({ lists = {}, reports = { rules_vault = rules } })
+      config.merge({ lists = {}, reports = { rules_vault = rules } })
+    end
+    if bases then
+      config.merge({ lists = {}, staleness = { repo_bases = bases } })
     end
     local text = require("tasks_nvim.api").call(
       case.method,
       request,
       { root = root, indent = 2, today = G.today, time = G.time }
     )
+    if bases then
+      config.merge({ lists = {}, staleness = { repo_bases = staleness_cfg.repo_bases or {} } })
+    end
     return text .. "\n"
   end)
 end

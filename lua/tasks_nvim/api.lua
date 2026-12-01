@@ -332,6 +332,13 @@ local methods = {
       return contract.rule(params.id, opts)
     end,
   },
+  code_places = {
+    params = { id = "string" },
+    required = { "id" },
+    run = function(params, opts)
+      return contract.code_places(params.id, opts)
+    end,
+  },
   paths = {
     params = { area = "string", include_done = "boolean", levels = "boolean" },
     required = {},

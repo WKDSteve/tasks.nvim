@@ -266,6 +266,112 @@ return function(H)
     ok(h.code ~= "code-place-stale", "no map: no hint")
   end
 
+  -- ── resolve and the method code_places: repo, docmap state, GitHub ─────────
+  -- the map of lib.nvim names its repository; commit-links.json of the vault names nomap (and wins over a map)
+  H.write(
+    repos .. "/lib.nvim/docs/map/module_map.json",
+    vim.json.encode({
+      meta = { repo_url = "https://github.com/map-owner/lib.nvim.git/" },
+      nodes = {
+        { id = "lua/a.lua", functions = { { name = "M.f" } } },
+        { id = "lua" },
+        { id = "lua/my file.lua" },
+      },
+    })
+  )
+  H.write(root .. "/commit-links.json", '{ "version": 1, "github": { "links-owner": ["nomap"] } }')
+  local resolve_file = F.task(
+    H,
+    root,
+    "lib.nvim",
+    "resolve-code",
+    F.meta("Resolve", "open", {
+      {
+        "code",
+        "[lua/a.lua#M.f, lua/a.lua#M.gone, lua/gone.lua, lua/my file.lua, lib.nvim:, nomap:x.lua, absent:x.lua]",
+      },
+    })
+  )
+  local cdoc = assert(require("tasks_nvim.contract").code_places("lib.nvim/resolve-code", {
+    root = root,
+    repo_bases = { repos },
+  }))
+  eq(cdoc.kind, "tasks.code_places")
+  eq(cdoc.id, "lib.nvim/resolve-code")
+  local by = {}
+  for _, p in ipairs(cdoc.places) do
+    by[p.place] = p
+  end
+  eq(#cdoc.places, 7)
+  eq(by["lua/a.lua#M.f"], {
+    place = "lua/a.lua#M.f",
+    repo = "lib.nvim",
+    path = "lua/a.lua",
+    name = "M.f",
+    docmap = "found",
+    github = "https://github.com/map-owner/lib.nvim",
+    github_file = "https://github.com/map-owner/lib.nvim/blob/HEAD/lua/a.lua",
+  }, "the area's repo, the map knows the function, GitHub from the map (.git and / dropped)")
+  eq(by["lua/a.lua#M.gone"].docmap, "stale", "a function the map does not know")
+  eq(by["lua/gone.lua"].docmap, "stale", "a node the map does not know")
+  eq(
+    by["lua/my file.lua"].github_file,
+    "https://github.com/map-owner/lib.nvim/blob/HEAD/lua/my%20file.lua"
+  )
+  eq(by["lib.nvim:"].docmap, "found", "the root of a repo with a map")
+  eq(
+    by["lib.nvim:"].github_file,
+    "https://github.com/map-owner/lib.nvim",
+    "the root is the repository"
+  )
+  eq(by["nomap:x.lua"].docmap, "no_map")
+  eq(by["nomap:x.lua"].github, "https://github.com/links-owner/nomap", "from commit-links.json")
+  eq(
+    by["absent:x.lua"],
+    { place = "absent:x.lua", repo = "absent", path = "x.lua", docmap = "no_map" }
+  )
+  -- commit-links.json wins over the map
+  H.write(
+    root .. "/commit-links.json",
+    '{ "version": 1, "github": { "links-owner": ["nomap", "lib.nvim"] } }'
+  )
+  local again = assert(require("tasks_nvim.contract").code_places("lib.nvim/resolve-code", {
+    root = root,
+    repo_bases = { repos },
+  }))
+  eq(again.places[1].github, "https://github.com/links-owner/lib.nvim")
+  ok(again.rev ~= cdoc.rev, "a new state of commit-links.json is a new revision")
+  -- a map that names another host, or more than a repository, gives no address
+  for _, bad_url in ipairs({
+    "https://gitlab.com/a/b",
+    "https://github.com/a/b/tree/main",
+    "https://user:token@github.com/a/b",
+    "http://github.com/a/b",
+    "https://github.com/a",
+    "https://github.com/../b",
+  }) do
+    eq(cp.github_url(bad_url), nil, bad_url)
+  end
+  eq(
+    cp.github_url("https://github.com/WKDSteve/tasks.nvim"),
+    "https://github.com/WKDSteve/tasks.nvim"
+  )
+  -- through the API: the method, its argument and an unknown task
+  local via = vim.json.decode(
+    (api.call("code_places", { params = { id = "lib.nvim/resolve-code" } }, { root = root }))
+  )
+  eq(via.kind, "tasks.code_places")
+  local gone = vim.json.decode(
+    (api.call("code_places", { params = { id = "lib.nvim/none" } }, { root = root }))
+  )
+  eq(gone.code, "not_found")
+  local badid =
+    vim.json.decode((api.call("code_places", { params = { id = "nope" } }, { root = root })))
+  eq(badid.kind, "tasks.error")
+  -- the task goes again: the find below counts the tasks that name lua/a.lua
+  os.remove(resolve_file)
+  os.remove(root .. "/commit-links.json")
+
   -- ── find by place: the way back from a docmap node ─────────────────────────
   local function find(params)
     return vim.json.decode((api.call("find", { params = params }, { root = root })))

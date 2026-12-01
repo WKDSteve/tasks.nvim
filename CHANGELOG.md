@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `code_places`): the method `code_places { id }` gives `tasks.code_places`,
+  the places of an open task's `code:` resolved for a front end: each with its repo (the area's when the place names
+  none), `docmap` (`found`, `stale` or `no_map`: whether `<repo>/docs/map/module_map.json` below the repo folders
+  names the node and the function) and its address on GitHub (`github`, `github_file` as `<github>/blob/HEAD/<path>`):
+  the repository from `<vault>/commit-links.json`, else from `meta.repo_url` of the map (only
+  `https://github.com/<owner>/<repo>`). No path of the machine is in the document.
 - Calendar entries that are no meetings (capabilities `time_entries` and `time_ops` of `tasks-export/1`, additive): one
   file per day, `<area>/TIME/<YYYY-MM-DD>.md`, one list line per entry (`- 09:00-10:15 work: Case 1 #sap-1`), types
   `work`, `break`, `away`, `absence` (with `vacation`, `sick`, `holiday`, `comp_time`), `travel`, `note`

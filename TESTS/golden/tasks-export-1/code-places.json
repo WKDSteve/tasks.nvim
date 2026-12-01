@@ -1,0 +1,61 @@
+{
+  "digest": "sha256:a029ef34f01059ab",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "id": "lib.nvim/golden-code",
+  "kind": "tasks.code_places",
+  "places": [
+    {
+      "docmap": "found",
+      "github": "https://github.com/golden-owner/lib.nvim",
+      "github_file": "https://github.com/golden-owner/lib.nvim/blob/HEAD/lua/x.lua",
+      "name": "M.read",
+      "path": "lua/x.lua",
+      "place": "lua/x.lua#M.read",
+      "repo": "lib.nvim"
+    },
+    {
+      "docmap": "stale",
+      "github": "https://github.com/golden-owner/lib.nvim",
+      "github_file": "https://github.com/golden-owner/lib.nvim/blob/HEAD/lua/x.lua",
+      "name": "M.gone",
+      "path": "lua/x.lua",
+      "place": "lua/x.lua#M.gone",
+      "repo": "lib.nvim"
+    },
+    {
+      "docmap": "stale",
+      "github": "https://github.com/golden-owner/lib.nvim",
+      "github_file": "https://github.com/golden-owner/lib.nvim/blob/HEAD/lua/old.lua",
+      "path": "lua/old.lua",
+      "place": "lua/old.lua",
+      "repo": "lib.nvim"
+    },
+    {
+      "docmap": "no_map",
+      "github": "https://github.com/golden-links/cascade.nvim",
+      "github_file": "https://github.com/golden-links/cascade.nvim/blob/HEAD/lua/c.lua",
+      "path": "lua/c.lua",
+      "place": "cascade.nvim:lua/c.lua",
+      "repo": "cascade.nvim"
+    },
+    {
+      "docmap": "found",
+      "github": "https://github.com/golden-owner/lib.nvim",
+      "github_file": "https://github.com/golden-owner/lib.nvim",
+      "path": "",
+      "place": "lib.nvim:",
+      "repo": "lib.nvim"
+    }
+  ],
+  "plugin": "tasks.nvim",
+  "rev": "rev:188b4e",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

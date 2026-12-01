@@ -37,6 +37,7 @@ export type TasksExport =
   | Reports
   | ReportDocument
   | RuleDocument
+  | CodePlacesDocument
   | Checklists
   | ChecklistDocument
   | Paths
@@ -1310,6 +1311,19 @@ export type RuleDocument = Head & {
    */
   text: string;
   text_truncated: boolean;
+};
+/**
+ * tasks.code_places: the places in code an open task names (`code:`), each resolved: its repo, the state of the docmap map of that repo, its address on GitHub. Capability `code_places`.
+ */
+export type CodePlacesDocument = Head & {
+  kind: "tasks.code_places";
+  rev: Rev;
+  digest: Digest;
+  id: string;
+  /**
+   * @maxItems 50
+   */
+  places: CodePlaceResolved[];
 };
 /**
  * tasks.checklists: the checklists of the vault (`_list-<slug>/`), by title, with how many entries each holds and how many are open. Capability `checklists`; written with `checklist_new`, `checklist_set`, `checklist_delete`.
@@ -2921,6 +2935,39 @@ export interface RuleEntry {
   family: string;
   title: string;
   severity?: string;
+}
+/**
+ * A place in code of a task (`code:`) as the engine finds it: its repo (the area's when the place names none), whether the docmap map of that repo knows it, and its address on GitHub. No path of the machine.
+ */
+export interface CodePlaceResolved {
+  /**
+   * As written in `code:`.
+   */
+  place: string;
+  /**
+   * The repo folder name; the area's name when the place names no repo.
+   */
+  repo: string;
+  /**
+   * Repo-relative, `/` between the parts; empty: the root of the repo.
+   */
+  path: string;
+  /**
+   * The declared name of a function in the node, behind `#`.
+   */
+  name?: string;
+  /**
+   * `found`: `<repo>/docs/map/module_map.json` names the node (and the function); `stale`: the map is there and does not; `no_map`: no map (or one that cannot be read).
+   */
+  docmap: "found" | "stale" | "no_map";
+  /**
+   * The repository on GitHub: from `<vault>/commit-links.json`, else from `meta.repo_url` of the map.
+   */
+  github?: string;
+  /**
+   * The file or folder on GitHub (`<github>/blob/HEAD/<path>`, each part percent-encoded); the root of the repo is the repository.
+   */
+  github_file?: string;
 }
 /**
  * One entry of a checklist (`_list-<list>/<slug>.md`, capability `checklists`): a short note without the weight of a task. With attachments it is in the folder form (`_list-<list>/<slug>/<slug>.md`, `assets/<kind>/...`).

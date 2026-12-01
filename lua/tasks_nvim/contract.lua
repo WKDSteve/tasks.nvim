@@ -4637,6 +4637,55 @@ function M.rule(id, opts)
   end)
 end
 
+---`tasks.code_places`: the places in code an open task names (`code:`), each with its repo, whether the docmap map of
+---that repo (`<repo>/docs/map/module_map.json` below the repo folders, `staleness.repo_bases`) knows it (`found`,
+---`stale`, or `no_map` without a map), and its address on GitHub: the repository from `<vault>/commit-links.json`, else
+---from `meta.repo_url` of the map (only `https://github.com/<owner>/<repo>`), and the file below it. No path of the
+---machine is in the document. Capability `code_places`.
+---@param id string
+---@param opts? { root?: string, repo_bases?: string[] }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.code_places(id, opts)
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local area, slug, perr = vault.parse_id(tostring(id))
+    if not area or not slug then
+      return nil, bad_argument(perr or "expected <area>/<slug>")
+    end
+    local view, verr = M.view(opts)
+    if not view then
+      return nil, verr
+    end
+    local found
+    for _, t in ipairs(view.all) do
+      if t.id == id and t.location == "roadmap" then
+        found = t
+        break
+      end
+    end
+    if not found then
+      return nil,
+        { code = "not_found", message = "no such task: " .. tostring(id), retryable = false }
+    end
+    local bases = opts and opts.repo_bases or staleness.repo_bases({ root = root })
+    local github = require("tasks_nvim.commit_links").load(root)
+    local places = code_places.resolve(found, bases, github)
+    local doc = M.head("tasks.code_places", root)
+    doc.id = found.id
+    doc.places = places
+    -- what the page shows: a new state of a map or of commit-links.json is a new revision
+    local lines = { found.id, found.etag or "" }
+    for _, p in ipairs(places) do
+      lines[#lines + 1] = table.concat({ p.place, p.repo, p.docmap, p.github or "" }, "\t")
+    end
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
 ---`tasks.paths`: the open learning paths of the vault or of one area (an area group stands for its members), each with
 ---its progress. The `rev` is that of the path files.
 ---With `levels: true` (capability `paths_levels`) every entry of a path with `## Level` carries `levels` (`level_entries`).
