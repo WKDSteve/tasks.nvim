@@ -341,6 +341,46 @@ return function(H)
   }))
   eq(again.places[1].github, "https://github.com/links-owner/lib.nvim")
   ok(again.rev ~= cdoc.rev, "a new state of commit-links.json is a new revision")
+  -- a place the map no longer names (found -> stale) is a new revision too
+  H.write(
+    repos .. "/lib.nvim/docs/map/module_map.json",
+    vim.json.encode({ nodes = { { id = "lua" } } })
+  )
+  local moved = assert(require("tasks_nvim.contract").code_places("lib.nvim/resolve-code", {
+    root = root,
+    repo_bases = { repos },
+  }))
+  eq(moved.places[1].docmap, "stale")
+  ok(moved.rev ~= again.rev, "a new state of the map is a new revision")
+  -- each place once, at most MAX, a long repo name within the schema's limit (300): the document stays valid
+  local listed = { "dup.lua", "dup.lua" }
+  for i = 1, cp.MAX + 5 do
+    listed[#listed + 1] = ("f%d.lua"):format(i)
+  end
+  local long_repo = ("r"):rep(250)
+  local many_file = F.task(H, root, "lib.nvim", "many-code", F.meta("Many places", "open", {}))
+  -- written by hand: the writers refuse more than MAX places, a file edited by hand does not
+  H.write(
+    many_file,
+    "---\ntitle: Many places\nstatus: open\ncode: ["
+      .. long_repo
+      .. ":x.lua, "
+      .. table.concat(listed, ", ")
+      .. "]\n---\n"
+  )
+  local mdoc = assert(require("tasks_nvim.contract").code_places("lib.nvim/many-code", {
+    root = root,
+    repo_bases = { repos },
+  }))
+  eq(#mdoc.places, cp.MAX, "at most MAX places")
+  local seen_place = {}
+  for _, p in ipairs(mdoc.places) do
+    ok(not seen_place[p.place], "once each: " .. p.place)
+    seen_place[p.place] = true
+    ok(#p.repo <= 300, "a repo within the schema's 300")
+  end
+  eq(mdoc.places[1].repo, long_repo)
+  os.remove(many_file)
   -- a map that names another host, or more than a repository, gives no address
   for _, bad_url in ipairs({
     "https://gitlab.com/a/b",

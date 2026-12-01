@@ -2945,7 +2945,7 @@ export interface CodePlaceResolved {
    */
   place: string;
   /**
-   * The repo folder name; the area's name when the place names no repo.
+   * The repo folder name; the area's name when the place names no repo (a place is at most 300 bytes).
    */
   repo: string;
   /**

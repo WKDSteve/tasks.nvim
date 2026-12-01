@@ -1727,7 +1727,7 @@
       "required": ["place", "repo", "path", "docmap"],
       "properties": {
         "place": { "type": "string", "maxLength": 300, "description": "As written in `code:`." },
-        "repo": { "type": "string", "maxLength": 200, "description": "The repo folder name; the area's name when the place names no repo." },
+        "repo": { "type": "string", "maxLength": 300, "description": "The repo folder name; the area's name when the place names no repo (a place is at most 300 bytes)." },
         "path": { "type": "string", "maxLength": 300, "description": "Repo-relative, `/` between the parts; empty: the root of the repo." },
         "name": { "type": "string", "description": "The declared name of a function in the node, behind `#`." },
         "docmap": {

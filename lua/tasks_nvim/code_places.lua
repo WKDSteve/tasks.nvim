@@ -330,8 +330,12 @@ function M.resolve(task, repo_bases, links)
     return maps[repo]
   end
   local out = {}
+  -- each place once, at most `MAX` (the field may hold more, or one twice: `check` says so; a front end gets a list it
+  -- can key by place)
+  local seen = {}
   for _, raw in ipairs(task.code or {}) do
-    local place = M.parse(raw)
+    local place = (#out < M.MAX and not seen[raw]) and M.parse(raw) or nil
+    seen[raw] = true
     if place then
       local repo = M.repo_of(place, task.area)
       local map = map_of(repo)
