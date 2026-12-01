@@ -1,0 +1,169 @@
+{
+  "digest": "sha256:6781b0c496ba581e",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "date": "2026-01-05",
+      "day": "lib.nvim/2026-01-05",
+      "edited": false,
+      "end": "08:30",
+      "etag": "sha256:1879306d74f8228e",
+      "id": "lib.nvim/2026-01-05#1",
+      "minutes": 30,
+      "note": "late again",
+      "start": "08:00",
+      "tags": [],
+      "title": "Train",
+      "type": "travel",
+      "tz": "Europe/Vienna"
+    },
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "certainty": "likely",
+      "date": "2026-01-05",
+      "day": "lib.nvim/2026-01-05",
+      "edited": true,
+      "end": "10:15",
+      "etag": "sha256:1879306d74f8228e",
+      "id": "lib.nvim/2026-01-05#2",
+      "key": "pc1:1",
+      "minutes": 75,
+      "source": "demo",
+      "start": "09:00",
+      "tags": [
+        "sap-100001"
+      ],
+      "title": "Case 100001",
+      "type": "work",
+      "tz": "Europe/Vienna"
+    },
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "date": "2026-01-05",
+      "day": "lib.nvim/2026-01-05",
+      "edited": false,
+      "end": "12:30",
+      "etag": "sha256:1879306d74f8228e",
+      "id": "lib.nvim/2026-01-05#3",
+      "key": "pc1:2",
+      "minutes": 30,
+      "source": "demo",
+      "start": "12:00",
+      "tags": [],
+      "title": "",
+      "type": "break",
+      "tz": "Europe/Vienna"
+    },
+    {
+      "all_day": true,
+      "area": "lib.nvim",
+      "date": "2026-01-06",
+      "day": "lib.nvim/2026-01-06",
+      "edited": false,
+      "etag": "sha256:4c42d02267164099",
+      "id": "lib.nvim/2026-01-06#1",
+      "minutes": 0,
+      "reason": "vacation",
+      "tags": [],
+      "title": "Away",
+      "type": "absence"
+    }
+  ],
+  "kind": "tasks.time_entries",
+  "plugin": "tasks.nvim",
+  "problems": [
+    {
+      "code": "time-bad-time",
+      "file": "lib.nvim/TIME/2026-01-06.md",
+      "id": "lib.nvim/2026-01-06",
+      "msg": "line 6: the time is not HH:MM-HH:MM or all-day"
+    }
+  ],
+  "reasons": [
+    "vacation",
+    "sick",
+    "holiday",
+    "comp_time"
+  ],
+  "rev": "rev:1ca648",
+  "schema": 1,
+  "since": "2026-01-01",
+  "sums": [
+    {
+      "count": 1,
+      "date": "2026-01-05",
+      "days": 0,
+      "minutes": 30,
+      "type": "travel"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-05",
+      "days": 0,
+      "minutes": 75,
+      "type": "work"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-05",
+      "days": 0,
+      "minutes": 30,
+      "type": "break"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-06",
+      "days": 1,
+      "minutes": 0,
+      "type": "absence"
+    }
+  ],
+  "totals": [
+    {
+      "count": 1,
+      "days": 1,
+      "minutes": 0,
+      "type": "absence"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 30,
+      "type": "break"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 30,
+      "type": "travel"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 75,
+      "type": "work"
+    }
+  ],
+  "types": [
+    "work",
+    "break",
+    "away",
+    "absence",
+    "travel",
+    "note"
+  ],
+  "until": "2026-01-31",
+  "vault": {
+    "id": "vault"
+  }
+}

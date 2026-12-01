@@ -92,6 +92,9 @@
       "$ref": "#/$defs/ContactsExport"
     },
     {
+      "$ref": "#/$defs/TimeEntries"
+    },
+    {
       "$ref": "#/$defs/Reports"
     },
     {
@@ -1331,6 +1334,136 @@
         "etag": { "$ref": "#/$defs/Etag" },
         "valid": { "type": "boolean" },
         "problems": { "type": "array", "items": { "$ref": "#/$defs/Problem" } }
+      },
+      "additionalProperties": false
+    },
+    "TimeType": {
+      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `break`, `away` (away from the work at hand), `absence` (with a `reason`), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.",
+      "enum": ["work", "break", "away", "absence", "travel", "note"]
+    },
+    "TimeEntryItem": {
+      "description": "One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).",
+      "type": "object",
+      "required": ["id", "day", "area", "date", "all_day", "minutes", "type", "title", "tags", "edited", "etag"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[^/]+/[0-9]{4}-[0-9]{2}-[0-9]{2}#[1-9][0-9]*$" },
+        "day": { "type": "string", "description": "The day file, `<area>/<date>`." },
+        "area": { "type": "string" },
+        "date": { "$ref": "#/$defs/Date" },
+        "all_day": { "type": "boolean" },
+        "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "Absent for a day-long entry. The wall time of the day's `tz`, else of the reader's zone." },
+        "end": { "type": "string", "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$" },
+        "minutes": { "type": "integer", "minimum": 0, "description": "Length; 0 for a day-long entry." },
+        "type": { "$ref": "#/$defs/TimeType" },
+        "reason": { "enum": ["vacation", "sick", "holiday", "comp_time"], "description": "Only for an `absence`." },
+        "title": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "note": { "type": "string", "description": "The lines indented under the entry; untrusted text." },
+        "source": { "type": "string", "description": "Where an imported entry came from (`time_import`); absent for an entry made here." },
+        "key": { "type": "string", "description": "The key of the entry at its source: an import replaces by it." },
+        "certainty": { "enum": ["measured", "likely", "manual"] },
+        "edited": { "type": "boolean", "description": "Imported and changed by hand since: an import leaves it as it is." },
+        "tz": { "type": "string", "description": "The zone of the day file, when it names one." },
+        "etag": { "$ref": "#/$defs/Etag" }
+      },
+      "additionalProperties": false
+    },
+    "TimeSum": {
+      "type": "object",
+      "required": ["type", "minutes", "days", "count"],
+      "properties": {
+        "date": { "$ref": "#/$defs/Date" },
+        "type": { "$ref": "#/$defs/TimeType" },
+        "minutes": { "type": "integer", "minimum": 0, "description": "The minutes of the timed entries." },
+        "days": { "type": "integer", "minimum": 0, "description": "The day-long entries." },
+        "count": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "TimeEntries": {
+      "description": "tasks.time_entries: the calendar entries that are no meetings of a window of days, by day, the day-long first, then by beginning, then area; with the sums per day and type (`sums`) and over the window (`totals`, by type). A day file with a line the engine cannot read keeps the entries it could read and names the line in `problems`. Capability `time_entries`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "since", "until", "types", "reasons", "items", "sums", "totals", "problems", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.time_entries" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "since": { "$ref": "#/$defs/Date" },
+        "until": { "$ref": "#/$defs/Date" },
+        "area": { "type": "string" },
+        "type": { "$ref": "#/$defs/TimeType" },
+        "tag": { "type": "string" },
+        "source": { "type": "string" },
+        "types": { "type": "array", "items": { "type": "string" }, "description": "The types this engine knows, in its order." },
+        "reasons": { "type": "array", "items": { "type": "string" }, "description": "The reasons of an absence this engine knows." },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/TimeEntryItem" } },
+        "sums": { "type": "array", "items": { "$ref": "#/$defs/TimeSum" } },
+        "totals": { "type": "array", "items": { "$ref": "#/$defs/TimeSum" } },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "file", "code", "msg"],
+            "properties": {
+              "id": { "type": "string" },
+              "file": { "type": "string" },
+              "code": { "type": "string" },
+              "msg": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "incomplete": { "type": "array", "items": { "type": "string" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "TimeImportReport": {
+      "description": "What `time_import` made of a `time-blocks/1` document (capability `time_ops`; a dry run: what it would make), per day and in all. An entry of the source changed by hand stays and is named in `conflicts` (`edited`: the document has a new version of it; `edited_gone`: the document has none). A day that failed (a line the engine cannot read, another zone) is named with its `error` and the others go on.",
+      "type": "object",
+      "required": ["source", "added", "replaced", "removed", "unchanged", "kept", "failed", "conflicts", "days"],
+      "properties": {
+        "source": { "type": "string" },
+        "added": { "type": "integer", "minimum": 0 },
+        "replaced": { "type": "integer", "minimum": 0 },
+        "removed": { "type": "integer", "minimum": 0 },
+        "unchanged": { "type": "integer", "minimum": 0 },
+        "kept": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "key", "why"],
+            "properties": {
+              "id": { "type": "string" },
+              "key": { "type": "string" },
+              "why": { "enum": ["edited", "edited_gone"] }
+            },
+            "additionalProperties": false
+          }
+        },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "date", "outcome", "added", "replaced", "removed", "unchanged", "kept"],
+            "properties": {
+              "id": { "type": "string" },
+              "date": { "$ref": "#/$defs/Date" },
+              "outcome": { "enum": ["changed", "unchanged", "would_change", "failed"] },
+              "added": { "type": "integer", "minimum": 0 },
+              "replaced": { "type": "integer", "minimum": 0 },
+              "removed": { "type": "integer", "minimum": 0 },
+              "unchanged": { "type": "integer", "minimum": 0 },
+              "kept": { "type": "integer", "minimum": 0 },
+              "etag_after": { "$ref": "#/$defs/Etag" },
+              "error": { "type": "string" },
+              "code": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        }
       },
       "additionalProperties": false
     },
@@ -5388,7 +5521,11 @@
       "required": ["op", "id"],
       "properties": {
         "op": {
-          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "milestone_set", "contact_new", "contact_set", "contact_delete", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete"]
+          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete"]
+        },
+        "entry": {
+          "description": "`time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day.",
+          "type": "object"
         },
         "xp": {
           "description": "`node_set` that wrote XP: the XP the point had (capability `xp`).",
@@ -5623,14 +5760,14 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_promote"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_promote"]
         },
         "id": {
           "type": "string"
         },
         "report": {
-          "$ref": "#/$defs/ContactImportReport",
-          "description": "`contacts_import`: what was made of the text (a dry run: what would be)."
+          "oneOf": [{ "$ref": "#/$defs/ContactImportReport" }, { "$ref": "#/$defs/TimeImportReport" }],
+          "description": "`contacts_import`: what was made of the text; `time_import`: what was made of the document (a dry run: what would be)."
         },
         "without_result": {
           "description": "`meeting_close`: the meeting has no `## Ergebnis` afterwards (allowed: a hint for the front end).",
@@ -5672,7 +5809,7 @@
           "$ref": "#/$defs/Etag"
         },
         "created": {
-          "description": "`board_save`: true when the board was new, false when it replaced one. A meeting operation on an occurrence of a series without a file: true when the operation made (a dry run: would make) its file (capability `meeting_series`).",
+          "description": "`board_save`: true when the board was new, false when it replaced one. A meeting operation on an occurrence of a series without a file: true when the operation made (a dry run: would make) its file (capability `meeting_series`). `time_add`: always true (an entry was added, the day file may have been there).",
           "type": "boolean"
         },
         "ok": {

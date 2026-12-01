@@ -1,0 +1,437 @@
+---@module 'tasks_nvim.time_write'
+-- @scans-data: the folders it lists and the paths it names are task vaults, never the files of this plugin
+---@brief Writing calendar entries: add one, change one, remove one, import the entries of a source.
+---@description
+--- Every write reads and writes the file of its day under that file's lock, on the version the caller read
+--- (`if_match`, else the version on disk), and renders the whole file again (`time_entries.render`): the entries in
+--- order, the prose above them. A day file that has a broken line is not written (the line would be lost): the change is
+--- refused until the file is mended by hand. A day whose last entry goes keeps its file (its prose may matter); a day
+--- file without entries and prose is removed.
+---
+--- Not its job: the shape of a request (`ops`), reading (`time_entries`), the documents (`contract`).
+
+local fsio = require("tasks_nvim.fsio")
+local model = require("tasks_nvim.model")
+local te = require("tasks_nvim.time_entries")
+local vault = require("tasks_nvim.vault")
+
+local M = {}
+
+---@class Tasks.TimeEdit
+---@field id string               # The day: `<area>/<date>`.
+---@field area string
+---@field date string
+---@field path string
+---@field changed boolean
+---@field created boolean
+---@field removed boolean         # The file went (no entry and no prose left).
+---@field etag_before? string
+---@field etag_after? string
+---@field day Tasks.TimeDay       # The day as it was read.
+---@field n? integer              # `add`: the place of the new entry in the file.
+---@field before? table           # `set`: the fields the entry had.
+---@field removed_entry? table     # `remove`: the fields of the entry removed.
+
+---Change the file of a day under its lock. `transform(day)` gives the entries afterwards (or nil and an error, with an
+---optional info table); a day without a file is an empty day.
+---@param area string
+---@param date string
+---@param transform fun(day: Tasks.TimeDay): table[]|nil, string|nil, table|nil
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string }
+---@return Tasks.TimeEdit|nil
+---@return string|nil err
+---@return table|nil info
+function M.edit_day(area, date, transform, opts)
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  if not vault.has_area(root, area) then
+    return nil, "unknown area: " .. fsio.clean(tostring(area)), { code = "invalid_argument" }
+  end
+  if not model.is_date(date) then
+    return nil, "the day is not a date (YYYY-MM-DD)", { code = "invalid_argument" }
+  end
+  local dir = vault.time_dir(root, area)
+  if fsio.is_dir(dir) and vault.leaves(root, dir) then
+    return nil, "the TIME folder of " .. area .. " leaves the vault", { code = "forbidden" }
+  end
+  local path = te.day_path(root, area, date)
+  if fsio.is_link(path) then
+    return nil,
+      area .. "/" .. date .. " is a symbolic link or junction: it is not written through",
+      {
+        code = "forbidden",
+      }
+  end
+  local today = opts.today or model.today()
+  local result =
+    { id = area .. "/" .. date, area = area, date = date, path = path, changed = false }
+  local function run()
+    local cur = fsio.is_file(path) and fsio.read(path) or nil
+    if fsio.is_file(path) and not cur then
+      return nil, "cannot read " .. result.id
+    end
+    local etag = cur and fsio.etag(cur) or nil
+    result.etag_before, result.etag_after = etag, etag
+    if opts.if_match ~= nil and opts.if_match ~= (etag or "") then
+      return nil,
+        ("%s is not the version the change was made on (it is %s, the change was made on %s)"):format(
+          result.id,
+          etag or "absent",
+          tostring(opts.if_match)
+        ),
+        { code = "conflict", id = result.id, expected = opts.if_match, actual = etag }
+    end
+    local day = cur and te.parse(cur, { path = path, area = area, date = date })
+      or {
+        id = result.id,
+        area = area,
+        date = date,
+        path = path,
+        entries = {},
+        prose = {},
+        errors = {},
+        error_codes = {},
+        valid = true,
+      }
+    result.day = day
+    if not day.valid then
+      return nil,
+        ("%s has a line the engine cannot read: mend it first (%s)"):format(
+          result.id,
+          day.errors[1] or ""
+        ),
+        { code = "invalid_argument" }
+    end
+    if opts.tz and day.tz and opts.tz ~= day.tz then
+      return nil,
+        ("%s is kept in %s, the entries are in %s"):format(result.id, day.tz, opts.tz),
+        { code = "invalid_argument" }
+    end
+    local entries, terr, tinfo = transform(day)
+    if not entries then
+      return nil, terr or "the change cannot be made", tinfo or { code = "invalid_argument" }
+    end
+    if #entries > te.MAX_DAY then
+      return nil,
+        ("a day takes %d entries at most"):format(te.MAX_DAY),
+        { code = "payload_too_large" }
+    end
+    local empty = #entries == 0 and #day.prose == 0
+    local text
+    if not empty then
+      local shape = { date = date, tz = day.tz or opts.tz, prose = day.prose, entries = entries }
+      text = te.render(shape, today)
+      -- the date of `updated` alone is no change
+      if cur and te.render(shape, day.updated or today) == cur then
+        text = cur
+      end
+    end
+    result.changed = (empty and cur ~= nil) or (not empty and text ~= cur)
+    result.created = cur == nil and not empty
+    result.removed = empty and cur ~= nil
+    result.etag_after = text and fsio.etag(text) or nil
+    if opts.dry_run or not result.changed then
+      return true
+    end
+    if result.removed then
+      local ok, err = fsio.remove(path)
+      if not ok then
+        return nil, "cannot remove " .. result.id .. ": " .. tostring(err)
+      end
+      return true
+    end
+    local made, mkerr = fsio.mkdirp(dir)
+    if not made then
+      return nil, "cannot create the TIME folder of " .. area .. ": " .. tostring(mkerr)
+    end
+    local wrote, werr = fsio.write_atomic(path, text)
+    if not wrote then
+      return nil, "cannot write " .. result.id .. ": " .. tostring(werr)
+    end
+    return true
+  end
+  local ok, err, info
+  if fsio.is_file(path) then
+    ok, err, info = fsio.with_lock(path, run)
+  else
+    -- a new file: the lock needs its folder
+    if not opts.dry_run then
+      local made, mkerr = fsio.mkdirp(dir)
+      if not made then
+        return nil, "cannot create the TIME folder of " .. area .. ": " .. tostring(mkerr)
+      end
+    end
+    if fsio.is_dir(dir) then
+      ok, err, info = fsio.with_lock(path, run)
+    else
+      ok, err, info = run()
+    end
+  end
+  if not ok then
+    return nil, err, info
+  end
+  return result, nil
+end
+
+---Add an entry to a day.
+---@param area string
+---@param date string
+---@param raw table  # The entry (`time_entries.validate`).
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string }
+---@return (Tasks.TimeEdit|{ n: integer })|nil
+---@return string|nil
+---@return table|nil
+function M.add(area, date, raw, opts)
+  local e, verr = te.validate(raw)
+  if not e then
+    return nil, verr, { code = "invalid_argument" }
+  end
+  local placed
+  local r, err, info = M.edit_day(area, date, function(day)
+    local list = vim.list_slice(day.entries, 1)
+    e.n = #list + 1
+    list[#list + 1] = e
+    -- where the entry stands once the file is in order
+    local sorted = vim.list_slice(list, 1)
+    table.sort(sorted, te.less)
+    for i, x in ipairs(sorted) do
+      if x == e then
+        placed = i
+      end
+    end
+    return list
+  end, opts)
+  if not r then
+    return nil, err, info
+  end
+  r.n = placed
+  return r, nil
+end
+
+---The entry `n` of a day, or nil and an error.
+---@param day Tasks.TimeDay
+---@param n integer
+---@return Tasks.TimeEntry|nil
+---@return string|nil
+local function entry_at(day, n)
+  -- the place in the file: once the engine wrote a file it is the place in the order (`time_entries.less`); a file
+  -- written by hand in another order is counted in its own order
+  local e = day.entries[n]
+  if not e then
+    return nil, ("%s has no entry %d"):format(day.id, n)
+  end
+  return e, nil
+end
+
+---The fields of an entry as a request gives them (the inverse of a change).
+---@param e Tasks.TimeEntry
+---@return table
+function M.fields_of(e)
+  local out = { type = e.type, title = e.title, tags = vim.list_slice(e.tags, 1) }
+  if e.all_day then
+    out.all_day = true
+  else
+    out.start, out["end"] = e.start, e["end"]
+  end
+  out.reason = e.reason
+  out.note = e.note ~= "" and e.note or nil
+  out.source, out.key, out.certainty, out.sum = e.source, e.key, e.certainty, e.sum
+  return out
+end
+
+---Change entry `n` of a day: `patch` maps fields to their new value (`vim.NIL` removes `reason`, `note`, `title`,
+---`tags`). Where the entry came from stays; an imported entry changed this way counts as changed by hand.
+---@param id string  # `<area>/<date>#<n>`
+---@param patch table
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---@return (Tasks.TimeEdit|{ before: table })|nil
+---@return string|nil
+---@return table|nil
+function M.set(id, patch, opts)
+  local area, date, n = te.parse_id(id)
+  if not area or not n then
+    return nil, "id: expected <area>/<YYYY-MM-DD>#<n>", { code = "invalid_argument" }
+  end
+  if type(patch) ~= "table" or next(patch) == nil then
+    return nil, "the patch is empty", { code = "invalid_argument" }
+  end
+  for k in pairs(patch) do
+    if k == "source" or k == "key" or k == "sum" or k == "certainty" then
+      return nil,
+        "where an entry came from is not changed (" .. k .. ")",
+        { code = "invalid_argument" }
+    end
+  end
+  local before
+  ---@cast area string
+  ---@cast date string
+  local r, err, info = M.edit_day(area, date, function(day)
+    local old, eerr = entry_at(day, n)
+    if not old then
+      return nil, eerr, { code = "not_found" }
+    end
+    before = M.fields_of(old)
+    local merged = M.fields_of(old)
+    for k, v in pairs(patch) do
+      if v == vim.NIL then
+        merged[k] = nil
+      else
+        merged[k] = v
+      end
+    end
+    if patch.all_day == true then
+      merged.start, merged["end"] = nil, nil
+    elseif patch.start ~= nil or patch["end"] ~= nil then
+      merged.all_day = nil
+    end
+    if merged.type ~= "absence" and patch.type ~= nil then
+      merged.reason = nil
+    end
+    local e, verr = te.validate(merged)
+    if not e then
+      return nil, verr
+    end
+    e.n = old.n
+    local list = {}
+    for _, x in ipairs(day.entries) do
+      list[#list + 1] = x == old and e or x
+    end
+    return list
+  end, opts)
+  if not r then
+    return nil, err, info
+  end
+  r.before = before
+  return r, nil
+end
+
+---Remove entry `n` of a day; the answer holds what it was (`removed_entry`) for an undo.
+---@param id string
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---@return (Tasks.TimeEdit|{ removed_entry: table })|nil
+---@return string|nil
+---@return table|nil
+function M.remove(id, opts)
+  local area, date, n = te.parse_id(id)
+  if not area or not n then
+    return nil, "id: expected <area>/<YYYY-MM-DD>#<n>", { code = "invalid_argument" }
+  end
+  local gone
+  ---@cast area string
+  ---@cast date string
+  local r, err, info = M.edit_day(area, date, function(day)
+    local old, eerr = entry_at(day, n)
+    if not old then
+      return nil, eerr, { code = "not_found" }
+    end
+    gone = M.fields_of(old)
+    local list = {}
+    for _, x in ipairs(day.entries) do
+      if x ~= old then
+        list[#list + 1] = x
+      end
+    end
+    return list
+  end, opts)
+  if not r then
+    return nil, err, info
+  end
+  r.removed_entry = gone
+  return r, nil
+end
+
+---@class Tasks.TimeImport
+---@field source string
+---@field days { id: string, date: string, outcome: string, added: integer, replaced: integer, removed: integer, unchanged: integer, kept: integer, etag_after?: string, error?: string, code?: string }[]
+---@field added integer
+---@field replaced integer
+---@field removed integer
+---@field unchanged integer
+---@field kept integer
+---@field conflicts { id: string, key: string, why: string }[]
+---@field failed integer
+---@field changed_ids string[]
+
+---Import a `time-blocks/1` document into an area (`time_entries.merge` per day). Each day is written on its own: a day
+---that fails (a broken file, another zone) is named and the others go on.
+---@param area string
+---@param doc table
+---@param opts { root?: string, today?: string, dry_run?: boolean }
+---@return Tasks.TimeImport|nil
+---@return string|nil err
+---@return table|nil info
+function M.import(area, doc, opts)
+  local read, derr = te.read_doc(doc)
+  if not read then
+    return nil, derr, { code = "invalid_argument" }
+  end
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  if not vault.has_area(root, area) then
+    return nil, "unknown area: " .. fsio.clean(tostring(area)), { code = "invalid_argument" }
+  end
+  local rep = {
+    source = read.source,
+    days = {},
+    added = 0,
+    replaced = 0,
+    removed = 0,
+    unchanged = 0,
+    kept = 0,
+    conflicts = {},
+    failed = 0,
+    changed_ids = {},
+  }
+  for _, date in ipairs(read.days) do
+    local merged
+    local r, err, info = M.edit_day(area, date, function(day)
+      merged = te.merge(day.entries, read.by_day[date] or {}, read.source)
+      return merged.entries
+    end, { root = root, today = opts.today, dry_run = opts.dry_run, tz = read.tz })
+    local id = area .. "/" .. date
+    if not r then
+      rep.failed = rep.failed + 1
+      rep.days[#rep.days + 1] = {
+        id = id,
+        date = date,
+        outcome = "failed",
+        error = tostring(err),
+        code = info and info.code or "io",
+        added = 0,
+        replaced = 0,
+        removed = 0,
+        unchanged = 0,
+        kept = 0,
+      }
+    else
+      for _, k in ipairs({ "added", "replaced", "removed", "unchanged", "kept" }) do
+        rep[k] = rep[k] + merged[k]
+      end
+      for _, c in ipairs(merged.conflicts) do
+        rep.conflicts[#rep.conflicts + 1] = { id = id, key = c.key, why = c.why }
+      end
+      local outcome = r.changed and (opts.dry_run and "would_change" or "changed") or "unchanged"
+      rep.days[#rep.days + 1] = {
+        id = id,
+        date = date,
+        outcome = outcome,
+        added = merged.added,
+        replaced = merged.replaced,
+        removed = merged.removed,
+        unchanged = merged.unchanged,
+        kept = merged.kept,
+        etag_after = (not opts.dry_run and r.changed) and r.etag_after or nil,
+      }
+      if r.changed and not opts.dry_run then
+        rep.changed_ids[#rep.changed_ids + 1] = id
+      end
+    end
+  end
+  return rep, nil
+end
+
+return M

@@ -70,6 +70,9 @@ return function(H)
     -- `rule` shows a rule of the rules-vault the reports name, for a shell or a hub
     "rule",
     "show",
+    -- `time` lists, adds, removes and imports the calendar entries that are no meetings from a shell or a script (a
+    -- `time-blocks/1` file of casedesk); the calendar of tasks-desktop and tasks-web shows them, the editor has no view
+    "time",
   }
   local ONLY_COMPOSER = {
     -- `agent` hands the task of the editor to ai-desktop (or ai.nvim); tasks-desktop has its own button

@@ -1,0 +1,899 @@
+---@module 'tasks_nvim.time_entries'
+-- @scans-data: the folders it lists and the paths it names are task vaults, never the files of this plugin
+---@brief Calendar entries that are no meetings: one file per day under `<area>/TIME/`, one list line per entry.
+---@description
+--- A calendar entry records what was or is (work on a case, a break, an absence), not an appointment: it has no
+--- participants, no notices and no status. A meeting (`tasks_nvim.meetings`) is the appointment. The entries of a day
+--- live in `<area>/TIME/<YYYY-MM-DD>.md`:
+---
+---     ---
+---     date: 2026-12-01
+---     tz: Europe/Vienna
+---     updated: 2026-12-01
+---     ---
+---
+---     - 09:00-10:15 work: Case 1571772 #sap-1571772 {source=casedesk key=pc1:2026-12-01:1 certainty=likely sum=3f2a9c1b04de}
+---       a note, indented under its entry
+---     - all-day absence/vacation: Holiday
+---     - 12:00-12:30 break
+---
+--- A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`: the time is `HH:MM-HH:MM` (the end
+--- after the beginning, `24:00` as an end) or `all-day`; the type one of `M.TYPES`, the reason one of `M.REASONS` (only
+--- for `absence`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
+--- from (`source`, `key`, `certainty`) and the check sum of what it said when it came (`sum`). An entry whose text no
+--- longer has that sum was changed by hand: an import leaves it as it is (`M.merge`). Lines indented under an entry are
+--- its note. Every other line (prose, headings) is kept as it is, above the list, when the file is written.
+---
+--- The id of a day is `<area>/<date>`, of an entry `<area>/<date>#<n>` (`n` its place in the file, from 1): an entry is
+--- changed on the version of the file the caller read (`if_match`), so a place that moved is a conflict, never a wrong
+--- entry.
+---
+--- Pure where it can be: `parse`, `render`, `entry_line`, `sum_of`, `validate`, `merge` take and give values; `area`,
+--- `find_day`, `all` read the disk. Not its job: writing (`time_write`), the documents (`contract`), the rule check
+--- (`check`).
+
+local fm = require("lib.nvim.markdown.frontmatter")
+local fsio = require("tasks_nvim.fsio")
+local meetings = require("tasks_nvim.meetings")
+local model = require("tasks_nvim.model")
+local vault = require("tasks_nvim.vault")
+
+local M = {}
+
+---The schema of the exchange document (`time_import`, the files a source writes).
+M.SCHEMA = "time-blocks/1"
+
+---The types of an entry. A new type is one more word here (and in the documents' enum).
+---@type string[]
+M.TYPES = { "work", "break", "away", "absence", "travel", "note" }
+
+---The reasons of an `absence`.
+---@type string[]
+M.REASONS = { "vacation", "sick", "holiday", "comp_time" }
+
+---How sure a source is of an entry.
+---@type string[]
+M.CERTAINTIES = { "measured", "likely", "manual" }
+
+---The word of a day-long entry.
+M.ALL_DAY = "all-day"
+
+---Limits of a field, in characters (bytes for the note).
+M.MAX_TITLE = 300
+M.MAX_NOTE = 2000
+M.MAX_TAGS = 20
+M.MAX_TAG = 60
+M.MAX_KEY = 120
+M.MAX_SOURCE = 40
+
+---Most entries of one day, and of one import.
+M.MAX_DAY = 500
+M.MAX_IMPORT = 5000
+
+---Most days one import or one read covers.
+M.MAX_DAYS = 400
+
+local TYPE_SET, REASON_SET, CERTAINTY_SET = {}, {}, {}
+for _, t in ipairs(M.TYPES) do
+  TYPE_SET[t] = true
+end
+for _, r in ipairs(M.REASONS) do
+  REASON_SET[r] = true
+end
+for _, c in ipairs(M.CERTAINTIES) do
+  CERTAINTY_SET[c] = true
+end
+
+---@param s any
+---@return boolean
+function M.is_type(s)
+  return TYPE_SET[s] == true
+end
+
+---@param s any
+---@return boolean
+function M.is_reason(s)
+  return REASON_SET[s] == true
+end
+
+---@param s any
+---@return boolean
+function M.is_certainty(s)
+  return CERTAINTY_SET[s] == true
+end
+
+---A tag word: letters, digits, `_`, `.`, `-`.
+---@param s any
+---@return boolean
+function M.is_tag(s)
+  return type(s) == "string" and #s >= 1 and #s <= M.MAX_TAG and s:match("^[%w_.%-]+$") ~= nil
+end
+
+---A source name: letters, digits, `_`, `.`, `-`.
+---@param s any
+---@return boolean
+function M.is_source(s)
+  return type(s) == "string" and #s >= 1 and #s <= M.MAX_SOURCE and s:match("^[%w_.%-]+$") ~= nil
+end
+
+---A key of a source: letters, digits and `_ . : / -`, no blank.
+---@param s any
+---@return boolean
+function M.is_key(s)
+  return type(s) == "string" and #s >= 1 and #s <= M.MAX_KEY and s:match("^[%w_.:/%-]+$") ~= nil
+end
+
+---Minutes since midnight of `HH:MM` (`24:00` is 1440 when `as_end`), or nil.
+---@param s any
+---@param as_end? boolean
+---@return integer|nil
+function M.minutes_of(s, as_end)
+  if as_end and s == "24:00" then
+    return 1440
+  end
+  if not model.is_time(s) then
+    return nil
+  end
+  local h, m = s:match("^(%d%d):(%d%d)$")
+  return tonumber(h) * 60 + tonumber(m)
+end
+
+---@class Tasks.TimeEntry
+---@field n integer               # Place in the file, from 1.
+---@field all_day boolean
+---@field start? string           # `HH:MM`; absent for a day-long entry.
+---@field ["end"]? string         # `HH:MM` or `24:00`.
+---@field minutes integer         # Length; 0 for a day-long entry.
+---@field type string
+---@field reason? string
+---@field title string
+---@field tags string[]
+---@field note string
+---@field source? string
+---@field key? string
+---@field certainty? string
+---@field sum? string             # The check sum the entry had when it was imported.
+---@field edited boolean          # Imported and changed since (`sum` differs).
+---@field line integer            # Line of the file (1-based, counted from the start of the file).
+
+---The check sum of what an entry says (time, type, reason, title, tags, note): 12 hex digits. Where it came from does
+---not count, so an entry with the same text from another key has the same sum.
+---@param e table
+---@return string
+function M.sum_of(e)
+  local parts = {
+    e.all_day and M.ALL_DAY or ((e.start or "") .. "-" .. (e["end"] or "")),
+    e.type or "",
+    e.reason or "",
+    e.title or "",
+    table.concat(e.tags or {}, ","),
+    e.note or "",
+  }
+  return fsio.sha256(table.concat(parts, "\n")):sub(1, 12)
+end
+
+---The list line (and the note lines below it) of an entry.
+---@param e table
+---@return string
+function M.entry_line(e)
+  local time = e.all_day and M.ALL_DAY or (e.start .. "-" .. e["end"])
+  local line = "- " .. time .. " " .. e.type .. (e.reason and ("/" .. e.reason) or "")
+  if e.title and e.title ~= "" then
+    line = line .. ": " .. e.title
+  end
+  for _, tag in ipairs(e.tags or {}) do
+    line = line .. " #" .. tag
+  end
+  local attrs = {}
+  if e.source then
+    attrs[#attrs + 1] = "source=" .. e.source
+  end
+  if e.key then
+    attrs[#attrs + 1] = "key=" .. e.key
+  end
+  if e.certainty then
+    attrs[#attrs + 1] = "certainty=" .. e.certainty
+  end
+  if e.sum then
+    attrs[#attrs + 1] = "sum=" .. e.sum
+  end
+  if #attrs > 0 then
+    line = line .. " {" .. table.concat(attrs, " ") .. "}"
+  end
+  if e.note and e.note ~= "" then
+    for _, l in ipairs(vim.split(e.note, "\n", { plain = true })) do
+      line = line .. "\n" .. (l == "" and "" or ("  " .. l))
+    end
+  end
+  return line
+end
+
+---Read one list line (without its note). A line that is no entry gives nil and why.
+---@param line string
+---@return table|nil entry
+---@return string|nil err
+---@return string|nil code
+function M.parse_line(line)
+  local rest = line:match("^%- (.*)$")
+  if not rest then
+    return nil, "not a list line", "time-bad-line"
+  end
+  rest = vim.trim(rest)
+  local e = { tags = {}, note = "", title = "" }
+  -- the time
+  local time, after = rest:match("^(%S+)%s+(.*)$")
+  if not time then
+    return nil, "expected '<time> <type>'", "time-bad-line"
+  end
+  if time == M.ALL_DAY then
+    e.all_day = true
+    e.minutes = 0
+  else
+    local s, en = time:match("^(%d%d:%d%d)%-(%d%d:%d%d)$")
+    local from, to = M.minutes_of(s), M.minutes_of(en, true)
+    if not from or not to then
+      return nil, "the time is not HH:MM-HH:MM or all-day", "time-bad-time"
+    end
+    if to <= from then
+      return nil, "the end is not after the beginning", "time-bad-time"
+    end
+    e.all_day, e.start, e["end"], e.minutes = false, s, en, to - from
+  end
+  -- the attributes at the end
+  local body, attrs = after:match("^(.-)%s*{([^{}]*)}%s*$")
+  if body then
+    after = body
+    for pair in attrs:gmatch("%S+") do
+      local k, v = pair:match("^([%w_]+)=(%S+)$")
+      if not k then
+        return nil, "an attribute is not key=value", "time-bad-attr"
+      end
+      if k == "source" and M.is_source(v) then
+        e.source = v
+      elseif k == "key" and M.is_key(v) then
+        e.key = v
+      elseif k == "certainty" and M.is_certainty(v) then
+        e.certainty = v
+      elseif k == "sum" and v:match("^%x+$") then
+        e.sum = v:lower()
+      else
+        return nil,
+          ("the attribute '%s' is unknown or its value is not valid"):format(k),
+          "time-bad-attr"
+      end
+    end
+  elseif after:find("[{}]") then
+    return nil, "braces only at the end, around the attributes", "time-bad-attr"
+  end
+  -- the type, then the title
+  local kind, title = after:match("^([%w_]+[/%w_]*):%s*(.*)$")
+  if not kind then
+    kind, title = after:match("^([%w_]+[/%w_]*)%s*$"), ""
+  end
+  if not kind then
+    return nil, "expected the type after the time", "time-bad-type"
+  end
+  local t, reason = kind:match("^([%w_]+)/([%w_]+)$")
+  t = t or kind
+  if not M.is_type(t) then
+    return nil,
+      ("unknown type '%s' (%s)"):format(fsio.clean(t), table.concat(M.TYPES, ", ")),
+      "time-bad-type"
+  end
+  if reason then
+    if t ~= "absence" then
+      return nil, "only an absence has a reason", "time-bad-type"
+    end
+    if not M.is_reason(reason) then
+      return nil,
+        ("unknown reason '%s' (%s)"):format(fsio.clean(reason), table.concat(M.REASONS, ", ")),
+        "time-bad-type"
+    end
+  end
+  e.type, e.reason = t, reason
+  -- the tags: the #words at the end of the title
+  local tags = {}
+  while true do
+    local head, tag = title:match("^(.-)%s*#([%w_.%-]+)$")
+    if not head or (head ~= "" and not title:match("%s#[%w_.%-]+$")) then
+      break
+    end
+    table.insert(tags, 1, tag)
+    title = head
+  end
+  e.title, e.tags = vim.trim(title), tags
+  if #e.title > M.MAX_TITLE then
+    return nil, ("the title is longer than %d characters"):format(M.MAX_TITLE), "time-too-long"
+  end
+  if #tags > M.MAX_TAGS then
+    return nil, ("more than %d tags"):format(M.MAX_TAGS), "time-too-long"
+  end
+  return e, nil, nil
+end
+
+---@class Tasks.TimeDay
+---@field id string               # `<area>/<date>`
+---@field area string
+---@field date string
+---@field path string
+---@field tz? string
+---@field entries Tasks.TimeEntry[]
+---@field prose string[]          # The lines that are no entry, in order (blank lines at both ends dropped).
+---@field errors string[]
+---@field error_codes string[]
+---@field valid boolean
+---@field etag? string
+---@field updated? string
+
+---Read the text of a day file. Always gives a day; a broken file carries `errors` (`valid = false`) with the line
+---number in each message, and the entries that could be read.
+---@param text string
+---@param ctx { path: string, area: string, date: string }
+---@return Tasks.TimeDay
+function M.parse(text, ctx)
+  local errors, codes = {}, {}
+  local function bad(code, msg)
+    errors[#errors + 1] = msg
+    codes[#codes + 1] = code
+  end
+  ---@type Tasks.TimeDay
+  local day = {
+    id = ctx.area .. "/" .. ctx.date,
+    area = ctx.area,
+    date = ctx.date,
+    path = fsio.norm(ctx.path),
+    entries = {},
+    prose = {},
+    errors = errors,
+    error_codes = codes,
+    valid = false,
+  }
+  if not model.is_date(ctx.date) then
+    bad("time-file-name", "the file name is not a day (YYYY-MM-DD.md)")
+  end
+  local parsed, perr = fm.parse(text)
+  if not parsed then
+    bad("frontmatter-missing", "frontmatter unreadable: " .. tostring(perr))
+    return day
+  end
+  local offset = 0
+  if parsed.has_block then
+    local meta = parsed.meta
+    local date = model.field_text(meta.date, "date", bad)
+    if date and date ~= ctx.date then
+      bad(
+        "time-date-mismatch",
+        ("date is %s, the file name says %s"):format(fsio.clean(date), ctx.date)
+      )
+    end
+    local tz = model.field_text(meta.tz, "tz", bad)
+    if tz then
+      if meetings.is_tz(tz) then
+        day.tz = tz
+      else
+        bad("time-bad-tz", "tz is no time zone (Area/City or UTC): " .. fsio.clean(tz))
+      end
+    end
+    local updated = model.field_text(meta.updated, "updated", bad)
+    day.updated = model.is_date(updated) and updated or nil
+    -- the line the body starts on: the lines of the text before it
+    local head = text:sub(1, #text - #(parsed.body or ""))
+    offset = select(2, head:gsub("\n", ""))
+  end
+  local lines = vim.split(fsio.lf(parsed.body or ""), "\n", { plain = true })
+  local current
+  for i, line in ipairs(lines) do
+    local at = offset + i
+    if line:match("^%- ") then
+      local e, err, code = M.parse_line(line)
+      if e then
+        e.n = #day.entries + 1
+        e.line = at
+        day.entries[#day.entries + 1] = e
+        current = e
+      else
+        bad(code or "time-bad-line", ("line %d: %s"):format(at, err))
+        current = nil
+        day.prose[#day.prose + 1] = line
+      end
+    elseif current and line:match("^  ") then
+      current.note = current.note == "" and line:sub(3) or (current.note .. "\n" .. line:sub(3))
+    elseif current and line == "" and lines[i + 1] and lines[i + 1]:match("^  %S") then
+      -- a blank line inside a note
+      current.note = current.note .. "\n"
+    else
+      current = nil
+      day.prose[#day.prose + 1] = line
+    end
+  end
+  for _, e in ipairs(day.entries) do
+    e.note = (e.note:gsub("%s+$", ""))
+    e.edited = e.sum ~= nil and e.sum ~= M.sum_of(e)
+  end
+  if #day.entries > M.MAX_DAY then
+    bad("time-too-many", ("more than %d entries in one day"):format(M.MAX_DAY))
+  end
+  -- prose: the blank lines at both ends do not count
+  while day.prose[1] == "" do
+    table.remove(day.prose, 1)
+  end
+  while day.prose[#day.prose] == "" do
+    table.remove(day.prose)
+  end
+  day.valid = #errors == 0
+  return day
+end
+
+---The order of the entries in a file: day-long first, then by beginning, end, and the place they had.
+---@param a Tasks.TimeEntry
+---@param b Tasks.TimeEntry
+---@return boolean
+function M.less(a, b)
+  if a.all_day ~= b.all_day then
+    return a.all_day
+  end
+  if not a.all_day and a.start ~= b.start then
+    return a.start < b.start
+  end
+  if not a.all_day and a["end"] ~= b["end"] then
+    return M.minutes_of(a["end"], true) < M.minutes_of(b["end"], true)
+  end
+  return (a.n or 0) < (b.n or 0)
+end
+
+---The text of a day file: the frontmatter, the prose, then the entries in order (`M.less`).
+---@param day { date: string, tz?: string, prose?: string[], entries: table[] }
+---@param today string
+---@return string
+function M.render(day, today)
+  local list = vim.list_slice(day.entries, 1)
+  table.sort(list, M.less)
+  local out = { "---", "date: " .. day.date }
+  if day.tz then
+    out[#out + 1] = "tz: " .. day.tz
+  end
+  out[#out + 1] = "updated: " .. today
+  out[#out + 1] = "---"
+  out[#out + 1] = ""
+  if day.prose and #day.prose > 0 then
+    vim.list_extend(out, day.prose)
+    out[#out + 1] = ""
+  end
+  for _, e in ipairs(list) do
+    out[#out + 1] = M.entry_line(e)
+  end
+  return table.concat(out, "\n") .. "\n"
+end
+
+-- ── the exchange document and the entries of a request ──────────────────────
+
+---Check one entry of a request (`time_add`, `time_set` after the patch, an entry of `time-blocks/1`) and give it in
+---the form the file holds. `opts.import` asks for a `key` (an import replaces by it).
+---@param raw table
+---@param opts? { import?: boolean, source?: string }
+---@return table|nil entry
+---@return string|nil err
+function M.validate(raw, opts)
+  opts = opts or {}
+  if type(raw) ~= "table" then
+    return nil, "an entry must be an object"
+  end
+  -- a JSON null is a field not given
+  local given = {}
+  for k, v in pairs(raw) do
+    if v ~= vim.NIL then
+      given[k] = v
+    end
+  end
+  raw = given
+  local known = {
+    date = true,
+    start = true,
+    ["end"] = true,
+    all_day = true,
+    type = true,
+    reason = true,
+    title = true,
+    tags = true,
+    note = true,
+    source = true,
+    key = true,
+    certainty = true,
+    sum = true,
+  }
+  for k in pairs(raw) do
+    if not known[k] then
+      return nil, ("unknown field '%s'"):format(fsio.clean(tostring(k)))
+    end
+  end
+  local e = { tags = {}, note = "", title = "" }
+  if raw.all_day == true then
+    if raw.start ~= nil or raw["end"] ~= nil then
+      return nil, "a day-long entry has no start or end"
+    end
+    e.all_day, e.minutes = true, 0
+  else
+    if raw.all_day ~= nil and raw.all_day ~= false then
+      return nil, "all_day must be true or false"
+    end
+    local from, to = M.minutes_of(raw.start), M.minutes_of(raw["end"], true)
+    if not from or not to then
+      return nil, "start and end must be HH:MM (end also 24:00), or all_day true"
+    end
+    if to <= from then
+      return nil, "the end is not after the start"
+    end
+    e.all_day, e.start, e["end"], e.minutes = false, raw.start, raw["end"], to - from
+  end
+  if not M.is_type(raw.type) then
+    return nil, ("type must be one of %s"):format(table.concat(M.TYPES, ", "))
+  end
+  e.type = raw.type
+  if raw.reason ~= nil and raw.reason ~= vim.NIL then
+    if raw.type ~= "absence" then
+      return nil, "only an absence has a reason"
+    end
+    if not M.is_reason(raw.reason) then
+      return nil, ("reason must be one of %s"):format(table.concat(M.REASONS, ", "))
+    end
+    e.reason = raw.reason
+  end
+  if raw.title ~= nil and raw.title ~= vim.NIL then
+    if type(raw.title) ~= "string" then
+      return nil, "title must be a text"
+    end
+    local t = vim.trim(raw.title)
+    if t:find("[%c{}]") then
+      return nil, "title must be one line without a control character or braces"
+    end
+    if #t > M.MAX_TITLE then
+      return nil, ("title is longer than %d characters"):format(M.MAX_TITLE)
+    end
+    -- a title that ends in #words would read back as tags
+    if t:match("%s#[%w_.%-]+$") or t:match("^#[%w_.%-]+$") then
+      return nil, "title must not end in a #word (give it in tags)"
+    end
+    e.title = t
+  end
+  if raw.tags ~= nil and raw.tags ~= vim.NIL then
+    if type(raw.tags) ~= "table" then
+      return nil, "tags must be a list"
+    end
+    if #raw.tags > M.MAX_TAGS then
+      return nil, ("tags take %d entries at most"):format(M.MAX_TAGS)
+    end
+    for _, tag in ipairs(raw.tags) do
+      if not M.is_tag(tag) then
+        return nil, "a tag holds letters, digits, _ . - only"
+      end
+      e.tags[#e.tags + 1] = tag
+    end
+  end
+  if raw.note ~= nil and raw.note ~= vim.NIL then
+    if type(raw.note) ~= "string" then
+      return nil, "note must be a text"
+    end
+    local note = fsio.lf(raw.note):gsub("%s+$", "")
+    if note:find("[%z\1-\8\11-\31\127]") then
+      return nil, "note must not contain a control character"
+    end
+    if #note > M.MAX_NOTE then
+      return nil, ("note is longer than %d bytes"):format(M.MAX_NOTE)
+    end
+    e.note = note
+  end
+  local source = raw.source ~= vim.NIL and raw.source or nil
+  source = source or opts.source
+  if source ~= nil then
+    if not M.is_source(source) then
+      return nil, "source holds letters, digits, _ . - only"
+    end
+    e.source = source
+  end
+  if raw.key ~= nil and raw.key ~= vim.NIL then
+    if not M.is_key(raw.key) then
+      return nil, "key holds letters, digits and _ . : / - only"
+    end
+    e.key = raw.key
+  end
+  if raw.certainty ~= nil and raw.certainty ~= vim.NIL then
+    if not M.is_certainty(raw.certainty) then
+      return nil, ("certainty must be one of %s"):format(table.concat(M.CERTAINTIES, ", "))
+    end
+    e.certainty = raw.certainty
+  end
+  if raw.sum ~= nil and raw.sum ~= vim.NIL then
+    if type(raw.sum) ~= "string" or not raw.sum:match("^%x+$") or #raw.sum > 64 then
+      return nil, "sum must be hex digits"
+    end
+    e.sum = raw.sum:lower()
+  end
+  if (e.key or e.certainty or e.sum) and not e.source then
+    return nil, "key, certainty and sum belong to an entry with a source"
+  end
+  if opts.import and not e.key then
+    return nil, "an imported entry needs a key"
+  end
+  e.edited = e.sum ~= nil and e.sum ~= M.sum_of(e)
+  return e, nil
+end
+
+---Check a `time-blocks/1` document and sort its entries by day. `days` are the days it covers: its `days` list, else
+---the days of its entries.
+---@param doc any
+---@return { source: string, tz?: string, days: string[], by_day: table<string, table[]> }|nil
+---@return string|nil err
+function M.read_doc(doc)
+  if type(doc) ~= "table" then
+    return nil, "the document must be an object"
+  end
+  local given = {}
+  for k, v in pairs(doc) do
+    if v ~= vim.NIL then
+      given[k] = v
+    end
+  end
+  doc = given
+  if doc.schema ~= M.SCHEMA then
+    return nil, ("schema must be %s"):format(M.SCHEMA)
+  end
+  for k in pairs(doc) do
+    if not ({ schema = true, source = true, tz = true, days = true, entries = true })[k] then
+      return nil, ("unknown field '%s' of the document"):format(fsio.clean(tostring(k)))
+    end
+  end
+  if not M.is_source(doc.source) then
+    return nil, "source must name where the entries come from (letters, digits, _ . -)"
+  end
+  if doc.tz ~= nil and not meetings.is_tz(doc.tz) then
+    return nil, "tz is no time zone (Area/City or UTC)"
+  end
+  if type(doc.entries) ~= "table" then
+    return nil, "entries must be a list"
+  end
+  if #doc.entries > M.MAX_IMPORT then
+    return nil, ("entries take %d at most"):format(M.MAX_IMPORT)
+  end
+  local by_day, days, seen = {}, {}, {}
+  local function add_day(d)
+    if not seen[d] then
+      seen[d] = true
+      days[#days + 1] = d
+      by_day[d] = by_day[d] or {}
+    end
+  end
+  if doc.days ~= nil then
+    if type(doc.days) ~= "table" then
+      return nil, "days must be a list of days"
+    end
+    for _, d in ipairs(doc.days) do
+      if not model.is_date(d) then
+        return nil, "days must be YYYY-MM-DD"
+      end
+      add_day(d)
+    end
+  end
+  local keys = {}
+  for i, raw in ipairs(doc.entries) do
+    if type(raw) ~= "table" or not model.is_date(raw.date) then
+      return nil, ("entries[%d]: date must be YYYY-MM-DD"):format(i)
+    end
+    local copy = vim.deepcopy(raw)
+    copy.date = nil
+    if copy.source ~= nil and copy.source ~= doc.source then
+      return nil, ("entries[%d]: source is not the source of the document"):format(i)
+    end
+    copy.sum = nil
+    local e, err = M.validate(copy, { import = true, source = doc.source })
+    if not e then
+      return nil, ("entries[%d]: %s"):format(i, err)
+    end
+    if keys[e.key] then
+      return nil, ("entries[%d]: the key is given twice"):format(i)
+    end
+    keys[e.key] = true
+    e.sum = M.sum_of(e)
+    e.edited = false
+    if doc.days ~= nil and not seen[raw.date] then
+      return nil, ("entries[%d]: the day is not in days"):format(i)
+    end
+    add_day(raw.date)
+    table.insert(by_day[raw.date], e)
+  end
+  if #days > M.MAX_DAYS then
+    return nil, ("an import covers %d days at most"):format(M.MAX_DAYS)
+  end
+  table.sort(days)
+  return { source = doc.source, tz = doc.tz, days = days, by_day = by_day }, nil
+end
+
+---@class Tasks.TimeMerge
+---@field entries table[]         # The entries of the day afterwards.
+---@field added integer
+---@field replaced integer
+---@field removed integer
+---@field unchanged integer
+---@field kept integer            # Changed by hand: left as they were.
+---@field conflicts { key: string, why: "edited"|"edited_gone" }[]
+
+---What an import of `incoming` (all from `source`) makes of the entries of a day. An entry of another source, or of
+---none, is never touched. An entry of the source is replaced by the incoming entry of its key, or removed when the
+---import has none for its key, unless it was changed by hand (`edited`): then it stays, and the import names it.
+---@param existing Tasks.TimeEntry[]
+---@param incoming table[]
+---@param source string
+---@return Tasks.TimeMerge
+function M.merge(existing, incoming, source)
+  local res =
+    { entries = {}, added = 0, replaced = 0, removed = 0, unchanged = 0, kept = 0, conflicts = {} }
+  local by_key = {}
+  for _, e in ipairs(incoming) do
+    by_key[e.key] = e
+  end
+  local used = {}
+  for _, old in ipairs(existing) do
+    if old.source ~= source or not old.key then
+      res.entries[#res.entries + 1] = old
+    else
+      local new = by_key[old.key]
+      if old.edited then
+        res.entries[#res.entries + 1] = old
+        res.kept = res.kept + 1
+        res.conflicts[#res.conflicts + 1] =
+          { key = old.key, why = new and "edited" or "edited_gone" }
+        if new then
+          used[old.key] = true
+        end
+      elseif new then
+        used[old.key] = true
+        local same = old.sum == new.sum and old.certainty == new.certainty
+        if same then
+          res.unchanged = res.unchanged + 1
+          res.entries[#res.entries + 1] = old
+        else
+          res.replaced = res.replaced + 1
+          local copy = vim.deepcopy(new)
+          copy.n = old.n
+          res.entries[#res.entries + 1] = copy
+        end
+      else
+        res.removed = res.removed + 1
+      end
+    end
+  end
+  local next_n = #existing
+  for _, e in ipairs(incoming) do
+    if not used[e.key] then
+      next_n = next_n + 1
+      local copy = vim.deepcopy(e)
+      copy.n = next_n
+      res.entries[#res.entries + 1] = copy
+      res.added = res.added + 1
+    end
+  end
+  return res
+end
+
+-- ── the disk ─────────────────────────────────────────────────────────────────
+
+---The path of the file of a day.
+---@param root string
+---@param area string
+---@param date string
+---@return string
+function M.day_path(root, area, date)
+  return vault.time_dir(root, area) .. "/" .. date .. ".md"
+end
+
+---Read the file of a day from disk. A day without a file is nil; an unreadable file or a link is a day with an error.
+---@param path string
+---@param ctx { area: string, date: string }
+---@return Tasks.TimeDay
+function M.from_file(path, ctx)
+  local full = { path = path, area = ctx.area, date = ctx.date }
+  if fsio.is_link(path) then
+    local d = M.parse("", full)
+    d.errors = {
+      "the day file is a symbolic link or junction; it is not read (the vault must not point outside itself)",
+    }
+    d.error_codes = { "symlink-task" }
+    d.valid = false
+    return d
+  end
+  local text, err = fsio.read(path)
+  if not text then
+    local d = M.parse("", full)
+    d.errors = { "cannot read file: " .. tostring(err) }
+    d.error_codes = { "unreadable" }
+    d.valid = false
+    return d
+  end
+  local d = M.parse(text, full)
+  d.etag = fsio.etag(text)
+  return d
+end
+
+---The day files of an area, by day; a file whose name is no day is read too (and says so), so `check` can name it.
+---@param area string
+---@param opts? { root?: string, since?: string, ["until"]?: string }
+---@return Tasks.TimeDay[]|nil days
+---@return string[]|string|nil errors
+function M.area(area, opts)
+  opts = opts or {}
+  local root, err = vault.root(opts)
+  if not root then
+    return nil, err
+  end
+  if not vault.valid_area(area) then
+    return nil, "invalid area name: " .. tostring(area)
+  end
+  local dir = vault.time_dir(root, area)
+  local out = {}
+  if not fsio.is_dir(dir) then
+    return out, {}
+  end
+  local escape = vault.leaves(root, dir)
+  if escape then
+    return out, { escape }
+  end
+  local names = {}
+  for name, kind in vim.fs.dir(dir) do
+    local date = name:match("^(.+)%.md$")
+    if kind == "file" and date then
+      names[#names + 1] = date
+    end
+  end
+  table.sort(names)
+  for _, date in ipairs(names) do
+    local inside = (opts.since == nil or date >= opts.since)
+      and (opts["until"] == nil or date <= opts["until"])
+    if inside or not model.is_date(date) then
+      out[#out + 1] = M.from_file(dir .. "/" .. date .. ".md", { area = area, date = date })
+    end
+  end
+  return out, {}
+end
+
+---The days of every area (or of the areas of `opts.areas`), by area and day.
+---@param opts? { root?: string, since?: string, ["until"]?: string, areas?: table<string, boolean> }
+---@return Tasks.TimeDay[]|nil days
+---@return string[]|string|nil errors
+function M.all(opts)
+  opts = opts or {}
+  local root, err = vault.root(opts)
+  if not root then
+    return nil, err
+  end
+  local out, errors = {}, {}
+  for _, a in ipairs(vault.areas(root)) do
+    if opts.areas == nil or opts.areas[a.name] then
+      local list, errs =
+        M.area(a.name, { root = root, since = opts.since, ["until"] = opts["until"] })
+      vim.list_extend(out, list or {})
+      for _, e in ipairs(type(errs) == "table" and errs or {}) do
+        errors[#errors + 1] = e
+      end
+    end
+  end
+  return out, errors
+end
+
+---Split an entry id `<area>/<date>#<n>` (or a day id `<area>/<date>`).
+---@param id any
+---@return string|nil area
+---@return string|nil date
+---@return integer|nil n
+function M.parse_id(id)
+  if type(id) ~= "string" then
+    return nil
+  end
+  local day, n = id:match("^(.-)#(%d+)$")
+  day = day or id
+  local area, date = day:match("^(.+)/(%d%d%d%d%-%d%d%-%d%d)$")
+  if not area or not vault.valid_area(area) or not model.is_date(date) then
+    return nil
+  end
+  return area, date, n and tonumber(n) or nil
+end
+
+return M

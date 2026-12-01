@@ -74,6 +74,7 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.plans` | Plan files, `<area>/ROADMAP/plans/<slug>.md` (or the folder form `<slug>/<slug>.md`, whose other files are assets: `assets` lists them): frontmatter `title`, `status` (planning / doing / parked / done), `areas`, `target`, `phase_order`, `gate` (`hard`), `links` (http/https), dates; no task list. `parse` / `from_file` always return a plan (a broken one carries errors), `area` / `all` / `find` read them, `members` picks the tasks that name one, `new` creates one (never overwrites), `close` finishes one like a task (moved to `Backlog/FEATURES/`, a README row, snapshot and rollback), `summary` says what a finished plan amounted to. | `parse`, `area`, `all`, `find`, `members`, `new`, `close`, `summary` |
 | `tasks_nvim.contacts_io` | Contacts as vCard (3.0, 4.0) and CSV: `parse_vcf`, `parse_csv`, `write_vcf`, `write_csv`, `import_file`, `export`; offline, see [Contacts](#contacts-contacts) |
 | `tasks_nvim.contacts` / `tasks_nvim.contact_write` | Contact files, `<area>/CONTACTS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Contacts](#contacts-contacts): `parse` (`name`, `org`, `role`, `emails`, `phones`, `tz`, `tags`, the text and the notes section), `area`/`all`/`find`, `is_email`, `is_phone`, `scrub` (takes a mail address and a phone number out of a text); `contact_write.new`/`set`/`delete` under the lock of the file, on the version the caller read |
+| `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md`, see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read |
 | `tasks_nvim.checklist` | Checklists, see [Checklists](#checklists-_list-): lists as folders `_list-<slug>/` (`list.md`: the name), an entry per file (`title`, `created`, `done`, `tags`, Markdown text; the folder form with `assets/`); `lists`/`list`/`list_new`/`list_set`/`list_delete`, `entries`/`entry_ids`/`find`/`filter`, `split_tags` (the `#words` of a typed line), `add`/`set`/`delete`/`promote` under the lock of the file, on the version the caller read |
 | `tasks_nvim.meetings` | Meeting files, `<area>/MEETINGS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Meetings](#meetings-meetings): a meeting is no task and names its tasks (`tasks:`); `by_task` derives the meetings of a task. `parse` / `from_file` always return a meeting (a broken one carries errors; a parse cache by mtime and size), `area` / `all` / `find` read them, `online_service` tells the service of an address, `parse_duration`, `parse_notify`, `is_tz` read the fields; a series (`repeat`) is computed into its occurrences (`occurrence_days`, `expand`), `find_any` also reads an occurrence without a file. | `parse`, `from_file`, `area`, `all`, `find`, `find_any`, `by_task`, `less`, `online_service`, `occurrence_days`, `occurrence`, `expand` |
 | `tasks_nvim.meeting_write` | Writing meetings under the file lock, on the version read: `new`, `set`, `close`, `capture` (one line of the minutes), `attend`, `followups` (tasks of the follow-ups), `board_save` (a whiteboard, replaced only on the version read); `renames_for_move` and `tick_done` for `move_area` and `done`; pure body helpers (`capture_body`, `attend_body`, `tick_item`, `add_items`, `append_to_section`, `set_section`). | `new`, `set`, `close`, `capture`, `attend`, `followups`, `board_save`, `edit` |
@@ -632,6 +633,79 @@ of them settles it. A link to a contact that does not exist resolves to nothing 
 the contact (the latest first, at most one list page, `history_truncated` beyond), each with the `participant` line it
 is, its `role` and `present`; the `rev` follows the history and the contacts that share an address. `tasks.contacts`
 (the list) carries no history, so listing stays one read of the contacts.
+
+### Calendar entries (`TIME/`)
+
+A calendar entry records what was or is: work on a case, a break, an absence. It is **not an appointment**: no
+participants, no notices, no status. The appointment is a meeting (`MEETINGS/`). The entries of a day live in one file,
+`<area>/TIME/<YYYY-MM-DD>.md` (`tasks_nvim.time_entries`), one list line each, readable and editable by hand:
+
+```markdown
+---
+date: 2026-12-01
+tz: Europe/Vienna          # optional; only its form is checked, the clients convert
+updated: 2026-12-01
+---
+
+Free text stays above the list.
+
+- all-day absence/vacation: Holiday
+- 08:00-08:30 travel: Train
+  a note: the lines indented under an entry
+- 09:00-10:15 work: Case 100001 #sap-100001 {source=demo key=pc1:2026-12-01:1 certainty=likely sum=6f1d1f0c0c11}
+- 12:00-12:30 break
+```
+
+A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
+
+- **the time**: `HH:MM-HH:MM` (the end after the beginning; `24:00` as an end) or `all-day`.
+- **the type**: `work` (proof of work time), `break`, `away` (away from the work at hand), `absence`, `travel`,
+  `note`. The words are English like every value of the engine; a client shows them in its language. Only an
+  `absence` has a reason: `vacation`, `sick`, `holiday`, `comp_time`. A new type is one more word in
+  `time_entries.TYPES` (and in the schema's enum).
+- **the tags**: the `#words` at the end of the title (a `#` inside the title, `C#`, is text).
+- **the braces**: where an imported entry came from (`source`, `key`, `certainty`: `measured`, `likely`, `manual`)
+  and `sum`, the check sum of what it said when it came. An entry whose text no longer has that sum was **changed by
+  hand**: an import leaves it as it is.
+
+The id of a day is `<area>/<date>`, of an entry `<area>/<date>#<n>`, `n` its place in the file. The engine writes the
+file in order (day-long first, then by beginning), so `n` moves when an entry is added before it: every change is made
+on the version of the day file the caller read (`if_match`), and a place that moved is a `conflict`, never the wrong
+entry. A day file with a line the engine cannot read is not written by the engine (the line would be lost) until it
+is mended; `check` names the line (`time-bad-line`, `time-bad-time`, `time-bad-type`, `time-bad-attr`,
+`time-date-mismatch`, `time-bad-tz`, `time-file-name`, `time-too-long`, `time-too-many`). A day whose last entry goes
+loses its file when no free text is left in it.
+
+**The exchange document `time-blocks/1`.** Another program (casedesk's work log, a calendar export) hands entries
+over as one JSON document, `time_import` takes it and `tasks time import <file>` reads it from a file:
+
+```json
+{
+  "schema": "time-blocks/1",
+  "source": "casedesk",
+  "tz": "Europe/Vienna",
+  "days": ["2026-12-01"],
+  "entries": [
+    { "date": "2026-12-01", "start": "09:00", "end": "10:15", "type": "work", "title": "Case 100001",
+      "tags": ["sap-100001"], "key": "pc1:2026-12-01:1", "certainty": "likely", "note": "optional" },
+    { "date": "2026-12-02", "all_day": true, "type": "absence", "reason": "vacation", "key": "pto:2026-12-02" }
+  ]
+}
+```
+
+`source` names the program, `key` the entry at its source (needed: an import replaces by it). `days` are the days the
+document speaks for (optional; else the days of its entries): a day in `days` with no entry of the source any more
+loses the source's entries there. Per day, an import
+
+- **adds** an entry whose key the day does not have,
+- **replaces** an entry of the source by the entry of its key, or leaves it when nothing changed (a second run of the
+  same document changes nothing),
+- **removes** an entry of the source the document has no key for,
+- **keeps** an entry of the source that was changed by hand, and names it in `conflicts` (`edited`, or `edited_gone`
+  when the document has no new version of it),
+- **never touches** an entry of another source or of none (made here).
+
+A day kept in another zone than the document's is refused for that day; the others go on.
 
 ### Reports (`ROADMAP/reports/` and `ROADMAP/nachschlagewerke/`)
 

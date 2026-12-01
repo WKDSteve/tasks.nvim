@@ -165,6 +165,8 @@ M.CAPABILITIES = {
   "task",
   "task_finished",
   "tick_step",
+  "time_entries",
+  "time_ops",
   "vault_marker",
   "view_delete",
   "view_save",
@@ -3813,6 +3815,153 @@ function M.contacts_export(params, opts)
     end
     doc.incomplete = vim.tbl_map(function(e)
       return contact_message(root, tostring(e))
+    end, type(errors) == "table" and errors or {})
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+-- ── calendar entries that are no meetings ───────────────────────────────────
+
+---`tasks.time_entries`: the calendar entries of a window of days (`since` to `until`, both given, at most
+---`time_entries.MAX_DAYS` days), by day, then day-long first, then by beginning, then area. `area` (an area or a group),
+---`type`, `tag` and `source` narrow it. `sums` has the minutes per day and type of the entries listed (a day-long entry
+---counts as a day in `days`, not in `minutes`); `totals` the same per type over the window. A day file with a broken
+---line is listed with its `problems` (the entries that could be read stay). The revision is over the day files read.
+---Capability `time_entries`.
+---@param params table
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.time_entries(params, opts)
+  local te = require("tasks_nvim.time_entries")
+  params = params or {}
+  if not model.is_date(params.since) or not model.is_date(params["until"]) then
+    return nil, bad_argument("since and until must be days (YYYY-MM-DD)")
+  end
+  if params.since > params["until"] then
+    return nil, bad_argument("since is after until")
+  end
+  local span = model.days_between(params.since, params["until"])
+  if span and span + 1 > te.MAX_DAYS then
+    return nil, bad_argument(("a window holds %d days at most"):format(te.MAX_DAYS))
+  end
+  if params.type ~= nil and not te.is_type(params.type) then
+    return nil, bad_argument("type must be one of " .. table.concat(te.TYPES, ", "))
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local area_set
+    if params.area ~= nil then
+      local scope = vault.area_scope(root, params.area)
+      if not scope then
+        return nil,
+          {
+            code = "not_found",
+            message = "unknown area: " .. tostring(params.area),
+            retryable = false,
+          }
+      end
+      area_set = scope.set
+    end
+    local days, errors =
+      te.all({ root = root, since = params.since, ["until"] = params["until"], areas = area_set })
+    local rows, lines, problems = {}, {}, {}
+    for _, day in ipairs(days or {}) do
+      lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
+      for i, msg in ipairs(day.errors) do
+        problems[#problems + 1] = json.object({
+          id = day.id,
+          file = relative(root, day.path) or vim.fs.basename(day.path),
+          code = day.error_codes[i] or "invalid",
+          msg = redact(root, msg),
+        })
+      end
+      if model.is_date(day.date) then
+        for _, e in ipairs(day.entries) do
+          if
+            (params.type == nil or e.type == params.type)
+            and (params.tag == nil or vim.tbl_contains(e.tags, params.tag))
+            and (params.source == nil or e.source == params.source)
+          then
+            rows[#rows + 1] = { day = day, e = e }
+          end
+        end
+      end
+    end
+    table.sort(rows, function(a, b)
+      if a.day.date ~= b.day.date then
+        return a.day.date < b.day.date
+      end
+      if a.e.all_day ~= b.e.all_day then
+        return a.e.all_day
+      end
+      if (a.e.start or "") ~= (b.e.start or "") then
+        return (a.e.start or "") < (b.e.start or "")
+      end
+      if a.day.area ~= b.day.area then
+        return a.day.area < b.day.area
+      end
+      return a.e.n < b.e.n
+    end)
+    local items, sums, totals, sum_at, total_at = {}, {}, {}, {}, {}
+    for _, row in ipairs(rows) do
+      local e, day = row.e, row.day
+      items[#items + 1] = json.object({
+        id = day.id .. "#" .. e.n,
+        day = day.id,
+        area = day.area,
+        date = day.date,
+        all_day = e.all_day,
+        start = e.start,
+        ["end"] = e["end"],
+        minutes = e.minutes,
+        type = e.type,
+        reason = e.reason,
+        title = e.title,
+        tags = vim.list_slice(e.tags, 1),
+        note = e.note ~= "" and e.note or nil,
+        source = e.source,
+        key = e.key,
+        certainty = e.certainty,
+        edited = e.edited,
+        tz = day.tz,
+        etag = day.etag,
+      })
+      local k = day.date .. "\t" .. e.type
+      if not sum_at[k] then
+        sum_at[k] = { date = day.date, type = e.type, minutes = 0, days = 0, count = 0 }
+        sums[#sums + 1] = sum_at[k]
+      end
+      if not total_at[e.type] then
+        total_at[e.type] = { type = e.type, minutes = 0, days = 0, count = 0 }
+        totals[#totals + 1] = total_at[e.type]
+      end
+      for _, s in ipairs({ sum_at[k], total_at[e.type] }) do
+        s.count = s.count + 1
+        if e.all_day then
+          s.days = s.days + 1
+        else
+          s.minutes = s.minutes + e.minutes
+        end
+      end
+    end
+    table.sort(totals, function(a, b)
+      return a.type < b.type
+    end)
+    local doc = M.head("tasks.time_entries", root)
+    doc.since, doc["until"] = params.since, params["until"]
+    doc.area, doc.type, doc.tag, doc.source = params.area, params.type, params.tag, params.source
+    doc.types = vim.list_slice(te.TYPES, 1)
+    doc.reasons = vim.list_slice(te.REASONS, 1)
+    doc.items = items
+    doc.sums = vim.tbl_map(json.object, sums)
+    doc.totals = vim.tbl_map(json.object, totals)
+    doc.problems = problems
+    doc.incomplete = vim.tbl_map(function(e)
+      return redact(root, tostring(e))
     end, type(errors) == "table" and errors or {})
     return seal(doc, builder.rev_of(lines)), nil
   end)

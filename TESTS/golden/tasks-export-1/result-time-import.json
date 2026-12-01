@@ -1,0 +1,122 @@
+{
+  "client_op_id": "golden-time-import",
+  "digest": "sha256:5d165f40acaa199e",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": true,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/2026-01-05",
+        "lib.nvim/2026-01-07"
+      ],
+      "id": "lib.nvim",
+      "n": 1,
+      "ok": true,
+      "op": "time_import",
+      "outcome": "changed",
+      "report": {
+        "added": 1,
+        "conflicts": [
+          {
+            "id": "lib.nvim/2026-01-05",
+            "key": "pc1:1",
+            "why": "edited"
+          }
+        ],
+        "days": [
+          {
+            "added": 0,
+            "date": "2026-01-05",
+            "etag_after": "sha256:b2fcd4a50e95dc2b",
+            "id": "lib.nvim/2026-01-05",
+            "kept": 1,
+            "outcome": "changed",
+            "removed": 1,
+            "replaced": 0,
+            "unchanged": 0
+          },
+          {
+            "added": 0,
+            "code": "invalid_argument",
+            "date": "2026-01-06",
+            "error": "lib.nvim/2026-01-06 has a line the engine cannot read: mend it first (line 6: the time is not HH:MM-HH:MM or all-day)",
+            "id": "lib.nvim/2026-01-06",
+            "kept": 0,
+            "outcome": "failed",
+            "removed": 0,
+            "replaced": 0,
+            "unchanged": 0
+          },
+          {
+            "added": 1,
+            "date": "2026-01-07",
+            "etag_after": "sha256:872f2c9b0a9c9dda",
+            "id": "lib.nvim/2026-01-07",
+            "kept": 0,
+            "outcome": "changed",
+            "removed": 0,
+            "replaced": 0,
+            "unchanged": 0
+          }
+        ],
+        "failed": 1,
+        "kept": 1,
+        "removed": 1,
+        "replaced": 0,
+        "source": "demo",
+        "unchanged": 0
+      }
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/2026-01-08"
+      ],
+      "created": true,
+      "etag_after": "sha256:c06a72c5f7ae512b",
+      "file": "lib.nvim/TIME/2026-01-08.md",
+      "id": "lib.nvim/2026-01-08#1",
+      "inverse": {
+        "id": "lib.nvim/2026-01-08#1",
+        "if_match": "sha256:c06a72c5f7ae512b",
+        "op": "time_remove"
+      },
+      "n": 2,
+      "ok": true,
+      "op": "time_add",
+      "outcome": "created"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/2026-01-05"
+      ],
+      "etag_after": "sha256:1aceb9b6c5db39e6",
+      "etag_before": "sha256:b2fcd4a50e95dc2b",
+      "file": "lib.nvim/TIME/2026-01-05.md",
+      "id": "lib.nvim/2026-01-05#1",
+      "inverse": {
+        "id": "lib.nvim/2026-01-05#1",
+        "if_match": "sha256:1aceb9b6c5db39e6",
+        "op": "time_set",
+        "patch": {
+          "title": "Train"
+        }
+      },
+      "n": 3,
+      "ok": true,
+      "op": "time_set",
+      "outcome": "changed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

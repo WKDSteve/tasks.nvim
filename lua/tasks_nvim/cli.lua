@@ -195,6 +195,17 @@ commands:
   contacts import <file> --area=<area> [--as=vcf|csv] [--delimiter=,|;|tab] [--dry-run] [--lang=de|en] [--format=json]
                                           make contacts of a vCard (3.0, 4.0) or CSV file; a mail already held is a
                                           duplicate: reported, never overwritten; what has no field is named
+  time [list] [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--format=json]
+                                          the calendar entries that are no meetings (default: today), then the minutes
+                                          per type (tasks.time_entries)
+  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
+                                          add an entry to <area>/TIME/<day>.md; types: work, break, away, absence
+                                          (vacation, sick, holiday, comp_time), travel, note
+  time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
+                                          remove an entry (the answer carries the way back)
+  time import <file> --area=<area> [--dry-run] [--format=json]
+                                          the entries of a time-blocks/1 file, by key: a second run changes nothing, an
+                                          entry changed by hand stays (named as a conflict)
   contacts export --format=vcf|csv [<area>] [--tag=] [--org=] [--version=3|4] [--delimiter=] [--bom] [--raw] [--out=<file>]
                                           the contacts as one vCard or CSV text (stdout, or the file); a CSV cell that
                                           starts like a spreadsheet formula gets a leading ' (--raw: written as is)
@@ -674,6 +685,10 @@ local SPECS = {
   contacts = {
     value = { "tag", "org", "format", "area", "as", "delimiter", "version", "out", "lang" },
     flag = { "dry-run", "bom", "raw" },
+  },
+  time = {
+    value = { "since", "until", "area", "type", "tag", "source", "format", "tags", "note" },
+    flag = { "dry-run" },
   },
   reports = { value = { "kind", "format" }, flag = {} },
   report = { value = { "format" }, flag = {} },
@@ -2891,6 +2906,166 @@ commands.contacts = function(ctx)
     ctx.say(("%s\t%s\t%s"):format(c.id, c.name, c.org or ""))
   end
   return 0
+end
+
+-- ── calendar entries that are no meetings ───────────────────────────────────
+
+---The text of a write that failed, and its exit code.
+---@param ctx Tasks.CliCtx
+---@param entry table
+---@return integer
+local function time_refused(ctx, entry)
+  ctx.warn(("error: %s (%s)"):format(tostring(entry.error.message), tostring(entry.error.code)))
+  return entry.error.code == "invalid_argument" and 2 or 1
+end
+
+---@type table<string, fun(ctx: Tasks.CliCtx, rest: string[]): integer>
+local TIME_SUBS = {}
+
+---`time list [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--format=json]`: the entries of a window
+---(default: today), one line each, then the minutes per type.
+TIME_SUBS.list = function(ctx, rest)
+  local opt = ctx.args.opt
+  local since = opt.since or ctx.eo.today
+  local doc, err = contract.time_entries({
+    since = since,
+    ["until"] = opt["until"] or since,
+    area = rest[1] or opt.area,
+    type = opt.type,
+    tag = opt.tag,
+    source = opt.source,
+  }, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  for _, e in ipairs(doc.items) do
+    local time = e.all_day and "all-day" or (e.start .. "-" .. e["end"])
+    local kind = e.type .. (e.reason and ("/" .. e.reason) or "")
+    ctx.say(("%s\t%s\t%s\t%s\t%s"):format(e.id, time, kind, e.title, table.concat(e.tags, ",")))
+  end
+  for _, s in ipairs(doc.totals) do
+    ctx.say(("total\t%s\t%d min\t%d day(s)"):format(s.type, s.minutes, s.days))
+  end
+  for _, p in ipairs(doc.problems) do
+    ctx.warn(("warn: %s: %s"):format(p.file, p.msg))
+  end
+  return 0
+end
+
+---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`
+TIME_SUBS.add = function(ctx, rest)
+  local opt = ctx.args.opt
+  local area, date, time, kind, title = rest[1], rest[2], rest[3], rest[4], rest[5]
+  if not area or not date or not time or not kind or #rest > 5 then
+    ctx.warn(
+      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]'
+    )
+    return 2
+  end
+  local entry = { title = title, note = opt.note }
+  if time == "all-day" then
+    entry.all_day = true
+  else
+    entry.start, entry["end"] = time:match("^([^-]+)%-(.+)$")
+  end
+  entry.type, entry.reason = kind:match("^([^/]+)/?(.*)$")
+  if entry.reason == "" then
+    entry.reason = nil
+  end
+  if type(opt.tags) == "string" and opt.tags ~= "" then
+    entry.tags = vim.split(opt.tags, ",", { plain = true, trimempty = true })
+  end
+  return (
+    meeting_op(
+      ctx,
+      { op = "time_add", area = area, date = date, entry = entry },
+      opt["dry-run"] == true
+    )
+  )
+end
+
+---`time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]`
+TIME_SUBS.remove = function(ctx, rest)
+  if not rest[1] or #rest > 1 then
+    ctx.warn("error: usage: time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]")
+    return 2
+  end
+  return (meeting_op(ctx, { op = "time_remove", id = rest[1] }, ctx.args.opt["dry-run"] == true))
+end
+
+---`time import <file> --area=<area> [--dry-run] [--format=json]`: the entries of a `time-blocks/1` file.
+TIME_SUBS.import = function(ctx, rest)
+  local opt = ctx.args.opt
+  local file = rest[1]
+  if not file or not opt.area or #rest > 1 then
+    ctx.warn("error: usage: time import <file> --area=<area> [--dry-run] [--format=json]")
+    return 2
+  end
+  local text, rerr = fsio.read(fsio.doc_path(file))
+  if not text then
+    ctx.warn("error: cannot read " .. file .. ": " .. tostring(rerr))
+    return 2
+  end
+  local ok, doc = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })
+  if not ok or type(doc) ~= "table" then
+    ctx.warn("error: " .. file .. " is no JSON document")
+    return 2
+  end
+  local result, err = require("tasks_nvim.ops").run({
+    ops = { { op = "time_import", area = opt.area, doc = doc } },
+    dry_run = opt["dry-run"] == true or nil,
+  }, { root = ctx.eo.root, today = ctx.eo.today })
+  if not result then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return 1
+  end
+  local entry = result.results[1]
+  if not entry.ok then
+    return time_refused(ctx, entry)
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(entry) .. "\n")
+    return 0
+  end
+  local rep = entry.report
+  for _, d in ipairs(rep.days) do
+    ctx.say(
+      ("%s\t%s\t+%d ~%d -%d =%d kept %d%s"):format(
+        d.outcome,
+        d.id,
+        d.added,
+        d.replaced,
+        d.removed,
+        d.unchanged,
+        d.kept,
+        d.error and ("\t" .. d.error) or ""
+      )
+    )
+  end
+  for _, c in ipairs(rep.conflicts) do
+    ctx.warn(
+      ("conflict: %s key %s (%s): changed by hand, left as it is"):format(c.id, c.key, c.why)
+    )
+  end
+  return rep.failed > 0 and 1 or 0
+end
+
+---`tasks time list|add|remove|import ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands.time = function(ctx)
+  local sub = ctx.args.pos[1]
+  local fn = sub and TIME_SUBS[sub]
+  if fn then
+    return fn(ctx, vim.list_slice(ctx.args.pos, 2))
+  end
+  -- `time` and `time <area>` are `time list`
+  return TIME_SUBS.list(ctx, ctx.args.pos)
 end
 
 ---`tasks reports [area] [--kind=report|reference] [--format=json]`: the reports and reference works (`tasks.reports`).

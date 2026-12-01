@@ -83,6 +83,12 @@
 ---    (`contacts_io.import_text`); the entry carries its `report`, a duplicate mail is reported and never overwrites, a
 ---    dry run is the preview; no `inverse`
 ---
+---  - `time_add` { area, date, entry, tz?, if_match? }, `time_set` { id, patch, if_match? }, `time_remove` { id,
+---    if_match? }: a calendar entry that is no meeting (`tasks_nvim.time_entries`, one file per day under `<area>/TIME/`;
+---    an entry id is `<area>/<date>#<n>`, `if_match` the version of the day file); each answer has an `inverse`.
+---    `time_import` { area, doc }: the entries of a `time-blocks/1` document, by day and key; an entry changed by hand
+---    stays (`report.conflicts`); a dry run is the preview; no `inverse`
+---
 ---  - `meeting_new`, `meeting_set`, `meeting_close`, `meeting_capture`, `meeting_attend`, `meeting_followups`,
 ---    `board_save`: the meetings (`tasks_nvim.meeting_write`, docs/CONTRACT.md); `tick_step`, `add_steps`
 ---    (`section`), `append_note`, `set_section`, `set_body` and `attach` take a meeting id as well
@@ -196,6 +202,10 @@ M.OPS = {
   "contact_set",
   "contact_delete",
   "contacts_import",
+  "time_add",
+  "time_set",
+  "time_remove",
+  "time_import",
   "checklist_new",
   "checklist_set",
   "checklist_delete",
@@ -406,6 +416,17 @@ local FIELDS = {
     delimiter = "string",
     lang = "string",
   },
+  time_add = {
+    id = "string",
+    area = "string",
+    date = "string",
+    entry = "object",
+    tz = "string",
+    if_match = "string",
+  },
+  time_set = { id = "string", patch = "object", if_match = "string" },
+  time_remove = { id = "string", if_match = "string" },
+  time_import = { area = "string", doc = "object" },
   checklist_new = { id = "string", title = "string", fields = "object" },
   checklist_set = { id = "string", title = "string", if_match = "string" },
   checklist_delete = { id = "string" },
@@ -4150,8 +4171,244 @@ local function do_contacts_import(op, ctx)
   }
 end
 
+-- ── calendar entries that are no meetings ───────────────────────────────────
+
+---The answer of a calendar entry operation that failed.
+---@param ctx Tasks.OpsCtx
+---@param err any
+---@param info table|nil
+---@return table
+local function time_failure(ctx, err, info)
+  local message = contract.redact(ctx.root, tostring(err))
+  if info and info.code == "conflict" then
+    return refuse("conflict", message, { actual = info.actual, expected = info.expected })
+  end
+  if info and info.code then
+    return refuse(info.code, message)
+  end
+  return refuse("io", message)
+end
+
+---The entry of a change of a day file.
+---@param ctx Tasks.OpsCtx
+---@param r Tasks.TimeEdit
+---@param id string  # What the operation acted on (the entry id, or the day).
+---@return table
+local function time_entry(ctx, r, id)
+  local outcome
+  if not r.changed then
+    outcome = "unchanged"
+  elseif r.created then
+    outcome = ctx.dry and "would_create" or "created"
+  else
+    outcome = ctx.dry and "would_change" or "changed"
+  end
+  return {
+    ok = true,
+    id = id,
+    outcome = outcome,
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    etag_after = (not ctx.dry and not r.removed) and r.etag_after or nil,
+    changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
+  }
+end
+
+---`time_add` { area, date | id, entry, tz?, if_match? }: add a calendar entry to a day (`time_write.add`); `id` is the
+---day (`<area>/<date>`, as the inverse of `time_remove` names it); `if_match` is the version of the day file (`""`: the
+---day has no file yet). The answer names the entry (`<area>/<date>#<n>`); the inverse is `time_remove` on the version
+---just written.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_time_add(op, ctx)
+  local area, date = op.area, op.date
+  if op.id ~= nil then
+    local id_area, id_date, n = require("tasks_nvim.time_entries").parse_id(op.id)
+    if not id_area or n ~= nil then
+      return refuse("invalid_argument", "id: expected the day, <area>/<YYYY-MM-DD>")
+    end
+    if (area ~= nil and area ~= id_area) or (date ~= nil and date ~= id_date) then
+      return refuse("invalid_argument", "time_add: id names another area or day than area and date")
+    end
+    area, date = id_area, id_date
+  end
+  if area == nil or date == nil or op.entry == nil then
+    return refuse("invalid_argument", "time_add needs area and date (or id) and entry")
+  end
+  local r, err, info = require("tasks_nvim.time_write").add(area, date, op.entry, {
+    root = ctx.root,
+    today = ctx.today,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+    tz = op.tz,
+  })
+  if not r then
+    return time_failure(ctx, err, info)
+  end
+  local id = r.id .. "#" .. tostring(r.n)
+  local entry = time_entry(ctx, r, id)
+  entry.created = true
+  if r.changed and not ctx.dry and r.etag_after then
+    entry.inverse = json.object({ op = "time_remove", id = id, if_match = r.etag_after })
+  end
+  return entry
+end
+
+---The fields of an entry that a change sets: what a request gives, without where it came from.
+local TIME_PATCH_KEYS = { "all_day", "start", "end", "type", "reason", "title", "tags", "note" }
+
+---`time_set` { id, patch, if_match? }: change a calendar entry (`time_write.set`); an imported entry changed this way
+---counts as changed by hand. The answer has an `inverse`.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_time_set(op, ctx)
+  if op.id == nil or op.patch == nil then
+    return refuse("invalid_argument", "time_set needs id and patch")
+  end
+  local r, err, info = require("tasks_nvim.time_write").set(op.id, op.patch, {
+    root = ctx.root,
+    today = ctx.today,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    return time_failure(ctx, err, info)
+  end
+  local entry = time_entry(ctx, r, op.id)
+  if r.changed and not ctx.dry and r.etag_after then
+    -- the keys the patch named; the time as a whole when it named a part of it, and the reason with the type
+    local wanted = {}
+    for k in pairs(op.patch) do
+      wanted[k] = true
+    end
+    if wanted.all_day or wanted.start or wanted["end"] then
+      wanted.all_day, wanted.start, wanted["end"] = true, true, true
+    end
+    if wanted.type then
+      wanted.reason = true
+    end
+    local back = {}
+    for _, k in ipairs(TIME_PATCH_KEYS) do
+      if wanted[k] then
+        local v = r.before[k]
+        if v == nil then
+          v = vim.NIL
+        end
+        back[k] = v
+      end
+    end
+    -- a timed entry has no `all_day` to take back: its start and end make it timed again
+    if back.all_day == vim.NIL then
+      back.all_day = nil
+    end
+    if back.all_day == true then
+      back.start, back["end"] = nil, nil
+    end
+    entry.inverse = json.object({
+      op = "time_set",
+      id = op.id,
+      patch = json.object(back),
+      if_match = r.etag_after,
+    })
+  end
+  return entry
+end
+
+---`time_remove` { id, if_match? }: remove a calendar entry (`time_write.remove`); a day without entries and prose
+---loses its file. The inverse adds the entry again, with where it came from.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_time_remove(op, ctx)
+  if op.id == nil then
+    return refuse("invalid_argument", "time_remove needs id")
+  end
+  local r, err, info = require("tasks_nvim.time_write").remove(op.id, {
+    root = ctx.root,
+    today = ctx.today,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    return time_failure(ctx, err, info)
+  end
+  local entry = time_entry(ctx, r, op.id)
+  if r.changed and not ctx.dry then
+    -- a day whose file went with its last entry has no version to name
+    entry.inverse = json.object({
+      op = "time_add",
+      id = r.id,
+      entry = json.object(r.removed_entry),
+      if_match = r.etag_after,
+    })
+  end
+  return entry
+end
+
+---`time_import` { area, doc }: import a `time-blocks/1` document (`time_write.import`). Per day, the entries of the
+---document's source are replaced by key, added, or removed when the document has none for their key; an entry changed
+---by hand stays and is named in `conflicts`; an entry of another source, or of none, is never touched. A day that
+---fails is named in `report.days` and the others go on. A dry run is the preview. No `inverse`.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_time_import(op, ctx)
+  if op.area == nil or op.doc == nil then
+    return refuse("invalid_argument", "time_import needs area and doc")
+  end
+  local rep, err, info = require("tasks_nvim.time_write").import(op.area, op.doc, {
+    root = ctx.root,
+    today = ctx.today,
+    dry_run = ctx.dry,
+  })
+  if not rep then
+    return time_failure(ctx, err, info)
+  end
+  local changed = false
+  local days = {}
+  for _, d in ipairs(rep.days) do
+    changed = changed or d.outcome == "changed" or d.outcome == "would_change"
+    days[#days + 1] = json.object({
+      id = d.id,
+      date = d.date,
+      outcome = d.outcome,
+      added = d.added,
+      replaced = d.replaced,
+      removed = d.removed,
+      unchanged = d.unchanged,
+      kept = d.kept,
+      etag_after = d.etag_after,
+      error = d.error and contract.redact(ctx.root, d.error) or nil,
+      code = d.code,
+    })
+  end
+  return {
+    ok = true,
+    id = op.area,
+    outcome = changed and (ctx.dry and "would_change" or "changed") or "unchanged",
+    report = json.object({
+      source = rep.source,
+      added = rep.added,
+      replaced = rep.replaced,
+      removed = rep.removed,
+      unchanged = rep.unchanged,
+      kept = rep.kept,
+      failed = rep.failed,
+      conflicts = vim.tbl_map(json.object, rep.conflicts),
+      days = days,
+    }),
+    changed_ids = rep.changed_ids,
+  }
+end
+
 ---@type table<string, fun(op: table, ctx: Tasks.OpsCtx): table>
 local HANDLERS = {
+  time_add = do_time_add,
+  time_set = do_time_set,
+  time_remove = do_time_remove,
+  time_import = do_time_import,
   milestone_new = do_milestone_new,
   milestone_set = do_milestone_set,
   contact_new = do_contact_new,

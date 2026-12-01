@@ -1314,6 +1314,24 @@ write door (`contact_new`, `contact_set`, `contact_delete`); an error names the 
   so does it for a file a spreadsheet saved. `--raw` writes the cells as they are.
 - An area called `import` or `export` cannot be listed by name (`tasks contacts import` is the verb).
 
+### Headless: `time`
+
+The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar entries](ENGINE.md#calendar-entries-time)):
+
+- `tasks time [list] [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--type=] [--tag=] [--source=] [--format=json]`
+  lists the entries of a window (default: today; `--until` defaults to `--since`), one line each (`id`, time, type,
+  title, tags), then one `total` line per type with its minutes and day-long entries (`tasks.time_entries`). A day
+  file with a line the engine cannot read is named on stderr.
+- `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
+  [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`.
+- `tasks time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]` removes one (`time_remove`; the place `n` as `time list`
+  names it).
+- `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file
+  (`time_import`): one line per day (`+added ~replaced -removed =unchanged kept n`), a `conflict:` line on stderr for
+  each entry changed by hand that the import left. Exit 1 when a day failed.
+
+The write commands go through the write door (`tasks-ops/1`) like every other write.
+
 ### Headless: `import --from-rules` and `bootstrap` (rules.nvim)
 
 A run of [rules.nvim](https://github.com/WKDSteve/rules.nvim) written as a work list (`rules-work-list/1`, see

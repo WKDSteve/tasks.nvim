@@ -33,6 +33,7 @@ export type TasksExport =
   | Contacts
   | ContactDocument
   | ContactsExport
+  | TimeEntries
   | Reports
   | ReportDocument
   | RuleDocument
@@ -1219,6 +1220,42 @@ export type ContactsExport = Head & {
   text: string;
   incomplete: string[];
 };
+/**
+ * tasks.time_entries: the calendar entries that are no meetings of a window of days, by day, the day-long first, then by beginning, then area; with the sums per day and type (`sums`) and over the window (`totals`, by type). A day file with a line the engine cannot read keeps the entries it could read and names the line in `problems`. Capability `time_entries`.
+ */
+export type TimeEntries = Head & {
+  kind: "tasks.time_entries";
+  rev: Rev;
+  digest: Digest;
+  since: Date;
+  until: Date;
+  area?: string;
+  type?: TimeType;
+  tag?: string;
+  source?: string;
+  /**
+   * The types this engine knows, in its order.
+   */
+  types: string[];
+  /**
+   * The reasons of an absence this engine knows.
+   */
+  reasons: string[];
+  items: TimeEntryItem[];
+  sums: TimeSum[];
+  totals: TimeSum[];
+  problems: {
+    id: string;
+    file: string;
+    code: string;
+    msg: string;
+  }[];
+  incomplete: string[];
+};
+/**
+ * The type of a calendar entry that is no meeting: `work` (proof of work time), `break`, `away` (away from the work at hand), `absence` (with a `reason`), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
+ */
+export type TimeType = "work" | "break" | "away" | "absence" | "travel" | "note";
 /**
  * tasks.reports: the reports and reference works of the vault or of an area, by area, newest first. Capability `reports`.
  */
@@ -2747,6 +2784,70 @@ export interface ContactEntry {
   problems: Problem[];
 }
 /**
+ * One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).
+ */
+export interface TimeEntryItem {
+  id: string;
+  /**
+   * The day file, `<area>/<date>`.
+   */
+  day: string;
+  area: string;
+  date: Date;
+  all_day: boolean;
+  /**
+   * Absent for a day-long entry. The wall time of the day's `tz`, else of the reader's zone.
+   */
+  start?: string;
+  end?: string;
+  /**
+   * Length; 0 for a day-long entry.
+   */
+  minutes: number;
+  type: TimeType;
+  /**
+   * Only for an `absence`.
+   */
+  reason?: "vacation" | "sick" | "holiday" | "comp_time";
+  title: string;
+  tags: string[];
+  /**
+   * The lines indented under the entry; untrusted text.
+   */
+  note?: string;
+  /**
+   * Where an imported entry came from (`time_import`); absent for an entry made here.
+   */
+  source?: string;
+  /**
+   * The key of the entry at its source: an import replaces by it.
+   */
+  key?: string;
+  certainty?: "measured" | "likely" | "manual";
+  /**
+   * Imported and changed by hand since: an import leaves it as it is.
+   */
+  edited: boolean;
+  /**
+   * The zone of the day file, when it names one.
+   */
+  tz?: string;
+  etag: Etag;
+}
+export interface TimeSum {
+  date?: Date;
+  type: TimeType;
+  /**
+   * The minutes of the timed entries.
+   */
+  minutes: number;
+  /**
+   * The day-long entries.
+   */
+  days: number;
+  count: number;
+}
+/**
  * A report (`<area>/ROADMAP/reports/`) or reference work (`<area>/ROADMAP/nachschlagewerke/`). A file that does not follow the form is listed all the same.
  */
 export interface ReportEntry {
@@ -3357,6 +3458,10 @@ export interface ResultEntry {
     | "contact_set"
     | "contact_delete"
     | "contacts_import"
+    | "time_add"
+    | "time_set"
+    | "time_remove"
+    | "time_import"
     | "checklist_new"
     | "checklist_set"
     | "checklist_delete"
@@ -3365,7 +3470,10 @@ export interface ResultEntry {
     | "entry_delete"
     | "entry_promote";
   id?: string;
-  report?: ContactImportReport;
+  /**
+   * `contacts_import`: what was made of the text; `time_import`: what was made of the document (a dry run: what would be).
+   */
+  report?: ContactImportReport | TimeImportReport;
   /**
    * `meeting_close`: the meeting has no `## Ergebnis` afterwards (allowed: a hint for the front end).
    */
@@ -3389,7 +3497,7 @@ export interface ResultEntry {
    */
   etag?: string;
   /**
-   * `board_save`: true when the board was new, false when it replaced one. A meeting operation on an occurrence of a series without a file: true when the operation made (a dry run: would make) its file (capability `meeting_series`).
+   * `board_save`: true when the board was new, false when it replaced one. A meeting operation on an occurrence of a series without a file: true when the operation made (a dry run: would make) its file (capability `meeting_series`). `time_add`: always true (an entry was added, the day file may have been there).
    */
   created?: boolean;
   ok: boolean;
@@ -3564,7 +3672,7 @@ export interface ResultEntry {
   }[];
 }
 /**
- * `contacts_import`: what was made of the text (a dry run: what would be).
+ * What `contacts_import` made of a vCard or CSV text (capability `contacts_import`): the contacts made (a dry run: would make, with the ids they would get), the duplicates (a mail a contact of the vault or an earlier record holds; `of` is the holder, which is never overwritten), the refused records, what was not taken over, and notes on the file (the delimiter found). `index` is the number of the card or row. No text names a mail address or a number.
  */
 export interface ContactImportReport {
   created: {
@@ -3588,6 +3696,36 @@ export interface ContactImportReport {
     text: string;
   }[];
   messages: string[];
+}
+/**
+ * What `time_import` made of a `time-blocks/1` document (capability `time_ops`; a dry run: what it would make), per day and in all. An entry of the source changed by hand stays and is named in `conflicts` (`edited`: the document has a new version of it; `edited_gone`: the document has none). A day that failed (a line the engine cannot read, another zone) is named with its `error` and the others go on.
+ */
+export interface TimeImportReport {
+  source: string;
+  added: number;
+  replaced: number;
+  removed: number;
+  unchanged: number;
+  kept: number;
+  failed: number;
+  conflicts: {
+    id: string;
+    key: string;
+    why: "edited" | "edited_gone";
+  }[];
+  days: {
+    id: string;
+    date: Date;
+    outcome: "changed" | "unchanged" | "would_change" | "failed";
+    added: number;
+    replaced: number;
+    removed: number;
+    unchanged: number;
+    kept: number;
+    etag_after?: Etag;
+    error?: string;
+    code?: string;
+  }[];
 }
 /**
  * Progress over leaves, counted apart: learned, seen, dropped, open (blocked ones counted as open and once more as blocked).
@@ -3627,12 +3765,19 @@ export interface Inverse {
     | "contact_new"
     | "contact_set"
     | "contact_delete"
+    | "time_add"
+    | "time_set"
+    | "time_remove"
     | "checklist_new"
     | "checklist_set"
     | "checklist_delete"
     | "entry_add"
     | "entry_set"
     | "entry_delete";
+  /**
+   * `time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day.
+   */
+  entry?: {};
   /**
    * `node_set` that wrote XP: the XP the point had (capability `xp`).
    */

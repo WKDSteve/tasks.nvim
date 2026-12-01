@@ -7,6 +7,16 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Calendar entries that are no meetings (capabilities `time_entries` and `time_ops` of `tasks-export/1`, additive): one
+  file per day, `<area>/TIME/<YYYY-MM-DD>.md`, one list line per entry (`- 09:00-10:15 work: Case 1 #sap-1`), types
+  `work`, `break`, `away`, `absence` (with `vacation`, `sick`, `holiday`, `comp_time`), `travel`, `note`
+  (`tasks_nvim.time_entries`, `tasks_nvim.time_write`). Read with `time_entries` (`tasks.time_entries`, with the minutes
+  per day and type); written with `time_add`, `time_set`, `time_remove` (each with an `inverse`) and `time_import`, which
+  takes a `time-blocks/1` document of another program (casedesk's work log) by key: a second run changes nothing, an
+  imported entry changed by hand stays and is named as a conflict, an entry of another source is never touched.
+  Headless `tasks time [list] | add | remove | import`; `check` reports `time-*` for a day file it cannot read. Spec
+  `tasks_time_spec`, golden `time-entries` and `result-time-import`.
+
 - `tasks-export/1` (additive, capability `reports`): a commit `repo@sha` of a report carries `url`, its address on
   GitHub (`https://github.com/<owner>/<repo>/commit/<sha>`), when the new vault file `commit-links.json`
   (`{ "version": 1, "github": { "<owner>": ["<repo>", ...] } }`) names its repository; any other commit stays without

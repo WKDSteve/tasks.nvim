@@ -114,6 +114,10 @@
 ---    `contact-id-taken` (error): a task (open or finished), plan, project, path or meeting of the area has the same
 ---    slug. A contact is checked wherever it lies (no check of the place); no message names a mail address or a
 ---    phone number.
+---  - calendar entries (`<area>/TIME/<YYYY-MM-DD>.md`, `tasks_nvim.time_entries`), all errors: `time-file-name` (the
+---    name is no day), `time-date-mismatch`, `time-bad-tz`, `time-bad-line`, `time-bad-time`, `time-bad-type`,
+---    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. A broken day is not
+---    written by the engine until it is mended (a line it cannot read would be lost).
 ---  - learning paths (`<area>/ROADMAP/paths/`, `tasks_nvim.paths`): a broken path file with the codes of a plan file
 ---    as `path-...` (and `path-no-stages`); `path-id-taken` (error); `path-reason-missing`, `path-duplicate-key`,
 ---    `path-bad-key`, `path-bad-mark`, `path-image-outside`, `path-arrow-dangling`, `path-image-missing`, `path-cycle`,
@@ -1081,6 +1085,27 @@ local function contact_findings(findings, open_ids, names, scan_opts, is_finishe
           "a task (open or finished), plan, project, path or meeting of the area has the same id: "
             .. c.id
         )
+      end
+    end
+  end
+end
+
+---The findings of the day files of calendar entries (`<area>/TIME/`): a broken file with its own codes, every day of
+---the areas checked (a window does not apply).
+---@param findings Tasks.Finding[]
+---@param names string[]
+---@param scan_opts table
+local function time_findings(findings, names, scan_opts)
+  local te = require("tasks_nvim.time_entries")
+  local root = scan_opts.root
+  for _, name in ipairs(names) do
+    local list, errs = te.area(name, scan_opts)
+    for _, e in ipairs(type(errs) == "table" and errs or {}) do
+      add(findings, "error", "unreadable", { area = name, path = vault.time_dir(root, name) }, e)
+    end
+    for _, day in ipairs(list or {}) do
+      for i, msg in ipairs(day.errors) do
+        add(findings, "error", day.error_codes[i] or "frontmatter-invalid", day, msg)
       end
     end
   end
@@ -2475,6 +2500,7 @@ function M.run(opts)
   project_findings(findings, open_ids, names, scan_opts, is_finished, repos)
   meeting_findings(findings, hints, open_ids, names, scan_opts, is_finished, today, repos)
   contact_findings(findings, open_ids, names, scan_opts, is_finished)
+  time_findings(findings, names, scan_opts)
   path_findings(findings, open_ids, names, scan_opts, is_finished, hints, repos)
   requires_findings(findings, names, scan_opts)
   competence_findings(findings, names, scan_opts)

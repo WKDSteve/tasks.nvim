@@ -507,6 +507,48 @@ function G.write_checklists(root)
   vim.fn.mkdir(root .. "/_list-ohne-datei", "p")
 end
 
+---Write the calendar entries of the golden cases `time-entries` and `result-time-import` into `root`: a day with an
+---imported entry, one changed by hand, a manual one with a note and a day-long absence, and a day with a broken line
+---(still read, with its problem).
+---@param root string
+function G.write_time(root)
+  local dir = root .. "/lib.nvim/TIME"
+  vim.fn.mkdir(dir, "p")
+  local function write(path, text)
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  write(
+    dir .. "/2026-01-05.md",
+    table.concat({
+      "---",
+      "date: 2026-01-05",
+      "tz: Europe/Vienna",
+      "updated: 2026-01-05",
+      "---",
+      "",
+      "- 08:00-08:30 travel: Train",
+      "  late again",
+      "- 09:00-10:15 work: Case 100001 #sap-100001 {source=demo key=pc1:1 certainty=likely sum=6f1d1f0c0c11}",
+      "- 12:00-12:30 break {source=demo key=pc1:2 sum=df7aa3dc42ac}",
+      "",
+    }, "\n")
+  )
+  write(
+    dir .. "/2026-01-06.md",
+    table.concat({
+      "---",
+      "date: 2026-01-06",
+      "---",
+      "",
+      "- all-day absence/vacation: Away",
+      "- 9 to 5 work",
+      "",
+    }, "\n")
+  )
+end
+
 ---Write the contacts of the golden cases `contacts` and `contact` into `root`: one with every field and a folder, one
 ---plain, one with a zone that is none (still listed, with its problem).
 ---@param root string
@@ -1118,6 +1160,18 @@ G.cases = {
     request = function(root)
       G.write_contacts(root)
       return '{"params":{"area":"lib.nvim"}}'
+    end,
+  },
+  {
+    -- the calendar entries of a window (capability `time_entries`): by day, the day-long first, with the sums per day
+    -- and type and over the window; an imported entry changed by hand is `edited`; a day with a broken line keeps the
+    -- entries it could read and names the line in `problems`
+    name = "time-entries",
+    method = "time_entries",
+    fresh = true,
+    request = function(root)
+      G.write_time(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-31"}}'
     end,
   },
   {
@@ -1737,6 +1791,64 @@ G.cases = {
         client_op_id = "golden-contacts-import",
         dry_run = true,
         ops = { { op = "contacts_import", area = "lib.nvim", text = card, as = "vcf" } },
+      })
+    end,
+  },
+  {
+    -- an import of `time-blocks/1` (capability `time_ops`): an entry changed by hand stays (a conflict), one gone from the
+    -- source goes, a new day is made, a day with a broken line is refused; then an entry added by hand and one
+    -- changed, with their inverses
+    name = "result-time-import",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      G.write_time(root)
+      return encode({
+        client_op_id = "golden-time-import",
+        ops = {
+          {
+            op = "time_import",
+            area = "lib.nvim",
+            doc = {
+              schema = "time-blocks/1",
+              source = "demo",
+              tz = "Europe/Vienna",
+              entries = {
+                {
+                  date = "2026-01-05",
+                  start = "09:00",
+                  ["end"] = "10:30",
+                  type = "work",
+                  title = "Case 100001",
+                  tags = { "sap-100001" },
+                  key = "pc1:1",
+                  certainty = "measured",
+                },
+                {
+                  date = "2026-01-06",
+                  start = "09:00",
+                  ["end"] = "10:00",
+                  type = "work",
+                  key = "pc1:3",
+                },
+                {
+                  date = "2026-01-07",
+                  start = "13:00",
+                  ["end"] = "14:00",
+                  type = "work",
+                  key = "pc1:4",
+                },
+              },
+            },
+          },
+          {
+            op = "time_add",
+            area = "lib.nvim",
+            date = "2026-01-08",
+            entry = { all_day = true, type = "absence", reason = "sick", title = "Ill" },
+          },
+          { op = "time_set", id = "lib.nvim/2026-01-05#1", patch = { title = "Train, late" } },
+        },
       })
     end,
   },

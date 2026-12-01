@@ -676,6 +676,15 @@ function M.contacts_dir(root, area)
   return root .. "/" .. area .. "/CONTACTS"
 end
 
+---`<area>/TIME`: the calendar entries of the area that are no meetings (optional), one file per day
+---(`tasks_nvim.time_entries`).
+---@param root string
+---@param area string
+---@return string
+function M.time_dir(root, area)
+  return root .. "/" .. area .. "/TIME"
+end
+
 ---Find a contact file on disk, whichever form it has: `CONTACTS/<slug>.md`, or `CONTACTS/<slug>/<slug>.md` once
 ---something was attached to it.
 ---@param root string
