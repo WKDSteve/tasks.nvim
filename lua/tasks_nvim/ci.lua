@@ -20,7 +20,7 @@
 --- `<rev>...HEAD` changes count. A finding in an area the push does not touch is another session's (a stale index it
 --- left on `origin`, an index another engine wrote) and is printed as `foreign:`, never counted. A finding outside the
 --- areas counts always, and so does everything when the push changes a file the gate reads for all areas
---- (`tasks-vault.json`, `area-groups.json`, `TOOLS/scripts/md_lint.lua`) or when the diff cannot be read.
+--- (`tasks-vault.json`, `area-groups.json`, `commit-links.json`, `TOOLS/scripts/md_lint.lua`) or when the diff cannot be read.
 ---
 --- Key responsibilities:
 ---  - run the steps, collect the lines, print a short summary
@@ -146,6 +146,7 @@ M.OTHER_ENGINE_SHOWN = 8
 M.GLOBAL_FILES = {
   ["tasks-vault.json"] = true,
   ["area-groups.json"] = true,
+  ["commit-links.json"] = true,
   ["TOOLS/scripts/md_lint.lua"] = true,
 }
 

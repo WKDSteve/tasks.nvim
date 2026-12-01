@@ -2941,7 +2941,8 @@ commands.report = function(ctx)
   ctx.say(("%s\t%s\t%s"):format(doc.report.id, doc.report.date or "", doc.report.title))
   for _, ref in ipairs(doc.refs or {}) do
     local target = ref.kind == "commit" and (ref.repo .. "@" .. ref.sha) or ref.target
-    ctx.say(("ref\t%s\t%s%s"):format(ref.kind, target, ref.done and "\tdone" or ""))
+    local extra = ref.done and "\tdone" or (ref.url and ("\t" .. ref.url) or "")
+    ctx.say(("ref\t%s\t%s%s"):format(ref.kind, target, extra))
   end
   return 0
 end

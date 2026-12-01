@@ -7,6 +7,13 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `reports`): a commit `repo@sha` of a report carries `url`, its address on
+  GitHub (`https://github.com/<owner>/<repo>/commit/<sha>`), when the new vault file `commit-links.json`
+  (`{ "version": 1, "github": { "<owner>": ["<repo>", ...] } }`) names its repository; any other commit stays without
+  one. The address is built by the engine, never taken from the file; names match without regard to case, a
+  repository under two owners gets none. `check` warns `commit-links-invalid` for a file or entry it cannot use, and a
+  push that changes the file owns every finding of the gate (`tasks_nvim.commit_links`).
+
 - The frontmatter field `code:` (capability `code_places` of `tasks-export/1`, additive): the places in code a task
   is about, each `[<repo>:]<repo-relative path>[#<name>]` in the notation of docmap (node id, declared function name, no
   line number; without `<repo>` the repo of the area). At most 50 places of 300 bytes; absolute paths, drive letters,

@@ -226,6 +226,18 @@ several groups, a group is never a member of another one, an area of the same na
 `tasks areas --format=tsv|json` lists the groups after the areas; `tasks check` reports a broken file, a shadowed or
 empty group and a member that is no area.
 
+**Commits in reports.** A report names commits as `repo@sha`. Which repositories are on GitHub, and under which
+owner, the vault says in `<vault>/commit-links.json` (read by the headless CLI, Neovim, tasks-desktop and its web
+variant alike):
+
+```json
+{ "version": 1, "github": { "octo-org": ["tasks.nvim", "appkit"] } }
+```
+
+A commit of a listed repository gets its address (`https://github.com/<owner>/<repo>/commit/<sha>`) in the table of
+references of `tasks report`; any other stays text. Names match without regard to case; a repository listed under two
+owners gets no address. `tasks check` reports a file or entry it cannot use (`commit-links-invalid`).
+
 A wrong key or value is reported (and listed in `:checkhealth`) and the default stays. Every key of the
 dashboard and the form can be moved or switched off with `keys = { dashboard = {...}, dashboard_input = {...},
 form = {...}, learning = {...}, checklist = {...} }`, for example `keys = { form = { cancel = false } }`; the learning tree view binds no

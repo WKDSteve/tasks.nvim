@@ -93,6 +93,8 @@
 ---    `area-group-shadowed`, `area-group-empty`, `area-group-unknown-member`, `area-group-nested` (warnings): a group
 ---    named like an area (the area wins), one that matches no area, names an area that is none, or names a group
 ---    (whole-vault runs only, area `""`)
+---  - `commit-links-invalid` (warning): `<vault>/commit-links.json` or one of its entries cannot be used (a commit of
+---    a report then stays text; whole-vault runs only, area `""`)
 ---  - meetings (`<area>/MEETINGS/`, `tasks_nvim.meetings`): a broken meeting file is reported with its own codes
 ---    (`meeting-bad-status`, `meeting-bad-date`, `meeting-bad-time`, `meeting-end-and-duration`,
 ---    `meeting-end-before-start`, `meeting-end-without-time`, `meeting-bad-duration`, `meeting-bad-tz`,
@@ -259,6 +261,24 @@ local function view_findings(findings, root, names)
         "not a view: " .. p.message
       )
     end
+  end
+end
+
+---The repositories on GitHub (`<vault>/commit-links.json`): a file that cannot be used, or an entry of it, is a warning
+---(a commit of a report then stays text, nothing else changes). Only on a run over the whole vault (area `""`).
+---@param findings Tasks.Finding[]
+---@param root string
+local function commit_link_findings(findings, root)
+  local commit_links = require("tasks_nvim.commit_links")
+  local _, notes = commit_links.load(root)
+  for _, note in ipairs(notes) do
+    add(
+      findings,
+      "warn",
+      "commit-links-invalid",
+      { area = "", path = commit_links.path(root) },
+      note
+    )
   end
 end
 
@@ -2463,6 +2483,7 @@ function M.run(opts)
   view_findings(findings, root, names)
   if not opts.area then
     area_group_findings(findings, root)
+    commit_link_findings(findings, root)
     marker_findings(findings, root)
   end
   claim_findings(findings, root, open_ids, names, opts.today or model.today())

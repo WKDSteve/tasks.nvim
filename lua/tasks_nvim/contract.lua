@@ -4383,7 +4383,8 @@ end
 
 ---`tasks.report`: one report or reference work with its text (cut at `body_bytes`) and the table of its references that
 ---lead somewhere (`refs`: the raw string as it stands in the text, its kind `task`, `report`, `file`, `commit` or `rule`,
----and its target; a rule with its `ruleset`, only with a rules-vault, capability `rule`). The table has no offsets: a
+---and its target; a rule with its `ruleset`, only with a rules-vault, capability `rule`; a commit with its `url` on
+---GitHub when `<vault>/commit-links.json` names its repository). The table has no offsets: a
 ---front end finds the raw strings in the Markdown it parses itself. Capability `reports`.
 ---@param id string
 ---@param opts? { root?: string }
@@ -4425,6 +4426,7 @@ function M.report(id, opts)
         .. "\t"
         .. tostring(ref.done or "")
         .. (ref.ruleset and ("\t" .. ref.ruleset) or "")
+        .. (ref.url and ("\t" .. ref.url) or "")
     end
     return seal(doc, builder.rev_of(lines)), nil
   end)

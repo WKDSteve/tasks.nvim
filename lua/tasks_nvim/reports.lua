@@ -2,7 +2,7 @@
 ---Reports and reference works of the vault: `<area>/ROADMAP/reports/<YYYY-MM-DD>_<topic>.md` (a report of an occasion)
 ---and `<area>/ROADMAP/nachschlagewerke/<topic>.md` (a reference kept up to date). `all` lists them, `read` gives the text
 ---of one with a table of the references in it that lead somewhere: a task (open or finished), another report, a file
----of the vault, a commit (`repo@sha`, recognized, not looked up), a rule of the rules-vault (`ABC-12`, found once).
+---of the vault, a commit (`repo@sha`, not looked up; with its address when `commit-links.json` names the repository), a rule of the rules-vault (`ABC-12`, found once).
 ---The table maps the raw string as it stands in the
 ---text to its target; it holds no offsets, a front end finds the raw strings in the Markdown it parses itself. What does
 ---not exist (a typo, a file that is gone, a path that leaves the vault) is not in the table and stays text.
@@ -740,6 +740,13 @@ function M.refs(root, report, text)
     end
   end
 
+  -- commits: `repo@sha`, seven to forty hex digits, with the address of the commit when the vault names its repository
+  -- on GitHub (`commit-links.json`, read once per report)
+  local links
+  local function commit_url(repo, sha)
+    links = links or require("tasks_nvim.commit_links").load(root)
+    return require("tasks_nvim.commit_links").url(links, repo, sha)
+  end
   -- commits: `repo@sha`, seven to forty hex digits, not followed by more of a word (a dot that ends a sentence is
   -- fine, `x@deadbeef.com` is a mail address)
   for at, repo, sha, after in word_then(text, "@", "%x+") do
@@ -754,7 +761,13 @@ function M.refs(root, report, text)
       and not prev_char:match("[%w%.%-_@]")
       and not repo:match("%.$")
     then
-      add({ raw = repo .. "@" .. sha, kind = "commit", repo = repo, sha = sha })
+      add({
+        raw = repo .. "@" .. sha,
+        kind = "commit",
+        repo = repo,
+        sha = sha,
+        url = commit_url(repo, sha),
+      })
     end
   end
 

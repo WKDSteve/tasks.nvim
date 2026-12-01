@@ -1534,6 +1534,7 @@
         "done": { "const": true, "description": "A task that is finished." },
         "repo": { "type": "string", "description": "commit: the repository as written." },
         "sha": { "type": "string", "pattern": "^[0-9a-fA-F]{7,40}$", "description": "commit: as written, not looked up." },
+        "url": { "type": "string", "pattern": "^https://github\\.com/[A-Za-z0-9-]{1,39}/[A-Za-z0-9._-]{1,100}/commit/[0-9a-f]{7,40}$", "description": "commit: its address on GitHub, when `<vault>/commit-links.json` names the repository (any other commit has none)." },
         "ruleset": { "type": "string", "description": "rule: the ruleset of the rules-vault that has it (only one does)." }
       },
       "additionalProperties": false

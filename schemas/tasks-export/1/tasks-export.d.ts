@@ -2799,6 +2799,10 @@ export interface ReportRef {
    */
   sha?: string;
   /**
+   * commit: its address on GitHub, when `<vault>/commit-links.json` names the repository (any other commit has none).
+   */
+  url?: string;
+  /**
    * rule: the ruleset of the rules-vault that has it (only one does).
    */
   ruleset?: string;
