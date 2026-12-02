@@ -24,6 +24,8 @@ return function(H)
   put("mit-tags", "title: Mit Tags\nstatus: doing\ntags: [on-workstation, rust]\n")
   put("ohne-tags", "title: Ohne Tags\nstatus: doing\n")
   put("leere-tags", "title: Leere Tags\nstatus: doing\ntags: []\n")
+  put("doppelt", "title: Doppelt\nstatus: doing\ntags: [rust, rust, lua]\n")
+  put("fertig", "title: Fertig\nstatus: doing\ntags: [on-workstation]\n")
 
   local function call(method, params)
     local text = api.call(method, { params = params or {} }, { root = root, today = F.TODAY })
@@ -66,4 +68,25 @@ return function(H)
   res = set({ tags = vim.NIL })
   eq(res.outcome, "changed", vim.inspect(res))
   eq(call("path", { id = A .. "/ohne-tags" }).path.tags, nil, "the field is gone after null")
+
+  -- the file says what it says: a repeated tag stays (as the file has it; `check` is the place to flag it)
+  eq(
+    by_id(call("paths").items, A .. "/doppelt").tags,
+    { "rust", "rust", "lua" },
+    "repeated tags as in the file"
+  )
+
+  -- a finished path (read from the Backlog with include_done) carries its tags as an open one does
+  local closed, cerr = ops_mod.run(
+    { ops = { { op = "path_close", id = A .. "/fertig" } } },
+    { root = root, today = F.TODAY }
+  )
+  assert(closed, vim.inspect(cerr))
+  eq(closed.results[1].outcome, "closed", vim.inspect(closed.results[1]))
+  eq(by_id(call("paths").items, A .. "/fertig"), nil, "not among the open paths")
+  eq(
+    by_id(call("paths", { include_done = true }).items, A .. "/fertig").tags,
+    { "on-workstation" },
+    "include_done"
+  )
 end

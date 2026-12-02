@@ -308,6 +308,8 @@ mutate(
   "snapshot",
   (d) => (d.counts.by_status = []),
 );
+mutate("an empty list of tags of a path (it has none then)", "path-xp", (d) => (d.path.tags = []));
+mutate("a tag of a path that is no text", "path-xp", (d) => (d.path.tags = [3]));
 mutate("negative XP of a point", "path-xp", (d) => (d.nodes[1].xp = -5));
 mutate("XP from a source nobody defined", "path-xp", (d) => (d.nodes[1].xp_from = "ai"));
 mutate("XP of a tree without its maximum", "path-xp", (d) => delete d.xp.possible);
