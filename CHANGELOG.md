@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `path_tags`): the path entry of `tasks.paths` and `tasks.path` carries `tags`, the
+  `tags:` of the file in its order, only when it has some. A client can show the tags of a path and change them with
+  `path_set` (`tags`, `null` removes) without overwriting what it did not see.
 - `tasks-export/1` (additive, capability `task_tree`): the method `task_tree { id }` gives `tasks.task_tree`, the learning
   tree of an open task (the section `## Lernpunkte` of its file, where a point promoted from a path brings its
   subtree): the same points as `tasks.path`, the version of the file (`etag`, the `if_match` of `node_set`, `promote`

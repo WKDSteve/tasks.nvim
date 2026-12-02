@@ -1142,6 +1142,7 @@
         },
         "competence_target": { "$ref": "#/$defs/CompetenceTarget", "description": "The stages the path aims at (`competence_target:`). Capability `competences`." },
         "hours": { "type": "object", "allOf": [{ "$ref": "#/$defs/PathHours" }], "unevaluatedProperties": false, "description": "The hours of the path; only when a point carries `{h=…}` or `{done_h=…}`. Capability `path_hours`." },
+        "tags": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "The `tags:` of the file (`on-workstation` and `not-on-workstation` go to the tasks its points are promoted to); only when it has some. Capability `path_tags`." },
         "links": { "type": "array", "items": { "type": "string", "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://" } },
         "icon": { "$ref": "#/$defs/Icon" },
         "cover": { "$ref": "#/$defs/Cover" },

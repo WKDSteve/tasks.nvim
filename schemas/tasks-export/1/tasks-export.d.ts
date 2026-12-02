@@ -3082,6 +3082,12 @@ export interface PathEntry {
    * The hours of the path; only when a point carries `{h=…}` or `{done_h=…}`. Capability `path_hours`.
    */
   hours?: PathHours;
+  /**
+   * The `tags:` of the file (`on-workstation` and `not-on-workstation` go to the tasks its points are promoted to); only when it has some. Capability `path_tags`.
+   *
+   * @minItems 1
+   */
+  tags?: [string, ...string[]];
   links?: string[];
   icon?: Icon;
   cover?: Cover;

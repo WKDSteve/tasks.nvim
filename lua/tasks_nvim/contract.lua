@@ -135,6 +135,7 @@ M.CAPABILITIES = {
   "path_new",
   "path_reward",
   "path_set",
+  "path_tags",
   "paths",
   "paths_levels",
   "plan_assets",
@@ -4448,6 +4449,8 @@ local function path_entry(root, f, text, idx, finished, levels)
     areas = vim.list_slice(f.areas or {}, 1),
     target = f.target,
     project = f.project,
+    -- capability `path_tags`: the `tags:` of the file, only when it has some
+    tags = f.tags and #f.tags > 0 and vim.list_slice(f.tags, 1) or nil,
     created = model.is_date(f.created) and f.created or nil,
     updated = model.is_date(f.updated) and f.updated or nil,
     summary = clip(f.summary or "", M.LIMITS.summary),

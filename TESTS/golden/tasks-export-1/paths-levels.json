@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:49115e2d6ff01840",
+  "digest": "sha256:a7ed14c2b2b66bee",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -111,7 +111,7 @@
       "area": "lib.nvim",
       "areas": [],
       "created": "2026-01-01",
-      "etag": "sha256:1f19cac4332d7165",
+      "etag": "sha256:9009eb9f84efe8bf",
       "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
       "has_tree": true,
       "id": "lib.nvim/rust-lernen",
@@ -220,6 +220,10 @@
       "stage": "doing",
       "status": "doing",
       "summary": "",
+      "tags": [
+        "on-workstation",
+        "rust"
+      ],
       "title": "Rust lernen",
       "updated": "2026-01-05",
       "valid": true,
@@ -287,7 +291,7 @@
   ],
   "kind": "tasks.paths",
   "plugin": "tasks.nvim",
-  "rev": "rev:7eefd8",
+  "rev": "rev:62ca86",
   "schema": 1,
   "vault": {
     "id": "vault"

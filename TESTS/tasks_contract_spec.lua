@@ -121,6 +121,7 @@ return function(H)
     "path_new",
     "path_reward",
     "path_set",
+    "path_tags",
     "plan_assets",
     "plan_close",
     "plan_new",
