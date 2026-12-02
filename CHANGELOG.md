@@ -124,6 +124,7 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `plan_set`/`project_set`/`path_set`: the first write of `status` on a file that has none (a fault of the file) no longer answers with an `inverse` that sets `status` to `null`, which this very op refuses (`status` cannot be removed). The inverse leaves `status` out; a patch with nothing else has no inverse.
 - Reports: the id of a reference work in the text of a report (`lib.nvim/ref/status`) is a reference; before only a
   link to its file was. `<area>/ref/<name>` names a reference work or nothing, never the report or task `ref`
   (`<area>/ref` alone still names that one).

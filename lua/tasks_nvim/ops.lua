@@ -2011,12 +2011,22 @@ local function set_file(op, ctx, kind)
     changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
   }
   if r.changed and not ctx.dry then
-    entry.inverse = json.object({
-      op = name,
-      id = r.id,
-      patch = json.object(r.before),
-      if_match = r.etag_after,
-    })
+    -- a file with no `status:` (a fault of the file, `plan-bad-status`) cannot be taken back to "none": `status` cannot
+    -- be removed, so the inverse would be refused by this very op. The write that gave it a status has no way back for
+    -- that key; the other keys of the patch keep theirs, and a patch with nothing left has no inverse.
+    local before = r.before
+    if before.status == vim.NIL then
+      before = vim.tbl_extend("force", {}, before)
+      before.status = nil
+    end
+    if next(before) ~= nil then
+      entry.inverse = json.object({
+        op = name,
+        id = r.id,
+        patch = json.object(before),
+        if_match = r.etag_after,
+      })
+    end
   end
   return entry
 end
