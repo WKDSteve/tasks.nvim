@@ -574,8 +574,14 @@ newest first). Every filter shows its hits in this order. `entry_move` (`checkli
 or after another: it gets a whole number in the gap between its new neighbours (steps of 1000 where there is room,
 `1500` between `1000` and `2000`); the unranked entries below its new place get ranks too, as an unranked entry always
 stands above the ranked ones, and when the gap holds too few whole numbers the ranked entries below join one by one
-until there is room. Entries above it keep what they have. An entry moved exactly to where its age puts it among the
-unranked ones only loses its rank. Only `rank` is written (`updated` stays), under the lock of the list.
+until there is room. Entries above it keep what they have (an unranked one stays unranked), but for one case: when
+ranks written by hand near the limit (`MAX_RANK`, 1e15) leave no room below, the whole ranked part is numbered anew from
+1000. An entry moved exactly to where its age puts it among the unranked ones only loses its rank. Only `rank` is
+written (`updated` stays and the rest of the file is unchanged), under the lock of the list; the others from the bottom
+up and the moved entry last, so a write that fails half way keeps the order of the others and the error names the
+entries written already (`changed_ids` of the failed operation). A known limit: a move far up in a long list without
+ranks gives every unranked entry below its new place a rank, so it writes many files under the lock of the list, and
+the versions (`etag`) of all of them change.
 
 ### Contacts (`CONTACTS/`)
 

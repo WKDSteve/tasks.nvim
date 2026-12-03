@@ -15,7 +15,10 @@ the version is not tagged yet (the repository is not published).
   before or after another of the same list: it gets a whole number in the gap between its new neighbours (steps of
   1000), the unranked entries below its new place get ranks too, and when there is no gap the ranked entries below are
   numbered anew one by one until there is room; entries above keep what they have, and one moved exactly to where its
-  age puts it among the unranked only loses its rank. Only `rank` is written, under the lock of the list. Its `inverse`
+  age puts it among the unranked only loses its rank (ranks written by hand near 1e15 make the ranked part numbered anew).
+  Only `rank` is written, under the lock of the list, the others from the bottom up and the moved entry last: a write
+  that fails half way keeps the order of the others and names the entries written in the failure's `changed_ids`.
+  A rank is read in decimal or exponent notation (`1e+14`, as the frontmatter writes a large one), never as a word or hex. Its `inverse`
   moves it back (the order comes back); `changed_ids` names every entry written. Another list, the entry itself, both
   or neither of `before`/`after` are `invalid_argument`, an unknown id `not_found`, a stale `if_match` a `conflict`.
   `entry_add` takes `fields.rank` (a number) and the inverse of `entry_delete` carries it, so an undone delete comes back

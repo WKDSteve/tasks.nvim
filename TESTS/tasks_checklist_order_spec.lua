@@ -9,6 +9,8 @@ return function(H)
   local checklist = require("tasks_nvim.checklist")
   local contract = require("tasks_nvim.contract")
   local ops = require("tasks_nvim.ops")
+  local api = require("tasks_nvim.api")
+  local fsio = require("tasks_nvim.fsio")
 
   local root = F.vault(H)
 
@@ -112,11 +114,35 @@ return function(H)
   eq(order(list), { "D", "C", "E", "B", "A" })
 
   -- ── move to the top: it and the unranked below it get ranks below the first rank ──
+  local d_path = assert(checklist.find(id.D, root)).path
+  local d_before = H.read(d_path)
+  local d_etag = assert(checklist.find(id.D, root)).etag
   local top = move("A", "before", "D")
   eq(top.outcome, "changed", vim.inspect(top))
   eq(order(list), { "A", "D", "C", "E", "B" })
   eq(ranks(list), { A = -2000, D = -1000, C = 0, E = 1000, B = 2000 })
   eq(top.inverse.after, id.B, "the last entry goes back after the one above it")
+  local d_after = H.read(d_path)
+  ok(d_after:find("\nrank: %-1000\n") ~= nil, "D has its rank line")
+  eq(
+    (d_after:gsub("rank: %-1000\n", "")),
+    d_before,
+    "only the rank line comes in: updated and the rest stay"
+  )
+  ok(
+    assert(checklist.find(id.D, root)).etag ~= d_etag,
+    "the version of an entry ranked anew changes"
+  )
+  -- the inverse of a move to the top (an `after`) brings the order back; then the same move again
+  eq(one(vim.deepcopy(top.inverse)).outcome, "changed")
+  eq(order(list), { "D", "C", "E", "B", "A" }, "the inverse of the move to the top")
+  eq(move("A", "before", "D").outcome, "changed")
+  eq(order(list), { "A", "D", "C", "E", "B" })
+  eq(
+    ranks(list),
+    { A = false, D = -1000, C = 0, E = 1000, B = 2000 },
+    "above ranked entries only: on top without a rank"
+  )
 
   -- ── move up inside the ranked part: one file, the middle of the gap ────────
   local up = move("B", "before", "E")
@@ -150,6 +176,11 @@ return function(H)
   eq(ranks(list).A, false, "where it stands by its age: it only loses its rank")
   eq(into.changed_ids, { id.A })
   eq(into.inverse.after, id.E, "the way back: after the entry above it")
+  -- the inverse of the shortcut gives it a rank again at the bottom; then the same move again
+  eq(one(vim.deepcopy(into.inverse)).outcome, "changed")
+  eq(order(list), { "F", "D", "C", "B", "E", "A" }, "the inverse of a move into the unranked part")
+  eq(move("A", "after", "F").outcome, "changed")
+  eq(order(list), { "F", "A", "D", "C", "B", "E" })
 
   -- ── already there: unchanged, no inverse ───────────────────────────────────
   local same = move("A", "before", "D")
@@ -293,5 +324,180 @@ return function(H)
     { root = root, today = F.TODAY }
   )
   eq(doc_dry.results[1].outcome, "would_change", vim.inspect(doc_dry))
+  eq(doc_dry.results[1].etag_after, nil, "a dry run has no version after")
+  eq(doc_dry.results[1].changed_ids, {}, "a dry run changes nothing")
+  eq(doc_dry.results[1].inverse, nil)
   eq(order(list), { "F", "A", "D", "C", "B", "E" }, "a dry run writes nothing")
+
+  -- the right version: the move goes through
+  local a_etag = assert(checklist.find(id.A, root)).etag
+  local matched = move("A", "after", "E", { if_match = a_etag })
+  eq(matched.outcome, "changed", vim.inspect(matched))
+  eq(matched.etag_before, a_etag)
+  eq(order(list), { "F", "D", "C", "B", "E", "A" })
+
+  -- ── equal and negative ranks ───────────────────────────────────────────────
+  local tie = one({ op = "checklist_new", title = "Gleich" }).id
+  local gid = {}
+  for i, spec in ipairs({ { "G1", -5 }, { "G2", -5 }, { "G3", 0 } }) do
+    local r = one({
+      op = "entry_add",
+      list = tie,
+      title = spec[1],
+      fields = { created = ("2026-05-0%dT08:00:00Z"):format(i), rank = spec[2] },
+    })
+    eq(r.ok, true, vim.inspect(r))
+    gid[spec[1]] = r.id
+  end
+  eq(order(tie), { "G2", "G1", "G3" }, "an equal rank: newest first")
+  local between = one({ op = "entry_move", id = gid.G3, before = gid.G1 })
+  eq(between.outcome, "changed", vim.inspect(between))
+  eq(order(tie), { "G2", "G3", "G1" }, "between two equal ranks")
+  eq(ranks(tie), { G2 = -5, G3 = 995, G1 = 1995 }, "no gap between -5 and -5: G1 is numbered anew")
+  eq(one(vim.deepcopy(between.inverse)).outcome, "changed")
+  eq(order(tie), { "G2", "G1", "G3" }, "the inverse brings the order back")
+  local first = one({ op = "entry_move", id = gid.G1, before = gid.G2 })
+  eq(first.outcome, "changed", vim.inspect(first))
+  eq(order(tie), { "G1", "G2", "G3" })
+  eq(ranks(tie).G1, false, "on top above ranked entries only: without a rank")
+  local below = one({ op = "entry_move", id = gid.G3, before = gid.G2 })
+  eq(below.outcome, "changed", vim.inspect(below))
+  eq(order(tie), { "G1", "G3", "G2" })
+  eq(ranks(tie).G3, -1005, "a step below a negative rank")
+
+  -- ── a write that fails half way keeps the order of the others ──────────────
+  local half = one({ op = "checklist_new", title = "Halb" }).id
+  local hid = {}
+  for i, name in ipairs({ "Z", "Y", "X", "W" }) do
+    hid[name] = one({
+      op = "entry_add",
+      list = half,
+      title = name,
+      fields = { created = ("2026-06-0%dT08:00:00Z"):format(i) },
+    }).id
+  end
+  eq(order(half), { "W", "X", "Y", "Z" })
+  local x_path = assert(checklist.find(hid.X, root)).path
+  local write_atomic = fsio.write_atomic
+  fsio.write_atomic = function(path, body)
+    if fsio.norm(path) == fsio.norm(x_path) then
+      return nil, "EPERM: held by a scanner"
+    end
+    return write_atomic(path, body)
+  end
+  local okc, broken = pcall(one, { op = "entry_move", id = hid.Z, before = hid.W })
+  fsio.write_atomic = write_atomic
+  ok(okc, tostring(broken))
+  eq(broken.ok, false, vim.inspect(broken))
+  eq(broken.changed_ids, { hid.Y }, "the failure names what was written already")
+  ok(broken.error.message:find("written already", 1, true), broken.error.message)
+  local others = vim.tbl_filter(function(t)
+    return t ~= "Z"
+  end, order(half))
+  eq(others, { "W", "X", "Y" }, "the others keep their order between two writes")
+
+  -- ── another writer between the plan and the write: its change stays ────────
+  local both = one({ op = "checklist_new", title = "Zugleich" }).id
+  local nid = {}
+  for i, name in ipairs({ "N", "M" }) do
+    nid[name] = one({
+      op = "entry_add",
+      list = both,
+      title = name,
+      fields = { created = ("2026-07-0%dT08:00:00Z"):format(i) },
+    }).id
+  end
+  local m_path = assert(checklist.find(nid.M, root)).path
+  local with_lock = fsio.with_lock
+  local edited = false
+  fsio.with_lock = function(path, fn, o)
+    if not edited and fsio.norm(path) == fsio.norm(m_path) then
+      edited = true
+      local fm_ = assert(io.open(m_path, "rb"))
+      local cur = fm_:read("*a")
+      fm_:close()
+      fm_ = assert(io.open(m_path, "wb"))
+      fm_:write((cur:gsub("title: M", "title: M neu")))
+      fm_:close()
+    end
+    return with_lock(path, fn, o)
+  end
+  local okm, raced = pcall(one, { op = "entry_move", id = nid.N, before = nid.M })
+  fsio.with_lock = with_lock
+  ok(okm, tostring(raced))
+  eq(raced.outcome, "changed", vim.inspect(raced))
+  ok(edited, "the other writer came in between")
+  local m_now = assert(checklist.find(nid.M, root))
+  eq({ m_now.title, m_now.rank }, { "M neu", 2000 }, "the new title stays, the rank comes in")
+  eq(order(both), { "N", "M neu" })
+
+  -- ── an entry that cannot be read is named so ───────────────────────────────
+  local broken_list = one({ op = "checklist_new", title = "Kaputt" }).id
+  local kid = {}
+  for i, name in ipairs({ "K1", "K2" }) do
+    kid[name] = one({
+      op = "entry_add",
+      list = broken_list,
+      title = name,
+      fields = { created = ("2026-08-0%dT08:00:00Z"):format(i) },
+    }).id
+  end
+  local k2 = assert(checklist.find(kid.K2, root))
+  local k2_slug = vim.fs.basename(k2.path):sub(1, -4)
+  local twin = vim.fs.dirname(k2.path) .. "/" .. k2_slug
+  vim.fn.mkdir(twin, "p")
+  local fh_twin = assert(io.open(twin .. "/" .. k2_slug .. ".md", "wb"))
+  fh_twin:write("---\ntitle: K2\n---\n")
+  fh_twin:close()
+  local unreadable = one({ op = "entry_move", id = kid.K1, before = kid.K2 })
+  eq(unreadable.ok, false, vim.inspect(unreadable))
+  ok(
+    unreadable.error.message:find("cannot be read", 1, true),
+    "the target is named unreadable: " .. unreadable.error.message
+  )
+  unreadable = one({ op = "entry_move", id = kid.K2, after = kid.K1 })
+  ok(
+    unreadable.error.message:find("cannot be read", 1, true),
+    "the moved entry is named unreadable: " .. unreadable.error.message
+  )
+
+  -- ── ranks as the frontmatter writes them: exponent, fraction; no word, no hex ──
+  local big = one({
+    op = "entry_add",
+    list = broken_list,
+    title = "Gross",
+    fields = { rank = 1e14 + 0.5 },
+  })
+  eq(big.ok, true, vim.inspect(big))
+  local big_entry = assert(checklist.find(big.id, root))
+  ok(big_entry.rank ~= nil, "a large rank written as 1e+14 is read again")
+  ok(math.abs(big_entry.rank - (1e14 + 0.5)) <= 1, "and keeps its value")
+  local function rank_in(text_rank)
+    local e1 = assert(checklist.find(kid.K1, root))
+    local fh_r = assert(io.open(e1.path, "rb"))
+    local cur = fh_r:read("*a")
+    fh_r:close()
+    cur = cur:gsub("\nrank: [^\n]*", "")
+    cur = cur:gsub("\ncreated:", "\nrank: " .. text_rank .. "\ncreated:")
+    fh_r = assert(io.open(e1.path, "wb"))
+    fh_r:write(cur)
+    fh_r:close()
+    return assert(checklist.find(kid.K1, root)).rank
+  end
+  eq(rank_in("2.5e3"), 2500, "an exponent")
+  eq(rank_in("-2.5"), -2.5, "a negative fraction")
+  eq(rank_in("0x10"), nil, "no hex number")
+  eq(rank_in("1e16"), nil, "beyond MAX_RANK")
+  eq(rank_in("viel"), nil, "no word")
+
+  -- a JSON null as the rank is refused, not taken as none
+  local null_text = api.call(
+    "ops",
+    '{"ops":[{"op":"entry_add","list":"'
+      .. broken_list
+      .. '","title":"Null","fields":{"rank":null}}]}',
+    { root = root, today = F.TODAY }
+  )
+  local null_doc = vim.json.decode(null_text)
+  eq(null_doc.results[1].error.code, "invalid_argument", null_text)
 end

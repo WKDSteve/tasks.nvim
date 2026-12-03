@@ -3759,7 +3759,12 @@ local function do_entry_move(op, ctx)
     { root = ctx.root, if_match = op.if_match, dry_run = ctx.dry }
   )
   if not r then
-    return meeting_failure(ctx, err, info)
+    local failed = meeting_failure(ctx, err, info)
+    -- a write that failed half way: the entries written already, so that a client reads them again
+    if type(info) == "table" and type(info.written) == "table" and #info.written > 0 then
+      failed.changed_ids = vim.list_slice(info.written, 1)
+    end
+    return failed
   end
   local entry = {
     ok = true,

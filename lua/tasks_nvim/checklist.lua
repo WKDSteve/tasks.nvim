@@ -574,8 +574,9 @@ local function tags_of(value)
   return out
 end
 
----The rank of a frontmatter value: a finite number written as digits (`1000`, `-500`, `2.5`) within `MAX_RANK`, else
----nil (a rank written badly by hand reads as none: the entry stands among the new ones).
+---The rank of a frontmatter value: a finite number in decimal notation (`1000`, `-500`, `2.5`, `1e+14`, as the
+---frontmatter writes a large one) within `MAX_RANK`, else nil (a rank written badly by hand, a word or a hex number,
+---reads as none: the entry stands among the new ones).
 ---@param value any
 ---@return number|nil
 local function rank_of(value)
@@ -584,7 +585,7 @@ local function rank_of(value)
     n = value
   elseif type(value) == "string" then
     local v = vim.trim(value)
-    if v:match("^%-?%d+%.?%d*$") then
+    if v:match("%d") and not v:find("[^%d%.eE%+%-]") then
       n = tonumber(v)
     end
   end
@@ -1184,6 +1185,7 @@ end
 ---@field order string[]                          # the ids of the list in the new order
 ---@field ranks { id: string, rank?: number }[]  # every entry whose rank changes, in the new order (nil: removed)
 ---@field back { before?: string, after?: string } # where the entry stood: the way back
+---@field renumbered? boolean                      # the ranked part was numbered anew (ranks at the edge of `MAX_RANK`)
 
 ---Where entry `id` of `entries` (a list in its order, `entries`) goes when it is moved right before `where.before` or
 ---right after `where.after`, and the ranks that put it there. When it goes exactly where it would stand without a rank
@@ -1263,7 +1265,9 @@ function M.move_plan(entries, id, where)
     run[#run + 1] = rest[j]
     j = j + 1
   end
+  local renumbered = false
   if not ranks then
+    renumbered = true
     -- ranks written by hand at the edge of `MAX_RANK`: the ranked part is numbered anew from the first ranked entry
     local q = p
     while q > 1 and rest[q - 1].rank ~= nil do
@@ -1282,7 +1286,8 @@ function M.move_plan(entries, id, where)
       changes[#changes + 1] = { id = e.id, rank = ranks[i] }
     end
   end
-  return { changed = true, order = order, ranks = changes, back = back }, nil
+  return { changed = true, order = order, ranks = changes, back = back, renumbered = renumbered },
+    nil
 end
 
 ---Write `rank` into entry `e` (nil: remove it) under the lock of its file, on the version `if_match` names (nil: on
@@ -1383,12 +1388,24 @@ function M.move(id, where, opts)
   end
   local result
   local ok, err, info = fsio.with_lock(lock_target(l), function()
-    local entries = M.entries(root, list)
-    local moved
+    local entries, errors = M.entries(root, list)
+    local moved, has_target
     for _, e in ipairs(entries) do
       if e.id == id then
         moved = e
-        break
+      elseif e.id == target then
+        has_target = true
+      end
+    end
+    -- an entry that is there but cannot be read (`errors` of `entries`) is named so, not as missing
+    for _, want in ipairs({ { id, moved }, { target, has_target } }) do
+      if not want[2] then
+        local _, wslug = M.split_id(want[1])
+        for _, msg in ipairs(errors) do
+          if msg:find(list .. "/" .. wslug .. " ", 1, true) then
+            return nil, ("%s cannot be read, nothing is moved: %s"):format(want[1], msg)
+          end
+        end
       end
     end
     if not moved then
@@ -1430,23 +1447,43 @@ function M.move(id, where, opts)
     for _, e in ipairs(entries) do
       by_id[e.id] = e
     end
-    -- the others first, the moved entry last: a write that fails leaves it where it stood
-    local own
+    -- A write that fails names what was written already (`info.written`: a client reads the list again).
+    local function failed(werr, winfo)
+      winfo = winfo or {}
+      winfo.written = result.written
+      if #result.written > 0 then
+        werr = ("%s (written already: %s)"):format(
+          tostring(werr),
+          table.concat(result.written, ", ")
+        )
+      end
+      return nil, werr, winfo
+    end
+    -- The others from the bottom up, the moved entry last: each new rank is above the old ranks of the entries above
+    -- it in the run (`move_plan` adds a ranked entry only where the gap is too small), so every state between two
+    -- writes keeps the order of the others, and a write that fails leaves the moved entry where it stood. The ranks of
+    -- a run numbered anew from 1000 are below the old ones: from the top down then.
+    local others, own = {}, nil
     for _, r in ipairs(plan.ranks) do
       if r.id == id then
         own = r
       else
-        local _, werr, winfo = write_rank(by_id[r.id], r.rank)
-        if werr then
-          return nil, werr, winfo
-        end
-        result.written[#result.written + 1] = r.id
+        others[#others + 1] = r
       end
+    end
+    local n = #others
+    for k = 1, n do
+      local r = plan.renumbered and others[k] or others[n + 1 - k]
+      local _, werr, winfo = write_rank(by_id[r.id], r.rank)
+      if werr then
+        return failed(werr, winfo)
+      end
+      result.written[#result.written + 1] = r.id
     end
     if own then
       local etag, werr, winfo = write_rank(moved, own.rank, opts.if_match)
       if not etag then
-        return nil, werr, winfo
+        return failed(werr, winfo)
       end
       result.etag_after = etag
       table.insert(result.written, 1, id)
