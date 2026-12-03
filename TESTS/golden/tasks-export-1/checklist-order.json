@@ -1,0 +1,73 @@
+{
+  "digest": "sha256:a72b59746b1f9575",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "created": "2026-01-20T08:00:00Z",
+      "etag": "sha256:cdfc53e9a3fb22e9",
+      "file": "_list-reihenfolge/20260120-080000-neu.md",
+      "id": "_list-reihenfolge/20260120-080000-neu",
+      "slug": "20260120-080000-neu",
+      "tags": [],
+      "text": "",
+      "title": "Neu"
+    },
+    {
+      "created": "2026-01-15T08:00:00Z",
+      "etag": "sha256:d51f62f1fa90ebee",
+      "file": "_list-reihenfolge/20260115-080000-auch-neu.md",
+      "id": "_list-reihenfolge/20260115-080000-auch-neu",
+      "slug": "20260115-080000-auch-neu",
+      "tags": [],
+      "text": "",
+      "title": "Auch neu"
+    },
+    {
+      "created": "2026-01-01T08:00:00Z",
+      "etag": "sha256:25a2dec2ec197db9",
+      "file": "_list-reihenfolge/20260101-080000-zuerst.md",
+      "id": "_list-reihenfolge/20260101-080000-zuerst",
+      "rank": 1000,
+      "slug": "20260101-080000-zuerst",
+      "tags": [],
+      "text": "",
+      "title": "Zuerst"
+    },
+    {
+      "created": "2026-01-18T08:00:00Z",
+      "etag": "sha256:33de4ecb915fa4f2",
+      "file": "_list-reihenfolge/20260118-080000-danach.md",
+      "id": "_list-reihenfolge/20260118-080000-danach",
+      "rank": 2000,
+      "slug": "20260118-080000-danach",
+      "tags": [],
+      "text": "",
+      "title": "Danach"
+    }
+  ],
+  "kind": "tasks.checklist",
+  "limit": 100,
+  "list": {
+    "created": "2026-01-01T07:00:00Z",
+    "etag": "sha256:64c60fcc708d02d3",
+    "id": "_list-reihenfolge",
+    "title": "Reihenfolge"
+  },
+  "matching": 4,
+  "offset": 0,
+  "plugin": "tasks.nvim",
+  "rev": "rev:87f437",
+  "schema": 1,
+  "state": "all",
+  "tags": [],
+  "total": 4,
+  "vault": {
+    "id": "vault"
+  }
+}

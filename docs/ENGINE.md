@@ -560,13 +560,22 @@ _list-support/20261125-204107-sap-ticket.md            an entry
 _list-support/20261125-204107-sap-ticket/<same>.md     an entry with attachments (assets/images/..., assets/boards/...)
 ```
 
-An entry is one file: frontmatter `title`, `created` (`YYYY-MM-DDTHH:MM:SSZ`, the order of the list, newest first),
-`done` (the day it was ticked), `tags`, `updated`; below it free Markdown (text, code, tables, images). One file per
+An entry is one file: frontmatter `title`, `created` (`YYYY-MM-DDTHH:MM:SSZ`), `rank` (a number, its place in the
+list's own order; absent on a new entry), `done` (the day it was ticked), `tags`, `updated`; below it free Markdown (text, code, tables, images). One file per
 entry, so two devices adding at the same time never touch one file. A file written by hand without frontmatter is an
 entry too (its first line is the title). A `#word` in a typed line becomes a tag. An entry gets attachments like a task
 (`attach`, `board_save`) and can become a task of an area (`entry_promote`), which takes its title, text, tags and
 attachments along. The documents `tasks.checklists` and `tasks.checklist` (with the filter `since`, `until`, `tag`,
 `q`, `state`) and the operations are in [CONTRACT.md](CONTRACT.md).
+
+The order of a list (`checklist.in_order`): the entries without a `rank` first, newest first (`created`, then the
+slug, both descending), so a new entry comes on top; then the ranked ones, the lowest rank first (an equal rank:
+newest first). Every filter shows its hits in this order. `entry_move` (`checklist.move`) puts an entry right before
+or after another: it gets a whole number in the gap between its new neighbours (steps of 1000 where there is room,
+`1500` between `1000` and `2000`); the unranked entries below its new place get ranks too, as an unranked entry always
+stands above the ranked ones, and when the gap holds too few whole numbers the ranked entries below join one by one
+until there is room. Entries above it keep what they have. An entry moved exactly to where its age puts it among the
+unranked ones only loses its rank. Only `rank` is written (`updated` stays), under the lock of the list.
 
 ### Contacts (`CONTACTS/`)
 

@@ -1343,7 +1343,7 @@ export type Checklists = Head & {
   }[];
 };
 /**
- * tasks.checklist: the entries of one checklist, newest first, that the filter lets through (`since`, `until`: the day made; `tag`; `q`: every word in the title, text or tags; `state`), one page. `tags` counts the tags of the whole list. Capability `checklists`; entries are written with `entry_add`, `entry_set`, `entry_delete`, `entry_promote`, attachments with `attach` and `board_save`.
+ * tasks.checklist: the entries of one checklist in the list's own order (those without a `rank` first, newest first, then those with one, the lowest first; capability `entry_order`) that the filter lets through (`since`, `until`: the day made; `tag`; `q`: every word in the title, text or tags; `state`), one page. `tags` counts the tags of the whole list. Capability `checklists`; entries are written with `entry_add`, `entry_set`, `entry_delete`, `entry_move`, `entry_promote`, attachments with `attach` and `board_save`.
  */
 export type ChecklistDocument = Head & {
   kind: "tasks.checklist";
@@ -3008,9 +3008,13 @@ export interface ChecklistEntry {
   slug: string;
   title: string;
   /**
-   * When the entry was made, `YYYY-MM-DDTHH:MM:SSZ` (the order of the list: newest first); what the file says when it was written by hand, empty when it says nothing.
+   * When the entry was made, `YYYY-MM-DDTHH:MM:SSZ` (among the entries without a `rank`, the newest stands first); what the file says when it was written by hand, empty when it says nothing.
    */
   created: string;
+  /**
+   * Its place in the list's own order (`entry_move`, capability `entry_order`): the entries without a rank stand first, newest first, then those with one, the lowest first. Absent while it has none (a new entry).
+   */
+  rank?: number;
   /**
    * A calendar day, YYYY-MM-DD.
    */
@@ -3578,6 +3582,7 @@ export interface ResultEntry {
     | "entry_add"
     | "entry_set"
     | "entry_delete"
+    | "entry_move"
     | "entry_promote";
   id?: string;
   /**
@@ -3883,7 +3888,8 @@ export interface Inverse {
     | "checklist_delete"
     | "entry_add"
     | "entry_set"
-    | "entry_delete";
+    | "entry_delete"
+    | "entry_move";
   /**
    * `time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day.
    */
@@ -3984,7 +3990,7 @@ export interface Inverse {
   view?: {};
   patch?: {};
   /**
-   * `contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`).
+   * `contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`), and the entry's `rank` as a number (capability `entry_order`).
    */
   fields?: {};
   /**
@@ -3999,7 +4005,13 @@ export interface Inverse {
    * `entry_add`, `entry_set`: the tags the entry had (capability `checklists`).
    */
   tags?: string[];
+  /**
+   * `reorder`, `entry_move`: the task or entry to go right after (capability `entry_order` for an entry).
+   */
   after?: string;
+  /**
+   * `reorder`, `entry_move`: the task or entry to go right before (capability `entry_order` for an entry).
+   */
   before?: string;
   if_match?: Etag;
 }

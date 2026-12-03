@@ -9,8 +9,10 @@
 ---     _list-support/20261125-204107-sap-ticket.md              a plain entry
 ---     _list-support/20261125-204107-sap-ticket/<same>.md       an entry with attachments (`assets/<kind>/...`)
 ---
---- An entry has the frontmatter `title`, `created` (`YYYY-MM-DDTHH:MM:SSZ`, the order of the list: newest first),
---- `done` (the day it was ticked; absent while open), `tags` and `updated`; its text is Markdown below. Its id is
+--- An entry has the frontmatter `title`, `created` (`YYYY-MM-DDTHH:MM:SSZ`), `rank` (a number: its place in the list's
+--- own order, set by `move`; absent on a new entry), `done` (the day it was ticked; absent while open), `tags` and
+--- `updated`; its text is Markdown below. The order of a list (`in_order`): the entries without a rank first, newest
+--- first, so a new entry comes on top; then those with a rank, the lowest first. Its id is
 --- `_list-<list>/<slug>`. It gets attachments the way a task does (`mutate.attach`, `board_save`: the plain file becomes
 --- the folder form), and it can become a task of an area (`promote`): the task gets its title, text, tags and
 --- attachments, and the entry is gone.
@@ -47,6 +49,12 @@ M.MAX_ENTRIES = 2000
 ---Most lists of a vault.
 M.MAX_LISTS = 200
 
+---Largest rank (either sign) an entry's `rank` may hold; a larger one in a file is read as none.
+M.MAX_RANK = 1e15
+
+---The gap `move` leaves between the ranks it gives.
+M.RANK_STEP = 1000
+
 ---Most tags of one entry, and the longest tag.
 M.MAX_TAGS = 20
 M.MAX_TAG = 40
@@ -66,6 +74,7 @@ M.MAX_TAG = 40
 ---@field slug string
 ---@field title string
 ---@field created string       # `YYYY-MM-DDTHH:MM:SSZ` (or what the file says when it says something else)
+---@field rank? number         # its place in the list's own order (`move`); nil: among the new ones on top
 ---@field done? string         # `YYYY-MM-DD`: ticked on that day
 ---@field tags string[]
 ---@field body string          # the text after the frontmatter, trimmed
@@ -565,6 +574,44 @@ local function tags_of(value)
   return out
 end
 
+---The rank of a frontmatter value: a finite number written as digits (`1000`, `-500`, `2.5`) within `MAX_RANK`, else
+---nil (a rank written badly by hand reads as none: the entry stands among the new ones).
+---@param value any
+---@return number|nil
+local function rank_of(value)
+  local n
+  if type(value) == "number" then
+    n = value
+  elseif type(value) == "string" then
+    local v = vim.trim(value)
+    if v:match("^%-?%d+%.?%d*$") then
+      n = tonumber(v)
+    end
+  end
+  if n and n == n and math.abs(n) <= M.MAX_RANK then
+    return n
+  end
+  return nil
+end
+
+---Whether entry `a` stands before entry `b` in the order of a list: those without a rank first, newest first
+---(`created`, then the slug, both descending); then those with a rank, the lowest first (an equal rank: newest first).
+---@param a Tasks.ChecklistEntry
+---@param b Tasks.ChecklistEntry
+---@return boolean
+function M.in_order(a, b)
+  if (a.rank == nil) ~= (b.rank == nil) then
+    return a.rank == nil
+  end
+  if a.rank ~= nil and a.rank ~= b.rank then
+    return a.rank < b.rank
+  end
+  if a.created ~= b.created then
+    return a.created > b.created
+  end
+  return a.slug > b.slug
+end
+
 ---Read an entry from its text.
 ---@param text string
 ---@param ctx { list: string, slug: string, path: string, folder: boolean }
@@ -589,6 +636,7 @@ function M.parse(text, ctx)
     slug = ctx.slug,
     title = title,
     created = type(meta.created) == "string" and meta.created or "",
+    rank = rank_of(meta.rank),
     done = (type(done) == "string" and model.is_date(done)) and done or nil,
     tags = tags_of(meta.tags),
     body = body,
@@ -598,8 +646,8 @@ function M.parse(text, ctx)
   }
 end
 
----Every entry of list `list`, newest first (`created`, then the slug, both descending). A file that cannot be read is
----named in the second answer and left out.
+---Every entry of list `list`, in the order of the list (`in_order`). A file that cannot be read is named in the second
+---answer and left out.
 ---@param root string
 ---@param list string
 ---@return Tasks.ChecklistEntry[] entries
@@ -635,12 +683,7 @@ function M.entries(root, list)
       end
     end
   end
-  table.sort(out, function(a, b)
-    if a.created ~= b.created then
-      return a.created > b.created
-    end
-    return a.slug > b.slug
-  end)
+  table.sort(out, M.in_order)
   return out, errors
 end
 
@@ -792,10 +835,10 @@ end
 
 ---Make an entry of list `list`. `#words` in the title become tags (`split_tags`), with `opts.tags`. Its slug is the time
 ---and the title (`20261125-204107-sap-ticket`), a taken one gets `-2`, ...; `opts.slug` names it (then a taken slug is
----an error). `opts.created` and `opts.done` carry an entry that is made again (the inverse of `delete`).
+---an error). `opts.created`, `opts.done` and `opts.rank` carry an entry that is made again (the inverse of `delete`).
 ---@param list string
 ---@param title string
----@param opts { root?: string, today?: string, now?: integer, slug?: string, created?: string, done?: string, tags?: string[], body?: string, dry_run?: boolean, wait_ms?: integer }
+---@param opts { root?: string, today?: string, now?: integer, slug?: string, created?: string, done?: string, rank?: number, tags?: string[], body?: string, dry_run?: boolean, wait_ms?: integer }
 ---@return { id: string, slug: string, path: string, tags: string[] }|nil
 ---@return string|nil err
 ---@return table|nil info
@@ -834,7 +877,15 @@ function M.add(list, title, opts)
   if opts.done ~= nil and not model.is_date(opts.done) then
     return nil, "done must be a date (YYYY-MM-DD)", { code = "invalid_argument" }
   end
+  if opts.rank ~= nil and rank_of(opts.rank) == nil then
+    return nil,
+      ("rank must be a number within %d"):format(M.MAX_RANK),
+      { code = "invalid_argument" }
+  end
   local pairs_list = { { "title", t }, { "created", created } }
+  if opts.rank ~= nil then
+    pairs_list[#pairs_list + 1] = { "rank", opts.rank }
+  end
   if opts.done then
     pairs_list[#pairs_list + 1] = { "done", opts.done }
   end
@@ -1085,6 +1136,320 @@ function M.set(id, patch, opts)
     local wrote, werr = fsio.write_atomic(entry.path, text)
     if not wrote then
       return nil, ("cannot write %s: %s"):format(id, tostring(werr))
+    end
+    return true
+  end)
+  if not ok then
+    return nil, err, info
+  end
+  return result, nil
+end
+
+-- ── the list's own order ─────────────────────────────────────────────────────
+
+---`count` ranks, ascending, strictly between `lower` and `upper` (nil: no bound on that side): whole numbers
+---`RANK_STEP` apart, closer where the gap is smaller; nil when the gap holds fewer whole numbers than `count` or a rank
+---would pass `MAX_RANK`.
+---@param lower number|nil
+---@param upper number|nil
+---@param count integer
+---@return number[]|nil
+local function ranks_between(lower, upper, count)
+  local step, lo = M.RANK_STEP, 0
+  if lower ~= nil and upper ~= nil then
+    lo = math.floor(lower)
+    local hi = math.ceil(upper)
+    if hi - lo - 1 < count then
+      return nil
+    end
+    step = math.min(step, math.floor((hi - lo) / (count + 1)))
+  elseif lower ~= nil then
+    lo = math.floor(lower)
+  elseif upper ~= nil then
+    lo = math.ceil(upper) - step * (count + 1)
+  end
+  local out = {}
+  for i = 1, count do
+    local r = lo + step * i
+    if math.abs(r) > M.MAX_RANK then
+      return nil
+    end
+    out[i] = r
+  end
+  return out
+end
+
+---@class Tasks.ChecklistMovePlan
+---@field changed boolean                         # false: the entry stands there already
+---@field order string[]                          # the ids of the list in the new order
+---@field ranks { id: string, rank?: number }[]  # every entry whose rank changes, in the new order (nil: removed)
+---@field back { before?: string, after?: string } # where the entry stood: the way back
+
+---Where entry `id` of `entries` (a list in its order, `entries`) goes when it is moved right before `where.before` or
+---right after `where.after`, and the ranks that put it there. When it goes exactly where it would stand without a rank
+---(among the new ones on top, by its age), it only loses its rank. Else it gets a rank in the gap between its new
+---neighbours; the entries below it without a rank (the new ones on top, when it goes among them) get one too, as they
+---must stand below a ranked entry; when the gap holds too few whole numbers, the ranked entries below join the run one
+---by one until there is room. Entries above it keep what they have, an entry without a rank stays without.
+---@param entries Tasks.ChecklistEntry[]
+---@param id string
+---@param where { before?: string, after?: string }
+---@return Tasks.ChecklistMovePlan|nil
+---@return string|nil err
+---@return table|nil info
+function M.move_plan(entries, id, where)
+  local target = where.before or where.after
+  local from
+  local rest = {}
+  for i, e in ipairs(entries) do
+    if e.id == id then
+      from = i
+    else
+      rest[#rest + 1] = e
+    end
+  end
+  if not from then
+    return nil, "no entry " .. id, { code = "not_found" }
+  end
+  local t
+  for i, e in ipairs(rest) do
+    if e.id == target then
+      t = i
+      break
+    end
+  end
+  if not t then
+    return nil, ("no entry %s in the list"):format(tostring(target)), { code = "not_found" }
+  end
+  local moved = entries[from]
+  local back = entries[from + 1] and { before = entries[from + 1].id }
+    or { after = entries[from - 1].id }
+  local p = where.before and t or t + 1
+  local order = {}
+  for i, e in ipairs(rest) do
+    if i == p then
+      order[#order + 1] = id
+    end
+    order[#order + 1] = e.id
+  end
+  if p > #rest then
+    order[#order + 1] = id
+  end
+  if p == from then
+    return { changed = false, order = order, ranks = {}, back = back }, nil
+  end
+  -- its place without a rank: below the unranked entries above it, above the next one (unranked and younger, or ranked)
+  local bare = { slug = moved.slug, created = moved.created }
+  if
+    (p == 1 or (rest[p - 1].rank == nil and M.in_order(rest[p - 1], bare)))
+    and (rest[p] == nil or M.in_order(bare, rest[p]))
+  then
+    return { changed = true, order = order, ranks = { { id = id } }, back = back }, nil
+  end
+  -- above the place: an entry without a rank means every one above it has none either
+  local lower = rest[p - 1] and rest[p - 1].rank or nil
+  local run, j = { moved }, p
+  while rest[j] and rest[j].rank == nil do
+    run[#run + 1] = rest[j]
+    j = j + 1
+  end
+  local ranks
+  while true do
+    local upper = rest[j] and rest[j].rank or nil
+    ranks = ranks_between(lower, upper, #run)
+    if ranks or rest[j] == nil then
+      break
+    end
+    run[#run + 1] = rest[j]
+    j = j + 1
+  end
+  if not ranks then
+    -- ranks written by hand at the edge of `MAX_RANK`: the ranked part is numbered anew from the first ranked entry
+    local q = p
+    while q > 1 and rest[q - 1].rank ~= nil do
+      q = q - 1
+    end
+    local again = {}
+    for i = q, p - 1 do
+      again[#again + 1] = rest[i]
+    end
+    run = vim.list_extend(again, run)
+    ranks = ranks_between(nil, nil, #run) or {}
+  end
+  local changes = {}
+  for i, e in ipairs(run) do
+    if e.rank ~= ranks[i] then
+      changes[#changes + 1] = { id = e.id, rank = ranks[i] }
+    end
+  end
+  return { changed = true, order = order, ranks = changes, back = back }, nil
+end
+
+---Write `rank` into entry `e` (nil: remove it) under the lock of its file, on the version `if_match` names (nil: on
+---the current one).
+---@param e Tasks.ChecklistEntry
+---@param rank number|nil
+---@param if_match? string
+---@return string|nil etag_after
+---@return string|nil err
+---@return table|nil info
+local function write_rank(e, rank, if_match)
+  if fsio.is_link(e.path) or (e.folder and fsio.is_link(fsio.dirname(e.path))) then
+    return nil,
+      e.id .. " is a symbolic link or junction: it is not written through",
+      { code = "forbidden" }
+  end
+  local etag_after
+  local ok, err, info = fsio.with_lock(e.path, function()
+    local cur, rd_err = fsio.read(e.path)
+    if not cur then
+      return nil, ("cannot read %s: %s"):format(e.id, tostring(rd_err))
+    end
+    local etag = fsio.etag(cur)
+    if if_match ~= nil and if_match ~= etag then
+      return nil,
+        ("%s is not the version the change was made on (it is %s, the change was made on %s)"):format(
+          e.id,
+          etag,
+          tostring(if_match)
+        ),
+        { code = "conflict", id = e.id, expected = if_match, actual = etag }
+    end
+    local text, uerr = fm.update_text(
+      cur,
+      { { "rank", rank == nil and fm.REMOVE or rank } },
+      { create = true }
+    )
+    if not text then
+      return nil, ("cannot change %s: %s"):format(e.id, tostring(uerr))
+    end
+    local wrote, werr = fsio.write_atomic(e.path, text)
+    if not wrote then
+      return nil, ("cannot write %s: %s"):format(e.id, tostring(werr))
+    end
+    etag_after = fsio.etag(text)
+    return true
+  end)
+  if not ok then
+    return nil, err, info
+  end
+  return etag_after, nil
+end
+
+---Move entry `id` right before `where.before` or right after `where.after` (exactly one, an entry of the same list) in
+---the list's own order (`move_plan`), under the lock of the list. Only the `rank` of the entries is written (the
+---moved one last, on the version `opts.if_match` names); `updated` stays, the order is the list's, not the entry's.
+---The answer has where it stood (`back`: the way back is a move there) and every entry written (`written`).
+---@param id string
+---@param where { before?: string, after?: string }
+---@param opts { root?: string, if_match?: string, dry_run?: boolean }
+---@return { id: string, path: string, changed: boolean, etag_before: string, etag_after?: string, back: table, order: string[], written: string[] }|nil
+---@return string|nil err
+---@return table|nil info
+function M.move(id, where, opts)
+  opts = opts or {}
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  if type(where) ~= "table" or (where.before == nil) == (where.after == nil) then
+    return nil, "name exactly one of before and after", { code = "invalid_argument" }
+  end
+  local target = where.before or where.after
+  local list, slug = M.split_id(id)
+  if not list then
+    return nil, slug, { code = "invalid_argument" }
+  end
+  local target_list, target_slug = M.split_id(target)
+  if not target_list then
+    return nil, target_slug, { code = "invalid_argument" }
+  end
+  if target_list ~= list then
+    return nil,
+      ("%s is an entry of another list than %s"):format(tostring(target), id),
+      { code = "invalid_argument" }
+  end
+  if target == id then
+    return nil, "an entry is not moved before or after itself", { code = "invalid_argument" }
+  end
+  local l, lerr, linfo = M.list(root, list)
+  if not l then
+    return nil, lerr, linfo
+  end
+  if fsio.is_link(l.dir) then
+    return nil,
+      list .. " is a symbolic link or junction: it is not written through",
+      { code = "forbidden" }
+  end
+  local result
+  local ok, err, info = fsio.with_lock(lock_target(l), function()
+    local entries = M.entries(root, list)
+    local moved
+    for _, e in ipairs(entries) do
+      if e.id == id then
+        moved = e
+        break
+      end
+    end
+    if not moved then
+      return nil, "no entry " .. id, { code = "not_found" }
+    end
+    if opts.if_match ~= nil and opts.if_match ~= moved.etag then
+      return nil,
+        ("%s is not the version the change was made on (it is %s, the change was made on %s)"):format(
+          id,
+          moved.etag,
+          tostring(opts.if_match)
+        ),
+        { code = "conflict", id = id, expected = opts.if_match, actual = moved.etag }
+    end
+    local plan, perr, pinfo = M.move_plan(entries, id, where)
+    if not plan then
+      return nil, perr, pinfo
+    end
+    result = {
+      id = id,
+      path = moved.path,
+      changed = plan.changed,
+      etag_before = moved.etag,
+      etag_after = moved.etag,
+      back = plan.back,
+      order = plan.order,
+      written = {},
+    }
+    if not plan.changed or opts.dry_run then
+      for _, r in ipairs(plan.ranks) do
+        result.written[#result.written + 1] = r.id
+      end
+      if opts.dry_run then
+        result.etag_after = nil
+      end
+      return true
+    end
+    local by_id = {}
+    for _, e in ipairs(entries) do
+      by_id[e.id] = e
+    end
+    -- the others first, the moved entry last: a write that fails leaves it where it stood
+    local own
+    for _, r in ipairs(plan.ranks) do
+      if r.id == id then
+        own = r
+      else
+        local _, werr, winfo = write_rank(by_id[r.id], r.rank)
+        if werr then
+          return nil, werr, winfo
+        end
+        result.written[#result.written + 1] = r.id
+      end
+    end
+    if own then
+      local etag, werr, winfo = write_rank(moved, own.rank, opts.if_match)
+      if not etag then
+        return nil, werr, winfo
+      end
+      result.etag_after = etag
+      table.insert(result.written, 1, id)
     end
     return true
   end)

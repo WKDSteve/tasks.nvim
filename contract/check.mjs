@@ -124,6 +124,8 @@ mutate("a milestone closed in a way the engine does not have", "milestones", (d)
 mutate("a milestone reached on no date", "milestone", (d) => (d.milestone.reached = "soon"));
 mutate("a list with an option the engine does not have", "lists-builtin", (d) => (d.lists[0].options.colour = "red"));
 mutate("a list from a source of its own", "lists-builtin", (d) => (d.lists[0].source = "cloud"));
+mutate("a checklist entry whose rank is text", "checklist-order", (d) => (d.items[2].rank = "1000"));
+mutate("an inverse move of an operation the engine does not have", "result-entry-move", (d) => (d.results[0].inverse.op = "entry_shuffle"));
 // every option a stored list can carry (lists.FIELD_ORDER) is one the schema takes
 {
   const copy = structuredClone(docs["lists-builtin"]);

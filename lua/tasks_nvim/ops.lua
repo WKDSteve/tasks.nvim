@@ -212,6 +212,7 @@ M.OPS = {
   "entry_add",
   "entry_set",
   "entry_delete",
+  "entry_move",
   "entry_promote",
 }
 
@@ -448,6 +449,7 @@ local FIELDS = {
     if_match = "string",
   },
   entry_delete = { id = "string", if_match = "string" },
+  entry_move = { id = "string", before = "string", after = "string", if_match = "string" },
   entry_promote = { id = "string", area = "string", if_match = "string", lang = "string" },
   promote = {
     container = "string",
@@ -3549,7 +3551,8 @@ end
 
 ---`entry_add` { list, title, tags?, body?, id?, fields? }: make an entry of a checklist (`checklist.add`); `#words` of
 ---the title become tags. The inverse is `entry_delete` on the version just written. `id` (`_list-<list>/<slug>`, in
----place of `list`) and `fields` (`created`, `done`) carry an entry made again: the inverse of `entry_delete`.
+---place of `list`) and `fields` (`created`, `done`; `rank`, a number) carry an entry made again: the inverse of
+---`entry_delete`.
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -3583,9 +3586,19 @@ local function do_entry_add(op, ctx)
     end
     list, slug = id_list, id_slug
   end
-  local fields, ferr = created_fields(op.fields, { created = true, done = true })
+  -- `rank` is the one number of `fields`: the place of an entry made again in the list's own order
+  local rank = type(op.fields) == "table" and op.fields.rank or nil
+  if rank ~= nil and type(rank) ~= "number" then
+    return refuse("invalid_argument", "entry_add: fields.rank must be a number")
+  end
+  local text_fields = op.fields
+  if rank ~= nil then
+    text_fields = vim.deepcopy(op.fields)
+    text_fields.rank = nil
+  end
+  local fields, ferr = created_fields(text_fields, { created = true, done = true })
   if not fields then
-    return refuse("invalid_argument", "entry_add: " .. ferr)
+    return refuse("invalid_argument", "entry_add: " .. ferr .. " (rank as a number)")
   end
   local r, err, info = checklist.add(list, op.title, {
     root = ctx.root,
@@ -3593,6 +3606,7 @@ local function do_entry_add(op, ctx)
     slug = slug,
     created = fields.created,
     done = fields.done,
+    rank = rank,
     tags = op.tags,
     body = op.body,
     dry_run = ctx.dry,
@@ -3677,7 +3691,7 @@ local function do_entry_set(op, ctx)
 end
 
 ---`entry_delete` { id, if_match? }: delete an entry of a checklist with its attachments. An entry without attachments
----can be made again: its inverse is `entry_add` with its id, title, tags, text, time and state; one with attachments has
+---can be made again: its inverse is `entry_add` with its id, title, tags, text, time, state and rank; one with attachments has
 ---no inverse (the files are gone; the vault's history has them).
 ---@param op table
 ---@param ctx Tasks.OpsCtx
@@ -3715,7 +3729,7 @@ local function do_entry_delete(op, ctx)
       op = "entry_add",
       id = e.id,
       title = e.title,
-      fields = json.object({ created = e.created, done = e.done }),
+      fields = json.object({ created = e.created, done = e.done, rank = e.rank }),
     }
     if #e.tags > 0 then
       back.tags = e.tags
@@ -3724,6 +3738,46 @@ local function do_entry_delete(op, ctx)
       back.body = e.body
     end
     entry.inverse = json.object(back)
+  end
+  return entry
+end
+
+---`entry_move` { id, before? | after?, if_match? }: move an entry of a checklist right before or right after another
+---entry of the same list in the list's own order (`checklist.move`: the `rank` of the moved entry and of the entries
+---below it that need one). Its inverse is an `entry_move` back to where it stood (the order comes back; the ranks of
+---the others may differ).
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_entry_move(op, ctx)
+  if op.id == nil or (op.before == nil) == (op.after == nil) then
+    return refuse("invalid_argument", "entry_move needs id and exactly one of before and after")
+  end
+  local r, err, info = require("tasks_nvim.checklist").move(
+    op.id,
+    { before = op.before, after = op.after },
+    { root = ctx.root, if_match = op.if_match, dry_run = ctx.dry }
+  )
+  if not r then
+    return meeting_failure(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    outcome = r.changed and (ctx.dry and "would_change" or "changed") or "unchanged",
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    etag_after = r.etag_after,
+    changed_ids = (r.changed and not ctx.dry) and r.written or {},
+  }
+  if r.changed and not ctx.dry then
+    entry.inverse = json.object({
+      op = "entry_move",
+      id = r.id,
+      before = r.back.before,
+      after = r.back.after,
+      if_match = r.etag_after,
+    })
   end
   return entry
 end
@@ -4431,6 +4485,7 @@ local HANDLERS = {
   entry_add = do_entry_add,
   entry_set = do_entry_set,
   entry_delete = do_entry_delete,
+  entry_move = do_entry_move,
   entry_promote = do_entry_promote,
   meeting_new = do_meeting_new,
   meeting_set = do_meeting_set,

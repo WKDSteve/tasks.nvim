@@ -549,6 +549,36 @@ function G.write_checklists(root)
   vim.fn.mkdir(root .. "/_list-ohne-datei", "p")
 end
 
+---Write the list of the golden cases `checklist-order` and `result-entry-move` into `root` (made-up entries): "Reihenfolge"
+---with two entries without a rank (the newer on top) and two with one, the older with the lower rank.
+---@param root string
+function G.write_checklist_order(root)
+  local dir = root .. "/_list-reihenfolge"
+  vim.fn.mkdir(dir, "p")
+  local function write(name, text)
+    local fh = assert(io.open(dir .. "/" .. name, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  write("list.md", "---\ntitle: Reihenfolge\ncreated: 2026-01-01T07:00:00Z\n---\n")
+  write(
+    "20260120-080000-neu.md",
+    "---\ntitle: Neu\ncreated: 2026-01-20T08:00:00Z\nupdated: 2026-01-20\n---\n"
+  )
+  write(
+    "20260115-080000-auch-neu.md",
+    "---\ntitle: Auch neu\ncreated: 2026-01-15T08:00:00Z\nupdated: 2026-01-15\n---\n"
+  )
+  write(
+    "20260101-080000-zuerst.md",
+    "---\ntitle: Zuerst\ncreated: 2026-01-01T08:00:00Z\nrank: 1000\nupdated: 2026-01-01\n---\n"
+  )
+  write(
+    "20260118-080000-danach.md",
+    "---\ntitle: Danach\ncreated: 2026-01-18T08:00:00Z\nrank: 2000\nupdated: 2026-01-18\n---\n"
+  )
+end
+
 ---Write the calendar entries of the golden cases `time-entries` and `result-time-import` into `root`: a day with an
 ---imported entry, one changed by hand, a manual one with a note and a day-long absence, and a day with a broken line
 ---(still read, with its problem).
@@ -1312,6 +1342,17 @@ G.cases = {
     end,
   },
   {
+    -- the list's own order (capability `entry_order`): the entries without a rank on top, newest first, then the ranked
+    -- ones by rank (the older entry with the lower rank first), each with its `rank`
+    name = "checklist-order",
+    method = "checklist",
+    fresh = true,
+    request = function(root)
+      G.write_checklist_order(root)
+      return '{"params":{"id":"_list-reihenfolge"}}'
+    end,
+  },
+  {
     -- the contacts of an area as one CSV text (capability `contacts_export`): the valid ones by id, a phone that starts
     -- with + guarded by a leading ' against a spreadsheet formula, the broken one left out
     name = "contacts-export",
@@ -1836,6 +1877,49 @@ G.cases = {
           { op = "entry_promote", id = "_list-einkauf/20260111-100000-skizze", area = "lib.nvim" },
           { op = "entry_delete", id = "_list-einkauf/20990101-000000-nichts" },
           { op = "checklist_delete", id = "_list-einkauf" },
+        },
+      })
+    end,
+  },
+  {
+    -- entries moved in the list's own order (capability `entry_order`): a ranked entry to the top of the ranked part (a
+    -- rank below the first), the newest unranked one between two ranks (the middle of the gap), each with the inverse
+    -- that moves it back; both `before` and `after`, a move onto itself and a stale version refused
+    name = "result-entry-move",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      G.write_checklist_order(root)
+      return encode({
+        client_op_id = "golden-entry-move",
+        ops = {
+          {
+            op = "entry_move",
+            id = "_list-reihenfolge/20260118-080000-danach",
+            before = "_list-reihenfolge/20260101-080000-zuerst",
+          },
+          {
+            op = "entry_move",
+            id = "_list-reihenfolge/20260120-080000-neu",
+            after = "_list-reihenfolge/20260118-080000-danach",
+          },
+          {
+            op = "entry_move",
+            id = "_list-reihenfolge/20260115-080000-auch-neu",
+            before = "_list-reihenfolge/20260101-080000-zuerst",
+            after = "_list-reihenfolge/20260118-080000-danach",
+          },
+          {
+            op = "entry_move",
+            id = "_list-reihenfolge/20260115-080000-auch-neu",
+            before = "_list-reihenfolge/20260115-080000-auch-neu",
+          },
+          {
+            op = "entry_move",
+            id = "_list-reihenfolge/20260115-080000-auch-neu",
+            after = "_list-reihenfolge/20260101-080000-zuerst",
+            if_match = "sha256:0000000000000000",
+          },
         },
       })
     end,

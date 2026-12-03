@@ -1251,7 +1251,8 @@ name is not `lists`: `:Tasks lists` is the picker of the named task lists of the
   shows one directly. A list is named by its id (`_list-support`) or its slug (`support`); `<Tab>` completes both. A
   list whose slug is `new` or `add` is named by its id (the word alone is the subcommand).
 - The list opens in a buffer of its own (`tasks-checklist://<id>`, one per list): its title with the open count, the
-  filter in force, then one line per entry, newest first: `[ ]`/`[x]`, the day it was made, the title, the tags and,
+  filter in force, then one line per entry in the list's order (the entries without a `rank` newest first, then the
+  ranked ones as `entry_move` placed them): `[ ]`/`[x]`, the day it was made, the title, the tags and,
   for a ticked one, the day it was ticked (dimmed). The buffer is drawn again from the files each time you enter it,
   so an entry edited as a file shows its new title.
 - Its keys (buffer-local, `g?` shows them, `keys.checklist` moves or switches them off, [BINDINGS.md](BINDINGS.md)):

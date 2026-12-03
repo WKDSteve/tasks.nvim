@@ -7,6 +7,19 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A checklist has an order of its own (`tasks-export/1`, additive, capability `entry_order`): an entry may carry `rank`
+  (a number in its frontmatter). The order of a list (`checklist.in_order`) is the entries without a rank first, newest
+  first as before, so a new entry still comes on top, then the ranked ones, the lowest rank first. `tasks.checklist`
+  gives its items and every page of a filter in this order and names each entry's `rank`; `:Tasks checklist` shows the
+  same order. The operation `entry_move { id, before? | after?, if_match? }` (`checklist.move`) puts an entry right
+  before or after another of the same list: it gets a whole number in the gap between its new neighbours (steps of
+  1000), the unranked entries below its new place get ranks too, and when there is no gap the ranked entries below are
+  numbered anew one by one until there is room; entries above keep what they have, and one moved exactly to where its
+  age puts it among the unranked only loses its rank. Only `rank` is written, under the lock of the list. Its `inverse`
+  moves it back (the order comes back); `changed_ids` names every entry written. Another list, the entry itself, both
+  or neither of `before`/`after` are `invalid_argument`, an unknown id `not_found`, a stale `if_match` a `conflict`.
+  `entry_add` takes `fields.rank` (a number) and the inverse of `entry_delete` carries it, so an undone delete comes back
+  at its place. Goldens `checklist-order` and `result-entry-move`, spec `tasks_checklist_order_spec`.
 - `tasks-export/1` (additive, capability `path_tags`): the path entry of `tasks.paths` and `tasks.path` carries `tags`, the
   `tags:` of the file in its order, only when it has some. A client can show the tags of a path and change them with
   `path_set` (`tags`, `null` removes) without overwriting what it did not see.

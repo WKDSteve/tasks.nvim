@@ -5,7 +5,7 @@
 --- A thin layer over `tasks_nvim.checklist`: the entries are read and filtered there (`entries`, `filter`), every write
 --- goes through the write door (`tasks_nvim.ops`: `checklist_new`, `entry_add`, `entry_set`, `entry_delete`,
 --- `entry_promote`), so the editor does what tasks-desktop and the CLI do. A list is a scratch buffer of its own
---- (`tasks-checklist://<id>`, one per list), newest entry first, a ticked one dimmed; its keys are buffer-local
+--- (`tasks-checklist://<id>`, one per list), in the list's order (`checklist.in_order`: new entries on top), a ticked one dimmed; its keys are buffer-local
 --- (`keys.checklist`, help on `g?`). Each write names the version it read (`if_match`): an entry changed on another
 --- device in between is refused, not overwritten.
 ---

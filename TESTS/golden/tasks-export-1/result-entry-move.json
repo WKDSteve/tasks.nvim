@@ -1,0 +1,98 @@
+{
+  "client_op_id": "golden-entry-move",
+  "digest": "sha256:79803f77615bd6c4",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "_list-reihenfolge/20260118-080000-danach"
+      ],
+      "etag_after": "sha256:90b4942194cbd783",
+      "etag_before": "sha256:33de4ecb915fa4f2",
+      "file": "_list-reihenfolge/20260118-080000-danach.md",
+      "id": "_list-reihenfolge/20260118-080000-danach",
+      "inverse": {
+        "after": "_list-reihenfolge/20260101-080000-zuerst",
+        "id": "_list-reihenfolge/20260118-080000-danach",
+        "if_match": "sha256:90b4942194cbd783",
+        "op": "entry_move"
+      },
+      "n": 1,
+      "ok": true,
+      "op": "entry_move",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [
+        "_list-reihenfolge/20260120-080000-neu"
+      ],
+      "etag_after": "sha256:e71a789c29ce637b",
+      "etag_before": "sha256:cdfc53e9a3fb22e9",
+      "file": "_list-reihenfolge/20260120-080000-neu.md",
+      "id": "_list-reihenfolge/20260120-080000-neu",
+      "inverse": {
+        "before": "_list-reihenfolge/20260115-080000-auch-neu",
+        "id": "_list-reihenfolge/20260120-080000-neu",
+        "if_match": "sha256:e71a789c29ce637b",
+        "op": "entry_move"
+      },
+      "n": 2,
+      "ok": true,
+      "op": "entry_move",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "entry_move needs id and exactly one of before and after",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "entry_move",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "an entry is not moved before or after itself",
+        "retryable": false
+      },
+      "n": 4,
+      "ok": false,
+      "op": "entry_move",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "conflict",
+        "details": {
+          "actual": "sha256:d51f62f1fa90ebee",
+          "expected": "sha256:0000000000000000"
+        },
+        "message": "_list-reihenfolge/20260115-080000-auch-neu is not the version the change was made on (it is sha256:d51f62f1fa90ebee, the change was made on sha256:0000000000000000)",
+        "retryable": false
+      },
+      "n": 5,
+      "ok": false,
+      "op": "entry_move",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

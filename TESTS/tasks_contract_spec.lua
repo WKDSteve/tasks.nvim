@@ -93,6 +93,7 @@ return function(H)
     "ci",
     "claims",
     "eff_prio",
+    "entry_order",
     "etag",
     "finished_ci",
     "finished_created",

@@ -83,6 +83,7 @@ M.CAPABILITIES = {
   "contacts_import",
   "done_preview",
   "eff_prio",
+  "entry_order",
   "estimate",
   "etag",
   "find",
@@ -3986,6 +3987,7 @@ local function checklist_entry(root, e)
     slug = e.slug,
     title = clip(e.title, M.LIMITS.title),
     created = e.created,
+    rank = e.rank,
     done = e.done,
     tags = vim.list_slice(e.tags, 1),
     text = clip(e.body, M.LIMITS.body_bytes),
@@ -4040,7 +4042,8 @@ function M.checklists(_, opts)
   end)
 end
 
----`tasks.checklist`: the entries of one checklist, newest first, that the filter lets through (`checklist.filter`:
+---`tasks.checklist`: the entries of one checklist in the list's order (`checklist.in_order`: those without a rank
+---newest first, then those with a rank, the lowest first) that the filter lets through (`checklist.filter`:
 ---`since`, `until`, `tag`, `q`, `state`), one page; `tags` are the tags of the whole list with how often each stands.
 ---Capability `checklists`.
 ---@param params { id: string, since?: string, until?: string, tag?: string, q?: string, state?: string, limit?: integer, offset?: integer }
