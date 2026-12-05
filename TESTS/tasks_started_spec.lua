@@ -76,6 +76,12 @@ return function(H)
   eq(started(both), "2026-11-30", "a day given with the change wins")
   local _, bad = mutate.set(both, { started = "soon" }, opts(DAY3))
   ok(bad, "started is a day")
+  -- `check` knows the field: a word that is no day in a file is `bad-date`
+  local parsed = require("tasks_nvim.model").parse_text(
+    "---\ntitle: X\nstatus: open\nstarted: soon\n---\n",
+    { path = "x.md", area = "lib.nvim", slug = "x", location = "roadmap" }
+  )
+  ok(vim.tbl_contains(parsed.error_codes, "bad-date"), vim.inspect(parsed.error_codes))
 
   -- ── made as doing ──
   local made = assert(mutate.new("lib.nvim", {
