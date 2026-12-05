@@ -92,7 +92,9 @@
 ---
 ---  - `meeting_new`, `meeting_set`, `meeting_close`, `meeting_capture`, `meeting_attend`, `meeting_followups`,
 ---    `board_save`: the meetings (`tasks_nvim.meeting_write`, docs/CONTRACT.md); `tick_step`, `add_steps`
----    (`section`), `append_note`, `set_section`, `set_body` and `attach` take a meeting id as well
+---    (`section`), `append_note`, `set_section`, `set_body` and `attach` take a meeting id as well; `append_note`,
+---    `set_section` and `set_body` take a contact id too (`contact_write.edit_text`; a failure is scrubbed of mail
+---    addresses and numbers)
 ---
 --- Rules the door keeps:
 ---  - **the shape is checked first**, for the whole request: an unknown operation or field, a wrong type, too many
@@ -778,13 +780,68 @@ local function is_meeting(ctx, id)
     or require("tasks_nvim.meetings").occurrence(ctx.root, area, slug) ~= nil
 end
 
----Change the text of a task (`mutate.edit_text`) or of a meeting (`meeting_write.edit`, `meeting_transform` when
----given: a meeting has other sections than a task). The result has the same shape; a meeting's says
----`location = "meeting"`.
+---The answer of a contact operation that failed. A contact holds personal data of third parties: the message is
+---scrubbed of mail addresses and phone numbers whatever its source (`contacts.scrub`), also in a conflict.
+---@param ctx Tasks.OpsCtx
+---@param err any
+---@param info table|nil
+---@return table
+local function contact_failure(ctx, err, info)
+  local contacts = require("tasks_nvim.contacts")
+  local message = contacts.scrub(contract.redact(ctx.root, tostring(err)))
+  if info and info.code == "conflict" then
+    return refuse("conflict", message, { actual = info.actual, expected = info.expected })
+  end
+  if info and info.code then
+    -- the details name what was refused (the word a slug was refused for): scrubbed like the message; a value that held
+    -- an address or a number takes its suggestion along (`rick-example-org` is the address in the form of a slug)
+    local details = info.details
+    if type(details) == "table" then
+      local clean, personal = {}, false
+      for k, v in pairs(details) do
+        if type(v) == "string" then
+          local s = contacts.scrub(contract.redact(ctx.root, v))
+          personal = personal or s ~= v
+          clean[k] = s
+        else
+          clean[k] = v
+        end
+      end
+      if personal and clean.suggestion ~= nil then
+        message = message:gsub("; try '[^']*'", "")
+        clean.suggestion = nil
+      end
+      details = clean
+    end
+    return refuse(info.code, message, details)
+  end
+  return refuse("io", message)
+end
+
+---Whether `id` names a contact (`<area>/CONTACTS/<slug>.md`, either form); a task a dry run would create under it is
+---none.
+---@param ctx Tasks.OpsCtx
+---@param id any
+---@return boolean
+local function is_contact(ctx, id)
+  if type(id) ~= "string" or (ctx.dry and ctx.drafts[id]) then
+    return false
+  end
+  local area, slug = vault.parse_id(id)
+  if not area or not slug or not vault.valid_area(area) or not vault.has_area(ctx.root, area) then
+    return false
+  end
+  return vault.resolve_contact(ctx.root, area, slug) ~= nil
+end
+
+---Change the text of a task (`mutate.edit_text`), of a meeting (`meeting_write.edit`, `meeting_transform` when
+---given: a meeting has other sections than a task) or of a contact (`contact_write.edit_text`, with `transform`: its
+---notes are the section a task's are; only when `opts.contact` lets it, so a contact gets no steps). The result has the same shape; a meeting's says `location = "meeting"`, a
+---contact's `location = "contact"`, and the `info` of a contact's failure `contact = true` (`text_failure`).
 ---@param id string
 ---@param ctx Tasks.OpsCtx
 ---@param transform fun(text: string): string|nil, string|nil, any
----@param opts table  # The options of `mutate.edit_text`.
+---@param opts table  # The options of `mutate.edit_text`, and `contact` (a contact may be the file).
 ---@param meeting_transform? fun(text: string, meeting: Tasks.Meeting): string|nil, string|nil, any
 ---@return table|nil
 ---@return any
@@ -803,7 +860,35 @@ local function edit_text_of(id, ctx, transform, opts, meeting_transform)
     end
     return r, err, info
   end
+  if opts.contact and is_contact(ctx, id) then
+    local r, err, info = require("tasks_nvim.contact_write").edit_text(id, transform, {
+      root = ctx.root,
+      today = ctx.today,
+      if_match = opts.if_match,
+      dry_run = ctx.dry,
+    })
+    if not r then
+      info = type(info) == "table" and info or {}
+      info.contact = true
+      return nil, err, info
+    end
+    r.location = "contact"
+    return r, err, info
+  end
   return mutate.edit_text(id, transform, opts)
+end
+
+---The answer of a text operation that failed: a contact's message is scrubbed (`contact_failure`), any other is
+---`mutate_failure`'s.
+---@param ctx Tasks.OpsCtx
+---@param err any
+---@param info table|nil
+---@return table
+local function text_failure(ctx, err, info)
+  if type(info) == "table" and info.contact then
+    return contact_failure(ctx, err, info)
+  end
+  return mutate_failure(ctx, err, info)
 end
 
 ---The relations a patch sets, in the shape `edges.validate` takes.
@@ -990,8 +1075,8 @@ local function text_entry(ctx, r)
     etag_after = (not ctx.dry) and r.etag_after or nil,
     changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
   }
-  -- a meeting is in no index of its area
-  if r.changed and not ctx.dry and r.location ~= "meeting" then
+  -- a meeting and a contact are in no index of their area
+  if r.changed and not ctx.dry and r.location ~= "meeting" and r.location ~= "contact" then
     ctx.touched[r.area] = true
   end
   return entry
@@ -1184,6 +1269,7 @@ local function do_append_note(op, ctx)
       if_match = op.if_match,
       dry_run = ctx.dry,
       drafts = drafts_of(ctx),
+      contact = true,
     },
     mw.on_body(function(body)
       -- a meeting's notes are its minutes: one line with the time, as a capture of text writes it
@@ -1197,7 +1283,7 @@ local function do_append_note(op, ctx)
     end)
   )
   if not r then
-    return mutate_failure(ctx, err, info)
+    return text_failure(ctx, err, info)
   end
   return text_entry(ctx, r)
 end
@@ -1260,9 +1346,10 @@ local function do_set_body(op, ctx)
     if_match = op.if_match,
     dry_run = ctx.dry,
     drafts = drafts_of(ctx),
+    contact = true,
   })
   if not r then
-    return mutate_failure(ctx, err, info)
+    return text_failure(ctx, err, info)
   end
   return body_entry(ctx, r)
 end
@@ -1330,10 +1417,11 @@ local function do_set_section(op, ctx)
     if_match = op.if_match,
     dry_run = ctx.dry,
     drafts = drafts_of(ctx),
+    contact = true,
     allow_done = true,
   })
   if not r then
-    return mutate_failure(ctx, err, info)
+    return text_failure(ctx, err, info)
   end
   local entry = text_entry(ctx, r)
   if r.location == "backlog" then
@@ -3977,44 +4065,6 @@ local function settle_after(name, entry, ctx)
 end
 
 -- ── contacts ─────────────────────────────────────────────────────────────────
-
----The answer of a contact operation that failed. A contact holds personal data of third parties: the message is
----scrubbed of mail addresses and phone numbers whatever its source (`contacts.scrub`), also in a conflict.
----@param ctx Tasks.OpsCtx
----@param err any
----@param info table|nil
----@return table
-local function contact_failure(ctx, err, info)
-  local contacts = require("tasks_nvim.contacts")
-  local message = contacts.scrub(contract.redact(ctx.root, tostring(err)))
-  if info and info.code == "conflict" then
-    return refuse("conflict", message, { actual = info.actual, expected = info.expected })
-  end
-  if info and info.code then
-    -- the details name what was refused (the word a slug was refused for): scrubbed like the message; a value that held
-    -- an address or a number takes its suggestion along (`rick-example-org` is the address in the form of a slug)
-    local details = info.details
-    if type(details) == "table" then
-      local clean, personal = {}, false
-      for k, v in pairs(details) do
-        if type(v) == "string" then
-          local s = contacts.scrub(contract.redact(ctx.root, v))
-          personal = personal or s ~= v
-          clean[k] = s
-        else
-          clean[k] = v
-        end
-      end
-      if personal and clean.suggestion ~= nil then
-        message = message:gsub("; try '[^']*'", "")
-        clean.suggestion = nil
-      end
-      details = clean
-    end
-    return refuse(info.code, message, details)
-  end
-  return refuse("io", message)
-end
 
 ---The entry of a contact edit: changed or not, the versions.
 ---@param ctx Tasks.OpsCtx

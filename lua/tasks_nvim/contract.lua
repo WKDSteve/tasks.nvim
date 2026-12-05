@@ -78,6 +78,7 @@ M.CAPABILITIES = {
   "code_places",
   "competences",
   "contact",
+  "contact_text",
   "contacts",
   "contacts_export",
   "contacts_import",

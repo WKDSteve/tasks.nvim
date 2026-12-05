@@ -16,6 +16,12 @@ the version is not tagged yet (the repository is not published).
   `time_import` takes `ics` (with `tz`, `type`, `reason`, `source`) in place of `doc`, its report carries `ics`
   (`events`, `entries`, `skipped`, `messages`); the CLI `tasks time import <file.ics> --area=… [--type=] [--reason=]
   [--source=] [--tz=]`. Golden `result-time-import-ics`, spec `tasks_ics_io_spec`.
+- The text and the notes of an existing contact change by operation (capability `contact_text`, additive): `set_body`,
+  `set_section` and `append_note` take a contact id. They write under the lock of the contact file
+  (`contact_write.edit_text`), on the version `if_match` names, set `updated` and answer the same `inverse` as for a task
+  (`set_body` / `set_section` with the old text; `append_note` none). A failure is scrubbed of mail addresses and phone
+  numbers (`contacts.scrub`) like every other message about a contact. `tick_step` and `add_steps` still refuse a contact.
+  Spec `tasks_contact_text_spec`.
 - A checklist has an order of its own (`tasks-export/1`, additive, capability `entry_order`): an entry may carry `rank`
   (a number in its frontmatter). The order of a list (`checklist.in_order`) is the entries without a rank first, newest
   first as before, so a new entry still comes on top, then the ranked ones, the lowest rank first. `tasks.checklist`

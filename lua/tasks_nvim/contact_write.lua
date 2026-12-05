@@ -122,12 +122,13 @@ end
 ---@field etag_before? string
 ---@field etag_after? string
 ---@field before? table   # `set`: the old values of the keys it changed.
+---@field extra? any       # `edit_text`: the third value `transform` gave (the old text, for an undo).
 
 ---Change a contact file under its lock. `transform(text, contact)` gives the new text (or nil and an error); `updated`
 ---is set when the text changed. Refused when the file is not the version `opts.if_match` names (`conflict`) or when the
 ---change brings a fault (`invalid_argument`).
 ---@param id string
----@param transform fun(text: string, contact: Tasks.Contact): string|nil, string|nil
+---@param transform fun(text: string, contact: Tasks.Contact): string|nil, string|nil, any
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
 ---@return Tasks.ContactEdit|nil result
 ---@return string|nil err
@@ -166,10 +167,11 @@ local function edit(id, transform, opts)
     end
     local ctx = { path = found.path, area = found.area, slug = found.slug, folder = found.folder }
     local before = contacts.parse(cur, ctx)
-    local text, terr = transform(cur, before)
+    local text, terr, extra = transform(cur, before)
     if not text then
       return nil, terr or "the change cannot be made", { code = "invalid_argument" }
     end
+    result.extra = extra
     if text ~= cur then
       text = fm.update_text(text, { { "updated", today } }) or text
       local fault = new_fault(before, contacts.parse(text, ctx))
@@ -192,6 +194,19 @@ local function edit(id, transform, opts)
     return nil, werr, winfo
   end
   return result, nil
+end
+
+---Change the text of a contact file (its free text, its notes) under its lock, on the version `opts.if_match` names:
+---`transform(text, contact)` gives the whole new file text, an error, and anything the caller wants back (`extra`).
+---The frontmatter rules of `set` hold: a change that brings a fault is refused, `updated` is set when the text changed.
+---@param id string
+---@param transform fun(text: string, contact: Tasks.Contact): string|nil, string|nil, any
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---@return Tasks.ContactEdit|nil
+---@return string|nil err
+---@return table|nil info
+function M.edit_text(id, transform, opts)
+  return edit(id, transform, opts)
 end
 
 ---The slug a contact gets: the name folded (`mutate.slugify`).
