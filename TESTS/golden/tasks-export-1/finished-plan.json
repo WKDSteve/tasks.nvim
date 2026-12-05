@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:89eae9d7040012ec",
+  "digest": "sha256:fa611af665082859",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -10,6 +10,9 @@
   "items": [
     {
       "area": "lib.nvim",
+      "category": [
+        "bug"
+      ],
       "ci": "green",
       "commits": [
         "lib.nvim@def5678",
@@ -30,7 +33,8 @@
       "tags": [
         "fix"
       ],
-      "title": "Shipped bug"
+      "title": "Shipped bug",
+      "updated": "2026-01-01"
     }
   ],
   "kind": "tasks.finished",

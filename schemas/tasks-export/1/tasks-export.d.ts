@@ -826,7 +826,7 @@ export type Finished = Head & {
    */
   next_offset?: number;
   /**
-   * Finished files (of the area asked for) without a `YYYY-MM-DD_` in the name: they are in the figures only when no window is asked for.
+   * Finished files (of the area asked for) without a `YYYY-MM-DD_` in the name (with `window` `created`: without a valid `created:`): they are in the figures only when no window is asked for.
    */
   undated: number;
   stats: FinishedStats;
@@ -2450,6 +2450,36 @@ export interface FinishedItem {
    * A calendar day, YYYY-MM-DD.
    */
   created?: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  start?: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  due?: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  updated?: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  remind?: string;
+  /**
+   * Who it is for, as an open task's `actor` (the written one, else derived); absent when nobody is. Capability `finished_dates`.
+   */
+  actor?: "cdx" | "me" | "pair";
+  /**
+   * The effective categories, as an open task's `category`; absent when there are none. Capability `finished_dates`.
+   *
+   * @minItems 1
+   */
+  category?: [Category, ...Category[]];
+  /**
+   * `severity:` of the file, absent when it has none. Capability `finished_dates`.
+   */
+  severity?: "low" | "medium" | "high" | "critical";
   kind?: Kind;
   prio?: number;
   effort?: Effort;

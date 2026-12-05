@@ -4662,6 +4662,13 @@
         "title": { "type": "string" },
         "done": { "$ref": "#/$defs/Date" },
         "created": { "$ref": "#/$defs/Date", "description": "The day the task was made (`created:` of the file); absent when the file has none. Capability `finished_created`." },
+        "start": { "$ref": "#/$defs/Date", "description": "`start:` of the file, absent when it has none (or no valid day). Capability `finished_dates`." },
+        "due": { "$ref": "#/$defs/Date", "description": "`due:` of the file, absent when it has none. Capability `finished_dates`." },
+        "updated": { "$ref": "#/$defs/Date", "description": "`updated:` of the file, absent when it has none. Capability `finished_dates`." },
+        "remind": { "$ref": "#/$defs/Date", "description": "`remind:` of the file (a finished task may keep a reminder), absent when it has none. Capability `finished_dates`." },
+        "actor": { "$ref": "#/$defs/Actor", "description": "Who it is for, as an open task's `actor` (the written one, else derived); absent when nobody is. Capability `finished_dates`." },
+        "category": { "type": "array", "items": { "$ref": "#/$defs/Category" }, "minItems": 1, "description": "The effective categories, as an open task's `category`; absent when there are none. Capability `finished_dates`." },
+        "severity": { "$ref": "#/$defs/Severity", "description": "`severity:` of the file, absent when it has none. Capability `finished_dates`." },
         "kind": { "$ref": "#/$defs/Kind" },
         "prio": { "type": "integer", "minimum": 1, "maximum": 3 },
         "effort": { "$ref": "#/$defs/Effort" },
@@ -4832,7 +4839,7 @@
         "undated": {
           "type": "integer",
           "minimum": 0,
-          "description": "Finished files (of the area asked for) without a `YYYY-MM-DD_` in the name: they are in the figures only when no window is asked for."
+          "description": "Finished files (of the area asked for) without a `YYYY-MM-DD_` in the name (with `window` `created`: without a valid `created:`): they are in the figures only when no window is asked for."
         },
         "stats": {
           "$ref": "#/$defs/FinishedStats"

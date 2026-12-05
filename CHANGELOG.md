@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks.finished` (`tasks-export/1`, additive): every entry carries `start`, `due`, `updated`, `remind`, `actor`,
+  `category` and `severity` where the file has them, as an open task's entry does (capability `finished_dates`), so a
+  calendar or a filter treats finished tasks like open ones. The parameter `window` (`done`, the default, or
+  `created`; capability `finished_window`) lets `since` and `until` look at the day a task was made: `total` is then
+  the number of finished tasks made in the window, whenever they were finished. Golden `finished-created-window`, spec
+  `tasks_finished_fields_spec`.
 - An iCalendar file as calendar entries (`tasks-export/1`, additive, capability `time_import_ics`): `tasks_nvim.ics_io`
   reads the `VEVENT`s of a `.ics` (Outlook, Google, the absences casedesk writes) into a `time-blocks/1` document:
   title, tags from `CATEGORIES`, the type from `--type` or a category that is a type, day-long events one entry per

@@ -97,6 +97,8 @@ return function(H)
     "etag",
     "finished_ci",
     "finished_created",
+    "finished_dates",
+    "finished_window",
     "icon",
     "if_match",
     "meeting_agenda_proposals",

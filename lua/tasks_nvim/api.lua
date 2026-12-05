@@ -189,6 +189,7 @@ local methods = {
       limit = "integer",
       offset = "integer",
       ci = "string_list",
+      window = "string",
     },
     run = function(params, opts)
       return contract.finished(params, opts)

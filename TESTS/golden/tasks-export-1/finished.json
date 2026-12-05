@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:a817d90f2bc8e361",
+  "digest": "sha256:c79efd65b8b13f9c",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -16,7 +16,8 @@
       "id": "cascade.nvim/no-effort",
       "slug": "no-effort",
       "tags": [],
-      "title": "Done without an effort"
+      "title": "Done without an effort",
+      "updated": "2026-01-01"
     },
     {
       "area": "lib.nvim",
@@ -25,9 +26,11 @@
       "done_in": "lib.nvim@abc1234",
       "file": "lib.nvim/Backlog/TASKS/2026-01-02_old-done.md",
       "id": "lib.nvim/old-done",
+      "remind": "2026-02-01",
       "slug": "old-done",
       "tags": [],
-      "title": "Old and done"
+      "title": "Old and done",
+      "updated": "2026-01-01"
     },
     {
       "area": "cascade.nvim",
@@ -42,7 +45,8 @@
       "prio": 2,
       "slug": "shipped-feature",
       "tags": [],
-      "title": "Shipped feature"
+      "title": "Shipped feature",
+      "updated": "2026-01-01"
     }
   ],
   "kind": "tasks.finished",

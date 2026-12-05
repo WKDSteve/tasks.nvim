@@ -29,6 +29,8 @@
     "finished",
     "finished_ci",
     "finished_created",
+    "finished_dates",
+    "finished_window",
     "groupings",
     "hello",
     "history",

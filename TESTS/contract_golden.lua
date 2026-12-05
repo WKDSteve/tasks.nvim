@@ -1557,6 +1557,12 @@ G.cases = {
   { name = "links", method = "links" },
   { name = "finished", method = "finished", request = '{"params":{"limit":3}}' },
   {
+    -- capability `finished_window`: since/until on the day a task was made
+    name = "finished-created-window",
+    method = "finished",
+    request = '{"params":{"window":"created","since":"2025-01-01","limit":3}}',
+  },
+  {
     name = "finished-plan",
     method = "finished",
     request = '{"params":{"plan":"lib.nvim/the-plan"}}',

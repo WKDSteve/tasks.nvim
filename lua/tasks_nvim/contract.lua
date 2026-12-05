@@ -91,6 +91,8 @@ M.CAPABILITIES = {
   "finished",
   "finished_ci",
   "finished_created",
+  "finished_dates",
+  "finished_window",
   "groupings",
   "hello",
   "history",
@@ -2577,8 +2579,12 @@ end
 ---plan id) keeps the tasks that name that plan. `ci` (a list of `pending`, `green`, `red` and `none`, capability
 ---`finished_ci`) keeps the tasks whose CI state is one of them, `none` for a task without `ci`. Every entry carries the
 ---day it was made (`created`, when the file has one) and `stats.created_in_window` counts the tasks that were made in
----the same window as well (capability `finished_created`; an open side of the window holds every day).
----@param params? { area?: string, plan?: string, since?: string, until?: string, limit?: integer, offset?: integer, ci?: string[] }
+---the same window as well (capability `finished_created`; an open side of the window holds every day). `window`
+---`created` (capability `finished_window`) lets `since` and `until` look at the day a task was made instead: `total` is
+---then the number of finished tasks made in the window, whenever they were finished, and `undated` counts the files
+---without a `created`. Every entry also carries `start`, `due`, `updated`, `remind`, `actor`, `category` and
+---`severity` where the file has them (capability `finished_dates`).
+---@param params? { area?: string, plan?: string, since?: string, until?: string, limit?: integer, offset?: integer, ci?: string[], window?: "done"|"created" }
 ---@param opts? { root?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -2619,6 +2625,12 @@ function M.finished(params, opts)
   end
   if params.since and params["until"] and params.since > params["until"] then
     return nil, { code = "invalid_argument", message = "since is after until", retryable = false }
+  end
+  -- which day `since`/`until` look at (capability `finished_window`): the day it was finished, or the day it was made
+  local window = params.window or "done"
+  if window ~= "done" and window ~= "created" then
+    return nil,
+      { code = "invalid_argument", message = "window must be done or created", retryable = false }
   end
   local ci_set = nil
   if params.ci ~= nil then
@@ -2676,14 +2688,19 @@ function M.finished(params, opts)
     end
     for _, entry in ipairs(entries or {}) do
       local t, date = entry.task, entry.done
-      if date == nil then
+      -- the day the window looks at: done (the file name), or created (the frontmatter)
+      local day = date
+      if window == "created" then
+        day = model.is_date(t.created) and t.created or nil
+      end
+      if day == nil then
         undated = undated + 1
       end
       local inside = (params.plan == nil or t.plan == params.plan)
         and (ci_set == nil or ci_set[model.is_ci(t.ci) and t.ci or "none"] == true)
-        and (date ~= nil or not windowed)
-        and (params.since == nil or (date ~= nil and date >= params.since))
-        and (params["until"] == nil or (date ~= nil and date <= params["until"]))
+        and (day ~= nil or not windowed)
+        and (params.since == nil or (day ~= nil and day >= params.since))
+        and (params["until"] == nil or (day ~= nil and day <= params["until"]))
       if inside then
         matching[#matching + 1] = t
         dates[t] = date
@@ -2726,6 +2743,18 @@ function M.finished(params, opts)
       done = dates[t],
       -- the day it was made (capability `finished_created`); only when the file says so
       created = model.is_date(t.created) and t.created or nil,
+      -- the other days of the file and who and what it was for (capability `finished_dates`), as an open task's
+      -- entry has them; each only when the file says so
+      start = model.is_date(t.start) and t.start or nil,
+      due = model.is_date(t.due) and t.due or nil,
+      updated = model.is_date(t.updated) and t.updated or nil,
+      remind = model.is_date(t.remind) and t.remind or nil,
+      actor = model.actor(t),
+      category = (function()
+        local cats = model.categories(t)
+        return #cats > 0 and cats or nil
+      end)(),
+      severity = model.is_severity(t.severity) and t.severity or nil,
       kind = model.is_kind(t.kind) and t.kind or nil,
       prio = t.prio,
       effort = d and t.effort or nil,

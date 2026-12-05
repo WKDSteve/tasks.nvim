@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:459661e9ca822b2c",
+  "digest": "sha256:6b6c7e295abaeb37",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -21,7 +21,8 @@
       "prio": 2,
       "slug": "shipped-feature",
       "tags": [],
-      "title": "Shipped feature"
+      "title": "Shipped feature",
+      "updated": "2026-01-01"
     }
   ],
   "kind": "tasks.finished",
