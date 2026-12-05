@@ -203,9 +203,11 @@ commands:
                                           (vacation, sick, holiday, comp_time), travel, note
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
-  time import <file> --area=<area> [--dry-run] [--format=json]
+  time import <file> --area=<area> [--type=] [--reason=] [--source=] [--tz=] [--dry-run] [--format=json]
                                           the entries of a time-blocks/1 file, by key: a second run changes nothing, an
-                                          entry changed by hand stays (named as a conflict)
+                                          entry changed by hand stays (named as a conflict); an iCalendar file (.ics)
+                                          is read as well: its events (no participants, no place), --type by default
+                                          note or the category that is a type, --source by default ics
   contacts export --format=vcf|csv [<area>] [--tag=] [--org=] [--version=3|4] [--delimiter=] [--bom] [--raw] [--out=<file>]
                                           the contacts as one vCard or CSV text (stdout, or the file); a CSV cell that
                                           starts like a spreadsheet formula gets a leading ' (--raw: written as is)
@@ -2998,12 +3000,16 @@ TIME_SUBS.remove = function(ctx, rest)
   return (meeting_op(ctx, { op = "time_remove", id = rest[1] }, ctx.args.opt["dry-run"] == true))
 end
 
----`time import <file> --area=<area> [--dry-run] [--format=json]`: the entries of a `time-blocks/1` file.
+---`time import <file> --area=<area> [--type=] [--reason=] [--source=] [--tz=] [--dry-run] [--format=json]`: the
+---entries of a `time-blocks/1` file, or of an iCalendar file (`.ics`, or a text that begins with `BEGIN:VCALENDAR`;
+---`--type`, `--reason`, `--source`, `--tz` only for it).
 TIME_SUBS.import = function(ctx, rest)
   local opt = ctx.args.opt
   local file = rest[1]
+  local usage = "error: usage: time import <file> --area=<area> [--type=] [--reason=] [--source=] [--tz=]"
+    .. " [--dry-run] [--format=json]"
   if not file or not opt.area or #rest > 1 then
-    ctx.warn("error: usage: time import <file> --area=<area> [--dry-run] [--format=json]")
+    ctx.warn(usage)
     return 2
   end
   local text, rerr = fsio.read(fsio.doc_path(file))
@@ -3011,13 +3017,35 @@ TIME_SUBS.import = function(ctx, rest)
     ctx.warn("error: cannot read " .. file .. ": " .. tostring(rerr))
     return 2
   end
-  local ok, doc = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })
-  if not ok or type(doc) ~= "table" then
-    ctx.warn("error: " .. file .. " is no JSON document")
-    return 2
+  local op = { op = "time_import", area = opt.area }
+  local head = text:gsub("^\239\187\191", ""):match("^%s*([^\r\n]*)") or ""
+  if file:lower():match("%.ics$") or head:upper():match("^BEGIN:VCALENDAR") then
+    op.ics = text
+    for _, k in ipairs({ "type", "reason", "source", "tz" }) do
+      if opt[k] ~= nil then
+        if type(opt[k]) ~= "string" or opt[k] == "" then
+          ctx.warn(("error: --%s needs a value"):format(k))
+          return 2
+        end
+        op[k] = opt[k]
+      end
+    end
+  else
+    for _, k in ipairs({ "type", "reason", "source", "tz" }) do
+      if opt[k] ~= nil then
+        ctx.warn(("error: --%s goes with an iCalendar file (.ics) only"):format(k))
+        return 2
+      end
+    end
+    local ok, doc = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })
+    if not ok or type(doc) ~= "table" then
+      ctx.warn("error: " .. file .. " is no JSON document")
+      return 2
+    end
+    op.doc = doc
   end
   local result, err = require("tasks_nvim.ops").run({
-    ops = { { op = "time_import", area = opt.area, doc = doc } },
+    ops = { op },
     dry_run = opt["dry-run"] == true or nil,
   }, { root = ctx.eo.root, today = ctx.eo.today })
   if not result then
@@ -3050,6 +3078,18 @@ TIME_SUBS.import = function(ctx, rest)
   for _, c in ipairs(rep.conflicts) do
     ctx.warn(
       ("conflict: %s key %s (%s): changed by hand, left as it is"):format(c.id, c.key, c.why)
+    )
+  end
+  if rep.ics then
+    for _, m in ipairs(rep.ics.messages) do
+      ctx.warn("note: " .. m)
+    end
+    ctx.say(
+      ("ics\t%d events\t%d entries\t%d left out"):format(
+        rep.ics.events,
+        rep.ics.entries,
+        rep.ics.skipped
+      )
     )
   end
   return rep.failed > 0 and 1 or 0

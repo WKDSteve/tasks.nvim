@@ -144,6 +144,7 @@ return function(H)
     "set_section",
     "task_finished",
     "tick_step",
+    "time_import_ics",
     "time_ops",
     "vault_marker",
     "view_delete",

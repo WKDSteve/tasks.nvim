@@ -87,7 +87,8 @@
 ---    if_match? }: a calendar entry that is no meeting (`tasks_nvim.time_entries`, one file per day under `<area>/TIME/`;
 ---    an entry id is `<area>/<date>#<n>`, `if_match` the version of the day file); each answer has an `inverse`.
 ---    `time_import` { area, doc }: the entries of a `time-blocks/1` document, by day and key; an entry changed by hand
----    stays (`report.conflicts`); a dry run is the preview; no `inverse`
+---    stays (`report.conflicts`); a dry run is the preview; no `inverse`. In place of `doc` the text of an iCalendar
+---    file (`ics`, with `tz`?, `type`?, `reason`?, `source`?; `tasks_nvim.ics_io`), what it made of it in `report.ics`
 ---
 ---  - `meeting_new`, `meeting_set`, `meeting_close`, `meeting_capture`, `meeting_attend`, `meeting_followups`,
 ---    `board_save`: the meetings (`tasks_nvim.meeting_write`, docs/CONTRACT.md); `tick_step`, `add_steps`
@@ -427,7 +428,15 @@ local FIELDS = {
   },
   time_set = { id = "string", patch = "object", if_match = "string" },
   time_remove = { id = "string", if_match = "string" },
-  time_import = { area = "string", doc = "object" },
+  time_import = {
+    area = "string",
+    doc = "object",
+    ics = "string",
+    tz = "string",
+    type = "string",
+    reason = "string",
+    source = "string",
+  },
   checklist_new = { id = "string", title = "string", fields = "object" },
   checklist_set = { id = "string", title = "string", if_match = "string" },
   checklist_delete = { id = "string" },
@@ -4424,10 +4433,28 @@ end
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
 local function do_time_import(op, ctx)
-  if op.area == nil or op.doc == nil then
-    return refuse("invalid_argument", "time_import needs area and doc")
+  if op.area == nil or (op.doc == nil) == (op.ics == nil) then
+    return refuse("invalid_argument", "time_import needs area and either doc or ics")
   end
-  local rep, err, info = require("tasks_nvim.time_write").import(op.area, op.doc, {
+  local doc, ics_report = op.doc, nil
+  if op.ics ~= nil then
+    if #op.ics > M.MAX_IMPORT_TEXT then
+      return refuse("payload_too_large", ("ics is longer than %d bytes"):format(M.MAX_IMPORT_TEXT))
+    end
+    local made, rep_or_err = require("tasks_nvim.ics_io").to_blocks(op.ics, {
+      tz = op.tz,
+      type = op.type,
+      reason = op.reason,
+      source = op.source,
+    })
+    if not made then
+      return refuse("invalid_argument", tostring(rep_or_err))
+    end
+    doc, ics_report = made, rep_or_err
+  elseif op.tz ~= nil or op.type ~= nil or op.reason ~= nil or op.source ~= nil then
+    return refuse("invalid_argument", "tz, type, reason and source go with ics, not with doc")
+  end
+  local rep, err, info = require("tasks_nvim.time_write").import(op.area, doc, {
     root = ctx.root,
     today = ctx.today,
     dry_run = ctx.dry,
@@ -4467,6 +4494,12 @@ local function do_time_import(op, ctx)
       failed = rep.failed,
       conflicts = vim.tbl_map(json.object, rep.conflicts),
       days = days,
+      ics = ics_report and json.object({
+        events = ics_report.events,
+        entries = ics_report.entries,
+        skipped = ics_report.skipped,
+        messages = ics_report.messages,
+      }) or nil,
     }),
     changed_ids = rep.changed_ids,
   }

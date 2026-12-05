@@ -7,6 +7,15 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- An iCalendar file as calendar entries (`tasks-export/1`, additive, capability `time_import_ics`): `tasks_nvim.ics_io`
+  reads the `VEVENT`s of a `.ics` (Outlook, Google, the absences casedesk writes) into a `time-blocks/1` document:
+  title, tags from `CATEGORIES`, the type from `--type` or a category that is a type, day-long events one entry per
+  day, an event over midnight split, times converted from UTC or a `TZID` (the file's `VTIMEZONE` or the EU/US zones the
+  engine knows) into the zone of the document; the key is the UID and the day, so a second import changes nothing.
+  Participants, place and text are never taken; a repeat is read once and named, a cancelled event is left out.
+  `time_import` takes `ics` (with `tz`, `type`, `reason`, `source`) in place of `doc`, its report carries `ics`
+  (`events`, `entries`, `skipped`, `messages`); the CLI `tasks time import <file.ics> --area=… [--type=] [--reason=]
+  [--source=] [--tz=]`. Golden `result-time-import-ics`, spec `tasks_ics_io_spec`.
 - A checklist has an order of its own (`tasks-export/1`, additive, capability `entry_order`): an entry may carry `rank`
   (a number in its frontmatter). The order of a list (`checklist.in_order`) is the entries without a rank first, newest
   first as before, so a new entry still comes on top, then the ranked ones, the lowest rank first. `tasks.checklist`

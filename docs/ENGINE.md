@@ -75,6 +75,7 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.contacts_io` | Contacts as vCard (3.0, 4.0) and CSV: `parse_vcf`, `parse_csv`, `write_vcf`, `write_csv`, `import_file`, `export`; offline, see [Contacts](#contacts-contacts) |
 | `tasks_nvim.contacts` / `tasks_nvim.contact_write` | Contact files, `<area>/CONTACTS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Contacts](#contacts-contacts): `parse` (`name`, `org`, `role`, `emails`, `phones`, `tz`, `tags`, the text and the notes section), `area`/`all`/`find`, `is_email`, `is_phone`, `scrub` (takes a mail address and a phone number out of a text); `contact_write.new`/`set`/`delete` under the lock of the file, on the version the caller read |
 | `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md`, see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read |
+| `tasks_nvim.ics_io` | An iCalendar file (`VEVENT`) as a `time-blocks/1` document, see [Calendar entries](#calendar-entries-time): `to_blocks(text, opts)` (pure; `opts.tz`, `type`, `reason`, `source`), the zones of the file or the ones it knows (`ZONES`), `duration` |
 | `tasks_nvim.checklist` | Checklists, see [Checklists](#checklists-_list-): lists as folders `_list-<slug>/` (`list.md`: the name), an entry per file (`title`, `created`, `done`, `tags`, Markdown text; the folder form with `assets/`); `lists`/`list`/`list_new`/`list_set`/`list_delete`, `entries`/`entry_ids`/`find`/`filter`, `split_tags` (the `#words` of a typed line), `add`/`set`/`delete`/`promote` under the lock of the file, on the version the caller read |
 | `tasks_nvim.meetings` | Meeting files, `<area>/MEETINGS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Meetings](#meetings-meetings): a meeting is no task and names its tasks (`tasks:`); `by_task` derives the meetings of a task. `parse` / `from_file` always return a meeting (a broken one carries errors; a parse cache by mtime and size), `area` / `all` / `find` read them, `online_service` tells the service of an address, `parse_duration`, `parse_notify`, `is_tz` read the fields; a series (`repeat`) is computed into its occurrences (`occurrence_days`, `expand`), `find_any` also reads an occurrence without a file. | `parse`, `from_file`, `area`, `all`, `find`, `find_any`, `by_task`, `less`, `online_service`, `occurrence_days`, `occurrence`, `expand` |
 | `tasks_nvim.meeting_write` | Writing meetings under the file lock, on the version read: `new`, `set`, `close`, `capture` (one line of the minutes), `attend`, `followups` (tasks of the follow-ups), `board_save` (a whiteboard, replaced only on the version read); `renames_for_move` and `tick_done` for `move_area` and `done`; pure body helpers (`capture_body`, `attend_body`, `tick_item`, `add_items`, `append_to_section`, `set_section`). | `new`, `set`, `close`, `capture`, `attend`, `followups`, `board_save`, `edit` |
@@ -721,6 +722,27 @@ loses the source's entries there. Per day, an import
 - **never touches** an entry of another source or of none (made here).
 
 A day kept in another zone than the document's is refused for that day; the others go on.
+
+**An iCalendar file (`.ics`).** `tasks time import <file.ics> --area=<area> [--type=] [--reason=] [--source=] [--tz=]`
+(and `time_import` with `ics` in place of `doc`) reads the events of a calendar export (Outlook, Google, casedesk) into
+such a document first (`tasks_nvim.ics_io`):
+
+- `SUMMARY` is the title (one line, braces made round; a title that ends in a `#word` gets it in parentheses, so it does
+  not read back as a tag); `CATEGORIES` are the tags (a blank becomes `-`; one with other signs is left out and counted).
+- `DTSTART`/`DTEND` or `DURATION` give day, start and end in the zone of the document; an event over midnight is one
+  entry per day (`24:00`, `00:00` at the seam), a day-long event (`VALUE=DATE`, the end not included) one `all-day`
+  entry per day.
+- The key is `<UID>:<day>` (an `@` written `/`; a UID the key cannot hold is replaced by a hash of it), so a second
+  import of the same file changes nothing; `source` is `ics` unless `--source` names another.
+- The type is `--type`, else a category that is a type word (`work`, `absence`, ...; with `absence` a reason word gives
+  the reason, so the absences casedesk writes come back as such), else `note`.
+- Times with `Z` are UTC, with `TZID` in that zone (the file's `VTIMEZONE`, else the current rules of the EU, the US
+  and some zones without summer time the engine knows, under their IANA and their Windows names), without either they
+  are the reader's wall time as they are. The zone of the document is `--tz`, else `X-WR-TIMEZONE`, else the zone of
+  the first event that has one; a file of day-long or floating events has none.
+- Never taken: participants (`ATTENDEE`, `ORGANIZER`), the place, the text, alarms: a calendar entry is no meeting.
+- A repeat (`RRULE`, `RDATE`) is read once, its first occurrence, and named; a `CANCELLED` event, one without a start or
+  an end, one in a zone that is not known is left out and named by its number (never its title).
 
 ### Reports (`ROADMAP/reports/` and `ROADMAP/nachschlagewerke/`)
 
