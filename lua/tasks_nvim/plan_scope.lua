@@ -337,6 +337,7 @@ local FILTER_KEYS = {
   "stale",
   "project",
   "phase",
+  "missing",
 }
 local FILTER_FLAGS = { "stale_refs", "blocked", "unestimated", "quick_win" }
 

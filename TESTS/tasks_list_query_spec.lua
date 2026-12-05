@@ -194,6 +194,20 @@ return function(H)
   has(listed.out, "# cascade.nvim\t1 task\t0.5 d from 1")
   has(listed.out, "# lib.nvim\t1 task\t6 d from 1")
 
+  -- ── plan --write records the new words, so the refresh builds the same block ──
+  local plan_scope = require("tasks_nvim.plan_scope")
+  local attrs = assert(
+    plan_scope.marker_attrs(
+      { missing = "prio", effort = ">=L" },
+      {},
+      { area = "lib.nvim,cascade.nvim", root = root },
+      "big"
+    )
+  )
+  eq(attrs.missing, "prio")
+  eq(attrs.effort, ">=L")
+  eq(attrs.area, "lib.nvim,cascade.nvim")
+
   -- ── :Tasks list: the same words in the editor ──
   local vault = require("tasks_nvim.vault")
   local cmd = require("tasks_nvim.ui.cmd")

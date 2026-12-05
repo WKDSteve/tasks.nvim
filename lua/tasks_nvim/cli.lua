@@ -588,6 +588,7 @@ local SPECS = {
       "max-effort",
       "format",
       "report",
+      "missing",
     },
     flag = { "blocked", "stale-refs", "unestimated", "by-actor", "paths" },
   },
