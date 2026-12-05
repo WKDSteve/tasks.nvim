@@ -520,7 +520,7 @@ function M.list_json(ctx, filter, area, helpers)
   if opt.ready and opt.waiting then
     return usage_error(ctx, "invalid_argument", "--ready and --waiting exclude each other")
   end
-  local params = { area = area, sort = opt.sort }
+  local params = { area = area, sort = opt.sort, group_by = opt["group-by"] }
   if opt.limit ~= nil then
     local n = helpers.to_int(opt.limit --[[@as string]], "--limit")
     params.limit = n or -1

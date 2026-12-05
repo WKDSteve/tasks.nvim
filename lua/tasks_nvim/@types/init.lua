@@ -80,6 +80,8 @@
 ---@field category? string|string[]   # Matches any effective category (`model.categories`).
 ---@field effort? string|string[]      # Matches the written effort exactly (`XS`..`XL`, `0.5d`).
 ---@field effort_max? string           # Matches an effort of at most this (sizes and days on one scale; no effort never matches).
+---@field effort_min? string           # Matches an effort of at least this (sizes and days on one scale; no effort never matches).
+---@field missing? string[]            # `prio`, `effort`, `value`: matches a task that lacks any of them.
 ---@field severity? string|string[]    # Matches the written severity (a task without severity never matches).
 ---@field outcome? string|string[]     # How a finished task ended (`model.OUTCOMES`); `none`: no outcome written.
 ---@field ci? string|string[]          # The CI state of the task's commits (`model.CI_STATES`); `none`: no `ci` written.

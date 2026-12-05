@@ -440,6 +440,15 @@ export type List = Head & {
    * Absent on the last page.
    */
   next_offset?: number;
+  /**
+   * Only with the parameter `group_by` `area` (capability `list_query`): every matching task (not only this page) by area, in the order of the area names, with its count and its effort in days (`with_effort` of them have one).
+   */
+  groups?: {
+    area: string;
+    count: number;
+    days: number;
+    with_effort: number;
+  }[];
   incomplete: string[];
 };
 /**
@@ -2363,9 +2372,11 @@ export interface NamedList {
     reminders?: true;
     overdue?: true;
     unestimated?: true;
+    missing?: string;
     stale_refs?: true;
     quick_win?: true;
     readiness?: "ready" | "waiting";
+    group_by?: "area";
   };
 }
 /**

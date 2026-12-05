@@ -59,6 +59,9 @@ local methods = {
       limit = "integer",
       offset = "integer",
       sort = "string",
+      effort = "string",
+      missing = "string_list",
+      group_by = "string",
     },
     run = function(params, opts)
       return contract.list(params, opts)

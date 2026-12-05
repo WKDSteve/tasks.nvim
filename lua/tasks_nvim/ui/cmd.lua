@@ -352,6 +352,9 @@ local function filter_note(flags)
       parts[#parts + 1] = name
     end
   end
+  if flags.missing ~= nil then
+    parts[#parts + 1] = "missing=" .. tostring(flags.missing)
+  end
   if #parts == 0 then
     return nil
   end
@@ -379,6 +382,7 @@ local function filter_options(flags)
     stale = flags.stale,
     blocked = flags.blocked,
     unestimated = flags.unestimated,
+    missing = flags.missing,
     quick_win = flags["quick-win"],
     plan = flags.plan,
     project = flags.project,
@@ -1065,6 +1069,7 @@ function M.list(ctx)
     reminders = flags.reminders,
     overdue = flags.overdue,
     unestimated = flags.unestimated,
+    missing = flags.missing,
     quick_win = flags["quick-win"],
     plan = flags.plan,
     project = flags.project,
@@ -1080,6 +1085,36 @@ function M.list(ctx)
   if not order then
     notify.error(tostring(oerr))
     return
+  end
+  local group_by = flags["group-by"]
+  if group_by ~= nil and not require("tasks_nvim.lists").GROUP_BY[group_by] then
+    notify.error("--group-by must be area, got " .. tostring(group_by))
+    return
+  end
+  local group_note = nil
+  ---The tasks in the order of --sort; with --group-by=area by area (the order of --sort inside an area), and the
+  ---sums of each area in `group_note` (the same figures as `tasks list --group-by=area`).
+  ---@param tasks Tasks.Task[]
+  ---@return Tasks.Task[]
+  local function arrange(tasks)
+    local sorted = model.sort(tasks, order)
+    if group_by ~= "area" then
+      return sorted
+    end
+    local est = require("tasks_nvim.estimate")
+    local groups, members = est.by_area(sorted)
+    local out, sums = {}, {}
+    for _, g in ipairs(groups) do
+      vim.list_extend(out, members[g.area])
+      sums[#sums + 1] = ("%s: %d, %s d from %d"):format(
+        g.area,
+        g.count,
+        est.fmt_days(g.days),
+        g.with_effort
+      )
+    end
+    group_note = "By area: " .. table.concat(sums, "; ")
+    return out
   end
   local root = vault_root()
   if not root then
@@ -1143,12 +1178,15 @@ function M.list(ctx)
       ---@param shown Tasks.Task[]
       local function open_view(shown)
         dash({
-          tasks = model.sort(shown, order),
+          tasks = arrange(shown),
           area = area,
           filter = filter,
           sort = flags.sort ~= nil and order or nil,
           root = root,
         })
+        if group_note then
+          notify.info(group_note)
+        end
       end
       if not refs or builtin then
         -- the built-in dashboard filters by refs on its own, in the background
@@ -1207,6 +1245,9 @@ function M.list(ctx)
         heading = ("Offene Tasks — %s (%d)"):format(label, #shown),
         note = (function()
           local base = filter_note(flags)
+          if group_note then
+            base = base and (base .. "\n\n" .. group_note) or group_note
+          end
           if ref_note then
             return base and (base .. "\n\n" .. ref_note) or ref_note
           end
@@ -1223,7 +1264,7 @@ function M.list(ctx)
   end
 
   if not refs then
-    deliver(model.sort(filtered, order), nil)
+    deliver(arrange(filtered), nil)
     return
   end
   notify.info(
@@ -1233,7 +1274,7 @@ function M.list(ctx)
   staleness.compute_async(filtered, filter.ref_opts, function(rep)
     ref_checks = ref_checks - 1
     local kept = model.filter(filtered, { stale_refs = true, ref_stale = rep.stale })
-    deliver(model.sort(kept, order), rep)
+    deliver(arrange(kept), rep)
   end)
 end
 

@@ -206,6 +206,44 @@ function M.rollup(tasks, opts)
   return r
 end
 
+---@class Tasks.AreaSum
+---@field area string
+---@field count integer          # The tasks of the area.
+---@field days number            # Their effort in days (`model.effort_days`), of those that have one.
+---@field with_effort integer    # How many of them the days are made of.
+
+---The tasks by area, in the order of the area names, each with its sums (`list --group-by=area`): `tasks` keep their
+---order inside a group.
+---@param tasks Tasks.Task[]
+---@return Tasks.AreaSum[] groups
+---@return table<string, Tasks.Task[]> members  # Area -> its tasks.
+function M.by_area(tasks)
+  local members, sums, order = {}, {}, {}
+  for _, t in ipairs(tasks) do
+    local area = t.area or "?"
+    if not sums[area] then
+      sums[area] = { area = area, count = 0, days = 0, with_effort = 0 }
+      members[area] = {}
+      order[#order + 1] = area
+    end
+    local s = sums[area]
+    s.count = s.count + 1
+    local days = model.effort_days(t.effort)
+    if days then
+      s.days = s.days + days
+      s.with_effort = s.with_effort + 1
+    end
+    local list = members[area]
+    list[#list + 1] = t
+  end
+  table.sort(order)
+  local groups = {}
+  for i, area in ipairs(order) do
+    groups[i] = sums[area]
+  end
+  return groups, members
+end
+
 ---Days as the figures show them: `22`, `7.5`, `0.25`.
 ---@param days number
 ---@return string

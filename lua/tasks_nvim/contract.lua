@@ -104,6 +104,7 @@ M.CAPABILITIES = {
   "learn_notes",
   "links",
   "list",
+  "list_query",
   "lists",
   "meeting",
   "meeting_agenda_proposals",
@@ -1174,6 +1175,23 @@ local function matching_tasks(params, opts)
       end
     end
   end
+  -- the words of the command line (`effort` `>=XL`, `<=M`, `S,M`; `missing` prio, effort, value), read by its parser
+  local extra = nil
+  if params.effort ~= nil or params.missing ~= nil then
+    local missing = params.missing
+    if missing ~= nil and #missing == 0 then
+      missing = nil
+    end
+    local f, ferr = require("tasks_nvim.filter_opts").parse({
+      effort = params.effort,
+      missing = missing and table.concat(missing, ",") or nil,
+    })
+    if not f then
+      return nil,
+        { code = "invalid_argument", message = (ferr:gsub("^%-%-", "")), retryable = false }
+    end
+    extra = f
+  end
   local matching = {}
   local ordered = vim.list_slice(view.open, 1)
   table.sort(ordered, function(a, b)
@@ -1186,6 +1204,9 @@ local function matching_tasks(params, opts)
   end
   if opts and opts.filter and next(opts.filter) ~= nil then
     matching = (model.filter(matching, opts.filter))
+  end
+  if extra then
+    matching = (model.filter(matching, extra))
   end
   if params.waits_for ~= nil and #params.waits_for > 0 then
     -- the parked tasks that wait for one of the keys (`none`: parked without a reason)
@@ -1211,7 +1232,9 @@ end
 
 ---A page of tasks in plan order, optionally of one area or status. The command line adds what the dispatcher does not
 ---offer (`opts.filter`: every filter of `list`; `opts.readiness`: `ready` or `waiting`).
----@param params? { area?: string, status?: string[], waits_for?: string[], project?: string[], limit?: integer, offset?: integer }
+---`area` may be a comma list of areas and groups; `effort` and `missing` are the words of `list --effort`/`--missing`;
+---`group_by` `area` adds `groups`, the sums by area of every matching task.
+---@param params? { area?: string, status?: string[], waits_for?: string[], project?: string[], limit?: integer, offset?: integer, effort?: string, missing?: string[], group_by?: string }
 ---@param opts? { root?: string, view?: Tasks.ContractView, filter?: Tasks.Filter, readiness?: "ready"|"waiting" }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -1240,6 +1263,14 @@ function M.list(params, opts)
         retryable = false,
       }
   end
+  if params.group_by ~= nil and not require("tasks_nvim.lists").GROUP_BY[params.group_by] then
+    return nil,
+      {
+        code = "invalid_argument",
+        message = "group_by must be area, got " .. tostring(params.group_by),
+        retryable = false,
+      }
+  end
   local view, matching = matching_tasks(params, opts)
   if not view then
     return nil, matching
@@ -1263,6 +1294,19 @@ function M.list(params, opts)
   doc.items = json.memo(items)
   if offset + limit < #matching then
     doc.next_offset = offset + limit
+  end
+  if params.group_by == "area" then
+    -- the sums of every matching task by area, not only of this page (capability `list_query`)
+    local groups = {}
+    for i, g in ipairs((require("tasks_nvim.estimate").by_area(matching))) do
+      groups[i] = json.object({
+        area = g.area,
+        count = g.count,
+        days = g.days,
+        with_effort = g.with_effort,
+      })
+    end
+    doc.groups = groups
   end
   doc.incomplete = view.errors
   return seal(doc, rev_of(view, items)), nil

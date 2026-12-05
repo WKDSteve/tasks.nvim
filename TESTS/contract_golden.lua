@@ -1548,6 +1548,12 @@ G.cases = {
     request = '{"params":{"intent":{"schema":"wkd-intent/1","action":"tasks.new","mode":"form","source":{"app":"testing","finding":"0123456789abcdef"},"finding":{"schema":"testing-finding/1","fp":"0123456789abcdef","class":"public","area":"lib.nvim","title":"parse_spec: an empty line ends the list","excerpt":"expected 2 items, got 1","repro":"scripts/test.sh --file parse_spec","where":{"file":"TESTS/parse_spec.lua","line":12}},"target":null}}}',
   },
   { name = "list-waits-for", method = "list", request = '{"params":{"waits_for":["mac"]}}' },
+  {
+    -- capability `list_query`: an effort bound downwards and the sums by area of every matching task
+    name = "list-groups",
+    method = "list",
+    request = '{"params":{"effort":">=S","group_by":"area","limit":2}}',
+  },
   { name = "links", method = "links" },
   { name = "finished", method = "finished", request = '{"params":{"limit":3}}' },
   {

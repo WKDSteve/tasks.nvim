@@ -1,0 +1,142 @@
+{
+  "digest": "sha256:23f59460616a6655",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "groups": [
+    {
+      "area": "cascade.nvim",
+      "count": 2,
+      "days": 1,
+      "with_effort": 2
+    },
+    {
+      "area": "lib.nvim",
+      "count": 3,
+      "days": 3.5,
+      "with_effort": 3
+    }
+  ],
+  "incomplete": [],
+  "items": [
+    {
+      "actor": "cdx",
+      "actor_written": true,
+      "after": [],
+      "area": "lib.nvim",
+      "blocked_by": [],
+      "category": [
+        "docs"
+      ],
+      "created": "2026-01-01",
+      "effort": "S",
+      "effort_days": 0.5,
+      "etag": "sha256:b3fc5b0215162275",
+      "file": "lib.nvim/ROADMAP/tasks/alpha.md",
+      "folder": false,
+      "group": "open|1",
+      "id": "lib.nvim/alpha",
+      "kind": "feature",
+      "open_questions": 1,
+      "prio": 1,
+      "problems": [],
+      "readiness": {
+        "eff_prio": 1,
+        "leverage": 2,
+        "open_blockers": [],
+        "rank": 2,
+        "same_file": [
+          "lib.nvim/alpha-twin"
+        ],
+        "stage": 0,
+        "state": "ready"
+      },
+      "refs": [
+        "docs/shared.md",
+        "\u003cexternal>/secret.md",
+        "\u003cexternal>/notes.md",
+        "repo@abc1234"
+      ],
+      "roi": 10,
+      "scope": [
+        "ui",
+        "usercmd"
+      ],
+      "sheets": {
+        "counts": {
+          "green": 1,
+          "inbox": 1,
+          "manual": 0,
+          "never": 0,
+          "red": 0,
+          "stale": 0
+        },
+        "state": "inbox",
+        "total": 2
+      },
+      "slug": "alpha",
+      "status": "open",
+      "steps": {
+        "dropped": 1,
+        "ticked": 1,
+        "total": 2
+      },
+      "summary": "The body of alpha.",
+      "tags": [
+        "ui",
+        "docs"
+      ],
+      "title": "Alpha \u003cscript>alert(1)\u003c/script> & \"quotes\" \\ slash",
+      "updated": "2026-01-01",
+      "valid": true,
+      "value": 5
+    },
+    {
+      "after": [],
+      "area": "lib.nvim",
+      "blocked_by": [],
+      "category": [],
+      "created": "2026-01-01",
+      "effort": "M",
+      "effort_days": 1,
+      "etag": "sha256:fa1178ce10a3ef46",
+      "file": "lib.nvim/ROADMAP/tasks/order-a.md",
+      "folder": false,
+      "group": "open|2",
+      "id": "lib.nvim/order-a",
+      "order": 1.5,
+      "prio": 2,
+      "problems": [],
+      "readiness": {
+        "eff_prio": 2,
+        "leverage": 0,
+        "open_blockers": [],
+        "rank": 4,
+        "stage": 0,
+        "state": "ready"
+      },
+      "refs": [],
+      "slug": "order-a",
+      "status": "open",
+      "summary": "A summary line for order-a.",
+      "tags": [],
+      "title": "Größe 日本 😀",
+      "updated": "2026-01-01",
+      "valid": true
+    }
+  ],
+  "kind": "tasks.list",
+  "limit": 2,
+  "next_offset": 2,
+  "offset": 0,
+  "plugin": "tasks.nvim",
+  "rev": "rev:ec63fe",
+  "schema": 1,
+  "total": 5,
+  "vault": {
+    "id": "vault"
+  }
+}

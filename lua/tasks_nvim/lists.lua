@@ -6,9 +6,10 @@
 ---
 ---     { status = "open,doing", effort = "<=S", value = ">=4", sort = "roi", desc = "small and worth it" }
 ---
---- Fields: `status prio effort kind category severity value actor tag sheet claimed stale plan phase` (strings, `prio` / `value` /
---- `stale` may be numbers), `blocked reminders overdue unestimated stale_refs quick_win` (booleans), `readiness`
---- (`ready` | `waiting`), `sort` (`model.SORTS`), `area` (one area, default all) and `desc` (one line of text).
+--- Fields: `status prio effort kind category severity value actor tag sheet claimed stale plan phase missing` (strings,
+--- `prio` / `value` / `stale` may be numbers), `blocked reminders overdue unestimated stale_refs quick_win` (booleans),
+--- `readiness` (`ready` | `waiting`), `sort` (`model.SORTS`), `group_by` (`area`: the lines of `list` in groups with their
+--- sums), `area` (an area, a group or a comma list of them, default all) and `desc` (one line of text).
 ---
 --- Three sources, the later one wins by name:
 ---  1. built-in examples (`BUILTIN`);
@@ -28,6 +29,10 @@ local model = require("tasks_nvim.model")
 local uv = vim.uv or vim.loop
 
 local M = {}
+
+---The ways `list` groups its lines (`group_by`).
+---@type table<string, boolean>
+M.GROUP_BY = { area = true }
 
 ---Format version of the state file.
 M.VERSION = 1
@@ -80,6 +85,8 @@ end
 ---@field reminders? boolean
 ---@field overdue? boolean
 ---@field unestimated? boolean
+---@field missing? string       # `prio,effort,value`: a task that lacks any of them.
+---@field group_by? "area"      # How `list` groups its lines (a way to show, like `sort`; other commands ignore it).
 ---@field stale_refs? boolean
 ---@field quick_win? boolean
 ---@field readiness? "ready"|"waiting"
@@ -115,6 +122,8 @@ local FIELDS = {
   reminders = "boolean",
   overdue = "boolean",
   unestimated = "boolean",
+  missing = "string",
+  group_by = "string",
   stale_refs = "boolean",
   quick_win = "boolean",
   readiness = "string",
@@ -144,10 +153,12 @@ M.FIELD_ORDER = {
   "reminders",
   "overdue",
   "unestimated",
+  "missing",
   "stale_refs",
   "quick_win",
   "readiness",
   "sort",
+  "group_by",
 }
 
 ---The lists every install has. Replace one by saving or configuring a list of the same name.
@@ -230,6 +241,7 @@ local function option_map(def)
     reminders = def.reminders == true,
     overdue = def.overdue == true,
     unestimated = def.unestimated == true,
+    missing = def.missing,
     quick_win = def.quick_win == true,
   }
 end
@@ -290,6 +302,9 @@ function M.normalize(name, def)
         clean.readiness
       )
   end
+  if clean.group_by ~= nil and not M.GROUP_BY[clean.group_by] then
+    return nil, ("list '%s': `group_by` must be \"area\", got %s"):format(name, clean.group_by)
+  end
   if clean.area and not M.valid_area(clean.area) then
     return nil,
       ("list '%s': `area` must be the name of an area folder, got %q"):format(name, clean.area)
@@ -321,7 +336,7 @@ function M.resolve(def)
   if not order then
     return nil, serr
   end
-  return { filter = filter, sort = order, area = def.area }, nil
+  return { filter = filter, sort = order, area = def.area, group_by = def.group_by }, nil
 end
 
 ---The list as option words of the command line (for `lists show`), in a fixed order.
@@ -376,6 +391,7 @@ function M.from_filter(filter, sort, area, desc)
     reminders = f.reminders or nil,
     overdue = f.overdue or nil,
     unestimated = f.unestimated or nil,
+    missing = joined(f.missing),
     readiness = f.readiness,
     sort = (sort and sort ~= "default") and sort or nil,
   }
@@ -388,7 +404,9 @@ function M.from_filter(filter, sort, area, desc)
     -- Saved as the definition, so the list keeps following the thresholds in force.
     def.quick_win = true
   else
-    def.effort = f.effort_max and ("<=" .. f.effort_max) or joined(f.effort)
+    def.effort = (f.effort_max and ("<=" .. f.effort_max))
+      or (f.effort_min and (">=" .. f.effort_min))
+      or joined(f.effort)
     def.value = f.value_min and (">=" .. f.value_min) or joined(f.value)
   end
   return def

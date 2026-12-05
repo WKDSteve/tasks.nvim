@@ -2439,6 +2439,8 @@ function M.filter(tasks, f)
     claim_classes = vroot and require("tasks_nvim.claims").classes(vroot) or {}
   end
   local effort_max = f.effort_max and M.effort_days(f.effort_max) or nil
+  local effort_min = f.effort_min and M.effort_days(f.effort_min) or nil
+  local missing = to_set(f.missing)
   local today = f.today or M.today()
   -- `--stale=refs`: the caller may hand in a ready map (`f.ref_stale`); else the
   -- files the tasks reference are looked at once, below, after every other
@@ -2482,6 +2484,18 @@ function M.filter(tasks, f)
     if keep and effort_max then
       local days = M.effort_days(t.effort)
       keep = days ~= nil and days <= effort_max
+    end
+    if keep and effort_min then
+      local days = M.effort_days(t.effort)
+      keep = days ~= nil and days >= effort_min
+    end
+    -- what is not written: any of the named keys (an effort that is no size or days counts as missing, as for
+    -- `unestimated`)
+    if keep and missing then
+      keep = (missing.prio and t.prio == nil)
+        or (missing.effort and M.effort_days(t.effort) == nil)
+        or (missing.value and t.value == nil)
+        or false
     end
     if keep and severity and not (t.severity and severity[t.severity]) then
       keep = false

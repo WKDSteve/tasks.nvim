@@ -557,8 +557,8 @@ local LIST_FLAGS = {
   {
     name = "effort",
     type = "STRING",
-    values = { "XS", "S", "M", "L", "XL", "<=S", "<=M" },
-    desc = "Only these efforts, or <=M for M and smaller",
+    values = { "XS", "S", "M", "L", "XL", "<=S", "<=M", ">=L", ">=XL" },
+    desc = "Only these efforts, or <=M for M and smaller, >=XL for XL and larger",
   },
   { name = "kind", type = "STRING", values = model.KINDS, desc = "Only tasks of these kinds" },
   {
@@ -620,6 +620,12 @@ local LIST_FLAGS = {
   { name = "reminders", bool = true, desc = "Only tasks whose reminder (remind:) is due" },
   { name = "overdue", bool = true, desc = "Only tasks whose due date (due:) is before today" },
   { name = "unestimated", bool = true, desc = "Only tasks missing an effort or a value" },
+  {
+    name = "missing",
+    type = "STRING",
+    values = { "prio", "effort", "value" },
+    desc = "Only tasks that lack one of these (prio, effort, value)",
+  },
   {
     name = "quick-win",
     bool = true,
@@ -818,8 +824,15 @@ local function nested_routes()
           desc = "Area to list, or all (default: all areas)",
         },
       },
-      flags = LIST_FLAGS,
-      desc = "List the open tasks of one area (default: all) as a Markdown table in a scratch buffer; filter with --status= --prio= --effort=S,M|<=M --kind= --category="
+      flags = vim.list_extend(vim.deepcopy(LIST_FLAGS), {
+        {
+          name = "group-by",
+          type = "STRING",
+          values = { "area" },
+          desc = "Group the list by area, each area with its count and days",
+        },
+      }),
+      desc = "List the open tasks of one area, a group or a comma list of them (default: all) as a Markdown table in a scratch buffer; filter with --status= --prio= --effort=S,M|<=M --kind= --category="
         .. table.concat(model.CATEGORIES, "|")
         .. " --severity=low|medium|high|critical --tag= --stale=<days>|refs (refs: a file named in refs: changed since updated) --blocked, order with --sort=default|prio-effort|severity|frecency, deliver with --to=buffer|clipboard|qf|file:<path>|mdview (a browser preview through mdview.nvim, Markdown only) and --format=md|csv",
       run = function(ctx)

@@ -16,6 +16,15 @@ the version is not tagged yet (the repository is not published).
   `time_import` takes `ics` (with `tz`, `type`, `reason`, `source`) in place of `doc`, its report carries `ics`
   (`events`, `entries`, `skipped`, `messages`); the CLI `tasks time import <file.ics> --area=… [--type=] [--reason=]
   [--source=] [--tz=]`. Golden `result-time-import-ics`, spec `tasks_ics_io_spec`.
+- `list` answers the evaluations of the vault without a throwaway script (`tasks-export/1`, additive, capability
+  `list_query`). An area argument may be a comma list of areas and groups (`list streamtap,takt,pult`; `plan`,
+  `estimate`, `:Tasks list` and the contract `list` take it too: `area_groups.resolve`). `--effort=>=XL` / `>=5d` bounds
+  the effort downwards on the scale of days (`model.effort_days`) as `<=M` does upwards. `--missing=prio,effort,value`
+  finds a task that lacks any of them (prio stays optional, `check` says nothing). `--group-by=area` prints a line
+  `# <area>  <n> tasks  <days> d from <n>` before the tasks of each area (`estimate.by_area`); `:Tasks list` orders by
+  area and says the sums. The contract `list` takes `effort`, `missing` and `group_by`, and with `group_by` `area` its
+  document carries `groups` (the sums of every matching task, not only the page); a named list holds `missing` and
+  `group_by`. Golden `list-groups`, spec `tasks_list_query_spec`.
 - The text and the notes of an existing contact change by operation (capability `contact_text`, additive): `set_body`,
   `set_section` and `append_note` take a contact id. They write under the lock of the contact file
   (`contact_write.edit_text`), on the version `if_match` names, set `updated` and answer the same `inverse` as for a task

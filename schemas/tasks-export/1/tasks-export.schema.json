@@ -3461,6 +3461,21 @@
           "minimum": 1,
           "description": "Absent on the last page."
         },
+        "groups": {
+          "type": "array",
+          "description": "Only with the parameter `group_by` `area` (capability `list_query`): every matching task (not only this page) by area, in the order of the area names, with its count and its effort in days (`with_effort` of them have one).",
+          "items": {
+            "type": "object",
+            "required": ["area", "count", "days", "with_effort"],
+            "properties": {
+              "area": { "type": "string" },
+              "count": { "type": "integer", "minimum": 1 },
+              "days": { "type": "number", "minimum": 0 },
+              "with_effort": { "type": "integer", "minimum": 0 }
+            },
+            "additionalProperties": false
+          }
+        },
         "incomplete": {
           "type": "array",
           "items": {
@@ -3503,9 +3518,11 @@
             "reminders": { "const": true },
             "overdue": { "const": true },
             "unestimated": { "const": true },
+            "missing": { "type": "string" },
             "stale_refs": { "const": true },
             "quick_win": { "const": true },
-            "readiness": { "enum": ["ready", "waiting"] }
+            "readiness": { "enum": ["ready", "waiting"] },
+            "group_by": { "enum": ["area"] }
           },
           "additionalProperties": false
         }

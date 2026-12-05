@@ -11,6 +11,10 @@ local model = require("tasks_nvim.model")
 
 local M = {}
 
+---The keys `--missing` takes: the estimate fields a task may lack.
+---@type table<string, boolean>
+M.MISSING = { prio = true, effort = true, value = true }
+
 ---Split a comma list (`doing, decision`) into trimmed, non-empty items.
 ---@param s string
 ---@return string[]
@@ -42,12 +46,13 @@ end
 
 ---Turn the textual filter options of a front end (`--status=a,b`, `--prio=<=2`,
 ---`--effort=S,M` / `<=M`, `--kind`, `--tag`, `--category`, `--severity`,
----`--waits-for=a,b|none`, `--stale=<days>`, `--blocked`) into a `Tasks.Filter`.
+---`--waits-for=a,b|none`, `--stale=<days>`, `--blocked`, `--missing=prio,effort,value`; `--effort=>=XL` bounds
+---downwards) into a `Tasks.Filter`.
 ---Shared by the headless CLI and the editor commands so both read the same
 ---words the same way. Unknown words are an error, never silently ignored.
 ---`stale` may be a number, a digit string or `refs` (same as `stale_refs`: a
 ---file named in `refs` changed since `updated`); `today` is passed through.
----@param opt { plan?: string, project?: string, phase?: string, status?: string, prio?: string|integer, effort?: string, kind?: string, tag?: string, category?: string, severity?: string, outcome?: string, ci?: string, waits_for?: string, value?: string|integer, actor?: string, stale?: string|integer, stale_refs?: boolean, blocked?: boolean, reminders?: boolean, overdue?: boolean, due_before?: string, starts_after?: string, unestimated?: boolean, quick_win?: boolean, sheet?: string, claimed?: string, today?: string }
+---@param opt { plan?: string, project?: string, phase?: string, status?: string, prio?: string|integer, effort?: string, kind?: string, tag?: string, category?: string, severity?: string, outcome?: string, ci?: string, waits_for?: string, value?: string|integer, actor?: string, stale?: string|integer, stale_refs?: boolean, blocked?: boolean, reminders?: boolean, overdue?: boolean, due_before?: string, starts_after?: string, unestimated?: boolean, quick_win?: boolean, missing?: string, sheet?: string, claimed?: string, today?: string }
 ---@return Tasks.Filter|nil filter
 ---@return string|nil err
 function M.parse(opt)
@@ -139,10 +144,17 @@ function M.parse(opt)
   if opt.effort ~= nil then
     local raw = tostring(opt.effort)
     local max = raw:match("^<=(.+)$")
+    local min = raw:match("^>=(.+)$")
     if max then
       f.effort_max = normalize_effort(max)
       if not f.effort_max then
         return nil, "--effort must be XS..XL or days like 0.5d after <=, got " .. raw
+      end
+    elseif min then
+      -- the bound downwards, on the same scale of days (`model.effort_days`: XL is 5d, so `>=5d` is `>=XL`)
+      f.effort_min = normalize_effort(min)
+      if not f.effort_min then
+        return nil, "--effort must be XS..XL or days like 5d after >=, got " .. raw
       end
     else
       f.effort = {}
@@ -154,7 +166,7 @@ function M.parse(opt)
         f.effort[#f.effort + 1] = norm
       end
       if #f.effort == 0 then
-        return nil, "--effort needs a value (XS..XL, days like 0.5d, or <=M)"
+        return nil, "--effort needs a value (XS..XL, days like 0.5d, <=M or >=XL)"
       end
     end
   end
@@ -322,6 +334,19 @@ function M.parse(opt)
   end
   if opt.unestimated then
     f.unestimated = true
+  end
+  if opt.missing ~= nil then
+    -- the keys a task lacks (prio stays optional, R18: this is where a person finds the ones without)
+    local list, lerr = listed(opt.missing, "missing")
+    if not list then
+      return nil, lerr
+    end
+    for _, key in ipairs(list) do
+      if not M.MISSING[key] then
+        return nil, ("unknown key in --missing: %s (expected prio, effort or value)"):format(key)
+      end
+    end
+    f.missing = list
   end
   if opt.quick_win then
     -- The shorthand IS a value and an effort bound: a second one beside it would be ambiguous, never silently dropped.

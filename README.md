@@ -209,7 +209,11 @@ to, a throwaway vault of a test), they are left alone.
 
 **Area groups.** A group is a name that stands for several areas wherever a filter takes one: `tasks list nvim`,
 `tasks next nvim`, `tasks plans nvim`, `:Tasks list nvim`, the dashboard and tasks-desktop show the tasks of every
-member area. Members are the areas whose name matches `include` (exact names or `*`/`?` globs) and none of
+member area. Several names at once are a comma list of areas and groups (`tasks list streamtap,takt,pult`,
+`tasks estimate nvim,tasks-desktop`), the union of what each stands for. `tasks list --group-by=area` prints a line
+`# <area>  <n> tasks  <days> d from <n>` before the tasks of each area; `--effort=>=XL` (or `>=5d`) finds the large
+ones on the same scale of days as `<=M`, and `--missing=prio` the tasks without a prio (prio stays optional, `check`
+says nothing about it; `effort` and `value` work the same). Members are the areas whose name matches `include` (exact names or `*`/`?` globs) and none of
 `exclude`, so a new `foo.nvim` area joins `nvim` by itself. Write them once in the vault, where the headless CLI and
 tasks-desktop read them too, as `<vault>/area-groups.json`:
 

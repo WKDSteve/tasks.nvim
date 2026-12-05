@@ -153,6 +153,7 @@ return function(H)
     "participant_contacts",
     "contacts_import",
     "contact_text",
+    "list_query",
     "waits_for",
     "xp",
     -- `code_places` is a method now (it also names the field `code:`): it comes with the methods

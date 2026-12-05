@@ -68,16 +68,21 @@ usage: tasks <command> [args]          (bin/ of the checkout on the PATH: bin/ta
                                         (the same in any shell without bin/ on the PATH)
 
 commands:
-  list [<area>] [--status=a,b] [--prio=1,2|<=2] [--effort=S,M|<=M] [--kind=k] [--tag=t]
+  list [<area>|<area>,<area>,...] [--status=a,b] [--prio=1,2|<=2] [--effort=S,M|<=M|>=XL] [--kind=k] [--tag=t]
        [--category=c,d] [--severity=high,critical] [--value=4,5|>=4] [--actor=cdx,me,pair,none]
        [--waits-for=key,key|none] [--outcome=learned,seen,not-applicable|none] [--ci=pending,green,red|none]
        [--stale=<days>|refs] [--stale-refs] [--blocked] [--reminders] [--ready|--waiting] [--unestimated] [--quick-win]
-       [--overdue] [--due-before=YYYY-MM-DD] [--starts-after=YYYY-MM-DD]
+       [--missing=prio,effort,value] [--overdue] [--due-before=YYYY-MM-DD] [--starts-after=YYYY-MM-DD]
        [--sheet=red,stale,never,inbox,manual,green,unknown|any|none]
        [--claimed=own,foreign,none]
        [--sort=default|prio-effort|severity|frecency|roi|due|created-desc|created-asc|updated-desc|updated-asc|remind|title]
-       [--format=tsv|ids|json] [--done]   open tasks, sorted; one line each
+       [--group-by=area] [--format=tsv|ids|json] [--done]   open tasks, sorted; one line each
        (--format=json: the tasks.list document in plan order or that of --sort, with [--limit=1..100] [--offset=N]; --done: the finished tasks)
+       (<area>: an area, an area group, or a comma list of them (`list streamtap,takt,pult`), as for plan and estimate;
+        --effort=>=XL / >=5d: at least that much, sizes and days on one scale (XL is 5d);
+        --missing: a task that lacks any of these (prio stays optional; `check` says nothing about it);
+        --group-by=area: a line `# <area>  <n> tasks  <days> d from <n>` before the tasks of each area, the order of
+        --sort inside it; with json the document carries `groups`)
        (categories: @CATEGORIES@; --category=bug also finds kind=bug;
         --sort=prio-effort: small first within a prio; --sort=severity: critical first;
         --sort=roi: most value per effort first, tasks without value or effort last;
@@ -480,6 +485,8 @@ local SPECS = {
       "due-before",
       "starts-after",
       "by",
+      "missing",
+      "group-by",
     },
     flag = {
       "blocked",
@@ -514,6 +521,7 @@ local SPECS = {
       "stale",
       "phase",
       "format",
+      "missing",
     },
     flag = { "blocked", "stale-refs", "ready", "unestimated", "with-steps", "check", "quick-win" },
   },
@@ -534,6 +542,7 @@ local SPECS = {
       "actor",
       "stale",
       "phase",
+      "missing",
     },
     flag = { "blocked", "stale-refs", "unestimated", "quick-win" },
   },
@@ -557,6 +566,8 @@ local SPECS = {
       "sort",
       "desc",
       "area",
+      "missing",
+      "group-by",
     },
     flag = { "blocked", "reminders", "stale-refs", "unestimated", "quick-win", "ready", "waiting" },
   },
@@ -918,6 +929,7 @@ local function filter_option_map(opt)
     due_before = opt["due-before"] --[[@as string|nil]],
     starts_after = opt["starts-after"] --[[@as string|nil]],
     unestimated = opt.unestimated == true,
+    missing = opt.missing --[[@as string|nil]],
     quick_win = opt["quick-win"] == true,
     sheet = opt.sheet --[[@as string|nil]],
     claimed = opt.claimed --[[@as string|nil]],
@@ -1000,6 +1012,15 @@ function commands.list(ctx)
     ctx.warn("error: --limit and --offset go with --format=json")
     return 2
   end
+  local group_by = args.opt["group-by"]
+  if group_by ~= nil and not lists.GROUP_BY[group_by] then
+    ctx.warn("error: --group-by must be area, got " .. tostring(group_by))
+    return 2
+  end
+  if group_by ~= nil and args.opt.done then
+    ctx.warn("error: --group-by goes with the open tasks")
+    return 2
+  end
   if
     args.opt.done and (format == "json" or args.opt.ready or args.opt.waiting or args.opt.sort)
   then
@@ -1061,7 +1082,37 @@ function commands.list(ctx)
     filtered = kept
   end
   local shown = model.sort(filtered, order)
+  ---@type table<Tasks.Task, Tasks.AreaSum>
+  local heads = {}
+  if group_by == "area" then
+    -- one heading line per area before its tasks (`# <area>`, the count, the days and of how many), the order of
+    -- --sort inside a group; a line that starts with `#` is no task line to a reader of the tsv
+    local groups, members = require("tasks_nvim.estimate").by_area(shown)
+    shown = {}
+    for _, g in ipairs(groups) do
+      for i, t in ipairs(members[g.area]) do
+        if i == 1 then
+          heads[t] = g
+        end
+        shown[#shown + 1] = t
+      end
+    end
+  end
+  local fmt_days = require("tasks_nvim.estimate").fmt_days
   for _, t in ipairs(shown) do
+    local g = heads[t]
+    -- ids stay ids: the tasks in the grouped order, no heading line
+    if g and format ~= "ids" then
+      ctx.say(
+        ("# %s\t%d task%s\t%s d from %d"):format(
+          fsio.clean(g.area),
+          g.count,
+          g.count == 1 and "" or "s",
+          fmt_days(g.days),
+          g.with_effort
+        )
+      )
+    end
     if format == "ids" then
       ctx.say(fsio.clean(t.id))
     else
@@ -1378,10 +1429,14 @@ local function def_from_options(opt)
     "sort",
     "desc",
     "area",
+    "missing",
   }) do
     if opt[key] ~= nil then
       def[key] = tostring(opt[key])
     end
+  end
+  if opt["group-by"] ~= nil then
+    def.group_by = tostring(opt["group-by"])
   end
   if opt["waits-for"] ~= nil then
     def.waits_for = tostring(opt["waits-for"])
@@ -1409,8 +1464,8 @@ end
 
 ---`list|plan|estimate @<name>`: the named list's options under the ones given on the command line (a word you
 ---typed wins), its area when no area was typed. A word of the list the command has no use for is an error, never
----dropped (`estimate @small-and-important` must not quietly leave out "startable"); only `sort` may be left over,
----it is a way to order, not a way to select.
+---dropped (`estimate @small-and-important` must not quietly leave out "startable"); only `sort` and `group-by` may be
+---left over, they are ways to show, not ways to select.
 ---@param args { pos: string[], opt: table }
 ---@param name string
 ---@param command string
@@ -1441,7 +1496,7 @@ local function apply_list(args, name, command)
     end
   end
   for _, o in ipairs(overlay) do
-    if o.flag ~= "sort" and not takes(spec, o.flag) then
+    if o.flag ~= "sort" and o.flag ~= "group-by" and not takes(spec, o.flag) then
       return ("list '%s' sets --%s, which `%s` does not take"):format(name, o.flag, command)
     end
   end

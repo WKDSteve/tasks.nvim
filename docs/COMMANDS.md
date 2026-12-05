@@ -24,7 +24,9 @@ R7). The global overview `ALL/TASKS.md` is **never written** by any command:
 
 Lists the open tasks, sorted by status (`doing`, `decision`, `blocked`, `open`,
 `parked`), then prio, then area and slug. No area, or `all`, means every area. (The
-lowercase word `all` is the keyword; `ALL` with capitals is the area of that name.)
+lowercase word `all` is the keyword; `ALL` with capitals is the area of that name.) An area group stands for its
+member areas, and a comma list of areas and groups for all of them (`:Tasks list streamtap,takt,pult`; the same in
+`plan`, `estimate` and the headless CLI).
 
 | Flag | Meaning |
 |---|---|
@@ -32,7 +34,7 @@ lowercase word `all` is the keyword; `ALL` with capitals is the area of that nam
 | `--prio=1,2` / `--prio=<=2` | exact prios, or "at most" |
 | `--kind=a,b` | `feature task bug idea research` |
 | `--category=a,b` | any of `bug security performance docs ruleset ux bindings refactor tests ci learning` (`bug` also finds every `kind: bug`; a tag spelled like a category counts) |
-| `--effort=S,M` / `--effort=<=M` | the written effort (`XS S M L XL`, or days like `0.5d`; sizes are case-insensitive), or "this or smaller" (`<=S`, `<=M`, `<=1d`; sizes and days share one scale, a task without effort never matches) |
+| `--effort=S,M` / `--effort=<=M` / `--effort=>=XL` | the written effort (`XS S M L XL`, or days like `0.5d`; sizes are case-insensitive), "this or smaller" (`<=S`, `<=M`, `<=1d`) or "this or larger" (`>=XL`, `>=5d`); sizes and days share one scale (XL is 5 days), a task without effort never matches |
 | `--severity=a,b` | any of `low medium high critical` (the optional `severity` of a bug / security task; a task without one never matches) |
 | `--ci=a,b` | the CI state of the task's commits (`ci:`): any of `pending green red`, `none` for a task without one. Mostly with `--done`: `tasks list --done --ci=pending,red` lists the finished tasks whose CI has no verdict yet or is red; `done --ci=pending` writes it with the finish, `set <id> ci=green` the verdict later, on the finished task too ([ENGINE.md](ENGINE.md#the-ci-state-of-the-commits-ci)) |
 | `--waits-for=a,b` | the **parked** tasks that wait for one of these keys (`waits_for:`, see [`:Tasks waits`](#tasks-waits-areaall-and-tasks-release-key---dry-run---yes)); `none` finds the parked tasks without a reason. Only a parked task matches, also where a default would hide parked tasks (`quickwins`) |
@@ -47,6 +49,8 @@ lowercase word `all` is the keyword; `ALL` with capitals is the area of that nam
 | `--overdue`, `--due-before=YYYY-MM-DD`, `--starts-after=YYYY-MM-DD` | the optional `due:` date is before today / before that day; the `start:` date is after that day. A task without the date never matches. `--overdue` is also a flag of `:Tasks list` / `:Tasks tasks`, the filter `overdue` of the dashboard's `f` menu and the saved-list key `overdue = true`; `--due-before` and `--starts-after` are headless `list` only |
 | `--ready` / `--waiting` | the tasks that can be started now (nothing open blocks them; a `decision` counts: it waits for you, not for a task) / the tasks that wait on an open blocker. One definition for the plan, the dashboard, `next` and these flags, judged against every open task of the vault (a blocker in another area counts). The two exclude each other |
 | `--unestimated` | missing the effort or the value |
+| `--missing=prio,effort,value` | lacking any of these keys (`--missing=prio`: the tasks without a prio; prio stays optional and `check` says nothing about it). Headless `list`, `plan`, `estimate`, `:Tasks list` and saved lists (`missing = "prio"`) |
+| `--group-by=area` | `:Tasks list` and headless `list`: the tasks by area (in the order of `--sort` inside an area), each area with its count and its effort in days (`# <area>  <n> tasks  <days> d from <n>` before its tasks; the dashboard says the sums in a message, a delivered list in its note; `--format=json` carries them as `groups`). A saved list may hold it (`group_by = "area"`); `plan` and `estimate` leave it out |
 | `--quick-win` | a quick win: value and effort at the thresholds of `setup({ quick_wins })` (default value 4+, effort S-). Shorthand for `--value=>=N --effort=<=X`, so it cannot be combined with `--value` or `--effort` (an error, never a silent pick) |
 | `--sheet=` | the state of the test-sheet block that `testing sheets report --tasks` (testing.nvim) wrote into the task, by its worst sheet: `red` (failed or does not load), `stale`, `never` (never ran), `inbox` (green, waiting for your judgement), `manual`, `green`, `unknown` (no states line, none of these words in it, or broken block markers; `show` says which); `any` is every task with the block, `none` every task without it (`--tag=needs-live-test --sheet=none`: the live checks that are done by hand; with `--status=open,doing,decision`, or as the list `@abnahme-by-hand`, the third group of the acceptance). A comma list; a task without the block matches only `none`. Nothing is run: it is what the last report wrote. Headless `list` and `:Tasks list --sheet=` (the dashboard opens with only those tasks; its line shows `[sheet: <state>]` and `show` the counts) |
 | `--claimed=` | who holds the task now (`claim`): `own` a valid claim of this name (the name `claim` takes without `--by`: `cdx:<session>` in a Claude Code session, else `<user>@<host>`), `foreign` a valid claim of somebody else, `none` free or expired. A comma list. Headless `list`, `:Tasks list --claimed=` and saved lists (`lists save <name> --claimed=foreign`); the dashboard marks a claimed line `[claim: mine]` or `[claim: <who>]` either way and shows the filter as the chip `[claimed: ...]` |

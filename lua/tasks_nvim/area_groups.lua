@@ -331,7 +331,8 @@ local function to_set(areas)
   return set
 end
 
----What a name a filter takes stands for: an area (wins) or a group's members.
+---What a name a filter takes stands for: an area (wins) or a group's members; a comma list of such names stands for
+---all of them (a group of its own, named as written).
 ---@param root string
 ---@param name string
 ---@return Tasks.AreaScope|nil scope
@@ -339,6 +340,33 @@ end
 function M.resolve(root, name)
   if type(name) ~= "string" then
     return nil, "area must be a string"
+  end
+  if name:find(",", 1, true) then
+    -- several names at once (`streamtap,takt,pult`): the union of what each stands for, as one group; an area name
+    -- never holds a comma (`vault.valid_area`)
+    local areas, set = {}, {}
+    local parts = 0
+    for part in name:gmatch("[^,]+") do
+      local word = vim.trim(part)
+      if word ~= "" then
+        parts = parts + 1
+        local scope, err = M.resolve(root, word)
+        if not scope then
+          return nil, err
+        end
+        for _, a in ipairs(scope.areas) do
+          if not set[a] then
+            set[a] = true
+            areas[#areas + 1] = a
+          end
+        end
+      end
+    end
+    if parts == 0 then
+      return nil, "no area named in '" .. name .. "'"
+    end
+    table.sort(areas)
+    return { name = name, group = true, areas = areas, set = set }, nil
   end
   if vault.has_area(root, name) then
     return { name = name, group = false, areas = { name }, set = { [name] = true } }, nil
