@@ -239,7 +239,10 @@ function M.by_area(tasks)
   table.sort(order)
   local groups = {}
   for i, area in ipairs(order) do
-    groups[i] = sums[area]
+    local s = sums[area]
+    -- two places, as the figures show them: a sum of `0.1d` and `0.2d` is 0.3, not 0.30000000000000004 in a document
+    s.days = math.floor(s.days * 100 + 0.5) / 100
+    groups[i] = s
   end
   return groups, members
 end

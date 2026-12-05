@@ -119,6 +119,12 @@ return function(H)
     { area = "a", count = 2, days = 1.5, with_effort = 2 },
     { area = "b", count = 1, days = 0, with_effort = 0 },
   })
+  -- a sum of day values is rounded to two places (the bits of 0.1 + 0.2 never reach a document)
+  local tenths = estimate.by_area({
+    { id = "a/x", area = "a", effort = "0.1d" },
+    { id = "a/y", area = "a", effort = "0.2d" },
+  })
+  eq(tenths[1].days, 0.3)
   -- the json form carries the sums of every matching task, not only of the page
   local j = run({
     "list",
