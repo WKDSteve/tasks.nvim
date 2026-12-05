@@ -785,6 +785,7 @@ local function set_kv()
     remind_to = "E-mail addresses the reminder goes to (comma-separated)",
     due = FIELD_DESC.due,
     start = FIELD_DESC.start,
+    started = "Day the task was begun, YYYY-MM-DD (the first claim or doing writes it)",
     ["repeat"] = FIELD_DESC["repeat"],
     repeat_from = FIELD_DESC.repeat_from,
     repeat_after = FIELD_DESC.repeat_after,

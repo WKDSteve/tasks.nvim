@@ -337,6 +337,8 @@ return function(H)
       "created: 2026-09-01",
       "updated: 2026-10-03",
       "custom_field: keep me",
+      -- the first change to doing writes the day it was begun (capability `started`)
+      "started: 2026-10-03",
       "---",
       "",
       "Summary stays.",
