@@ -168,6 +168,7 @@ M.CAPABILITIES = {
   "set_body",
   "set_section",
   "snapshot",
+  "started",
   "task",
   "task_finished",
   "task_tree",
@@ -432,6 +433,8 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
     end)(),
     due = model.is_date(task.due) and task.due or nil,
     start = model.is_date(task.start) and task.start or nil,
+    -- the day it was begun (capability `started`): the first change to `doing`, a claim, wrote it
+    started = model.is_date(task.started) and task.started or nil,
     claim = M.claim_entry(root, task.id),
     -- a routine: the interval and where the next round counts from (only well-formed values)
     -- (capability `repeat_steps`: `repeat` may be a ladder `1w,4w,12w`, with `repeat_step` the round of it, and
@@ -2746,6 +2749,8 @@ function M.finished(params, opts)
       -- the other days of the file and who and what it was for (capability `finished_dates`), as an open task's
       -- entry has them; each only when the file says so
       start = model.is_date(t.start) and t.start or nil,
+      -- the day it was begun (capability `started`)
+      started = model.is_date(t.started) and t.started or nil,
       due = model.is_date(t.due) and t.due or nil,
       updated = model.is_date(t.updated) and t.updated or nil,
       remind = model.is_date(t.remind) and t.remind or nil,

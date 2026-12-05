@@ -46,7 +46,7 @@
     "listed": 14,
     "unlisted": 2
   },
-  "digest": "sha256:1d97754eca6036b3",
+  "digest": "sha256:286eb5d336125422",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -208,7 +208,7 @@
       "title": "Old and done"
     }
   ],
-  "rev": "rev:5c5b6b",
+  "rev": "rev:07de13",
   "schema": 1,
   "tasks": [
     {
@@ -548,7 +548,7 @@
       "created": "2026-01-01",
       "effort": "2d",
       "effort_days": 2,
-      "etag": "sha256:caad77a51c2f538c",
+      "etag": "sha256:620cc776de61a987",
       "file": "lib.nvim/ROADMAP/tasks/beta.md",
       "folder": false,
       "group": "doing|2",
@@ -568,6 +568,7 @@
       "refs": [],
       "remind": "2026-01-20",
       "slug": "beta",
+      "started": "2025-12-29",
       "status": "doing",
       "summary": "A summary line for beta.",
       "tags": [],

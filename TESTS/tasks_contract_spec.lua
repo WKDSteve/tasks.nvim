@@ -99,6 +99,7 @@ return function(H)
     "finished_created",
     "finished_dates",
     "finished_window",
+    "started",
     "icon",
     "if_match",
     "meeting_agenda_proposals",

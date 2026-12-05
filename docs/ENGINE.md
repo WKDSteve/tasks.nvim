@@ -306,6 +306,16 @@ longest 24; `--for=90m|2h|1d`. `unclaim <id>` gives it back (a `doing` task goes
 the other cases; the CLI verb is `unclaim` because `release <key>` is the verb of the parked tasks, the ops door calls it
 `release`); `done` releases by itself and a task in `Backlog/` has no claim.
 
+**The day a task was begun (`started`).** The first change of a task to `doing` (a claim makes one, `set status=doing`
+as well) writes `started: <today>` into its frontmatter, and nothing writes it again: a release, a second claim, a later
+`doing`, `done` and `reopen` leave it; a task made as `doing` is begun the day it is made. Decided on 2026-12-05 (option
+A of `tasks.nvim/vertrag-tag-begonnen-je-task-erster-wechsel-auf-doing-bzw`): one field in the file, cheap, readable in
+the web variant (files only) and correctable by hand (`set <id> started=YYYY-MM-DD`; a day given with the change wins).
+It is not written back for old tasks: a task that was `doing` before the engine knew the field gets no made-up day, a
+reader falls back to `created`. Not the git history of the file (costly, not in a browser, wrong after a squash) and
+not a series per task under `_Telemetry/` (a second truth beside the file). The open entry and the finished entry of
+`tasks-export/1` carry it (capability `started`).
+
 - **Names.** `--by` is free text (1 to 64 of letters, digits and `. _ : - @`). Without it the engine takes
   `cdx:<8 characters of $CLAUDE_CODE_SESSION_ID>` inside a Claude Code session, else `<user>@<host>`; an agent should name
   itself. The same name claiming again renews (the start stays); `--renew` insists on that and refuses a name that holds no

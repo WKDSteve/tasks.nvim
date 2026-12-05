@@ -1716,7 +1716,7 @@ function M.parse_text(text, ctx)
       end
     end
 
-    for _, field in ipairs({ "created", "updated", "remind", "due", "start" }) do
+    for _, field in ipairs({ "created", "updated", "remind", "due", "start", "started" }) do
       local date = as_text(meta[field], field, bad)
       if date then
         task[field] = date

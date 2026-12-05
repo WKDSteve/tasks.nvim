@@ -42,6 +42,7 @@
 ---@field repeat_step? integer         # The round of a ladder (`repeat: 1w,4w,12w`) the open task is; absent: 1.
 ---@field repeat_after? string         # A task, path or point (`<area>/<slug>#<key>`) whose finish starts the routine.
 ---@field start? string               # `YYYY-MM-DD`, optional: the earliest day to begin; `check` refuses a start after the due date.
+---@field started? string             # `YYYY-MM-DD`: the day it was begun, written by the first change to `doing` (a claim), never again.
 ---@field blocked_by string[]         # Task ids (hard edges: the task cannot begin before they are finished). A wikilink is its id; a bare `[[slug]]` that names no single id stays as written (see `link_problems`).
 ---@field after string[]              # Task ids (soft edges: "should come after", never an error), read like `blocked_by`.
 ---@field order? number               # Sort hint inside a stage (a fraction like 2.5 slots a task in between).

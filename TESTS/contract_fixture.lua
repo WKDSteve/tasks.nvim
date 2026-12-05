@@ -76,6 +76,8 @@ function M.build(H)
     { "effort", "2d" },
     { "blocked_by", "[lib.nvim/alpha]" },
     { "remind", "2026-01-20" },
+    -- the day it was begun (capability `started`)
+    { "started", "2025-12-29" },
   }, "doing", "Beta waits for alpha")
   task(
     H,

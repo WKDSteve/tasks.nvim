@@ -2499,6 +2499,10 @@
           "$ref": "#/$defs/Date",
           "description": "The earliest day to begin (optional). Never after `due`."
         },
+        "started": {
+          "$ref": "#/$defs/Date",
+          "description": "The day the task was begun (`started:` of the file): written by the first change to `doing` (a claim makes one) and never again; a task made as `doing` has the day it was made. Absent when it never was, or before the engine wrote it. Capability `started`."
+        },
         "claim": {
           "type": "object",
           "required": ["by", "since", "until", "expired"],
@@ -4663,6 +4667,7 @@
         "done": { "$ref": "#/$defs/Date" },
         "created": { "$ref": "#/$defs/Date", "description": "The day the task was made (`created:` of the file); absent when the file has none. Capability `finished_created`." },
         "start": { "$ref": "#/$defs/Date", "description": "`start:` of the file, absent when it has none (or no valid day). Capability `finished_dates`." },
+        "started": { "$ref": "#/$defs/Date", "description": "The day it was begun (`started:` of the file), absent when it has none. Capability `started`." },
         "due": { "$ref": "#/$defs/Date", "description": "`due:` of the file, absent when it has none. Capability `finished_dates`." },
         "updated": { "$ref": "#/$defs/Date", "description": "`updated:` of the file, absent when it has none. Capability `finished_dates`." },
         "remind": { "$ref": "#/$defs/Date", "description": "`remind:` of the file (a finished task may keep a reminder), absent when it has none. Capability `finished_dates`." },

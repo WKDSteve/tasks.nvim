@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:26aafda89cf5ec3b",
+  "digest": "sha256:80e1d9c52997b85c",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -20,7 +20,7 @@
   "kind": "tasks.waits",
   "parked": 1,
   "plugin": "tasks.nvim",
-  "rev": "rev:5c5b6b",
+  "rev": "rev:07de13",
   "schema": 1,
   "vault": {
     "id": "vault"

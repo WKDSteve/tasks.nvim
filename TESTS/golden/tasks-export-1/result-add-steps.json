@@ -1,6 +1,6 @@
 {
   "client_op_id": "golden-add-steps",
-  "digest": "sha256:1a4999c3fe5f9fa6",
+  "digest": "sha256:4447a37d2134969a",
   "dry_run": false,
   "engine": {
     "git": "0000000",
@@ -37,8 +37,8 @@
       "changed_ids": [
         "lib.nvim/beta"
       ],
-      "etag_after": "sha256:65d4f0792d83a841",
-      "etag_before": "sha256:caad77a51c2f538c",
+      "etag_after": "sha256:f4584ed2b2e9cde7",
+      "etag_before": "sha256:620cc776de61a987",
       "id": "lib.nvim/beta",
       "index": {
         "action": "written"
@@ -46,7 +46,7 @@
       "inverse": {
         "body": "\nA summary line for beta.\n",
         "id": "lib.nvim/beta",
-        "if_match": "sha256:65d4f0792d83a841",
+        "if_match": "sha256:f4584ed2b2e9cde7",
         "op": "set_body"
       },
       "n": 2,

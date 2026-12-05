@@ -2191,6 +2191,10 @@ export interface TaskEntry {
    */
   start?: string;
   /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  started?: string;
+  /**
    * Somebody works on the task (optional; capability `claims`): who, since when, until when (UTC). `expired` is the engine's judgement when the document was made; a reader that keeps it compares `until` with its own clock. An expired claim counts as free.
    */
   claim?: {
@@ -2454,6 +2458,10 @@ export interface FinishedItem {
    * A calendar day, YYYY-MM-DD.
    */
   start?: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  started?: string;
   /**
    * A calendar day, YYYY-MM-DD.
    */

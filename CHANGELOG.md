@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The day a task was begun (`tasks-export/1`, additive, capability `started`): the first change of a task to `doing` (a
+  claim makes one, `set status=doing` as well) writes `started: <today>` into the frontmatter and nothing writes it
+  again (a release, a second claim, `done`, `reopen` leave it); a task made as `doing` is begun the day it is made; a day
+  given with the change, or by hand (`set <id> started=YYYY-MM-DD`), wins. Old tasks get no made-up day. The task entry
+  and the `FinishedItem` carry `started`. Decision: option A of `vertrag-tag-begonnen-je-task-erster-wechsel-auf-doing-bzw`
+  (ENGINE.md, Claims). Spec `tasks_started_spec`.
 - `tasks.finished` (`tasks-export/1`, additive): every entry carries `start`, `due`, `updated`, `remind`, `actor`,
   `category` and `severity` where the file has them, as an open task's entry does (capability `finished_dates`), so a
   calendar or a filter treats finished tasks like open ones. The parameter `window` (`done`, the default, or

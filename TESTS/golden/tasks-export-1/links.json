@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:685f4653ceaadfa3",
+  "digest": "sha256:93d5ed82c5f16a97",
   "edge_count": 2,
   "engine": {
     "git": "0000000",
@@ -37,7 +37,7 @@
     }
   ],
   "plugin": "tasks.nvim",
-  "rev": "rev:5c5b6b",
+  "rev": "rev:07de13",
   "schema": 1,
   "tasks": [
     {

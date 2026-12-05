@@ -106,6 +106,7 @@
     "set_body",
     "set_section",
     "snapshot",
+    "started",
     "task",
     "task_finished",
     "task_tree",

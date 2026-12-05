@@ -470,6 +470,12 @@ local function meta_pairs(meta)
   end
   pairs_[#pairs_ + 1] = { "created", meta.created }
   pairs_[#pairs_ + 1] = { "updated", meta.updated }
+  -- a task made as `doing` is begun the day it is made (`started`, as the first change to `doing` writes it)
+  if meta.started then
+    pairs_[#pairs_ + 1] = { "started", meta.started }
+  elseif meta.status == "doing" and meta.created then
+    pairs_[#pairs_ + 1] = { "started", meta.created }
+  end
   if meta.refs then
     pairs_[#pairs_ + 1] = { "refs", meta.refs }
   end
@@ -825,6 +831,7 @@ local SETTABLE = {
   "remind_to",
   "due",
   "start",
+  "started",
   "repeat",
   "repeat_from",
   "repeat_after",
@@ -1006,6 +1013,7 @@ local FIELD_NORMALIZERS = {
   created = date_field,
   due = date_field,
   start = date_field,
+  started = date_field,
   ["repeat"] = function(value)
     if not model.is_repeat_steps(value) then
       return nil, model.repeat_steps_error(value)
@@ -1983,12 +1991,45 @@ function M.set(id, patch, opts)
     end
   end
   local mode = wikilinks.mode(opts)
+  -- the day a task was begun (`started`): written by the first change to `doing` (a claim makes one), never again
+  local sets_doing, sets_started = false, false
+  for _, p in ipairs(pairs_) do
+    if p[1] == "status" and p[2] == "doing" then
+      sets_doing = true
+    elseif p[1] == "started" then
+      sets_started = true
+    end
+  end
+  ---`started: <today>` beside a change to `doing` of a file that is not `doing` yet and names no `started` (judged on
+  ---the text it writes, so two writers at once stamp it once); a `started` given in the patch wins.
+  ---@param cur string
+  ---@param list table[]
+  ---@return table[]
+  local function stamp_started(cur, list)
+    if not sets_doing or sets_started then
+      return list
+    end
+    local parsed = fm.parse(cur)
+    if not (parsed and parsed.has_block) or fm.get(parsed, "status") == "doing" then
+      return list
+    end
+    local had = fm.get(parsed, "started")
+    if had ~= nil and had ~= "" then
+      return list
+    end
+    local out = vim.list_slice(list, 1)
+    out[#out + 1] = { "started", today }
+    return out
+  end
   ---@param cur string
   ---@return table[]
   local function written(cur)
-    return keep_block_lists(
+    return stamp_started(
       cur,
-      link_forms(cur, couple_waits_for(cur, pairs_), pairs_.typed, mode, resolver)
+      keep_block_lists(
+        cur,
+        link_forms(cur, couple_waits_for(cur, pairs_), pairs_.typed, mode, resolver)
+      )
     )
   end
 

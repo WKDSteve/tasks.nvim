@@ -1,6 +1,6 @@
 {
   "areas": 1,
-  "digest": "sha256:73e3ecd78c8fd4d4",
+  "digest": "sha256:4fddfebd281229c9",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -101,7 +101,7 @@
   "notes": [],
   "ok": false,
   "plugin": "tasks.nvim",
-  "rev": "rev:5c5b6b",
+  "rev": "rev:07de13",
   "schema": 1,
   "tasks": 15,
   "total": 11,
