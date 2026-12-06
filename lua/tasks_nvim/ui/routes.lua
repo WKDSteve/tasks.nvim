@@ -1213,7 +1213,7 @@ local function nested_routes()
         { name = "renew", bool = true, desc = "Prolong a claim of your own" },
         { name = "force", bool = true, desc = "Pass a claim of somebody else (needs note=<why>)" },
       },
-      desc = "Reserve an open task while you work on it (status doing, a claim file outside the task); an expired claim is taken over, one of somebody else is refused unless --force with note=",
+      desc = "Reserve an open task while you work on it (a claim file outside the task, shown as doing; the task file is not written); an expired claim is taken over, one of somebody else is refused unless --force with note=",
       run = function(ctx)
         cmd().task_claim(ctx)
       end,

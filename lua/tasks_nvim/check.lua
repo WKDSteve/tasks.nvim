@@ -717,6 +717,8 @@ local function plan_findings(findings, open_ids, names, scan_opts, is_finished)
   local blockers =
     plan.index(all, is_finished, plans.all(scan_opts) or {}, projects.all(scan_opts) or {})
   local built = plan.build(all, blockers)
+  local claims = require("tasks_nvim.claims")
+  local held = claims.valid(scan_opts.root)
 
   for _, members in ipairs(built.cycles) do
     -- one finding per cycle, on its first member in a checked area; a task that blocks only itself is
@@ -744,13 +746,18 @@ local function plan_findings(findings, open_ids, names, scan_opts, is_finished)
           waits[#waits + 1] = b
         end
       end
-      if t.status == "doing" and #waits > 0 then
+      -- a claim is the sign that somebody works on it (`claim` writes no status): it counts as `doing` here
+      local claim = held[id]
+      if claims.shown_status(t.status, claim) == "doing" and #waits > 0 then
         add(
           findings,
           "warn",
           "doing-while-blocked",
           t,
-          "status is doing but " .. table.concat(waits, ", ") .. " is still open"
+          (t.status == "doing" and "status is doing" or ("claimed by %s"):format(claim.by))
+            .. " but "
+            .. table.concat(waits, ", ")
+            .. " is still open"
         )
       elseif t.status == "blocked" and #(t.blocked_by or {}) == 0 and #node.open_blockers == 0 then
         -- no `blocked_by` AND no plan gate holding it (a `gate: hard` stage is a blocker of the engine's own)

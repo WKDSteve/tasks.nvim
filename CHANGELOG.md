@@ -5,6 +5,18 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Changed
+
+- `claim` writes only `.claims/`: no `status: doing`, no `ROADMAP/TASKS.md`, so a claim leaves a shared checkout of the
+  vault clean (decision of 2026-11-29, option 1 of `tasks.nvim/claim-schreibt-status-doing-in-den-geteilten-vault-nur`).
+  The claim is the sign instead: `list` shows a claimed task as `doing` with a last cell `claim: <by> until <end>` and
+  `--status=doing` finds it, `next` ranks the caller's claimed task like `doing` and names the claim on its line, `show`
+  prints it as before, `check` reports a claimed task with an open blocker (`doing-while-blocked`). `unclaim` writes the
+  task file only for a `doing` of an earlier claim (back to `open`) or a `--status` asked for. `done` writes `started`
+  from the day the claim began when the task has none (a claim no longer makes the first change to `doing`). The ops
+  door's `claim` (`tasks-ops/1`) no longer makes the task `doing`; the documents keep the file's `status`, and their task
+  entries carry `claim` as before. Specs `tasks_claim_shown_spec`, `tasks_claim_spec`, `tasks_started_spec`.
+
 ### Added
 
 - `tasks busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]`: who writes in a repository now,

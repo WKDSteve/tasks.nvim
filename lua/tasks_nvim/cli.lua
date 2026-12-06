@@ -396,12 +396,14 @@ commands:
   intent <file|-> [--yes] [--lang=de|en]   take an intent `wkd-intent/1` (tasks.new, tasks.show): checked as untrusted input,
                                           prints what it would do (would_create, exists, shown), --yes creates the task
   claim <area>/<slug> [--by=<name>] [--for=4h] [--renew] [--force --note=<why>]
-                                          reserve a task while you work on it (status doing); the same name renews,
+                                          reserve a task while you work on it (only .claims/ is written; list shows
+                                          it as doing with the claim); the same name renews,
                                           an expired claim is taken over, one of somebody else is refused;
                                           set, done, attach and folderize of a claimed task need the claim's name
                                           as --by=<name> (else: refused, as if somebody else held it)
   unclaim <area>/<slug> [--by=<name>] [--status=open|parked|decision] [--force --note=<why>]
-                                          give it back (a doing task goes to open); `done` releases by itself
+                                          give it back (a doing task goes to open, --status is written; else no
+                                          task file is written); `done` releases by itself
   busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]
                                           who writes in $REPOS_DIR/<repo> (or a path) now, read only: the tasks of
                                           the area of that name with a claim or status doing, the worktrees with
@@ -1106,6 +1108,10 @@ function commands.list(ctx)
     ctx.warn("error: " .. tostring(skipped))
     return 1
   end
+  -- a claimed task shows as `doing` (the claim is the sign, `claim` writes no task file): in the status cell, in
+  -- `--status=doing`, and with a trailing cell that names who holds it until when
+  local held = claims.valid(vault.root(eo) or "")
+  filter.held = held
   -- `--stale=refs`: the second result of `model.filter` is the report that names the changed files.
   local filtered, report = model.filter(open, filter)
   if args.opt.ready or args.opt.waiting then
@@ -1163,9 +1169,10 @@ function commands.list(ctx)
     if format == "ids" then
       ctx.say(fsio.clean(t.id))
     else
+      local claim = held[t.id]
       local cells = {
         fsio.clean(t.id),
-        cellv(t.status),
+        cellv(claims.shown_status(t.status, claim)),
         cellv(t.prio),
         cellv(t.effort),
         cellv(t.kind),
@@ -1176,6 +1183,9 @@ function commands.list(ctx)
       local mark = waits.mark(t)
       if mark then
         cells[#cells + 1] = mark
+      end
+      if claim then
+        cells[#cells + 1] = cellv(claims.cell(claim))
       end
       if report then
         cells[#cells + 1] = "changed: " .. staleness.describe(report.stale[t.id] or {}, 5)

@@ -5,7 +5,9 @@
 --- A claim says WHO works on an open task, SINCE when and UNTIL when (it expires: a chat that died blocks nothing for
 --- longer than its duration). It is kept in a small file outside the task files, `<vault>/.claims/<area>/<slug>.json`
 --- (`{ by, since, until, note? }`, UTC, seconds), next to a `.gitignore` of `*`: a claim lives on this machine, makes no
---- commit noise and is no part of the vault's data. The task keeps `status: doing` as the visible sign.
+--- commit noise and is no part of the vault's data. The claim itself is the visible sign: `claim` writes no task file
+--- (a shared checkout of the vault stays clean), and `list`, `next`, `show` and `check` read the claim
+--- (`shown_status`: a claimed task shows as `doing`). A `status: doing` from earlier claims or set by hand is still read.
 ---
 ---  - `acquire` / `release`   the two verbs (CLI `claim`, `release`); both run under the task file's lock, the very lock
 ---                            `set`, `done` and the text edits hold, so reserving and changing a task never interleave
@@ -396,8 +398,9 @@ end
 ---@field now? string
 ---@field status? string        # `release`: the status a `doing` task gets back (default `open`).
 
----Reserve a task (and make it `doing`). The same name again renews; an expired claim is taken over; a valid claim of
----somebody else is refused (`force` with a `note` takes it over).
+---Reserve a task. Only the claim file is written, never the task file: the claim is what shows the task as being
+---worked on (`shown_status`). The same name again renews; an expired claim is taken over; a valid claim of somebody
+---else is refused (`force` with a `note` takes it over).
 ---@param id string
 ---@param opts? Tasks.ClaimOpts
 ---@return { id: string, claim: Tasks.Claim, taken_over?: Tasks.Claim, renewed?: boolean }|nil result
@@ -463,23 +466,12 @@ function M.acquire(id, opts)
     return nil, lerr, linfo
   end
   ---@cast result -nil
-  -- the visible sign: `doing` (after the lock: `set` takes it itself, and the guard now sees the caller's own claim)
-  if task.status ~= "doing" and task.status ~= "decision" then
-    local set, serr, sinfo = require("tasks_nvim.mutate").set(id, { status = "doing" }, {
-      root = root,
-      by = by,
-      today = opts.today,
-    })
-    if not set then
-      M.remove(root, id)
-      return nil, "the task could not be set to doing, no claim made: " .. tostring(serr), sinfo
-    end
-  end
   return result, nil
 end
 
----Give a task back. Only the owner may (or `force` with a `note`); a task that is `doing` goes to `open` (or
----`opts.status`), as nothing says "somebody works on it" any more. A task already finished (its file in `Backlog/`,
+---Give a task back. Only the owner may (or `force` with a `note`); a task that is `doing` (from an older claim, or by
+---hand) goes to `open`, as nothing says "somebody works on it" any more; `opts.status` is written whatever the status
+---was. Else the task file is not written. A task already finished (its file in `Backlog/`,
 ---done in another checkout of the vault) is never written: only the claim goes, `already_done` names the finished
 ---file and `leftover` an open file still lying beside it (to remove by hand).
 ---@param id string
@@ -533,8 +525,14 @@ function M.release(id, opts)
     },
       nil
   end
+  -- a `doing` from an older claim (or by hand) goes back to `open`; a status asked for is written; else the task file
+  -- stays as it is (the claim wrote nothing into it)
   local back
-  if task and task.status == "doing" then
+  if
+    task
+    and (task.status == "doing" or opts.status)
+    and (opts.status or "open") ~= task.status
+  then
     back = opts.status or "open"
     local set, serr, sinfo = require("tasks_nvim.mutate").set(id, { status = back }, {
       root = root,
@@ -643,6 +641,40 @@ function M.classes(root, opts)
     end
   end
   return out
+end
+
+---The claims of the vault that hold now, by id (an expired claim is none). Reads only.
+---@param root string
+---@param now? string
+---@return table<string, Tasks.Claim>
+function M.valid(root, now)
+  now = now or M.now()
+  local out = {}
+  for id, claim in pairs(M.list(root)) do
+    if claim.until_ > now then
+      out[id] = claim
+    end
+  end
+  return out
+end
+
+---The status a task shows: `doing` while a valid claim holds it (the claim is the sign, the file keeps its own
+---status), else its own. A `decision` stays one: it waits for an answer, whoever holds it (as `claim` left it before).
+---@param status string|nil
+---@param claim Tasks.Claim|nil  # A valid claim (`valid`), or nil.
+---@return string|nil
+function M.shown_status(status, claim)
+  if claim and status ~= "decision" then
+    return "doing"
+  end
+  return status
+end
+
+---The cell a line of `list` or `next` carries for a claimed task: `claim: <by> until <end>`.
+---@param claim Tasks.Claim
+---@return string
+function M.cell(claim)
+  return ("claim: %s until %s"):format(claim.by, claim.until_)
 end
 
 ---The values of the filter `claimed` (`own`, `foreign`, `none`: free or expired).

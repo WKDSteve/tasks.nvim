@@ -34,6 +34,7 @@ local M = {}
 ---@class Tasks.NextOpts
 ---@field today? string                       # `YYYY-MM-DD`: a ready task whose `start` is after it is left out, counted in `later`.
 ---@field foreign? table<string, boolean>     # Ids somebody else has claimed: not offered, counted in `claimed`.
+---@field own? table<string, boolean>         # Ids the caller has claimed: they rank as `doing` (the claim is the sign, not the file).
 ---@field tasks Tasks.Task[]                    # Every open task of the vault.
 ---@field plans? Tasks.PlanFile[]               # The open plan files (their stage order and gates count).
 ---@field projects? Tasks.PlanFile[]            # The open project files (the stage order of their plans counts, softly).
@@ -62,6 +63,7 @@ local M = {}
 ---@field left_out? integer                     # Ready tasks left out by `not_category`.
 ---@field later? integer                      # Ready tasks left out because their `start` day has not come.
 ---@field claimed? integer                    # Ready tasks left out because somebody else has claimed them (`foreign` of the options).
+---@field held? table<string, Tasks.Claim>     # The valid claims of the vault (`pick_from_vault` only): the lines of `next` name them.
 ---@field reminders? { open: Tasks.Task[], done: integer }  # Reminders that are due: the open tasks (oldest date first) and how many finished tasks carry one (`pick_from_vault` with `reminders = true` only).
 
 ---@class Tasks.NextEmpty
@@ -199,7 +201,15 @@ function M.pick(opts)
     if ra ~= rb then
       return ra < rb
     end
-    local sa, sb = STATUS_RANK[a.status or ""] or 9, STATUS_RANK[b.status or ""] or 9
+    local own = opts.own or {}
+    local function rank(t)
+      local status = t.status or ""
+      if own[t.id] and status ~= "decision" then
+        status = "doing"
+      end
+      return STATUS_RANK[status] or 9
+    end
+    local sa, sb = rank(a), rank(b)
     if sa ~= sb then
       return sa < sb
     end
@@ -337,22 +347,28 @@ function M.pick_from_vault(opts)
       unlisted = unlisted + 1
     end
   end
-  -- the tasks somebody else has claimed (a valid claim of another name) are not offered
-  local foreign
+  -- the tasks somebody else has claimed (a valid claim of another name) are not offered; the caller's own rank as
+  -- `doing` (the claim is the sign: `claim` writes no task file)
+  local foreign, own, held
   local root = vault.root(opts)
   if root then
     local claims = require("tasks_nvim.claims")
     local by, now = opts.by or claims.default_name(), claims.now()
-    for id, claim in pairs(claims.list(root)) do
+    held = claims.valid(root, now)
+    for id, claim in pairs(held) do
       if claims.state(claim, by, now) == "foreign" then
         foreign = foreign or {}
         foreign[id] = true
+      else
+        own = own or {}
+        own[id] = true
       end
     end
   end
   local result = M.pick({
     today = opts.today,
     foreign = foreign,
+    own = own,
     tasks = open,
     is_done = scan.finished_lookup({ root = opts.root }),
     plans = require("tasks_nvim.plans").all({ root = opts.root }) or {},
@@ -367,6 +383,7 @@ function M.pick_from_vault(opts)
     n = opts.n,
     cdx = opts.cdx,
   })
+  result.held = held
   -- A folder that could not be read means the answer may be incomplete, in particular an "all done".
   if type(errors) == "table" and #errors > 0 then
     result.incomplete = errors

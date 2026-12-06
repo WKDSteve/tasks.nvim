@@ -103,6 +103,7 @@
 ---@field unestimated? boolean        # Missing the effort or the value (the tasks `estimate` walks).
 ---@field claimed? string|string[]   # The claim of the task (`tasks_nvim.claims`): `own`, `foreign` (a valid claim of somebody else), `none` (free or expired).
 ---@field claim_classes? table<string, { class: string, by: string }>  # The claims to judge by (`claims.classes`); read from the vault of `ref_opts.root` when not given.
+---@field held? table<string, Tasks.Claim>  # The valid claims (`claims.valid`): `status` then matches the status a task shows (`claims.shown_status`, a claimed task is `doing`). Absent: the file's status alone.
 ---@field sheet? string|string[]     # The state of the test-sheet block (`tasks_nvim.sheets`: red, stale, never, inbox, manual, green, unknown) or `any`; a task without the block never matches.
 ---@field stale? integer              # Not updated for at least this many days (undated counts as stale).
 ---@field stale_refs? boolean         # A file named in `refs` changed after `updated` (`tasks.staleness`; reads files and git).

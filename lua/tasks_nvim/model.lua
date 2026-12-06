@@ -2448,9 +2448,15 @@ function M.filter(tasks, f)
   local ref_stale = f.ref_stale
 
   local out = {}
+  local held = f.held
+  local shown_status = held and require("tasks_nvim.claims").shown_status
   for _, t in ipairs(tasks) do
     local keep = true
-    if status and not (t.status and status[t.status]) then
+    local st = t.status
+    if shown_status then
+      st = shown_status(st, held[t.id])
+    end
+    if status and not (st and status[st]) then
       keep = false
     elseif kind and not (t.kind and kind[t.kind]) then
       keep = false

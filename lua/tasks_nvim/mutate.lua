@@ -1991,7 +1991,8 @@ function M.set(id, patch, opts)
     end
   end
   local mode = wikilinks.mode(opts)
-  -- the day a task was begun (`started`): written by the first change to `doing` (a claim makes one), never again
+  -- the day a task was begun (`started`): written by the first change to `doing`, never again (a claim writes no task
+  -- file; `done` writes the day of the claim)
   local sets_doing, sets_started = false, false
   for _, p in ipairs(pairs_) do
     if p[1] == "status" and p[2] == "doing" then
@@ -2929,6 +2930,8 @@ local function plan_done(id, opts)
   if not free then
     return nil, gerr, ginfo
   end
+  -- the claim, read before the finish removes it: a task worked on under a claim was begun on its first day
+  local held = claims.read(root, id)
 
   local kind = task.kind or "task"
   local bucket = vault.BUCKET_OF_KIND[kind]
@@ -2987,6 +2990,15 @@ local function plan_done(id, opts)
       return nil, remind_err
     end
     patch[#patch + 1] = { "remind", remind_date }
+  end
+  -- `started`: a claim writes no task file, so the day it began (its `since`, as a day of this machine) is written
+  -- here, with the finish, when the task names none yet (a `set status=doing` or a hand may have written one)
+  if held and not task.started then
+    local since = claims.parse_time(held.since)
+    local day = since and os.date("%Y-%m-%d", since) --[[@as string]]
+    if day and model.is_date(day) and day <= date then
+      patch[#patch + 1] = { "started", day }
+    end
   end
   local ended, oerr = done_outcome(task, opts)
   if not ended then

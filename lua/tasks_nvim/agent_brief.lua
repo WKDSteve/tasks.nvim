@@ -353,7 +353,7 @@ function M.markdown(opts)
     "",
     "## Workflow",
     "",
-    ("1. Claim the task before you work on it: `tasks claim <id> --by=%s` (sets `status: doing`, reserves it for %dh,"):format(
+    ("1. Claim the task before you work on it: `tasks claim <id> --by=%s` (writes only `.claims/`, reserves it for %dh,"):format(
       by,
       hours
     ),

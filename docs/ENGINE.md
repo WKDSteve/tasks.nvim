@@ -301,14 +301,22 @@ Not built: the editor form filled in from an intent (`:Tasks new`), the other mo
 A claim reserves an open task for the time somebody works on it, so two agents (two Claude chats, an agent and the editor)
 do not take the same task. `claim <id> --by=<name> [--for=4h]` writes who, since when and until when into
 `<vault>/.claims/<area>/<slug>.json` (UTC, seconds; a `.gitignore` of `*` is made beside it, so a claim lives on this machine,
-makes no commit noise and is no data of the vault) and sets the task to `doing`, the visible sign. The default is 4 hours, the
-longest 24; `--for=90m|2h|1d`. `unclaim <id>` gives it back (a `doing` task goes to `open`, `--status=parked|decision` for
-the other cases; the CLI verb is `unclaim` because `release <key>` is the verb of the parked tasks, the ops door calls it
+makes no commit noise and is no data of the vault). The claim is the visible sign: `claim` writes no task file and no
+`ROADMAP/TASKS.md`, so a shared checkout of the vault stays clean (decision of 2026-11-29, option 1 of
+`tasks.nvim/claim-schreibt-status-doing-in-den-geteilten-vault-nur`). `list` shows a claimed task as `doing` with a last
+cell `claim: <by> until <end>` and `--status=doing` finds it, `next` ranks the caller's claimed task like `doing` and names
+the claim, `show` prints `claim:`, `check` reports a claimed task with an open blocker (`doing-while-blocked`); a
+`decision` stays one. A `status: doing` written by an earlier claim or by hand is read as before. The documents of
+`tasks-export/1` keep the file's `status`; their task entries carry `claim`. The default is 4 hours, the
+longest 24; `--for=90m|2h|1d`. `unclaim <id>` gives it back (a `doing` task from an earlier claim goes to `open`,
+`--status=parked|decision` writes that status; else the task file is not written; the CLI verb is `unclaim` because `release <key>` is the verb of the parked tasks, the ops door calls it
 `release`); `done` releases by itself and a task in `Backlog/` has no claim.
 
-**The day a task was begun (`started`).** The first change of a task to `doing` (a claim makes one, `set status=doing`
-as well) writes `started: <today>` into its frontmatter, and nothing writes it again: a release, a second claim, a later
-`doing`, `done` and `reopen` leave it; a task made as `doing` is begun the day it is made. Decided on 2026-12-05 (option
+**The day a task was begun (`started`).** The first change of a task to `doing` (`set status=doing`) writes
+`started: <today>` into its frontmatter, and nothing writes it again: a release, a later `doing`, `done` and `reopen`
+leave it; a task made as `doing` is begun the day it is made. A claim writes no task file, so `done` writes the day the
+claim began (its `since`, as a day of this machine) when the task names no `started` yet; a claim given back without a
+finish leaves no day. Decided on 2026-12-05 (option
 A of `tasks.nvim/vertrag-tag-begonnen-je-task-erster-wechsel-auf-doing-bzw`): one field in the file, cheap, readable in
 the web variant (files only) and correctable by hand (`set <id> started=YYYY-MM-DD`; a day given with the change wins).
 It is not written back for old tasks: a task that was `doing` before the engine knew the field gets no made-up day, a

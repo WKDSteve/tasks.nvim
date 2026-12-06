@@ -77,9 +77,20 @@ return function(H)
   ok(not vim.uv.fs_stat(root .. "/.claims"), "reading, judging and `next` make no folder")
 
   -- ── claim ──────────────────────────────────────────────────────────────────
-  local res = assert(claims.acquire(id, with({ by = "chat-1", for_ = "2h", now = T0 })))
+  -- the claim is the only thing written: the task file and the area's index stay as they were (a shared checkout of
+  -- the vault stays clean); the claim is what shows the task as being worked on
+  local id_path = scan.find(id, { root = root }).path
+  local text_before = H.read(id_path)
+  local index_path = root .. "/lib.nvim/ROADMAP/TASKS.md"
+  local index_before = H.exists(index_path) and H.read(index_path) or nil
+  local res = assert(claims.acquire(id, { root = root, by = "chat-1", for_ = "2h", now = T0 }))
   eq(res.claim, { by = "chat-1", since = T0, until_ = "2026-01-07T12:00:00Z" })
-  eq(scan.find(id, { root = root }).status, "doing", "the visible sign")
+  eq(H.read(id_path), text_before, "claim writes no task file")
+  eq(H.exists(index_path) and H.read(index_path) or nil, index_before, "nor the index")
+  eq(scan.find(id, { root = root }).status, "open", "the file keeps its status")
+  eq(claims.shown_status("open", res.claim), "doing", "the claim shows it as doing")
+  eq(claims.shown_status("decision", res.claim), "decision", "a decision stays one")
+  eq(claims.shown_status("open", nil), "open")
   ok(H.exists(root .. "/.claims/lib.nvim/alpha.json"))
   eq(H.read(root .. "/.claims/.gitignore"), "*\n", "the claims never reach git")
   local stored = claims.read(root, id)
@@ -190,11 +201,21 @@ return function(H)
   local held = task("held")
   assert(claims.acquire(held, with({ by = "chat-1" })))
   has(select(2, claims.release(held, with({ by = "chat-2" }))), "is claimed by chat-1")
+  local held_text = H.read(scan.find(held, { root = root }).path)
   local freed = assert(claims.release(held, with({ by = "chat-1" })))
   eq(freed.released, true)
-  eq(freed.status, "open", "doing goes back to open")
+  eq(freed.status, nil, "the claim wrote no status, so the release writes none")
   eq(claims.read(root, held), nil)
-  eq(scan.find(held, { root = root }).status, "open")
+  eq(H.read(scan.find(held, { root = root }).path), held_text, "the task file is not written")
+  -- the old form: `doing` in the file (from an earlier claim, or by hand) goes back to open
+  local old_form = task("old-form", "doing")
+  assert(claims.acquire(old_form, with({ by = "chat-1" })))
+  eq(
+    assert(claims.release(old_form, with({ by = "chat-1" }))).status,
+    "open",
+    "doing goes back to open"
+  )
+  eq(scan.find(old_form, { root = root }).status, "open")
   eq(
     assert(claims.release(held, with({ by = "chat-1" }))).released,
     false,
@@ -386,14 +407,15 @@ return function(H)
   eq(u1.code, 1)
   local u2 = run({ "unclaim", cli_id, "--by=agent-a" })
   eq(u2.code, 0, u2.err)
-  has(u2.out, "unclaimed\t" .. cli_id .. "\topen")
+  has(u2.out, "unclaimed\t" .. cli_id .. "\t-", "no status was written")
   eq(run({ "claim" }).code, 2)
   -- `release <key>` is still the verb of the parked tasks
   ok(run({ "release", "no-such-key" }).code ~= 2, "release is still a known verb")
 
   -- claimed here, finished in another checkout of the vault (a worktree) and pulled in: the failed autostash left
   -- the `doing` copy in ROADMAP/tasks beside the finished file. unclaim writes no file, says done, drops the claim.
-  local elsewhere = task("done-elsewhere")
+  -- (the old form: an earlier claim wrote `status: doing` into the file)
+  local elsewhere = task("done-elsewhere", "doing")
   eq(run({ "claim", elsewhere, "--by=agent-a" }).code, 0)
   local open_path = scan.find(elsewhere, { root = root }).path
   local left_text = H.read(open_path)
@@ -418,7 +440,7 @@ return function(H)
   ok(not vim.uv.fs_stat(open_path), "no open file is written")
   eq(claims.read(root, elsewhere), nil)
   -- a NEW task that reuses the slug of one finished long ago (another `created`) is given back as usual
-  local reused = task("reused-slug")
+  local reused = task("reused-slug", "doing")
   H.write(
     root .. "/lib.nvim/Backlog/TASKS/2025-01-02_reused-slug.md",
     "---\ntitle: Old\nstatus: done\ncreated: 2025-01-01\nupdated: 2025-01-02\n---\n\nOld.\n"
@@ -530,7 +552,7 @@ return function(H)
   })
   has(said(), "claimed " .. ed .. " for me@here until")
   eq(claims.read(root, ed).by, "me@here")
-  eq(scan.find(ed, { root = root }).status, "doing")
+  eq(scan.find(ed, { root = root }).status, "open", "the claim writes no status")
   -- again with the same name: a claim of one's own is renewed only with --renew, else it is just made again
   cmd.task_claim({
     rest = {},

@@ -613,14 +613,25 @@ end
 ---@return string[] lines
 function M.next_lines(pick)
   local out = {}
+  local held = pick.held or {}
+  -- a claimed task is being worked on: the line says whose claim until when, in a cell at the end
+  local function claim_cell(id)
+    local claim = held[id]
+    return claim and ("\t" .. fsio.clean(require("tasks_nvim.claims").cell(claim))) or ""
+  end
   if pick.task then
-    out[#out + 1] = ("next: %s\t%s\t%s"):format(
+    out[#out + 1] = ("next: %s\t%s\t%s%s"):format(
       fsio.clean(pick.task.id),
       fsio.clean(pick.task.title),
-      pick.reason or ""
+      pick.reason or "",
+      claim_cell(pick.task.id)
     )
     for _, t in ipairs(pick.alternatives) do
-      out[#out + 1] = ("then: %s\t%s"):format(fsio.clean(t.id), fsio.clean(t.title))
+      out[#out + 1] = ("then: %s\t%s%s"):format(
+        fsio.clean(t.id),
+        fsio.clean(t.title),
+        claim_cell(t.id)
+      )
     end
   end
   if #pick.freed > 0 then
@@ -632,7 +643,11 @@ function M.next_lines(pick)
     out[#out + 1] = "freed: " .. table.concat(freed, ", ")
   end
   for _, t in ipairs(pick.cdx) do
-    out[#out + 1] = ("cdx: %s\t%s"):format(fsio.clean(t.id), fsio.clean(t.title))
+    out[#out + 1] = ("cdx: %s\t%s%s"):format(
+      fsio.clean(t.id),
+      fsio.clean(t.title),
+      claim_cell(t.id)
+    )
   end
   if (pick.later or 0) > 0 then
     out[#out + 1] = ("later: %d task(s) not before their start day"):format(pick.later)

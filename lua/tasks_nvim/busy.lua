@@ -289,12 +289,7 @@ end
 ---@return Tasks.BusyTask[]
 function M.tasks(root, area, now)
   local open = require("tasks_nvim.scan").open_tasks({ root = root, area = area }) or {}
-  local valid = {}
-  for id, claim in pairs(claims.list(root)) do
-    if claim.until_ > now then
-      valid[id] = claim
-    end
-  end
+  local valid = claims.valid(root, now)
   local out = {}
   for _, t in ipairs(open) do
     local claim = valid[t.id]
