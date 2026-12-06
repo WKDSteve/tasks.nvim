@@ -21,6 +21,13 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks hook install` also installs a pre-rebase hook for the shared checkout of a vault: there `git rebase` and a
+  `git pull --rebase` that has to rebase (also with `--autostash`) are refused with a pointer to `tasks push` and a
+  worktree of one's own (GIT-05; decision of 2026-11-30, option A of `ALL/entscheidung-hook-gegen-pull-und-rebase-im-geteilten`).
+  A linked worktree rebases as before, and so does the sync of `tasks push` (`TASKS_PUSH_SYNC`). `install` sets
+  `pull.rebase=true` when a pull would merge; `hook status` prints `pre-rebase<TAB><state><TAB><file>` and exits 1
+  unless both hooks are installed and a pull rebases. Limit: a pull that can fast-forward does not rebase, so no
+  pre-rebase hook runs for it. Spec `tasks_vault_rebase_hook_spec`.
 - `new`, `path-new`, `plan-close`, `project-close` and `reopen` take `--commit [--commit-message=text]` as `done` does:
   without it a line `commit-paths` lists the files the command wrote in the vault, with it they are committed at once
   from a staging area of their own (`tasks commit`), so another session's files stay out (TASKS-08). The logic is one

@@ -1,5 +1,6 @@
 ---@module 'tasks_nvim.vault_hook'
----@brief The vault's pre-commit hook: a commit whose staged `ROADMAP/TASKS.md` is stale is refused.
+---@brief The vault's hooks: a commit whose staged `ROADMAP/TASKS.md` is stale is refused (pre-commit), and so is a
+---rebase in the shared checkout (pre-rebase).
 ---@description
 --- In a shared vault a stale generated index that reaches `origin` blocks the pre-push gate of every session
 --- (`index-stale`). The pre-push gate finds it only after the commit; this hook finds it at the commit, where the
@@ -12,6 +13,13 @@
 ---  - `install`: write it to `<git-common-dir>/hooks/pre-commit` (shared by every linked worktree); a pre-commit hook
 ---    that is not this one is never overwritten
 ---  - `status`: `installed`, `outdated`, `absent` or `foreign`
+---  - the pre-rebase hook (`rebase_script`, installed and reported beside it): in the main checkout
+---    (`--git-dir` = `--git-common-dir`) `git rebase` and a `git pull --rebase` that has to rebase end with exit 1 and
+---    point to `tasks push` and a worktree of one's own (GIT-05: other sessions' uncommitted files live there); in a
+---    linked worktree they run as before, and so does the sync of `tasks push` (`TASKS_PUSH_SYNC`). `install` sets
+---    `pull.rebase=true` when it is not set to a rebase, so a plain `git pull` takes that way too.
+---    Its limit: a pull that can fast-forward does not rebase (git merges `--ff-only`, with `--autostash` too), so no
+---    pre-rebase hook runs for it.
 ---
 --- Not its job: the check itself (`index.stage_area` with `check`), or `core.hooksPath` (a global hooks folder must
 --- hand over to `.git/hooks`, as the one of `setup-claude-code` does).
@@ -23,6 +31,16 @@ local M = {}
 
 ---The second line of every hook this module writes: what tells it apart from somebody else's hook.
 M.MARK = "# tasks.nvim pre-commit hook (tasks hook install)"
+
+---The second line of the pre-rebase hook this module writes.
+M.REBASE_MARK = "# tasks.nvim pre-rebase hook (tasks hook install)"
+
+---Set by `tasks push` for its own rebase of the shared checkout (the sync after the push): the pre-rebase hook lets it
+---through.
+M.SYNC_ENV = "TASKS_PUSH_SYNC"
+
+---The values of `pull.rebase` that make a pull rebase.
+local REBASING = { ["true"] = true, merges = true, interactive = true, i = true, m = true }
 
 ---@param dir string
 ---@param args string[]
@@ -92,9 +110,45 @@ function M.script(prefix, fallback)
   }, "\n")
 end
 
+---The text of the pre-rebase hook.
+---@return string
+function M.rebase_script()
+  return table.concat({
+    "#!/bin/sh",
+    M.REBASE_MARK,
+    "# Refuses `git rebase` and `git pull --rebase` in the shared checkout of the vault (GIT-05): its tree holds other",
+    "# sessions' uncommitted files, a rebase with --autostash stages or stashes them. A linked worktree is free.",
+    '[ -n "${' .. M.SYNC_ENV .. ':-}" ] && exit 0',
+    'gd="$(git rev-parse --path-format=absolute --git-dir)" || exit 0',
+    'common="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 0',
+    '[ "$gd" = "$common" ] || exit 0',
+    'echo "pre-rebase: refused: this is the shared checkout of the vault, other sessions keep files here (GIT-05)." >&2',
+    'echo "pre-rebase: push your commits with: tasks push; pull and rebase in a worktree of your own:" >&2',
+    'echo "pre-rebase:   git worktree add --detach <path> origin/main" >&2',
+    "exit 1",
+    "",
+  }, "\n")
+end
+
+---The state of the hook file `path` against the text it should have.
+---@param path string
+---@param mark string
+---@param want string
+---@return "installed"|"outdated"|"absent"|"foreign"
+local function file_state(path, mark, want)
+  if not fsio.is_file(path) then
+    return "absent"
+  end
+  local text = fsio.read(path) or ""
+  if not text:find(mark, 1, true) then
+    return "foreign"
+  end
+  return fsio.lf(text) == want and "installed" or "outdated"
+end
+
 ---Where the hook of the vault `root` goes, and the vault's folder in its repository.
 ---@param root string
----@return { path: string, prefix: string, hooks_path: string|nil }|nil
+---@return { path: string, rebase_path: string, prefix: string, hooks_path: string|nil, pull_rebase: string|nil }|nil
 ---@return string|nil err
 local function locate(root)
   local common, cerr = git(root, { "rev-parse", "--path-format=absolute", "--git-common-dir" })
@@ -103,10 +157,13 @@ local function locate(root)
   end
   local prefix = git(root, { "rev-parse", "--show-prefix" }) or ""
   local hooks_path = git(root, { "config", "core.hooksPath" })
+  local pull_rebase = git(root, { "config", "pull.rebase" })
   return {
     path = fsio.norm(common) .. "/hooks/pre-commit",
+    rebase_path = fsio.norm(common) .. "/hooks/pre-rebase",
     prefix = prefix,
     hooks_path = hooks_path ~= "" and hooks_path or nil,
+    pull_rebase = pull_rebase ~= "" and pull_rebase or nil,
   }
 end
 
@@ -114,6 +171,10 @@ end
 ---@field state "installed"|"outdated"|"absent"|"foreign"
 ---@field path string               # the hook file
 ---@field hooks_path? string        # `core.hooksPath` when set: that folder must hand over to `path`
+---@field rebase { state: "installed"|"outdated"|"absent"|"foreign", path: string }  # the pre-rebase hook
+---@field pull_rebase? string       # `pull.rebase` of the repository (nil: not set)
+---@field pull_rebase_ok boolean    # it makes a pull rebase
+---@field pull_rebase_set? boolean  # `install` set `pull.rebase=true` just now
 
 ---@param opts? { root?: string }
 ---@return Tasks.HookStatus|nil
@@ -127,23 +188,38 @@ function M.status(opts)
   if not where then
     return nil, lerr
   end
-  local status = { path = where.path, hooks_path = where.hooks_path, state = "absent" }
-  if fsio.is_file(where.path) then
-    local text = fsio.read(where.path) or ""
-    if not text:find(M.MARK, 1, true) then
-      status.state = "foreign"
-    elseif fsio.lf(text) == M.script(where.prefix, plugin_root()) then
-      status.state = "installed"
-    else
-      status.state = "outdated"
-    end
-  end
-  return status
+  return {
+    path = where.path,
+    hooks_path = where.hooks_path,
+    state = file_state(where.path, M.MARK, M.script(where.prefix, plugin_root())),
+    rebase = {
+      path = where.rebase_path,
+      state = file_state(where.rebase_path, M.REBASE_MARK, M.rebase_script()),
+    },
+    pull_rebase = where.pull_rebase,
+    pull_rebase_ok = REBASING[where.pull_rebase or ""] == true,
+  }
 end
 
----Write the hook (or bring an older one of this module up to date). Another pre-commit hook is left alone.
+---@param path string
+---@param text string
+---@return boolean|nil ok
+---@return string|nil err
+local function write_hook(path, text)
+  vim.fn.mkdir(vim.fs.dirname(path), "p")
+  local ok, werr = fsio.write_atomic(path, text)
+  if not ok then
+    return nil, "cannot write " .. path .. ": " .. tostring(werr)
+  end
+  -- 0755: git runs only an executable hook (on Windows the shebang is what counts).
+  vim.uv.fs_chmod(path, 493)
+  return true
+end
+
+---Write the hooks (or bring older ones of this module up to date) and set `pull.rebase=true` when a pull would not
+---rebase. Another pre-commit hook is an error, another pre-rebase hook is left alone (`rebase.state` says `foreign`).
 ---@param opts? { root?: string }
----@return Tasks.HookStatus|nil status  `state` is what it was before
+---@return Tasks.HookStatus|nil status  the states are what they were before; `pull_rebase_set` when it was set now
 ---@return string|nil err
 function M.install(opts)
   local status, err = M.status(opts)
@@ -156,18 +232,27 @@ function M.install(opts)
         status.path
       )
   end
-  if status.state == "installed" then
-    return status
-  end
   local root = vault.root(opts) --[[@as string]]
   local where = locate(root) --[[@as table]]
-  vim.fn.mkdir(vim.fs.dirname(where.path), "p")
-  local ok, werr = fsio.write_atomic(where.path, M.script(where.prefix, plugin_root()))
-  if not ok then
-    return nil, "cannot write " .. where.path .. ": " .. tostring(werr)
+  if status.state ~= "installed" then
+    local ok, werr = write_hook(where.path, M.script(where.prefix, plugin_root()))
+    if not ok then
+      return nil, werr
+    end
   end
-  -- 0755: git runs only an executable hook (on Windows the shebang is what counts).
-  vim.uv.fs_chmod(where.path, 493)
+  if status.rebase.state == "absent" or status.rebase.state == "outdated" then
+    local ok, werr = write_hook(where.rebase_path, M.rebase_script())
+    if not ok then
+      return nil, werr
+    end
+  end
+  if not status.pull_rebase_ok then
+    local _, cerr = git(root, { "config", "pull.rebase", "true" })
+    if cerr then
+      return nil, cerr
+    end
+    status.pull_rebase_set = true
+  end
   return status
 end
 

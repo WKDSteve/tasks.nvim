@@ -331,7 +331,12 @@ commands:
   merge-driver %O %A %B %P                what git runs: three-way merge by lines, ours kept when that conflicts
   hook install|status                     the vault's pre-commit hook (<git-common-dir>/hooks/pre-commit): refuses a
                                           commit whose staged TASKS.md is stale (index --staged --check); never
-                                          overwrites another pre-commit hook
+                                          overwrites another pre-commit hook. Beside it the pre-rebase hook: in the
+                                          shared checkout (not a linked worktree) git rebase and a pull that rebases
+                                          are refused with a pointer to tasks push (a fast-forward pull does not
+                                          rebase and is not caught); install sets pull.rebase=true. Lines
+                                          pre-rebase<TAB><state><TAB><file> and pull.rebase<TAB>...; status exits 1
+                                          unless both hooks are installed and a pull rebases
   activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week] [--format=tsv|json]
                                           tasks made and finished per day or week (a week from Monday), the balance
                                           (finished minus made), the effort of both and the lead time (median, p90,
@@ -2362,7 +2367,8 @@ end
 
 ---`hook install|status`: the vault's pre-commit hook (`tasks_nvim.vault_hook`). `status` prints the state
 ---(`installed`, `outdated`, `absent`, `foreign`) and the file, exit 1 unless installed; `install` writes it, exit 1
----when another pre-commit hook is in the way.
+---when another pre-commit hook is in the way. A line `pre-rebase` does the same for the pre-rebase hook (another one
+---is left alone with a warning), a line `pull.rebase` says when `install` set it or a pull would merge.
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.hook = function(ctx)
@@ -2388,14 +2394,40 @@ commands.hook = function(ctx)
       or (res.state == "outdated" and "updated" or "installed")
   end
   ctx.say(("%s\t%s"):format(state, res.path))
+  -- the pre-rebase hook of the shared checkout, and the setting that makes `git pull` rebase (a merge pull it misses)
+  local rstate = res.rebase.state --[[@as string]]
+  if sub == "install" then
+    rstate = ({ installed = "unchanged", outdated = "updated", absent = "installed" })[rstate]
+      or rstate
+  end
+  ctx.say(("pre-rebase\t%s\t%s"):format(rstate, res.rebase.path))
+  if res.pull_rebase_set then
+    ctx.say("pull.rebase\tset true")
+  elseif not res.pull_rebase_ok then
+    ctx.say(
+      ("pull.rebase\t%s\ta pull merges: set it with tasks hook install"):format(
+        res.pull_rebase or "unset"
+      )
+    )
+  end
+  if res.rebase.state == "foreign" then
+    ctx.warn(
+      ("warn: %s is another pre-rebase hook: not overwritten; the shared checkout is not guarded"):format(
+        res.rebase.path
+      )
+    )
+  end
   if res.hooks_path then
     ctx.warn(
-      ("note: core.hooksPath is %s: git runs this hook only if that folder's pre-commit hands over to it"):format(
+      ("note: core.hooksPath is %s: git runs these hooks only if that folder's pre-commit and pre-rebase hand over to them"):format(
         res.hooks_path
       )
     )
   end
-  if sub == "status" and res.state ~= "installed" then
+  if
+    sub == "status"
+    and (res.state ~= "installed" or res.rebase.state ~= "installed" or not res.pull_rebase_ok)
+  then
     return 1
   end
   return 0

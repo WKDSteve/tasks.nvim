@@ -62,7 +62,12 @@ local function run(dir, args)
   local res = vim
     .system(
       vim.list_extend({ "git", "-C", dir }, args),
-      { text = true, env = { GIT_EDITOR = "true", GIT_TERMINAL_PROMPT = "0" } }
+      -- TASKS_PUSH_SYNC: the vault's pre-rebase hook lets this rebase of the shared checkout through
+      -- (`tasks_nvim.vault_hook`); every other rebase there it refuses
+      {
+        text = true,
+        env = { GIT_EDITOR = "true", GIT_TERMINAL_PROMPT = "0", TASKS_PUSH_SYNC = "1" },
+      }
     )
     :wait()
   return vim.trim(res.stdout or ""), vim.trim(res.stderr or ""), res.code
