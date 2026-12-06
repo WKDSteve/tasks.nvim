@@ -52,7 +52,7 @@ sessions that run without an editor. Nothing is stored anywhere but in the files
   `<area>/ROADMAP/TASKS.md` generated (never edited, never overwritten when it is your own file). In a vault kept in
   git, `tasks hook install` adds a pre-commit hook that refuses a commit whose staged `TASKS.md` does not match its
   staged tasks (`tasks index --staged --check`) and a pre-rebase hook that refuses `git rebase` and a rebasing
-  `git pull` in the shared checkout (a linked worktree is free; a fast-forward pull does not rebase and is not caught), and `tasks commit <path>... --message=<text>` commits only your
+  `git pull` in the shared checkout (a linked worktree is free; a fast-forward pull does not rebase: a post-merge hook warns after it), and `tasks commit <path>... --message=<text>` commits only your
   own paths with the generated files that go with them, whatever else is staged in a checkout shared by several
   sessions. `tasks push` sends them to `origin/main` from a throwaway worktree (retrying when the remote moves,
   solving conflicts in generated files, never `--no-verify`): the commits you name, or without a name every local

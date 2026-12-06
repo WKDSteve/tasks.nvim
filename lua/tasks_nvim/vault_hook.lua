@@ -1,6 +1,6 @@
 ---@module 'tasks_nvim.vault_hook'
 ---@brief The vault's hooks: a commit whose staged `ROADMAP/TASKS.md` is stale is refused (pre-commit), and so is a
----rebase in the shared checkout (pre-rebase).
+---rebase in the shared checkout (pre-rebase), and a pull or merge there is followed by a loud warning (post-merge).
 ---@description
 --- In a shared vault a stale generated index that reaches `origin` blocks the pre-push gate of every session
 --- (`index-stale`). The pre-push gate finds it only after the commit; this hook finds it at the commit, where the
@@ -20,6 +20,9 @@
 ---    `pull.rebase=true` when it is not set to a rebase, so a plain `git pull` takes that way too.
 ---    Its limit: a pull that can fast-forward does not rebase (git merges `--ff-only`, with `--autostash` too), so no
 ---    pre-rebase hook runs for it.
+---  - the post-merge hook (`merge_script`): what the pre-rebase hook cannot stop, a pull that fast-forwards or merges in
+---    the main checkout, it reports afterwards on stderr (staged files, stash entries, the way to do it instead);
+---    it never fails (git ignores its exit code), a linked worktree hears nothing
 ---
 --- Not its job: the check itself (`index.stage_area` with `check`), or `core.hooksPath` (a global hooks folder must
 --- hand over to `.git/hooks`, as the one of `setup-claude-code` does).
@@ -34,6 +37,9 @@ M.MARK = "# tasks.nvim pre-commit hook (tasks hook install)"
 
 ---The second line of the pre-rebase hook this module writes.
 M.REBASE_MARK = "# tasks.nvim pre-rebase hook (tasks hook install)"
+
+---The second line of the post-merge hook this module writes.
+M.MERGE_MARK = "# tasks.nvim post-merge hook (tasks hook install)"
 
 ---Set by `tasks push` for its own rebase of the shared checkout (the sync after the push): the pre-rebase hook lets it
 ---through.
@@ -130,6 +136,37 @@ function M.rebase_script()
   }, "\n")
 end
 
+---The text of the post-merge hook: after a pull or merge in the shared checkout, a warning with what to look at.
+---@return string
+function M.merge_script()
+  return table.concat({
+    "#!/bin/sh",
+    M.MERGE_MARK,
+    "# Warns after a pull or merge in the shared checkout of the vault (GIT-05): a pull that fast-forwards rebases",
+    "# nothing, so the pre-rebase hook cannot stop it. A linked worktree is free.",
+    '[ -n "${' .. M.SYNC_ENV .. ':-}" ] && exit 0',
+    'gd="$(git rev-parse --path-format=absolute --git-dir)" || exit 0',
+    'common="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 0',
+    '[ "$gd" = "$common" ] || exit 0',
+    "{",
+    '  echo "post-merge: WARNING: a pull or merge ran in the shared checkout of the vault (GIT-05)."',
+    '  echo "post-merge: other sessions keep uncommitted files here: check that nothing of theirs got staged or stashed."',
+    '  staged="$(git diff --cached --name-only)"',
+    '  [ -n "$staged" ] && { echo "post-merge: staged now:"; printf "%s\\n" "$staged" | sed "s/^/post-merge:   /"; }',
+    "  # --autostash: git applies the stash after this hook, so what it held is not staged yet",
+    "  if git rev-parse -q --verify MERGE_AUTOSTASH >/dev/null 2>&1; then",
+    '    echo "post-merge: an autostash comes back after this: run git status and git stash list then (its staged files stay staged)."',
+    "  fi",
+    '  stashes="$(git stash list)"',
+    '  [ -n "$stashes" ] && { echo "post-merge: stash entries (an autostash that did not apply stays here):"; printf "%s\\n" "$stashes" | sed "s/^/post-merge:   /"; }',
+    '  echo "post-merge: next time: push with: tasks push; pull and rebase in a worktree of your own:"',
+    '  echo "post-merge:   git worktree add --detach <path> origin/main"',
+    "} >&2",
+    "exit 0",
+    "",
+  }, "\n")
+end
+
 ---The state of the hook file `path` against the text it should have.
 ---@param path string
 ---@param mark string
@@ -148,7 +185,7 @@ end
 
 ---Where the hook of the vault `root` goes, and the vault's folder in its repository.
 ---@param root string
----@return { path: string, rebase_path: string, prefix: string, hooks_path: string|nil, pull_rebase: string|nil }|nil
+---@return { path: string, rebase_path: string, merge_path: string, prefix: string, hooks_path: string|nil, pull_rebase: string|nil }|nil
 ---@return string|nil err
 local function locate(root)
   local common, cerr = git(root, { "rev-parse", "--path-format=absolute", "--git-common-dir" })
@@ -161,6 +198,7 @@ local function locate(root)
   return {
     path = fsio.norm(common) .. "/hooks/pre-commit",
     rebase_path = fsio.norm(common) .. "/hooks/pre-rebase",
+    merge_path = fsio.norm(common) .. "/hooks/post-merge",
     prefix = prefix,
     hooks_path = hooks_path ~= "" and hooks_path or nil,
     pull_rebase = pull_rebase ~= "" and pull_rebase or nil,
@@ -172,6 +210,7 @@ end
 ---@field path string               # the hook file
 ---@field hooks_path? string        # `core.hooksPath` when set: that folder must hand over to `path`
 ---@field rebase { state: "installed"|"outdated"|"absent"|"foreign", path: string }  # the pre-rebase hook
+---@field merge { state: "installed"|"outdated"|"absent"|"foreign", path: string }  # the post-merge hook
 ---@field pull_rebase? string       # `pull.rebase` of the repository (nil: not set)
 ---@field pull_rebase_ok boolean    # it makes a pull rebase
 ---@field pull_rebase_set? boolean  # `install` set `pull.rebase=true` just now
@@ -196,6 +235,10 @@ function M.status(opts)
       path = where.rebase_path,
       state = file_state(where.rebase_path, M.REBASE_MARK, M.rebase_script()),
     },
+    merge = {
+      path = where.merge_path,
+      state = file_state(where.merge_path, M.MERGE_MARK, M.merge_script()),
+    },
     pull_rebase = where.pull_rebase,
     pull_rebase_ok = REBASING[where.pull_rebase or ""] == true,
   }
@@ -217,7 +260,8 @@ local function write_hook(path, text)
 end
 
 ---Write the hooks (or bring older ones of this module up to date) and set `pull.rebase=true` when a pull would not
----rebase. Another pre-commit hook is an error, another pre-rebase hook is left alone (`rebase.state` says `foreign`).
+---rebase. Another pre-commit hook is an error, another pre-rebase or post-merge hook is left alone (its state says
+---`foreign`).
 ---@param opts? { root?: string }
 ---@return Tasks.HookStatus|nil status  the states are what they were before; `pull_rebase_set` when it was set now
 ---@return string|nil err
@@ -242,6 +286,12 @@ function M.install(opts)
   end
   if status.rebase.state == "absent" or status.rebase.state == "outdated" then
     local ok, werr = write_hook(where.rebase_path, M.rebase_script())
+    if not ok then
+      return nil, werr
+    end
+  end
+  if status.merge.state == "absent" or status.merge.state == "outdated" then
+    local ok, werr = write_hook(where.merge_path, M.merge_script())
     if not ok then
       return nil, werr
     end

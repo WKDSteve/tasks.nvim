@@ -12,6 +12,7 @@ return function(H)
     dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/vault_remote_fixture.lua")(H)
   local git, run, setup_remote, add_task = R.git, R.run, R.setup_remote, R.add_task
   local vault_hook = require("tasks_nvim.vault_hook")
+  local F = R.F
 
   local root, other = setup_remote()
   -- `core.hooksPath` pinned to the repository's own hooks folder: a global one (as on the workstations) would decide
@@ -50,6 +51,7 @@ return function(H)
   code, said = run(root, { "hook", "install" })
   eq(code, 0, "install: " .. said)
   ok(said:find("pre-rebase\tinstalled\t", 1, true), "names the pre-rebase hook: " .. said)
+  ok(said:find("post-merge\tinstalled\t", 1, true), "names the post-merge hook: " .. said)
   ok(said:find("pull.rebase\tset true", 1, true), "and the pull setting: " .. said)
   eq(git(root, { "config", "pull.rebase" }), "true", "pull.rebase is set")
   st = vault_hook.status({ root = root })
@@ -107,10 +109,36 @@ return function(H)
   local ecode, eerr = git_err(root, { "rebase", "origin/main" }, { TASKS_PUSH_SYNC = "1" })
   eq(ecode, 0, "with TASKS_PUSH_SYNC a rebase runs: " .. eerr)
 
-  -- The limit: with nothing of its own the checkout fast-forwards, git rebases nothing, no pre-rebase hook runs.
+  -- The limit: with nothing of its own the checkout fast-forwards, git rebases nothing, no pre-rebase hook runs. The
+  -- post-merge hook warns afterwards, naming the staged file of another session.
   remote_moves()
-  local fcode, ferr = git_err(root, { "pull", "-q", "--rebase" })
+  F.task(H, root, "cascade.nvim", "foreign-staged", F.meta("Foreign staged", "open"))
+  git(root, { "add", "--", "cascade.nvim/ROADMAP/tasks/foreign-staged.md" })
+  local fcode, ferr = git_err(root, { "pull", "-q", "--no-rebase", "--ff-only" })
   eq(fcode, 0, "a fast-forward pull is not caught by a pre-rebase hook: " .. ferr)
+  ok(ferr:find("post-merge: WARNING", 1, true), "the post-merge hook warns: " .. ferr)
+  ok(ferr:find("foreign-staged.md", 1, true), "naming what is staged: " .. ferr)
+  ok(ferr:find("tasks push", 1, true), "and the way to do it: " .. ferr)
+  -- with --autostash the stash comes back after the hook: it says so
+  remote_moves()
+  fcode, ferr = git_err(root, { "pull", "-q", "--rebase", "--autostash" })
+  eq(fcode, 0, "an autostash pull fast-forwards too: " .. ferr)
+  ok(ferr:find("an autostash comes back", 1, true), "the hook names the autostash: " .. ferr)
+  ok(
+    git(root, { "diff", "--cached", "--name-only" }):find("foreign-staged.md", 1, true),
+    "their file is staged again afterwards"
+  )
+  git(root, { "reset", "-q", "--", "cascade.nvim/ROADMAP/tasks/foreign-staged.md" })
+
+  -- A linked worktree merges without a word.
+  local wt2 = H.tmpdir() .. "/own-worktree-2"
+  eq(select(2, git(root, { "worktree", "add", "-q", "--detach", wt2, "HEAD" })), 0, "worktree 2")
+  remote_moves()
+  git(wt2, { "fetch", "-q" })
+  local mcode, merr = git_err(wt2, { "merge", "-q", "--ff-only", "origin/main" })
+  eq(mcode, 0, "a merge in a worktree runs: " .. merr)
+  ok(not merr:find("post-merge", 1, true), "and no warning there: " .. merr)
+  git(root, { "worktree", "remove", "--force", wt2 })
 
   -- Not the vault's shared checkout of a repository whose pull already rebases: install leaves the value alone.
   git(root, { "config", "pull.rebase", "merges" })
