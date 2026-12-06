@@ -37,9 +37,15 @@ return function(H)
   local n = 0
   local function remote_moves()
     n = n + 1
-    eq(select(2, git(other, { "pull", "-q", "--rebase" })), 0, "they are up to date " .. n)
+    -- the other clone has no work of its own: it takes origin/main as it is (no pull: its outcome depends on the
+    -- machine's git config, a pull exited 128 on the hosted Windows runner)
+    local fcode, ferr = git_err(other, { "fetch", "-q", "origin" })
+    eq(fcode, 0, "their fetch " .. n .. ": " .. ferr)
+    local rcode, rerr = git_err(other, { "reset", "-q", "--hard", "origin/main" })
+    eq(rcode, 0, "they are up to date " .. n .. ": " .. rerr)
     add_task(other, "lib.nvim", "theirs-" .. n)
-    eq(select(2, git(other, { "push", "-q", "origin", "main" })), 0, "their push " .. n)
+    local pcode, perr = git_err(other, { "push", "-q", "origin", "main" })
+    eq(pcode, 0, "their push " .. n .. ": " .. perr)
   end
 
   -- Install and status.
