@@ -1028,6 +1028,12 @@ it (`routine-started <id> <due> after <ref>`); see [ENGINE.md](ENGINE.md#routine
 
 Headless, `tasks done <id>` prints one line `commit-paths<TAB>p1 p2 ...` with the files the finish wrote in the vault (the backlog file, the removed source, closed plans, ...; not the generated `TASKS.md`, `Backlog/README.md` and history series), to hand to `tasks commit`. `tasks done <id> --commit [--commit-message=<text>]` commits exactly those files at once, as `tasks commit` does (staging area of its own, so another session's staged or changed files stay out; default message `done: <id>`); the line is then not printed. Push stays `tasks push`. A failed commit leaves the finish standing, prints the line and exits 1.
 
+The other headless commands that write files in a shared vault do the same: `tasks new`, `tasks path-new`,
+`tasks plan-close`, `tasks project-close` and `tasks reopen` print `commit-paths<TAB>...` after a successful run, and
+with `--commit [--commit-message=<text>]` commit those files at once (default message `<command>: <arguments>`, e.g.
+`new: lib.nvim Fix the parser` or `reopen: lib.nvim/fix-parser`). A run that fails (exit 1 or 2) neither lists nor
+commits; `--commit-message` without `--commit` is exit 2.
+
 Rule R6, after a confirmation (`--yes` skips it): `status: done`, `done_in`, `commits`; the file moves
 to `Backlog/FEATURES/` (`feature`, `idea`, `research`) or `Backlog/TASKS/` (`task`, `bug`, no
 kind) as `YYYY-MM-DD_<slug>.md`; its row goes on top of that section of `Backlog/README.md`;

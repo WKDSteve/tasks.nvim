@@ -123,8 +123,9 @@ return function(H)
     ["milestones"] = { composer = {}, cli = { "format" } },
     -- the editor asks the reason and the ack; the command takes them as options
     ["point"] = { composer = {}, cli = { "ack", "reason", "result", "state" } },
-    ["plan-close"] = { composer = { "yes" }, cli = {} },
-    ["project-close"] = { composer = { "yes" }, cli = {} },
+    -- `--commit` as in `done`: only the CLI guards a shared checkout
+    ["plan-close"] = { composer = { "yes" }, cli = { "commit", "commit-message" } },
+    ["project-close"] = { composer = { "yes" }, cli = { "commit", "commit-message" } },
     ["done"] = {
       composer = { "yes" },
       cli = {
@@ -154,7 +155,11 @@ return function(H)
     ["estimate"] = { composer = { "list", "walk" }, cli = { "stale-refs" } },
     -- a new path is in no index: the CLI takes `--no-index` only so that scripts may pass it to every writing verb;
     -- `--from=<draft.md> [--dry-run]` reads a whole draft file, a step for scripts and agents, not for the editor
-    ["path-new"] = { composer = {}, cli = { "dry-run", "from", "no-index" } },
+    -- `--commit` as in `done`: only the CLI guards a shared checkout
+    ["path-new"] = {
+      composer = {},
+      cli = { "commit", "commit-message", "dry-run", "from", "no-index" },
+    },
     ["folderize"] = { composer = {}, cli = { "by", "force", "no-index", "note" } },
     -- `--staged` is for the shell around a commit; the editor has no staging step of its own.
     -- `--no-history`: only the CLI's index writes down the figures of the day (`tasks history`), so only it can skip it.
@@ -219,6 +224,9 @@ return function(H)
         "category",
         -- `code=` in the editor, as `links=`
         "code",
+        -- the CLI commits what it wrote in the vault, as `done --commit`; the editor has no shared checkout to guard
+        "commit",
+        "commit-message",
         "context",
         -- history written down later: a shell flag, not a field of the form
         "cover",
@@ -307,7 +315,8 @@ return function(H)
     -- the editor asks before it changes many tasks (`--yes` skips the question)
     ["release"] = { composer = { "yes" }, cli = { "no-index" } },
     -- the editor asks before it brings a task back; `status=` is a key=value word of `:Tasks reopen`
-    ["reopen"] = { composer = { "yes" }, cli = { "status" } },
+    -- `--commit` as in `done`: only the CLI guards a shared checkout
+    ["reopen"] = { composer = { "yes" }, cli = { "commit", "commit-message", "status" } },
     -- the editor names itself (`cdx:<session>` or user@host), the CLI takes `--by`; `for` and `note` are key=value
     -- words in the editor, so they count with the options of the CLI that the editor's flags do not name
     ["claim"] = { composer = {}, cli = { "by", "for", "note" } },

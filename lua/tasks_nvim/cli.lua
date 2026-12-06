@@ -149,7 +149,7 @@ commands:
                                           curriculum: goal and competence target, ## Lernpfade with the generated
                                           table of its paths (refreshed by projects --of=<id> --write=<file>), ## Takt,
                                           definition of done (no stages are proposed)
-  path-new <area> <title> [--slug=s] [--areas=a,b] [--target=<id>] [--project=<id>] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--status=planning|doing|parked] [--summary=text] [--links=url,url] [--icon=...] [--cover=assets/x.png] [--template=learning] [--no-index] [--dry-run]
+  path-new <area> <title> [--slug=s] [--areas=a,b] [--target=<id>] [--project=<id>] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--status=planning|doing|parked] [--summary=text] [--links=url,url] [--icon=...] [--cover=assets/x.png] [--template=learning] [--no-index] [--dry-run] [--commit] [--commit-message=text]
                                           create the learning path ROADMAP/paths/<slug>.md (no stages; its tree goes
                                           into ## Lernpunkte); --template=learning writes the sections of a learning path;
                                           --tags=not-on-workstation (or on-workstation) goes to every task promoted
@@ -263,10 +263,14 @@ commands:
                                           (open or finished), reports, files of the vault, commits, rules (tasks.report)
   rule <ID> [--format=json]               a rule of the rules-vault (setting reports.rules_vault or $RULES_VAULT) by
                                           its id: id, ruleset, title, then its text (tasks.rule)
-  plan-close <area>/<slug>                finish a plan by hand (refused while a member task is open); the project it
+  plan-close <area>/<slug> [--commit] [--commit-message=text]
+                                          finish a plan by hand (refused while a member task is open); the project it
                                           belongs to is finished after it when nothing else holds it open
-  project-close <area>/<slug>             finish a project by hand (refused while an own task, or an open plan or
+  project-close <area>/<slug> [--commit] [--commit-message=text]
+                                          finish a project by hand (refused while an own task, or an open plan or
                                           learning path that is not parked, is left)
+                                          new, path-new, plan-close, project-close and reopen take --commit as done
+                                          does: without it a line `commit-paths` lists the files they wrote
   plan [<area>] [--for=<id>|--plan=<id>] [--project=<id>] [filters as for list] [--ready] [--with-steps] [--format=md|tsv|ids]
        [--write=<file> [--scope=<name>] [--check] ]   replace only the generated block of a document
                                           stages, ready tasks, decisions by leverage, critical path
@@ -349,7 +353,8 @@ commands:
        [--summary=text] [--slug=slug] [--status=s] [--waits-for=key] [--outcome=learned|seen|not-applicable] [--reason=text]
        [--icon=<emoji|assets/x.svg|word>] [--cover=assets/x.png]
        [--context=text] [--acceptance=text] [--notes=text]
-       [--lang=de|en] [--folder]             create a task file (--lang: body headings;
+       [--lang=de|en] [--folder] [--commit] [--commit-message=text]
+                                             create a task file (--lang: body headings;
                                                --context/--acceptance/--notes: the text of the section, one
                                                checkbox per line of --acceptance; beside them an empty section
                                                keeps no template comment;
@@ -389,7 +394,7 @@ commands:
                                           finish: move to Backlog/; prints the tasks it freed and what to start
                                           next; --unblock sets the freed tasks that still say blocked to open;
                                           a routine (`repeat: 8w`) starts its next round (--last: it ends for good)
-  reopen <area>/<slug> [--status=open|doing|blocked|parked|decision]
+  reopen <area>/<slug> [--status=open|doing|blocked|parked|decision] [--commit] [--commit-message=text]
                                           bring a finished task back to ROADMAP/tasks (the id, or the name of its file
                                           in Backlog/): its row leaves Backlog/README.md, done_in and remind go, the
                                           index is written; an open task stays as it is; a folder task is refused
@@ -695,17 +700,18 @@ local SPECS = {
       "from",
       "requires",
       "requires-gate",
+      "commit-message",
     },
     -- `--no-index` for scripts that pass it to every writing command: a new path changes no index
-    flag = { "no-index", "dry-run" },
+    flag = { "no-index", "dry-run", "commit" },
   },
-  ["plan-close"] = { value = {}, flag = {} },
+  ["plan-close"] = { value = { "commit-message" }, flag = { "commit" } },
   ["milestone-new"] = {
     value = { "due", "includes", "close", "status", "summary", "slug", "title" },
     flag = {},
   },
   milestones = { value = { "format" }, flag = {} },
-  ["project-close"] = { value = {}, flag = {} },
+  ["project-close"] = { value = { "commit-message" }, flag = { "commit" } },
   meeting = {
     value = {
       "date",
@@ -798,8 +804,9 @@ local SPECS = {
       "context",
       "acceptance",
       "notes",
+      "commit-message",
     },
-    flag = { "no-index", "folder" },
+    flag = { "no-index", "folder", "commit" },
   },
   set = { value = { "by", "note" }, flag = { "no-index", "force" } },
   claim = { value = { "by", "for", "note" }, flag = { "renew", "force" } },
@@ -830,7 +837,7 @@ local SPECS = {
     },
     flag = { "no-index", "no-next", "unblock", "last", "force", "ack", "commit" },
   },
-  reopen = { value = { "status" }, flag = {} },
+  reopen = { value = { "status", "commit-message" }, flag = { "commit" } },
   point = { value = { "state", "reason", "result" }, flag = { "ack" } },
   -- `latest` is both: `--latest` (the configured screenshot folders) and `--latest=<folder>`.
   attach = {
@@ -1686,6 +1693,75 @@ local NEW_FILE_USAGE = {
   project = 'project-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--phases=a,b,c] [--gate=hard] [--requires=id,id] [--requires-gate=soft|hard] [--template=learning]',
   path = 'path-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--project=id] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--template=learning] [--no-index] [--dry-run]',
 }
+
+---After a writing command (`done`, `reopen`, `new`, `path-new`, `plan-close`, `project-close`): the paths it wrote in
+---the vault, as one line `commit-paths` to hand to `tasks commit` (TASKS-08), or with `--commit` committed at once from
+---a staging area of their own (other sessions' files stay out). The generated index files are not in the list: `commit`
+---renders them. The default message is `<verb>: <positional arguments>` (`done: lib.nvim/x`).
+---@param ctx Tasks.CliCtx
+---@param vcommit table  `tasks_nvim.vault_commit`
+---@param before table<string, string>|nil  `snapshot` taken before the command
+---@param verb string
+---@return integer code
+local function vault_commit_after(ctx, vcommit, before, verb)
+  local args = ctx.args
+  if not before then
+    if args.opt.commit == true then
+      ctx.warn("error: --commit: the vault is no git repository, nothing was committed")
+      return 1
+    end
+    return 0
+  end
+  local after = vcommit.snapshot({ root = ctx.eo.root })
+  local paths = after and vcommit.changed_since(before, after) or {}
+  if #paths == 0 then
+    return 0
+  end
+  if args.opt.commit ~= true then
+    ctx.say("commit-paths	" .. table.concat(paths, " "))
+    return 0
+  end
+  local res, err = vcommit.commit(paths, {
+    root = ctx.eo.root,
+    message = args.opt["commit-message"] or (verb .. ": " .. table.concat(args.pos, " ")),
+  })
+  if not res then
+    ctx.warn(("error: %s stands, but the commit failed: %s"):format(verb, tostring(err)))
+    ctx.say("commit-paths	" .. table.concat(paths, " "))
+    return 1
+  end
+  ctx.say(("committed	%s	%d path(s)"):format(res.commit:sub(1, 9), #res.paths))
+  if res.settle_error then
+    ctx.warn(
+      "warn: the shared staging area still holds the old version of the committed paths: "
+        .. res.settle_error
+    )
+  end
+  return 0
+end
+
+---Wrap a writing command so that it takes `--commit [--commit-message=text]` and otherwise prints `commit-paths`
+---(`vault_commit_after`): what it wrote is what differs afterwards from what was there before. Only a command that
+---ended with 0 is followed by the list or the commit.
+---@param verb string
+---@param run fun(ctx: Tasks.CliCtx): integer
+---@return fun(ctx: Tasks.CliCtx): integer
+local function committing(verb, run)
+  return function(ctx)
+    local args = ctx.args
+    if args.opt["commit-message"] ~= nil and args.opt.commit ~= true then
+      ctx.warn("error: --commit-message needs --commit")
+      return 2
+    end
+    local vcommit = require("tasks_nvim.vault_commit")
+    local before = vcommit.snapshot({ root = ctx.eo.root })
+    local code = run(ctx)
+    if code ~= 0 then
+      return code
+    end
+    return vault_commit_after(ctx, vcommit, before, verb)
+  end
+end
 
 ---`plan-new`, `project-new` and `path-new`: make the file (`plans.new` with `kind`) and say its id.
 ---@param ctx Tasks.CliCtx
@@ -4167,67 +4243,15 @@ function commands.migrate_actor(ctx)
 end
 commands["migrate-actor"] = commands.migrate_actor
 
----After a `done`: the paths it wrote in the vault, as one line `commit-paths` to hand to `tasks commit` (TASKS-08), or
----with `--commit` committed at once from a staging area of their own (other sessions' files stay out). The generated
----index files are not in the list: `commit` renders them.
----@param ctx Tasks.CliCtx
----@param vcommit table  `tasks_nvim.vault_commit`
----@param before table<string, string>|nil  `snapshot` taken before the finish
----@return integer code
-local function done_commit(ctx, vcommit, before)
-  local args = ctx.args
-  if not before then
-    if args.opt.commit == true then
-      ctx.warn("error: --commit: the vault is no git repository, nothing was committed")
-      return 1
-    end
-    return 0
-  end
-  local after = vcommit.snapshot({ root = ctx.eo.root })
-  local paths = after and vcommit.changed_since(before, after) or {}
-  if #paths == 0 then
-    return 0
-  end
-  if args.opt.commit ~= true then
-    ctx.say("commit-paths	" .. table.concat(paths, " "))
-    return 0
-  end
-  local id = args.pos[1]
-  local res, err = vcommit.commit(paths, {
-    root = ctx.eo.root,
-    message = args.opt["commit-message"] or ("done: " .. id),
-  })
-  if not res then
-    ctx.warn("error: done stands, but the commit failed: " .. tostring(err))
-    ctx.say("commit-paths	" .. table.concat(paths, " "))
-    return 1
-  end
-  ctx.say(("committed	%s	%d path(s)"):format(res.commit:sub(1, 9), #res.paths))
-  if res.settle_error then
-    ctx.warn(
-      "warn: the shared staging area still holds the old version of the committed paths: "
-        .. res.settle_error
-    )
-  end
-  return 0
-end
-
-function commands.done(ctx)
+local function done_command(ctx)
   local args, eo = ctx.args, ctx.eo
   local id = args.pos[1]
   if not id or #args.pos > 1 then
     ctx.warn(
-      "error: usage: done <area>/<slug> [--commits=repo@sha,...] [--done-in=text] [--date=YYYY-MM-DD] [--remind=7d|YYYY-MM-DD] [--outcome=learned|seen|not-applicable] [--reason=text] [--ci=pending|green|red] [--commit [--commit-message=text]]"
+      "error: usage: done <area>/<slug> [--commits=repo@sha,...] [--done-in=text] [--date=YYYY-MM-DD] [--remind=7d|YYYY-MM-DD] [--outcome=learned|seen|not-applicable] [--reason=text] [--ci=pending|green|red] [--commit] [--commit-message=text]"
     )
     return 2
   end
-  if args.opt["commit-message"] ~= nil and args.opt.commit ~= true then
-    ctx.warn("error: --commit-message needs --commit")
-    return 2
-  end
-  -- What `done` wrote in the vault is what differs afterwards from what was there before.
-  local vcommit = require("tasks_nvim.vault_commit")
-  local before = vcommit.snapshot({ root = eo.root })
   local flow, err = done_flow.run(id, {
     root = eo.root,
     today = eo.today,
@@ -4331,8 +4355,9 @@ function commands.done(ctx)
     end
   end
   report_index(ctx, res)
-  return done_commit(ctx, vcommit, before)
+  return 0
 end
+commands.done = committing("done", done_command)
 
 ---The id `reopen` is given, as an id: `<area>/<slug>`, also the name of the finished file (`<area>/2026-11-18_<slug>`,
 ---with or without `.md`) or its path below the vault (`<area>/Backlog/TASKS/2026-11-18_<slug>.md`).
@@ -4406,6 +4431,13 @@ function commands.reopen(ctx)
   end
   return 0
 end
+
+-- The other commands that write files in a shared vault: like `done`, they list or commit what they wrote (TASKS-08).
+commands.reopen = committing("reopen", commands.reopen)
+commands.new = committing("new", commands.new)
+commands["path-new"] = committing("path-new", commands["path-new"])
+commands["plan-close"] = committing("plan-close", commands["plan-close"])
+commands["project-close"] = committing("project-close", commands["project-close"])
 
 function commands.attach(ctx)
   local args, eo = ctx.args, ctx.eo

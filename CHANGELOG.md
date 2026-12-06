@@ -21,6 +21,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `new`, `path-new`, `plan-close`, `project-close` and `reopen` take `--commit [--commit-message=text]` as `done` does:
+  without it a line `commit-paths` lists the files the command wrote in the vault, with it they are committed at once
+  from a staging area of their own (`tasks commit`), so another session's files stay out (TASKS-08). The logic is one
+  wrapper in `cli.lua` (`committing`), which `done` uses too. Spec `tasks_write_commit_spec`.
 - `tasks busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]`: who writes in a repository now,
   read only. It names the tasks of the area of the same name with a valid claim or `status: doing`, every worktree with
   uncommitted changes or commits not on `origin/main` (path, branch, age; testing.nvim's run snapshots never count) and
