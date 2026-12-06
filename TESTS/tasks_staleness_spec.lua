@@ -198,7 +198,10 @@ return function(H)
     )
     local joined = table.concat(rep.notes, "\n")
     has(joined, "not a git repository", "the non-git base is mentioned")
-    ok(staleness.last == nil, "there is no module-level report any more: the filter hands it back")
+    ok(
+      rawget(staleness, "last") == nil,
+      "there is no module-level report any more: the filter hands it back"
+    )
     has(staleness.describe(rep.stale["lib.nvim/stale-git"]), "lua/a.lua (2026-10-01, git)")
     has(staleness.describe(rep.stale["lib.nvim/two-changed"], 1), "+1 more")
   end

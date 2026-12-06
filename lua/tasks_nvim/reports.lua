@@ -1,3 +1,4 @@
+---@module 'tasks_nvim.reports'
 -- @scans-data: lists the report folders of the vault and the rulesets of the rules-vault
 ---Reports and reference works of the vault: `<area>/ROADMAP/reports/<YYYY-MM-DD>_<topic>.md` (a report of an occasion)
 ---and `<area>/ROADMAP/nachschlagewerke/<topic>.md` (a reference kept up to date). `all` lists them, `read` gives the text
