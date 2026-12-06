@@ -142,7 +142,7 @@ local function edit(id, transform, opts)
   if not found then
     return nil, ferr, { code = "not_found" }
   end
-  if fsio.is_link(found.path) then
+  if fsio.is_link(found.path) or vault.leaves(root, vim.fs.dirname(found.path)) then
     return nil,
       id .. " is a symbolic link or junction: it is not written through",
       { code = "forbidden" }
@@ -295,6 +295,13 @@ function M.new(area, opts)
   end
 
   local dir = vault.contacts_dir(root, area)
+  if fsio.is_link(dir) or (fsio.is_dir(dir) and vault.leaves(root, dir)) then
+    return nil,
+      "the contact folder of "
+        .. area
+        .. " is a symbolic link or junction: nothing is written through it",
+      { code = "forbidden" }
+  end
   if not opts.dry_run then
     local made, mkerr = fsio.mkdirp(dir)
     if not made then
@@ -402,7 +409,8 @@ function M.delete(id, opts)
   if not found then
     return nil, ferr, { code = "not_found" }
   end
-  if fsio.is_link(found.path) then
+  -- the folder of a contact in the folder form (or CONTACTS itself) can be a link out of the vault as well
+  if fsio.is_link(found.path) or vault.leaves(root, vim.fs.dirname(found.path)) then
     return nil, id .. " is a symbolic link or junction: it is not deleted", { code = "forbidden" }
   end
   if found.folder then

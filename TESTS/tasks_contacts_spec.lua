@@ -507,4 +507,56 @@ return function(H)
   -- the contacts listing stays complete: the incomplete notes are scrubbed too
   local _, all_text = call("contacts", {})
   ok(not all_text:find('incomplete":["', 1, true), "nothing incomplete")
+
+  -- ── a link out of the vault: the folder of a contact, or CONTACTS itself, as a junction (a symbolic link on Linux) ──
+  local lroot = F.vault(H)
+  local function lone(op)
+    local doc = assert(ops_mod.run({ ops = { op } }, { root = lroot, today = F.TODAY }))
+    return doc.results[1], vim.json.encode(doc)
+  end
+  local outside = H.tmpdir()
+  local rick_text = "---\nname: Rick Outside\ntags: [kunde]\n---\n\nOutside the vault.\n"
+  H.write(outside .. "/rick/rick.md", rick_text)
+  vim.fn.mkdir(lroot .. "/lib.nvim/CONTACTS", "p")
+  local folder_link = vim.uv.fs_symlink(
+    outside .. "/rick",
+    lroot .. "/lib.nvim/CONTACTS/rick",
+    { junction = true, dir = true }
+  )
+  if not folder_link then
+    print("n/a  no symbolic link or junction can be made here")
+  else
+    local set_res, set_doc =
+      lone({ op = "contact_set", id = "lib.nvim/rick", patch = { role = "Through the link" } })
+    eq(set_res.ok, false, set_doc)
+    eq(set_res.error.code, "forbidden", set_doc)
+    ok(not set_doc:find(outside, 1, true), "the error names the path outside: " .. set_doc)
+    local del_res, del_doc = lone({ op = "contact_delete", id = "lib.nvim/rick" })
+    eq(del_res.ok, false, del_doc)
+    eq(del_res.error.code, "forbidden", del_doc)
+    eq(H.read(outside .. "/rick/rick.md"), rick_text, "the file behind the link was changed")
+  end
+  local outside_dir = H.tmpdir()
+  local area_link = vim.uv.fs_symlink(
+    outside_dir,
+    lroot .. "/cascade.nvim/CONTACTS",
+    { junction = true, dir = true }
+  )
+  if not area_link then
+    print("n/a  no symbolic link or junction can be made here")
+  else
+    local new_res, new_doc = lone({ op = "contact_new", area = "cascade.nvim", name = "Anna Link" })
+    eq(new_res.ok, false, new_doc)
+    eq(new_res.error.code, "forbidden", new_doc)
+    ok(not new_doc:find(outside_dir, 1, true), "the error names the path outside: " .. new_doc)
+    local imp_res, imp_doc = lone({
+      op = "contacts_import",
+      area = "cascade.nvim",
+      text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Anna Import\r\nEND:VCARD\r\n",
+      as = "vcf",
+    })
+    ok(not imp_doc:find(outside_dir, 1, true), "the import names the path outside: " .. imp_doc)
+    eq(#(imp_res.changed_ids or {}), 0, imp_doc)
+    eq(vim.fn.readdir(outside_dir), {}, "a contact was written through the linked CONTACTS folder")
+  end
 end

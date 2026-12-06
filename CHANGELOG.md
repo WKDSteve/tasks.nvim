@@ -186,6 +186,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Contacts: `contact_set` and `contact_delete` no longer write through a contact folder (the folder form) that is a
+  symbolic link or junction out of the vault, and `contact_new` and `contacts_import` no longer write into a `CONTACTS`
+  folder that is one; they answer `forbidden` and name no path. Spec `tasks_contacts_spec`.
 - `plan_set`/`project_set`/`path_set`: the first write of `status` on a file that has none (a fault of the file) no longer answers with an `inverse` that sets `status` to `null`, which this very op refuses (`status` cannot be removed). The inverse leaves `status` out; a patch with nothing else has no inverse.
 - Reports: the id of a reference work in the text of a report (`lib.nvim/ref/status`) is a reference; before only a
   link to its file was. `<area>/ref/<name>` names a reference work or nothing, never the report or task `ref`
