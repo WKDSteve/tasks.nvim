@@ -27,6 +27,7 @@ return function(H)
     { "due", "2026-11-30" },
     { "updated", "2026-12-02" },
     { "remind", "2026-12-10" },
+    { "started", "2026-11-23" },
     { "actor", "cdx" },
     { "category", "[tests, ux]" },
     { "severity", "high" },
@@ -101,9 +102,66 @@ return function(H)
   -- without a window it is every finished task, as before
   eq(ask({ window = "created" }).total, 5)
 
-  local _, err = contract.finished({ window = "updated" }, { root = root })
+  -- ── finished_window_dates: since/until on another day of the frontmatter ──
+  ok(
+    vim.tbl_contains(contract.CAPABILITIES, "finished_window_dates"),
+    "capability finished_window_dates"
+  )
+  -- only `full` carries all of them; `bad` has words that are no day for start and due, the others none at all
+  local days = {
+    start = "2026-11-22",
+    due = "2026-11-30",
+    updated = "2026-12-02",
+    remind = "2026-12-10",
+    started = "2026-11-23",
+  }
+  for field, day in pairs(days) do
+    local inside = ask({ since = day, ["until"] = day, window = field })
+    eq(inside.total, 1, field .. ": the one task whose " .. field .. " is that day")
+    eq(inside.items[1].slug, "full", field)
+    eq(inside.undated, 4, field .. ": the files without a day in " .. field .. " are undated")
+    eq(
+      ask({ ["until"] = "2026-11-01", window = field }).total,
+      0,
+      field .. ": nothing before the window"
+    )
+    eq(
+      ask({ since = "2026-12-31", window = field }).total,
+      0,
+      field .. ": nothing after the window"
+    )
+    -- a window of every day still leaves out the tasks without the field
+    eq(
+      ask({ since = "2000-01-01", window = field }).total,
+      1,
+      field .. ": a task without it is in no window"
+    )
+    -- no window: every finished task, whatever the field
+    eq(ask({ window = field }).total, 5, field .. ": without since/until every finished task")
+  end
+  -- the bounds are days of the field, both included
+  eq(
+    ask({ since = "2026-11-30", ["until"] = "2026-12-01", window = "due" }).total,
+    1,
+    "due on the first day"
+  )
+  eq(
+    ask({ since = "2026-11-29", ["until"] = "2026-11-30", window = "due" }).total,
+    1,
+    "due on the last day"
+  )
+  eq(
+    ask({ since = "2026-12-01", ["until"] = "2026-12-09", window = "due" }).total,
+    0,
+    "due before the window"
+  )
+  -- `bad` has `start: soon`: no day, so in no window on start
+  eq(by_slug(ask({ since = "2000-01-01", window = "start" }))["bad"], nil, "a word that is no day")
+
+  local _, err = contract.finished({ window = "closed" }, { root = root })
   eq(err.code, "invalid_argument")
   has(err.message, "window")
+  has(err.message, "started")
   -- through the dispatcher: the parameter is known
   local text = require("tasks_nvim.api").call(
     "finished",

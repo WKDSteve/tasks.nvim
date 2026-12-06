@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks.finished` (`tasks-export/1`, additive, capability `finished_window_dates`): `window` also takes `start`, `due`,
+  `updated`, `remind` and `started`, so `since` and `until` look at that day of the frontmatter. A task without the
+  field (or with a word that is no day) is in no window and counted under `undated`; the page stays newest finished
+  first. A calendar reads the finished tasks of a month by due day in one page instead of every finished task. Golden
+  `finished-remind-window`, spec `tasks_finished_fields_spec`.
+
 - The day a task was begun (`tasks-export/1`, additive, capability `started`): the first change of a task to `doing` (a
   claim makes one, `set status=doing` as well) writes `started: <today>` into the frontmatter and nothing writes it
   again (a release, a second claim, `done`, `reopen` leave it); a task made as `doing` is begun the day it is made; a day

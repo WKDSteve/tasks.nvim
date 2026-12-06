@@ -826,7 +826,7 @@ export type Finished = Head & {
    */
   next_offset?: number;
   /**
-   * Finished files (of the area asked for) without a `YYYY-MM-DD_` in the name (with `window` `created`: without a valid `created:`): they are in the figures only when no window is asked for.
+   * Finished files (of the area asked for) without a `YYYY-MM-DD_` in the name (with another `window` than `done`: without a valid day in that field of the frontmatter): they are in the figures only when no window is asked for.
    */
   undated: number;
   stats: FinishedStats;

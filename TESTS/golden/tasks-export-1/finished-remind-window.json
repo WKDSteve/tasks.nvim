@@ -1,0 +1,73 @@
+{
+  "digest": "sha256:060cd725fb9b2f71",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "area": "lib.nvim",
+      "created": "2026-01-01",
+      "done": "2026-01-02",
+      "done_in": "lib.nvim@abc1234",
+      "file": "lib.nvim/Backlog/TASKS/2026-01-02_old-done.md",
+      "id": "lib.nvim/old-done",
+      "remind": "2026-02-01",
+      "slug": "old-done",
+      "tags": [],
+      "title": "Old and done",
+      "updated": "2026-01-01"
+    }
+  ],
+  "kind": "tasks.finished",
+  "limit": 3,
+  "offset": 0,
+  "plugin": "tasks.nvim",
+  "schema": 1,
+  "stats": {
+    "by_area": [
+      {
+        "area": "lib.nvim",
+        "count": 1,
+        "effort_days": 0
+      }
+    ],
+    "by_kind": [
+      {
+        "count": 1,
+        "effort_days": 0
+      }
+    ],
+    "by_month": [
+      {
+        "count": 1,
+        "effort_days": 0,
+        "month": "2026-01"
+      }
+    ],
+    "by_prio": [
+      {
+        "count": 1,
+        "effort_days": 0
+      }
+    ],
+    "by_week": [
+      {
+        "count": 1,
+        "effort_days": 0,
+        "week": "2025-12-29"
+      }
+    ],
+    "created_in_window": 1,
+    "effort_days": 0,
+    "without_effort": 1
+  },
+  "total": 1,
+  "undated": 4,
+  "vault": {
+    "id": "vault"
+  }
+}

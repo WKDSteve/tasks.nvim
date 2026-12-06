@@ -93,6 +93,7 @@ M.CAPABILITIES = {
   "finished_created",
   "finished_dates",
   "finished_window",
+  "finished_window_dates",
   "groupings",
   "hello",
   "history",
@@ -2575,6 +2576,14 @@ local function count_by(items, key, of, ascending)
   end, order)
 end
 
+---The days `window` of `tasks.finished` may look at: `done` (the file name), `created` (capability `finished_window`)
+---and the other days of the frontmatter (capability `finished_window_dates`).
+local FINISHED_WINDOW_ORDER = { "done", "created", "start", "due", "updated", "remind", "started" }
+local FINISHED_WINDOW = {}
+for _, name in ipairs(FINISHED_WINDOW_ORDER) do
+  FINISHED_WINDOW[name] = true
+end
+
 ---The finished tasks of the Backlogs and what they add up to. `since` and `until` (both days, both included) narrow
 ---it by the day `done` ran (the date in the file name); a task whose file has no such date is counted under
 ---`undated` and is only in the figures when no window is asked for. Every figure covers all the tasks that match, the
@@ -2585,9 +2594,11 @@ end
 ---the same window as well (capability `finished_created`; an open side of the window holds every day). `window`
 ---`created` (capability `finished_window`) lets `since` and `until` look at the day a task was made instead: `total` is
 ---then the number of finished tasks made in the window, whenever they were finished, and `undated` counts the files
----without a `created`. Every entry also carries `start`, `due`, `updated`, `remind`, `actor`, `category` and
----`severity` where the file has them (capability `finished_dates`).
----@param params? { area?: string, plan?: string, since?: string, until?: string, limit?: integer, offset?: integer, ci?: string[], window?: "done"|"created" }
+---without a `created`. `window` `start`, `due`, `updated`, `remind` or `started` (capability `finished_window_dates`)
+---looks at that day of the frontmatter in the same way: a task without it (or with a word that is no day) is in no
+---window and counted under `undated`. The page stays newest finished first. Every entry also carries `start`, `due`,
+---`updated`, `remind`, `actor`, `category` and `severity` where the file has them (capability `finished_dates`).
+---@param params? { area?: string, plan?: string, since?: string, until?: string, limit?: integer, offset?: integer, ci?: string[], window?: "done"|"created"|"start"|"due"|"updated"|"remind"|"started" }
 ---@param opts? { root?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -2629,11 +2640,16 @@ function M.finished(params, opts)
   if params.since and params["until"] and params.since > params["until"] then
     return nil, { code = "invalid_argument", message = "since is after until", retryable = false }
   end
-  -- which day `since`/`until` look at (capability `finished_window`): the day it was finished, or the day it was made
+  -- which day `since`/`until` look at: the day it was finished, or the day it was made (capability `finished_window`),
+  -- or another day of its frontmatter (capability `finished_window_dates`)
   local window = params.window or "done"
-  if window ~= "done" and window ~= "created" then
+  if not FINISHED_WINDOW[window] then
     return nil,
-      { code = "invalid_argument", message = "window must be done or created", retryable = false }
+      {
+        code = "invalid_argument",
+        message = "window must be one of " .. table.concat(FINISHED_WINDOW_ORDER, ", "),
+        retryable = false,
+      }
   end
   local ci_set = nil
   if params.ci ~= nil then
@@ -2691,10 +2707,11 @@ function M.finished(params, opts)
     end
     for _, entry in ipairs(entries or {}) do
       local t, date = entry.task, entry.done
-      -- the day the window looks at: done (the file name), or created (the frontmatter)
+      -- the day the window looks at: done (the file name), or that field of the frontmatter (a word that is no day
+      -- is no day: the task is in no window then)
       local day = date
-      if window == "created" then
-        day = model.is_date(t.created) and t.created or nil
+      if window ~= "done" then
+        day = model.is_date(t[window]) and t[window] or nil
       end
       if day == nil then
         undated = undated + 1

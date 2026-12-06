@@ -1563,6 +1563,12 @@ G.cases = {
     request = '{"params":{"window":"created","since":"2025-01-01","limit":3}}',
   },
   {
+    -- capability `finished_window_dates`: since/until on another day of the frontmatter (here: remind)
+    name = "finished-remind-window",
+    method = "finished",
+    request = '{"params":{"window":"remind","since":"2025-01-01","limit":3}}',
+  },
+  {
     name = "finished-plan",
     method = "finished",
     request = '{"params":{"plan":"lib.nvim/the-plan"}}',

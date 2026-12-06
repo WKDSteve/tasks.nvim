@@ -31,6 +31,7 @@
     "finished_created",
     "finished_dates",
     "finished_window",
+    "finished_window_dates",
     "groupings",
     "hello",
     "history",
