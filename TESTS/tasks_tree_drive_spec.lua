@@ -168,12 +168,15 @@ vim.env.TASKS_CLAIM_BY = nil
 local mark = T.mark()
 T.on("lib.nvim/ROADMAP/tasks/alpha.md")
 T.feed("gC")
+-- a claim writes only `.claims/` (tasks.nvim@21fcdd6): the task file keeps its status
+local claims = require("tasks_nvim.claims")
 T.ok(
   "gC on a task file claims the task",
   T.wait(function()
-    return status_of("lib.nvim/ROADMAP/tasks/alpha.md") == "doing"
+    return claims.read(T.dir, "lib.nvim/alpha") ~= nil
   end)
 )
+T.eq("... and leaves the task file as it was", status_of("lib.nvim/ROADMAP/tasks/alpha.md"), "open")
 T.ok("... and says so", T.told("claimed lib.nvim/alpha", mark))
 T.eq("... without a warning", T.loud(mark), {})
 
@@ -182,7 +185,7 @@ mark = T.mark()
 T.on("README.md")
 T.feed("gC")
 T.settle()
-T.eq("gC on another file claims nothing", status_of("lib.nvim/ROADMAP/tasks/beta.md"), "open")
+T.eq("gC on another file claims nothing", claims.read(T.dir, "lib.nvim/beta"), nil)
 T.ok("... and no task is named", not T.told("claimed", mark))
 
 -- ── the view ─────────────────────────────────────────────────────────────────

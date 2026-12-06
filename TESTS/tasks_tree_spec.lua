@@ -249,6 +249,18 @@ return function(H)
   eq(tasks[3].path, root .. "/lib.nvim/ROADMAP/tasks/alpha.md", "a task node is its file")
   eq(tasks[3].data.task_id, "lib.nvim/alpha")
 
+  -- a claim writes no task file (only `.claims/`): the node shows the task as in work all the same, as `list` does
+  local claims = require("tasks_nvim.claims")
+  ok(claims.acquire("lib.nvim/alpha", { root = root, by = "tree-spec" }), "claimed")
+  local claimed_alpha
+  for _, n in ipairs(children_of(areas[2])) do
+    if n.id == "tasks:lib.nvim/alpha" then
+      claimed_alpha = n
+    end
+  end
+  eq(claimed_alpha.columns[1], "doing", "a claimed task shows as doing in the view")
+  ok(claims.release("lib.nvim/alpha", { root = root, by = "tree-spec" }), "released")
+
   -- a change of the index asks the view again
   F.task(H, root, "lib.nvim", "alpha", F.meta("Alpha", "doing", { { "prio", "2" } }))
   eq(assert(index.write_area("lib.nvim", { root = root })).action, "written")

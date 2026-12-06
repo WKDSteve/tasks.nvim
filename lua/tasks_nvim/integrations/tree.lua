@@ -143,6 +143,9 @@ local function task_nodes(root, area)
       open[#open + 1] = task
     end
   end
+  -- a claim writes no task file (only `.claims/`): a claimed task shows as `doing`, as in `list`
+  local claims = require("tasks_nvim.claims")
+  local held = claims.valid(root)
   local out = {}
   for _, task in ipairs(model.sort(open)) do
     out[#out + 1] = {
@@ -150,7 +153,7 @@ local function task_nodes(root, area)
       label = task.title,
       kind = "task",
       path = task.path,
-      columns = { task.status },
+      columns = { claims.shown_status(task.status, held[task.id]) },
       data = { task_id = task.id },
     }
   end
