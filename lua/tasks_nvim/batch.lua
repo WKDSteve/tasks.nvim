@@ -119,7 +119,7 @@ end
 
 ---Which tasks without an `actor` can get one without guessing: those `model.actor` derives (`status: decision`,
 ---the tag `needs-user`) become `me`; everything else is left EMPTY on purpose, because the share of tasks nobody can
----classify is the honest number. Pure; nothing is written.
+---classify is the correct number. Pure; nothing is written.
 ---@param tasks Tasks.Task[]
 ---@return Tasks.ActorProposal[] proposals
 ---@return integer left_empty   # Open tasks without an actor that stay unclassified.

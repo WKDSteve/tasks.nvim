@@ -664,7 +664,7 @@ function M.next_lines(pick)
   return out
 end
 
----The honest sentence for an empty answer.
+---The correct sentence for an empty answer.
 ---@param empty Tasks.NextEmpty
 ---@return string
 function M.empty_text(empty)

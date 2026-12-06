@@ -75,7 +75,7 @@ return function(H)
   eq(r.by_actor.none.n, 3, "nobody classified three of them")
   eq(r.by_actor.none.n_without_effort, 2)
 
-  -- ── nothing at all: honest zeros and no roi ──
+  -- ── nothing at all: accurate zeros and no roi ──
   local none = estimate.rollup({})
   eq(none.n, 0)
   eq(none.days, 0)

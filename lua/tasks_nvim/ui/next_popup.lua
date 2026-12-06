@@ -5,7 +5,7 @@
 --- them. With a startable task: "Done: ... / Next: ... / Why: ..." and the choices `Not now` (the harmless first one,
 --- so a stray <CR> opens nothing), `Open <id>` and, when there are runners-up, `Show another`. Without one -- or when
 --- `setup({ next = { popup = false } })`, or nobody is looking (a headless session) -- the same text is a plain
---- message, so the honest "nothing can be started, 4 wait for you" is never swallowed.
+--- message, so the correct "nothing can be started, 4 wait for you" is never swallowed.
 ---
 --- A stack of finished tasks (`D` in the dashboard with several marked) shows ONE dialog, built from the answer of the
 --- last one: the caller passes that answer, not one per task.

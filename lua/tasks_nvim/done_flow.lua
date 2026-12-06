@@ -23,7 +23,7 @@
 --- Rules the chain keeps (so they can be relied on now):
 ---  - the truth changes first: `mutate.done` runs, and only a successful, non-`already` finish starts the chain;
 ---  - a failure AFTER the finish never undoes it: it goes to `notes` (the task is done, one follow-up step did not
----    work -- an honest report, not a half rollback);
+---    work -- an explicit report, not a half rollback);
 ---  - an already finished task changes nothing and runs no chain.
 ---
 --- Not its job: the finish itself (`mutate.done`), batches (`batch.done_many` calls `run` per task), messages.

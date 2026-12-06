@@ -1,5 +1,5 @@
 ---@module 'tasks_nvim.next_pick'
----@brief What to start next: the best READY task, with the reason, the runners-up and an honest answer when there is none.
+---@brief What to start next: the best READY task, with the reason, the runners-up and an explicit answer when there is none.
 ---@description
 --- The selection behind the popup after `done`, `:Tasks next`, the CLI `next` line and the dashboard: one pure
 --- function over the open tasks, so all of them give the same answer. "Ready" is NOT defined here: the candidates

@@ -1577,7 +1577,7 @@ function M.task_new_form(given)
                 show_problems({ tostring(err) })
                 return
               end
-              -- Some tasks exist already: closing the form is the honest thing, a resubmit would double them.
+              -- Some tasks exist already: closing the form is the correct thing, a resubmit would double them.
               local ids = {}
               for _, m in ipairs(created) do
                 ids[#ids + 1] = m.id

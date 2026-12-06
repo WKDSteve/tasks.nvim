@@ -206,7 +206,7 @@ return function(H)
   run({ "done", held, "--no-next" })
   run({ "done", held2, "--no-next" })
 
-  -- the last open tasks: an honest empty answer, never a cheer while work is left
+  -- the last open tasks: an explicit empty answer, never a cheer while work is left
   local pending = lines(run({ "list", "--format=ids" }))
   for _, id in ipairs(pending) do
     if id ~= decide and id ~= top and id ~= cross and id ~= ai then

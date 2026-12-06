@@ -537,7 +537,7 @@ function M.build(tasks, index)
     end
   end
 
-  -- A task behind a cycle has no honest stage either: it is left out of the stages like the cycle.
+  -- A task behind a cycle has no accurate stage either: it is left out of the stages like the cycle.
   local behind = {}
   for _, id in ipairs(topo) do
     for _, b in ipairs(blockers_in[id]) do

@@ -69,7 +69,7 @@ return function(H)
   eq(quiet.next, nil)
   eq(quiet.freed, {})
 
-  -- ── nothing left: an honest empty answer, not a cheer ──
+  -- ── nothing left: an explicit empty answer, not a cheer ──
   for _, t in ipairs(assert(scan.open_tasks({ root = root }))) do
     if t.id ~= "lib.nvim/flow-after" then
       assert(done_flow.run(t.id, vim.tbl_extend("force", o, { pick_next = false })))
