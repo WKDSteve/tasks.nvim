@@ -42,10 +42,14 @@ return {
         local io = { out = function(s) out[#out + 1] = s end, err = function(s) out[#out + 1] = s end }
         return require("tasks_nvim.cli").run(argv, io), table.concat(out)
       end]],
+      -- git init, add: each git call takes up to seconds on a busy machine (the default limit is 10 s)
+      timeout = 30000,
       note = "a fixture vault in git: one staged task, one only in the tree",
     },
     {
       lua = [[_G.code, _G.out = _G.cli({ "--vault=" .. _G.root, "index", "lib.nvim", "--staged" })]],
+      -- about nine git calls (rev-parse, checkout-index, hash-object, update-index): 0.7-4.7 s, more under load
+      timeout = 30000,
       note = "tasks --vault=<vault> index lib.nvim --staged",
     },
     {

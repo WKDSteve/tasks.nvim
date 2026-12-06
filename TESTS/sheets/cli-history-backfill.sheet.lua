@@ -50,11 +50,13 @@ return {
         local io = { out = function(s) out[#out + 1] = s end, err = function(s) out[#out + 1] = s end }
         return require("tasks_nvim.cli").run(argv, io), table.concat(out)
       end]],
+      -- git init and three add/commit pairs: each git call takes up to seconds on a busy machine
+      timeout = 30000,
       note = "a fixture vault in git, commits on 2026-03-02, 03 and 04",
     },
     {
       lua = [[_G.code, _G.out = _G.cli({ "--vault=" .. _G.root, "--today=2026-03-05", "history", "backfill" })]],
-      timeout = 20000,
+      timeout = 30000,
       note = "tasks --vault=<vault> --today=2026-03-05 history backfill",
     },
     {

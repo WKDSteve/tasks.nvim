@@ -70,6 +70,8 @@ return {
         return table.concat(vim.api.nvim_buf_get_lines(0, 0, -1, false), "\n"):find(text, 1, true) ~= nil
       end
       _G.said = function(text) return vim.fn.execute("messages"):find(text, 1, true) ~= nil end]],
+      -- two repositories made with git init, add, commit: each git call takes up to seconds on a busy machine
+      timeout = 30000,
       note = "a fixture vault; lib.nvim with a commit after the task, cascade.nvim without any commit",
     },
 

@@ -67,6 +67,8 @@ return {
       git("init", "-q")
       git("add", "-A")
       git("commit", "-q", "-m", "init")]],
+      -- git init, add, commit: each git call takes up to seconds on a busy machine (the default limit is 10 s)
+      timeout = 30000,
       note = "a git repository my.repo with one commit and lua/a.lua",
     },
     {
