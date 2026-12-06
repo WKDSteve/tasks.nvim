@@ -195,8 +195,9 @@ commands:
   contact set <id> --<field>=<value>      change a field (an empty value removes it): name, org, role, emails, phones, tz, tags
   contact delete <id> [--dry-run]         delete the contact file (the answer carries the way back)
   contact show <id> [--format=json]       the contact with its text and notes (tasks.contact)
-  contacts [area] [--tag=] [--org=] [--format=json]
-                                          the contacts by name (tasks.contacts); no message names a mail or a number
+  contacts [area | --area=<area>] [--tag=] [--org=] [--format=json]
+                                          the contacts by name (tasks.contacts); no message names a mail or a number;
+                                          --area= lists an area named import or export
   contacts import <file> --area=<area> [--as=vcf|csv] [--delimiter=,|;|tab] [--dry-run] [--lang=de|en] [--format=json]
                                           make contacts of a vCard (3.0, 4.0) or CSV file; a mail already held is a
                                           duplicate: reported, never overwritten; what has no field is named
@@ -2943,18 +2944,28 @@ local function contacts_export(ctx, rest)
 end
 
 ---`tasks contacts [area] [--tag= --org=] [--format=tsv|json]`: the contacts by name (`tasks.contacts`); `import` and
----`export` read and write vCard and CSV (an area named `import` or `export` cannot be listed by its name).
+---`export` read and write vCard and CSV. `--area=<area>` names the area as an option, so an area named `import` or
+---`export` is listed with `tasks contacts --area=import`.
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.contacts = function(ctx)
   local opt = ctx.args.opt
-  if ctx.args.pos[1] == "import" then
+  local area = ctx.args.pos[1]
+  if area == "import" then
     return contacts_import(ctx, vim.list_slice(ctx.args.pos, 2))
-  elseif ctx.args.pos[1] == "export" then
+  elseif area == "export" then
     return contacts_export(ctx, vim.list_slice(ctx.args.pos, 2))
   end
+  if opt.area ~= nil then
+    -- the area as an option: the only way to list an area named `import` or `export`
+    if type(opt.area) ~= "string" or opt.area == "" or (area ~= nil and area ~= opt.area) then
+      ctx.warn("error: usage: contacts [<area> | --area=<area>] [--tag=] [--org=] [--format=json]")
+      return 2
+    end
+    area = opt.area
+  end
   local doc, err = contract.contacts(
-    { area = ctx.args.pos[1], tag = opt.tag, org = opt.org },
+    { area = area, tag = opt.tag, org = opt.org },
     { root = ctx.eo.root }
   )
   if not doc then

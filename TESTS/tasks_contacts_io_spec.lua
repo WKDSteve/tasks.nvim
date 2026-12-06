@@ -475,4 +475,27 @@ return function(H)
   eq(sdoc.count, 2, stext)
   eq(read_call("contacts_export", { format = "csv", tag = "t2" }).skipped, {})
   ok(not stext:find("broken@@", 1, true), "the document names the mail of a skipped contact")
+
+  -- an area named like a subcommand is listed with --area=; the subcommands stay as they were
+  for _, name in ipairs({ "import", "export" }) do
+    vim.fn.mkdir(root .. "/" .. name .. "/ROADMAP/tasks", "p")
+    vim.fn.mkdir(root .. "/" .. name .. "/CONTACTS", "p")
+    local fh = assert(io.open(root .. "/" .. name .. "/CONTACTS/in-" .. name .. ".md", "wb"))
+    fh:write("---\nname: In " .. name .. "\n---\n\nA contact.\n")
+    fh:close()
+    local listed = run({ "contacts", "--area=" .. name })
+    eq(listed.code, 0, listed.err)
+    has(listed.out, name .. "/in-" .. name, listed.out)
+    ok(not listed.out:find("lib.nvim/", 1, true), "--area= listed other areas: " .. listed.out)
+  end
+  eq(run({ "contacts", "lib.nvim", "--area=import" }).code, 2, "two different areas")
+  eq(run({ "contacts", "--area=" }).code, 2, "an empty area")
+  local fresh_vcf = H.tmpdir() .. "/fresh.vcf"
+  H.write(fresh_vcf, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Fresh Person\r\nEND:VCARD\r\n")
+  local still_import = run({ "contacts", "import", fresh_vcf, "--area=import", "--dry-run" })
+  eq(still_import.code, 0, still_import.err)
+  has(still_import.out, "would-create\timport/", still_import.out)
+  local still_export = run({ "contacts", "export", "--format=csv", "export" })
+  eq(still_export.code, 0, still_export.err)
+  has(still_export.out, "In export", still_export.out)
 end
