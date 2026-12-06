@@ -109,6 +109,36 @@ return function(H)
   local other = run({ "next", "lib.nvim", "--by=chat-3", "--n=5" })
   lacks(other.out, claimed, "another name is not offered it")
 
+  -- ── an agent's way in (TASKS-05, CI-10): a task of cdx claimed by another name is not offered ────────────────────
+  local agent_task =
+    task("agent-task", "open", { { "prio", "1" }, { "actor", "cdx" }, { "effort", "S" } })
+  local agent_free =
+    task("agent-free", "open", { { "prio", "3" }, { "actor", "cdx" }, { "effort", "S" } })
+  assert(claims.acquire(agent_task, { root = root, by = "agent-a", for_ = "2h" }))
+  local an = run({ "next", "lib.nvim", "--actor=cdx", "--by=agent-b", "--n=5" })
+  eq(an.code, 0, an.err)
+  lacks(an.out, agent_task, "next --actor=cdx: not offered to another name")
+  has(an.out, agent_free)
+  has(an.out, "claimed: ")
+  local own = run({ "next", "lib.nvim", "--actor=cdx", "--by=agent-a", "--n=5" })
+  has(own.out, agent_task, "the owner is offered it")
+  local ar = run({
+    "list",
+    "lib.nvim",
+    "--ready",
+    "--actor=cdx",
+    "--effort=XS,S",
+    "--by=agent-b",
+    "--format=ids",
+  })
+  eq(ar.code, 0, ar.err)
+  lacks(ar.out, agent_task, "list --ready --actor=cdx: left out for another name")
+  has(ar.out, agent_free)
+  local al = run({ "list", "lib.nvim", "--actor=cdx" })
+  local al_line = line_of(al.out, agent_task)
+  eq(vim.split(al_line, "\t")[2], "doing", "list --actor=cdx shows it in work")
+  has(al_line, "\tclaim: agent-a until ")
+
   -- ── show ───────────────────────────────────────────────────────────────────
   local s = run({ "show", claimed })
   has(s.out, "status: open", "the file's status")
