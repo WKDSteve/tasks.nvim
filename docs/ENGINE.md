@@ -222,7 +222,7 @@ tag `needs-user`, else `nil` (the tag `agent` is **not** read as `cdx`: it somet
 `actor-cdx-waits-on-me` when a task written `cdx` waits on an open task that only you can do, and `bad-actor` is the
 error for an unknown word. The CLI `set <id> status=doing` on a task that is for you prints a warning (a guard rail,
 never a refusal). `migrate-actor [area] [--write]` proposes `me` for the derivable tasks and leaves every other task
-empty on purpose (the share of empty ones is the honest number); it is a dry run unless `--write`, and writes through
+empty on purpose (the share of empty ones is the meaningful number); it is a dry run unless `--write`, and writes through
 `set` (so `updated` and the index follow). Neither field appears in the generated index (the same reason as for
 severity: an extra column would make every index stale); the list TSV is unchanged, the CSV export appends columns.
 

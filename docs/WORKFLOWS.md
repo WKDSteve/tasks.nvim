@@ -133,7 +133,7 @@ The attach command copies the file into `assets/`, turns a plain task into a fol
 Markdown link into the `+` register: paste it into the task body. `done` moves the whole folder. A link to a file
 that is not there is reported by `check` as `asset-dangling`.
 
-### 8. Keep the list honest — works today
+### 8. Keep the list accurate — works today
 
 | Question | Command |
 | --- | --- |
@@ -366,7 +366,7 @@ nvim --headless -u NONE -l scripts/tasks.lua migrate-actor            # dry run,
 nvim --headless -u NONE -l scripts/tasks.lua migrate-actor --write
 ```
 
-Every other task stays empty on purpose: the share of empty ones is the honest number.
+Every other task stays empty on purpose: the share of empty ones is the meaningful number.
 
 ### 16. An undertaking with stages -- works today
 
