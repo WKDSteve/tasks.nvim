@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]`: who writes in a repository now,
+  read only. It names the tasks of the area of the same name with a valid claim or `status: doing`, every worktree with
+  uncommitted changes or commits not on `origin/main` (path, branch, age; testing.nvim's run snapshots never count) and
+  the commits on `origin/main` within the window; last line `busy` (exit 1) or `free` (exit 0). A brief can check a
+  repository before a child starts there. Module `tasks_nvim.busy`, spec `tasks_busy_spec`.
 - `tasks.contacts_export` (`tasks-export/1`, additive, capability `contacts_export_skipped`): `skipped` has the ids of
   the contacts in scope that the export leaves out because they are not valid (a broken mail, number or zone), and
   `tasks contacts export` names them in a `warn:` line on stderr, so a backup no longer misses a contact without a word.

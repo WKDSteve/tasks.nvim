@@ -402,6 +402,11 @@ commands:
                                           as --by=<name> (else: refused, as if somebody else held it)
   unclaim <area>/<slug> [--by=<name>] [--status=open|parked|decision] [--force --note=<why>]
                                           give it back (a doing task goes to open); `done` releases by itself
+  busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]
+                                          who writes in $REPOS_DIR/<repo> (or a path) now, read only: the tasks of
+                                          the area of that name with a claim or status doing, the worktrees with
+                                          changes or commits not on the base, the commits on the base since then;
+                                          last line `busy` (exit 1) or `free` (exit 0)
   attach <area>/<slug> <file> [--name=n] [--kind=video|image|screenshot] [--by=<name>] [--force --note=<why>]
                                           copy a file to <slug>/assets/ (a plain task becomes a folder task; a plan
                                           or project id too) and print the Markdown link
@@ -796,6 +801,7 @@ local SPECS = {
   },
   set = { value = { "by", "note" }, flag = { "no-index", "force" } },
   claim = { value = { "by", "for", "note" }, flag = { "renew", "force" } },
+  busy = { value = { "since", "format", "base" }, flag = { "fetch" } },
   unclaim = { value = { "by", "note", "status" }, flag = { "force" } },
   intent = { value = { "lang" }, flag = { "yes" } },
   waits = { value = { "format" }, flag = {} },
@@ -4540,6 +4546,59 @@ function commands.claim(ctx)
     )
   )
   return 0
+end
+
+---`busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=]`: who writes in a repository now (read only).
+---Exit 0 `free`, 1 `busy`, 2 wrong use (a repository that is not there, a bad option).
+function commands.busy(ctx)
+  local args, eo = ctx.args, ctx.eo
+  local repo = args.pos[1]
+  if not repo or #args.pos > 1 then
+    ctx.warn("error: usage: busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]")
+    return 2
+  end
+  local busy = require("tasks_nvim.busy")
+  local since = busy.DEFAULT_SINCE
+  if args.opt.since ~= nil then
+    local s, serr = busy.parse_since(args.opt.since)
+    if not s then
+      ctx.warn("error: " .. tostring(serr))
+      return 2
+    end
+    since = s
+  end
+  local format = args.opt.format or "tsv"
+  if format ~= "tsv" and format ~= "json" then
+    ctx.warn("error: --format must be tsv or json")
+    return 2
+  end
+  -- without a vault the repository is still looked at; only the tasks are left out
+  local root, rerr = vault.root(eo)
+  if not root then
+    ctx.warn("note: no vault (" .. tostring(rerr) .. "): tasks are not named")
+  end
+  local report, err = busy.collect({
+    repo = repo,
+    root = root,
+    since = since,
+    base = args.opt.base --[[@as string|nil]],
+    fetch = args.opt.fetch == true,
+  })
+  if not report then
+    ctx.warn("error: " .. tostring(err))
+    return 2
+  end
+  for _, note in ipairs(report.notes) do
+    ctx.warn("note: " .. note)
+  end
+  if format == "json" then
+    ctx.out(vim.json.encode(busy.to_json(report)) .. "\n")
+  else
+    for _, line in ipairs(busy.lines(report)) do
+      ctx.say(line)
+    end
+  end
+  return report.busy and 1 or 0
 end
 
 ---`unclaim <id> [--by=] [--status=] [--force --note=]`: give a task back (the name of the verb: `release` is taken by

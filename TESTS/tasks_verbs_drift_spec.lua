@@ -21,6 +21,8 @@ return function(H)
     "agent-brief",
     "areas",
     "bootstrap",
+    -- `busy` says, before a brief, who writes in a repository now (for an orchestrator in a shell or a script)
+    "busy",
     "call",
     "check",
     "ci",

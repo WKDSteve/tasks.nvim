@@ -943,6 +943,26 @@ claim is taken over. `--force --note=<why>` passes a claim of somebody else. `se
 `unclaim` is the verb for giving back (`release <key>` belongs to the parked tasks). `list --claimed=own|foreign|none` lists the tasks by
 their claim, and the dashboard marks a claimed line (`[claim: mine]`, `[claim: <who>]`). Details: [ENGINE.md](ENGINE.md#claims).
 
+### Headless: `busy` (who writes in a repository now)
+
+```
+nvim --headless -u NONE -l scripts/tasks.lua busy tasks.nvim [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]
+```
+
+Before a brief, `busy <repo>` says whether somebody else already works in `$REPOS_DIR/<repo>` (or in the path given). It
+only reads, and fetches nothing without `--fetch`. One line per finding, tab-separated:
+
+- `task  <id>  <status>  <claim owner|->  <claim end|->  <title>`: the tasks of the area of the same name with a valid
+  claim or `status: doing`
+- `worktree  <path>  <branch>  dirty=<n>  ahead=<n>  <age>`: every worktree (`git worktree list`) with uncommitted
+  changes or commits that are not on the base, and how long ago the newest of them was made; the worktrees testing.nvim
+  makes for a run (`…/testing/snap/<id>/tree`) never count
+- `commit  <sha>  <time>  <files>`: the commits on the base within `--since` (default 2 hours)
+
+The last line is `busy <repo> …` (exit 1) or `free <repo>` (exit 0); a repository that is not there is exit 2. A session
+that works in the main checkout and commits nothing shows only by its uncommitted changes there; a claim on another
+machine is not seen (claims live on this one).
+
 ### Headless: `agent-brief` (the brief for an AI agent)
 
 ```
