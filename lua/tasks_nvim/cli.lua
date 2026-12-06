@@ -51,6 +51,44 @@ local M = {}
 ---@field out fun(text: string)   # Written verbatim (callers add the newline).
 ---@field err fun(text: string)
 ---@field stdin? file*   # Where `-` reads from (default `io.stdin`).
+---@field bytes? fun(text: string)   # Written as these bytes, line ends included (default `out`).
+
+local setmode_declared = false
+
+---Write `text` to stdout as these bytes. Windows writes stdout in text mode, where an LF becomes CRLF and the CRLF of a
+---vCard or CSV would become CR CR LF: for this one write the descriptor is binary, then as it was. Without a way to
+---switch it, the CR before an LF is left to the text mode.
+---@param text string
+local function stdout_bytes(text)
+  if vim.fn.has("win32") ~= 1 then
+    io.stdout:write(text)
+    return
+  end
+  local has_ffi, ffi = pcall(require, "ffi")
+  local before
+  if has_ffi then
+    if not setmode_declared then
+      pcall(ffi.cdef, "int _setmode(int fd, int mode);")
+      setmode_declared = true
+    end
+    io.stdout:flush()
+    local called, prev = pcall(function()
+      return ffi.C._setmode(1, 0x8000) -- _O_BINARY
+    end)
+    if called and prev ~= -1 then
+      before = prev
+    end
+  end
+  if not before then
+    io.stdout:write((text:gsub("\r\n", "\n")))
+    return
+  end
+  io.stdout:write(text)
+  io.stdout:flush()
+  pcall(function()
+    return ffi.C._setmode(1, before)
+  end)
+end
 
 ---@type Tasks.CliIO
 M.stdio = {
@@ -60,6 +98,7 @@ M.stdio = {
   err = function(text)
     io.stderr:write(text)
   end,
+  bytes = stdout_bytes,
 }
 
 local USAGE = [[
@@ -2939,7 +2978,14 @@ local function contacts_export(ctx, rest)
     ctx.say(("exported\t%d\t%s"):format(#kept, opt.format))
     return 0
   end
-  ctx.out(text)
+  -- vCard and CSV end their lines in CRLF, which `ctx.out` would turn into LF: each line is cleaned as any output is,
+  -- and only the CR before an LF is kept, so stdout has the bytes `--out` writes
+  local lines = vim.split(text, "\r\n", { plain = true })
+  for i, l in ipairs(lines) do
+    lines[i] = clean(l)
+  end
+  local put = ctx.io.bytes or ctx.io.out
+  put(table.concat(lines, "\r\n"))
   return 0
 end
 

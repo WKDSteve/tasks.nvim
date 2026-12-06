@@ -186,6 +186,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks contacts export` without `--out` writes the same bytes to stdout as with it: the lines of vCard and CSV end in
+  CRLF. Before, the cleaning of the output took the CR away (and on Windows the text mode of stdout made CR CR LF of a
+  CRLF); the other control characters are still cleaned, as in every output of the CLI. Spec `tasks_contacts_io_spec`
+  (also through a real stdout).
 - `tasks contacts --area=<area>` lists the contacts of an area; an area named `import` or `export` could not be listed
   before, its name went to the subcommand. `tasks contacts import` and `export` are unchanged. Spec
   `tasks_contacts_io_spec`.

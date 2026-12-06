@@ -197,11 +197,11 @@ return function(H)
   -- ── export and round trip ──
   local out_vcf = run({ "contacts", "export", "--format=vcf", "lib.nvim" })
   eq(out_vcf.code, 0, out_vcf.err)
-  -- stdout is cleaned for the terminal (`cli.clean` drops the CR); `--out=` keeps CRLF (below)
-  has(out_vcf.out, "BEGIN:VCARD\nVERSION:4.0\nFN:Dr. Jörg Müller\n")
-  has(out_vcf.out, "TITLE:Senior Engineer\\, T2\n")
-  has(out_vcf.out, "NOTE:Prefers mail.\\nCalls only after 10\\, please.\n")
-  has(out_vcf.out, "CATEGORIES:kunde,t2\n")
+  -- stdout is cleaned for the terminal, but keeps the CRLF of vCard and CSV (as `--out=` does, below)
+  has(out_vcf.out, "BEGIN:VCARD\r\nVERSION:4.0\r\nFN:Dr. Jörg Müller\r\n")
+  has(out_vcf.out, "TITLE:Senior Engineer\\, T2\r\n")
+  has(out_vcf.out, "NOTE:Prefers mail.\\nCalls only after 10\\, please.\r\n")
+  has(out_vcf.out, "CATEGORIES:kunde,t2\r\n")
   for line in out_vcf.out:gmatch("[^\r\n]+") do
     ok(#line <= 75, "an unfolded long line: " .. line)
   end
@@ -214,7 +214,7 @@ return function(H)
   eq(by_name["Dr. Jörg Müller"].notes, a.notes)
   eq(by_name["Dr. Jörg Müller"].org, a.org)
   local v3out = run({ "contacts", "export", "--format=vcf", "--version=3", "lib.nvim" })
-  has(v3out.out, "VERSION:3.0\n")
+  has(v3out.out, "VERSION:3.0\r\n")
   has(v3out.out, "EMAIL;TYPE=INTERNET:")
   eq(run({ "contacts", "export", "--format=vcf", "--version=9" }).code, 2)
 
@@ -222,7 +222,7 @@ return function(H)
     run({ "contacts", "export", "--format=csv", "--delimiter=;", "--bom", "cascade.nvim" })
   eq(out_csv.code, 0, out_csv.err)
   eq(out_csv.out:sub(1, 3), "\239\187\191")
-  has(out_csv.out, "name;org;role;emails;phones;tz;tags;notes\n")
+  has(out_csv.out, "name;org;role;emails;phones;tz;tags;notes\r\n")
   local crows = io_.parse_csv(out_csv.out)
   local zrow
   for _, r in ipairs(crows) do
@@ -498,4 +498,61 @@ return function(H)
   local still_export = run({ "contacts", "export", "--format=csv", "export" })
   eq(still_export.code, 0, still_export.err)
   has(still_export.out, "In export", still_export.out)
+
+  -- stdout has the bytes `--out` writes (lines end in CRLF), and a control character from a file still is cleaned
+  local esc_dir = root .. "/export/CONTACTS"
+  local efh = assert(io.open(esc_dir .. "/esc-note.md", "wb"))
+  efh:write("---\nname: Esc Note\n---\n\n## Notizen\n\nclear\27[2J screen\n")
+  efh:close()
+  for _, fmt in ipairs({ "vcf", "csv" }) do
+    local fmt_target = H.tmpdir() .. "/out." .. fmt
+    local via_file =
+      run({ "contacts", "export", "--format=" .. fmt, "export", "--out=" .. fmt_target })
+    eq(via_file.code, 0, via_file.err)
+    local file_bytes = assert(io.open(fmt_target, "rb")):read("*a")
+    local via_stdout = run({ "contacts", "export", "--format=" .. fmt, "export" })
+    eq(via_stdout.code, 0, via_stdout.err)
+    has(via_stdout.out, "\r\n", fmt .. ": no CRLF on stdout")
+    ok(not via_stdout.out:find("\27", 1, true), fmt .. ": an ESC reached stdout")
+    eq(via_stdout.out, (file_bytes:gsub("\27", "?")), fmt .. ": stdout differs from --out")
+  end
+  -- the same through a real stdout: Windows writes it in text mode, which would make CR CR LF of a CRLF
+  local lib = vim.env.LIB_NVIM_DIR
+  if not lib or lib == "" then
+    print("n/a  LIB_NVIM_DIR is not set: the CLI cannot be started as a process")
+  else
+    local scripts_dir = vim.fn.fnamemodify(here .. "/../scripts", ":p")
+    for _, fmt in ipairs({ "vcf", "csv" }) do
+      local fmt_target = H.tmpdir() .. "/proc." .. fmt
+      local argv = {
+        vim.v.progpath,
+        "-n",
+        "-i",
+        "NONE",
+        "--headless",
+        "-u",
+        "NONE",
+        "-l",
+        "tasks.lua",
+        "contacts",
+        "export",
+        "--format=" .. fmt,
+        "export",
+        "--vault=" .. root,
+      }
+      local sys_opts = {
+        cwd = scripts_dir,
+        env = { XDG_CONFIG_HOME = H.tmpdir(), LIB_NVIM_DIR = lib, NVIM = "" },
+      }
+      local proc = vim.system(argv, sys_opts):wait(60000)
+      eq(proc.code, 0, proc.stderr)
+      local to_out = vim
+        .system(vim.list_extend(vim.deepcopy(argv), { "--out=" .. fmt_target }), sys_opts)
+        :wait(60000)
+      eq(to_out.code, 0, to_out.stderr)
+      local file_bytes = assert(io.open(fmt_target, "rb")):read("*a")
+      ok(not proc.stdout:find("\r\r", 1, true), fmt .. ": a doubled CR on the real stdout")
+      eq(proc.stdout, (file_bytes:gsub("\27", "?")), fmt .. ": the real stdout differs from --out")
+    end
+  end
 end
