@@ -11,11 +11,13 @@ the version is not tagged yet (the repository is not published).
   vault clean (decision of 2026-11-29, option 1 of `tasks.nvim/claim-schreibt-status-doing-in-den-geteilten-vault-nur`).
   The claim is the sign instead: `list` shows a claimed task as `doing` with a last cell `claim: <by> until <end>` and
   `--status=doing` finds it, `next` ranks the caller's claimed task like `doing` and names the claim on its line, `show`
-  prints it as before, `check` reports a claimed task with an open blocker (`doing-while-blocked`). `unclaim` writes the
-  task file only for a `doing` of an earlier claim (back to `open`) or a `--status` asked for. `done` writes `started`
-  from the day the claim began when the task has none (a claim no longer makes the first change to `doing`). The ops
-  door's `claim` (`tasks-ops/1`) no longer makes the task `doing`; the documents keep the file's `status`, and their task
-  entries carry `claim` as before. Specs `tasks_claim_shown_spec`, `tasks_claim_spec`, `tasks_started_spec`.
+  prints it as before, `check` reports a claimed task with an open blocker (`doing-while-blocked`); `list --ready`,
+  `next` and their `--actor` filters still leave a task claimed by another name out. Release: `unclaim` (and the ops
+  door's `release`) writes the task file only for a `doing` of an earlier claim (back to `open`) or a `--status` asked
+  for. `started`: `done` writes it from the day the claim began when the task has none (a claim no longer makes the
+  first change to `doing`, so a claim without `done` leaves no day). The ops door's `claim` (`tasks-ops/1`) no longer
+  makes the task `doing`; the documents keep the file's `status`, and their task entries carry `claim` as before. Until
+  the apps read the claim for it, they show a freshly claimed task as `open` (`tasks-desktop` follows). Specs `tasks_claim_shown_spec`, `tasks_claim_spec`, `tasks_started_spec`.
 
 ### Added
 
@@ -34,9 +36,10 @@ the version is not tagged yet (the repository is not published).
   first. A calendar reads the finished tasks of a month by due day in one page instead of every finished task. Golden
   `finished-remind-window`, spec `tasks_finished_fields_spec`.
 
-- The day a task was begun (`tasks-export/1`, additive, capability `started`): the first change of a task to `doing` (a
-  claim makes one, `set status=doing` as well) writes `started: <today>` into the frontmatter and nothing writes it
-  again (a release, a second claim, `done`, `reopen` leave it); a task made as `doing` is begun the day it is made; a day
+- The day a task was begun (`tasks-export/1`, additive, capability `started`): the first change of a task to `doing` (`set
+  status=doing`; a claim no longer makes one, see Changed) writes `started: <today>` into the frontmatter and nothing
+  writes it again (a release, a second claim, `done`, `reopen` leave it; `done` writes the day a claim began only when
+  the task has none); a task made as `doing` is begun the day it is made; a day
   given with the change, or by hand (`set <id> started=YYYY-MM-DD`), wins. Old tasks get no made-up day. The task entry
   and the `FinishedItem` carry `started`. Decision: option A of `vertrag-tag-begonnen-je-task-erster-wechsel-auf-doing-bzw`
   (ENGINE.md, Claims). Spec `tasks_started_spec`.
