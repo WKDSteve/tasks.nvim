@@ -8,6 +8,7 @@ return {
   feature = "tasks.cli-history-backfill",
   title = "tasks.nvim: tasks history backfill fills the history rows of past days from git",
   engine = "rpc",
+  perf = "cli", -- a headless way: its waiting is meant (testing.nvim docs/PERF.md)
   sizes = { { rows = 24, cols = 100 } },
   steps = {
     {

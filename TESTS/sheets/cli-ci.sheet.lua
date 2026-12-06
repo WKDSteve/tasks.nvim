@@ -9,6 +9,7 @@ return {
   feature = "tasks.cli-ci",
   title = "tasks.nvim: tasks ci runs the gate and lints the generated indexes in a child Neovim",
   engine = "rpc",
+  perf = "cli", -- a headless way: its waiting is meant (testing.nvim docs/PERF.md)
   sizes = { { rows = 24, cols = 100 } },
   steps = {
     {

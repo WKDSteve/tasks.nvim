@@ -8,6 +8,7 @@ return {
   feature = "tasks.cli-index-staged",
   title = "tasks.nvim: tasks index <area> --staged builds the index from the staging area and stages it",
   engine = "rpc",
+  perf = "cli", -- a headless way: its waiting is meant (testing.nvim docs/PERF.md)
   sizes = { { rows = 24, cols = 100 } },
   steps = {
     {
