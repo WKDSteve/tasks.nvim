@@ -977,24 +977,32 @@ function M.import_text(text, area, opts)
 end
 
 ---The contacts an export writes: the valid ones with the tag and of the organisation (case does not matter), by id.
+---The second list has the ids of the contacts with the tag and of the organisation that are left out because they are
+---not valid (a broken mail, number or zone), by id: an export never leaves a contact out without saying so.
 ---@param list Tasks.Contact[]
 ---@param opts? { tag?: string, org?: string }
----@return Tasks.Contact[]
+---@return Tasks.Contact[] kept
+---@return string[] skipped
 function M.select(list, opts)
   opts = opts or {}
   local org = opts.org and tostring(opts.org):lower() or nil
-  local kept = {}
+  local kept, skipped = {}, {}
   for _, c in ipairs(list) do
     local org_ok = org == nil or (c.org or ""):lower() == org
-    local tag_ok = opts.tag == nil or vim.tbl_contains(c.tags, opts.tag)
-    if c.valid and org_ok and tag_ok then
-      kept[#kept + 1] = c
+    local tag_ok = opts.tag == nil or vim.tbl_contains(c.tags or {}, opts.tag)
+    if org_ok and tag_ok then
+      if c.valid then
+        kept[#kept + 1] = c
+      else
+        skipped[#skipped + 1] = c.id
+      end
     end
   end
   table.sort(kept, function(a, b)
     return a.id < b.id
   end)
-  return kept
+  table.sort(skipped)
+  return kept, skipped
 end
 
 ---Export contacts as one text.

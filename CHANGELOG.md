@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks.contacts_export` (`tasks-export/1`, additive, capability `contacts_export_skipped`): `skipped` has the ids of
+  the contacts in scope that the export leaves out because they are not valid (a broken mail, number or zone), and
+  `tasks contacts export` names them in a `warn:` line on stderr, so a backup no longer misses a contact without a word.
+  `contacts_io.select` returns them as its second value. Spec `tasks_contacts_io_spec`, golden `contacts-export`.
 - `tasks.finished` (`tasks-export/1`, additive, capability `finished_window_dates`): `window` also takes `start`, `due`,
   `updated`, `remind` and `started`, so `since` and `until` look at that day of the frontmatter. A task without the
   field (or with a word that is no day) is in no window and counted under `undated`; the page stays newest finished

@@ -156,6 +156,7 @@ return function(H)
     "late_blockers",
     "participant_contacts",
     "contacts_import",
+    "contacts_export_skipped",
     "contact_text",
     "list_query",
     "waits_for",

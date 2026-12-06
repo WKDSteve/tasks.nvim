@@ -1,7 +1,7 @@
 {
   "area": "lib.nvim",
   "count": 2,
-  "digest": "sha256:033db4c09bb215be",
+  "digest": "sha256:b84875770942db4b",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -14,6 +14,9 @@
   "plugin": "tasks.nvim",
   "rev": "rev:6b415b",
   "schema": 1,
+  "skipped": [
+    "lib.nvim/bad-zone"
+  ],
   "text": "name;org;role;emails;phones;tz;tags;notes\r\nAnna Muster;Muster AG;;anna@example.org;;;kunde;\r\nRick Beispiel;Beispiel GmbH;Support, T2;\"rick@example.org;r.beispiel@example.org\";'+43 1 2345678;Europe/Vienna;\"t2;kunde\";Prefers mail over calls.\r\n",
   "vault": {
     "id": "vault"

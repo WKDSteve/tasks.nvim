@@ -2908,10 +2908,15 @@ local function contacts_export(ctx, rest)
     ctx.warn("error: " .. require("tasks_nvim.contacts").scrub(tostring(err)))
     return 1
   end
-  local kept = io.select(list, {
+  local kept, skipped = io.select(list, {
     tag = opt.tag --[[@as string|nil]],
     org = opt.org --[[@as string|nil]],
   })
+  if #skipped > 0 then
+    ctx.warn(
+      ("warn: %d invalid contacts left out: %s"):format(#skipped, table.concat(skipped, ", "))
+    )
+  end
   local text, xerr = io.export(kept, {
     format = opt.format --[[@as string]],
     version = opt.version --[[@as string|nil]],

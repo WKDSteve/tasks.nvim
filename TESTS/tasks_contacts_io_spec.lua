@@ -453,4 +453,26 @@ return function(H)
   ok(not nora_text:find("\226\128\168", 1, true), "no line separator in the file")
   has(nora_text, "screen")
   has(nora_text, "line")
+
+  -- an export never leaves out an invalid contact without a word: the CLI names its id on stderr, the document in
+  -- `skipped`; neither names its mail address, and a contact out of scope is not named
+  for _, r in ipairs({ root, root2 }) do
+    local dir = r .. "/lib.nvim/CONTACTS"
+    vim.fn.mkdir(dir, "p")
+    local fh = assert(io.open(dir .. "/broken-mail.md", "wb"))
+    fh:write("---\nname: Broken Mail\nemails: [broken@@example]\ntags: [kunde]\n---\n\nBroken.\n")
+    fh:close()
+  end
+  local skip_cli = run({ "contacts", "export", "--format=csv", "lib.nvim" })
+  eq(skip_cli.code, 0, skip_cli.err)
+  has(skip_cli.err, "1 invalid contacts left out: lib.nvim/broken-mail", skip_cli.err)
+  ok(not skip_cli.err:find("broken@@", 1, true), "the warning names the mail: " .. skip_cli.err)
+  ok(not skip_cli.out:find("Broken Mail", 1, true), "the invalid contact is in the text")
+  local other = run({ "contacts", "export", "--format=csv", "cascade.nvim" })
+  ok(not other.err:find("broken-mail", 1, true), "a contact out of scope is named: " .. other.err)
+  local sdoc, stext = read_call("contacts_export", { format = "csv", area = "lib.nvim" })
+  eq(sdoc.skipped, { "lib.nvim/broken-mail" }, stext)
+  eq(sdoc.count, 2, stext)
+  eq(read_call("contacts_export", { format = "csv", tag = "t2" }).skipped, {})
+  ok(not stext:find("broken@@", 1, true), "the document names the mail of a skipped contact")
 end

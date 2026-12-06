@@ -19,6 +19,7 @@
     "contact_text",
     "contacts",
     "contacts_export",
+    "contacts_export_skipped",
     "contacts_import",
     "done_preview",
     "eff_prio",

@@ -1226,6 +1226,10 @@ export type ContactsExport = Head & {
    */
   count: number;
   /**
+   * The ids of the contacts in scope (area, tag, organisation) left out of the text because they are not valid (a broken mail, number or zone), by id; never a mail address or a number. Capability `contacts_export_skipped`.
+   */
+  skipped?: string[];
+  /**
    * The whole file: vCard 3.0 or 4.0, or CSV with a header row; lines end in CRLF, a CSV with `bom` starts with the byte order mark.
    */
   text: string;

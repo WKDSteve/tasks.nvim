@@ -81,6 +81,7 @@ M.CAPABILITIES = {
   "contact_text",
   "contacts",
   "contacts_export",
+  "contacts_export_skipped",
   "contacts_import",
   "done_preview",
   "eff_prio",
@@ -3850,7 +3851,8 @@ end
 ---`tasks.contacts_export`: the valid contacts of the vault (or of an area or group, a tag, an organisation) as one vCard
 ---or CSV text, by id, as `tasks contacts export` writes it (`contacts_io.export`: a CSV cell that starts like a
 ---spreadsheet formula gets a `'`, unless `raw`). The text holds mail addresses and numbers: it is for the person to
----save, never to log. The revision is over the contacts written. Capability `contacts_export`.
+---save, never to log. `skipped` has the ids of the contacts in scope that are left out because they are not valid
+---(capability `contacts_export_skipped`). The revision is over the contacts written. Capability `contacts_export`.
 ---@param params table
 ---@param opts? { root?: string }
 ---@return table|nil doc
@@ -3893,7 +3895,7 @@ function M.contacts_export(params, opts)
         in_scope[#in_scope + 1] = c
       end
     end
-    local kept = io_.select(in_scope, { tag = params.tag, org = params.org })
+    local kept, skipped = io_.select(in_scope, { tag = params.tag, org = params.org })
     local text, xerr = io_.export(kept, {
       format = params.format,
       version = params.version,
@@ -3908,6 +3910,7 @@ function M.contacts_export(params, opts)
     doc.format = params.format
     doc.area, doc.tag, doc.org = params.area, params.tag, params.org
     doc.count = #kept
+    doc.skipped = skipped
     doc.text = text
     local lines = {}
     for _, c in ipairs(kept) do
