@@ -186,6 +186,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Contacts, smaller faults: a dry run of an import names the ids the real run makes (it did not see a slug taken on
+  disk after the first); `contact_set` refuses a second bad mail address or number in a file that has one already (the
+  faults are counted per kind); a mail address is a duplicate in any case beyond ASCII too (`JÖRG@x.de` is
+  `jörg@x.de`, `contacts.mail_key`); an id in another case than the file (`anna` for `Anna.md`) finds no contact on
+  Windows either; a lone CR in a note no longer breaks a vCard line; an unknown area of `tasks.contacts` and a broken
+  id of `tasks.contact` are said back without a mail address or a number. Spec `tasks_contacts_review_spec`.
 - `tasks contacts export` without `--out` writes the same bytes to stdout as with it: the lines of vCard and CSV end in
   CRLF. Before, the cleaning of the output took the CR away (and on Windows the text mode of stdout made CR CR LF of a
   CRLF); the other control characters are still cleaned, as in every output of the CLI. Spec `tasks_contacts_io_spec`

@@ -213,7 +213,9 @@ end
 ---@param s string
 ---@return string
 local function escape(s)
-  s = s:gsub("\\", "\\\\"):gsub(";", "\\;"):gsub(",", "\\,"):gsub("\r\n", "\n"):gsub("\n", "\\n")
+  s = s:gsub("\\", "\\\\"):gsub(";", "\\;"):gsub(",", "\\,")
+  -- a CRLF and a lone CR are a line break (the reader of a vCard takes a lone CR as one as well)
+  s = s:gsub("\r\n?", "\n"):gsub("\n", "\\n")
   return s
 end
 
@@ -763,7 +765,7 @@ local function fields_of(rec)
   local emails, phones, tags = {}, {}, {}
   local seen = {}
   for _, e in ipairs(rec.emails) do
-    local key = e:lower()
+    local key = contacts.mail_key(e)
     if not contacts.is_email(e) then
       rec.problems[#rec.problems + 1] = "an email address is invalid and was not imported"
     elseif not seen[key] then
@@ -826,7 +828,7 @@ function M.import_records(area, records, opts)
   local holder = {}
   for _, c in ipairs(existing) do
     for _, e in ipairs(c.emails) do
-      holder[e:lower()] = holder[e:lower()] or c.id
+      holder[contacts.mail_key(e)] = holder[contacts.mail_key(e)] or c.id
     end
   end
   ---@type Tasks.ContactImportReport
@@ -839,6 +841,7 @@ function M.import_records(area, records, opts)
     messages = vim.tbl_map(contacts.scrub, opts.messages or {}),
     dry_run = opts.dry_run == true,
   }
+  -- a dry run writes nothing: the slugs of the records before it are held by hand, besides the files on disk
   local planned_slugs = {}
   local notes_heading = opts.lang == "en" and contacts.NOTES_HEADINGS[2]
     or contacts.NOTES_HEADINGS[1]
@@ -867,7 +870,7 @@ function M.import_records(area, records, opts)
       local fields = fields_of(rec)
       local dup
       for _, e in ipairs(fields.emails) do
-        dup = holder[e:lower()]
+        dup = holder[contacts.mail_key(e)]
         if dup then
           break
         end
@@ -895,8 +898,7 @@ function M.import_records(area, records, opts)
           body = body,
           lang = opts.lang,
           dry_run = opts.dry_run,
-          -- a dry run does not see the slugs of the records before it: keep them apart by hand
-          slug = nil,
+          taken = opts.dry_run and planned_slugs or nil,
         })
         if not made then
           note_problems()
@@ -908,18 +910,12 @@ function M.import_records(area, records, opts)
         else
           local id = made.id
           if opts.dry_run then
-            local n = 1
-            local base = made.slug
-            while planned_slugs[id] do
-              n = n + 1
-              id = area .. "/" .. base .. "-" .. n
-            end
-            planned_slugs[id] = true
+            planned_slugs[made.slug] = true
           end
           note_problems()
           rep.created[#rep.created + 1] = { index = rec.index, id = id, name = name }
           for _, e in ipairs(fields.emails) do
-            holder[e:lower()] = id
+            holder[contacts.mail_key(e)] = id
           end
         end
       end

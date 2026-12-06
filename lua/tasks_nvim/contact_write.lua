@@ -97,17 +97,20 @@ local function pairs_of(fields)
   return out, nil
 end
 
----The error codes `after` has and `before` had not: what a change brings.
+---The faults `after` has more of than `before`: what a change brings. Counted per code, so a file that has a bad mail
+---address already still refuses a second one.
 ---@param before Tasks.Contact
 ---@param after Tasks.Contact
 ---@return string|nil message
 local function new_fault(before, after)
   local known = {}
   for _, code in ipairs(before.error_codes) do
-    known[code] = true
+    known[code] = (known[code] or 0) + 1
   end
   for i, code in ipairs(after.error_codes) do
-    if not known[code] then
+    if (known[code] or 0) > 0 then
+      known[code] = known[code] - 1
+    else
       return after.errors[i]
     end
   end
@@ -326,6 +329,8 @@ function M.new(area, opts)
       or fsio.is_file(path)
       -- an occurrence of a series without a file holds its id as well
       or meetings.occurrence(root, area, slug) ~= nil
+      -- a dry run of an import: the slugs the records before it would get
+      or (opts.taken ~= nil and opts.taken[slug] == true)
     if held and opts.slug then
       return nil, ("the id %s/%s is taken"):format(area, slug), { code = "exists" }
     end

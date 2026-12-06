@@ -41,6 +41,17 @@ M.NOTES_HEADINGS = { "## Notizen", "## Notes" }
 ---What replaces a mail address or a phone number in a text (`scrub`).
 M.REDACTED = "<redacted>"
 
+---The key mail addresses are compared by: lower case, beyond ASCII as well (`JÖRG@x.de` is `jörg@x.de`).
+---@param e string
+---@return string
+function M.mail_key(e)
+  if not e:find("[\128-\255]") then
+    return (e:lower())
+  end
+  -- `vim.fn.tolower` folds what `string.lower` leaves (it may be called in a fast event); a NUL would make it raise
+  return (vim.fn.tolower((e:gsub("%z", ""))))
+end
+
 ---Whether `s` is a mail address in the form the engine accepts: one `@`, no blanks or list syntax, a dot in the domain.
 ---@param s any
 ---@return boolean
@@ -361,7 +372,7 @@ function M.index(list)
     idx.by_id[c.id] = c
     local seen = {}
     for _, e in ipairs(c.emails) do
-      local key = e:lower()
+      local key = M.mail_key(e)
       if not seen[key] then
         seen[key] = true
         idx.by_email[key] = idx.by_email[key] or {}
@@ -386,7 +397,7 @@ function M.resolve(p, idx)
   if p.link and idx.by_id[p.link] then
     return p.link, nil
   end
-  local ids = p.email and idx.by_email[p.email:lower()]
+  local ids = p.email and idx.by_email[M.mail_key(p.email)]
   if not ids then
     return nil, nil
   end

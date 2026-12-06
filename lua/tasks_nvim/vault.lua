@@ -695,7 +695,11 @@ end
 function M.resolve_contact(root, area, slug)
   local dir = M.contacts_dir(root, area)
   local file, folder = dir .. "/" .. slug .. ".md", dir .. "/" .. slug .. "/" .. slug .. ".md"
-  local has_file, has_folder = fsio.is_file(file), fsio.is_file(folder)
+  -- the name must be spelled as the id: on Windows `anna` would find `Anna.md`, a second id for the same file
+  local has_file = fsio.is_file(file) and M.dir_listed(dir, slug .. ".md")
+  local has_folder = fsio.is_file(folder)
+    and M.dir_listed(dir, slug)
+    and M.dir_listed(dir .. "/" .. slug, slug .. ".md")
   if has_file and has_folder then
     return nil, ("contact exists as file and as folder: %s/%s"):format(area, slug)
   elseif has_file then

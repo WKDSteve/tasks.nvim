@@ -3801,7 +3801,7 @@ function M.contacts(params, opts)
         return nil,
           {
             code = "not_found",
-            message = "unknown area: " .. tostring(params.area),
+            message = "unknown area: " .. contacts.scrub(fsio.clean(tostring(params.area))),
             retryable = false,
           }
       end
@@ -4245,7 +4245,8 @@ end
 function M.contact(id, opts)
   local area, slug, perr = vault.parse_id(tostring(id))
   if not area or not slug then
-    return nil, bad_argument(perr or "expected <area>/<slug>")
+    -- the id is text of the caller: a mail address or a number in it is not said back
+    return nil, bad_argument(contacts.scrub(fsio.clean(perr or "expected <area>/<slug>")))
   end
   return fsio.read_scope(function()
     local root, rerr = vault.root(opts)
