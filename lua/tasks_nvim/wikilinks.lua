@@ -32,7 +32,7 @@ M.MODES = { "plain", "wikilink" }
 
 ---The fields whose values are references.
 ---@type string[]
-M.FIELDS = { "blocked_by", "after", "plan" }
+M.FIELDS = { "blocked_by", "after", "plan", "touches" }
 
 local DATE_PREFIX = "^%d%d%d%d%-%d%d%-%d%d_"
 
@@ -328,6 +328,7 @@ function M.resolve(tasks, resolver)
     if pending then
       t.wikilinks = nil
       local problems = {}
+      local drop_touches = {}
       for _, p in ipairs(pending) do
         local ids = resolver.candidates(p.slug)
         if #ids == 1 then
@@ -343,7 +344,20 @@ function M.resolve(tasks, resolver)
             raw = p.raw,
             candidates = vim.list_slice(ids, 1),
           }
+          if p.field == "touches" then
+            -- a plan it touches is an id or nothing: the link problem says the rest (never `touches-unknown`)
+            drop_touches[p.index] = true
+          end
         end
+      end
+      if next(drop_touches) and t.touches then
+        local kept = {}
+        for i, id in ipairs(t.touches) do
+          if not drop_touches[i] then
+            kept[#kept + 1] = id
+          end
+        end
+        t.touches = kept
       end
       t.link_problems = #problems > 0 and problems or nil
     end

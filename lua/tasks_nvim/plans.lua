@@ -63,6 +63,8 @@ M.STATUSES = { "planning", "doing", "parked", "done" }
 ---@field requires_raw? string[]      # `requires` as the file writes them (ids or wikilinks).
 ---@field requires_entries? { id: string, kind?: "foreign"|"bad"|"unknown" }[]  # `requires` in the file's order, entries that are no id of this vault kept (`requires.read`).
 ---@field requires_gate? "soft"|"hard"  # What an unmet requirement does (absent: `soft`).
+---@field touches? string[]           # A plan only: the other plans it plays into (ids; `tasks_nvim.touches`).
+---@field touches_raw? string[]       # `touches` as the file writes them (ids or wikilinks).
 ---@field competence? string[]       # A path: the competences it serves (`tasks_nvim.competences`).
 ---@field competence_target? Tasks.CompetenceTarget  # A path: the stages it aims at.
 ---@field created? string
@@ -266,6 +268,37 @@ function M.parse(text, ctx)
     end
     -- what a path or project builds on (`tasks_nvim.requires`); a plan has neither field
     require("tasks_nvim.requires").read(meta, plan, bad, ctx.link_resolver)
+    -- the other plans a plan plays into (`tasks_nvim.touches`); a path or project has no such field
+    if meta.touches ~= nil then
+      if file_kind ~= "plan" then
+        bad("bad-touches", "touches: only a task or a plan names the plans it plays into")
+      else
+        local read =
+          require("tasks_nvim.touches").read(model.field_list(meta.touches, "touches", bad), bad)
+        local drop = {}
+        for _, p in ipairs(read.pending) do
+          local ids = ctx.link_resolver and ctx.link_resolver.candidates(p.slug) or {}
+          if #ids == 1 then
+            read.ids[p.index] = ids[1]
+          else
+            drop[p.index] = true
+            plan.link_problems = plan.link_problems or {}
+            table.insert(plan.link_problems, {
+              code = #ids == 0 and "wikilink-dangling" or "wikilink-ambiguous",
+              field = "touches",
+              raw = p.raw,
+              candidates = vim.list_slice(ids, 1),
+            })
+          end
+        end
+        plan.touches, plan.touches_raw = {}, read.raw
+        for i, id in ipairs(read.ids) do
+          if not drop[i] then
+            plan.touches[#plan.touches + 1] = id
+          end
+        end
+      end
+    end
     for _, field in ipairs({ "created", "updated" }) do
       local date = model.field_text(meta[field], field, bad)
       if date then

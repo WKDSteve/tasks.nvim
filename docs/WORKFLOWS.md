@@ -412,6 +412,34 @@ shows it in its preview (`closes_project`); by hand there is `plan-close` and `p
 finished is never closed by itself: an empty project stays until you close it. `tasks_nvim.projects.rollup` adds a
 project up: plans (open, finished, parked), tasks (open, finished, its own) and the days still open.
 
+#### Work that plays into other plans -- `touches`: the files and `check` work today
+
+Some work belongs to one plan and helps others: a keyring in `appkit` is a task of the plan "keyring", and it plays into
+the plans "mobile apps" and "cloud hub" as well. `touches:` says so, on a task or on a plan file:
+
+```yaml
+# appkit/ROADMAP/tasks/keyring-store.md
+plan: appkit/keyring
+touches: [ALL/mobile-apps, "[[cloud-hub]]"]   # plan ids or wikilinks, as many as you like
+```
+
+`touches` is a remark, never a rule:
+
+| field | says | blocks? | keeps the plan open? | counted in the plan? |
+|---|---|---|---|---|
+| `plan` | the one plan the task belongs to | through the stages of the plan | yes | yes |
+| `project` | the project a task belongs to without a plan | through the stages of the project | yes | yes |
+| `blocked_by` | these tasks must be finished first | yes | -- | -- |
+| `after` | should come after these tasks | no, a later stage only | -- | -- |
+| `target` | the task a plan ends with | no | -- | -- |
+| `touches` | plays into these plans as well | no | **no** | **no** |
+
+A plan is finished by its own tasks only (`done` shows `closes_plan` whoever touches it); a plan may touch another plan
+that touches it back, and a finished plan may still be named. `check` says `touches-unknown` (no plan of that id, open
+or finished), `touches-own-plan` (a warning: the task's own plan, or the plan itself) and `bad-touches` (an entry that
+is no id, an id twice, or the field on a learning path or a project); a `[[slug]]` that names no plan or several is a
+link problem (`wikilink-dangling`, `wikilink-ambiguous`) like in `blocked_by`.
+
 ### 17. "This one should come after that one" -- works today
 
 ```vim

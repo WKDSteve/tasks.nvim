@@ -28,6 +28,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `touches: [<plan ids>]` on a task and a plan file: the other plans it plays into (decision of 2026-12-06,
+  `tasks.nvim/entscheidung-querschnitt-ueber-mehrere-plaene-touches`), ids or wikilinks, read into `Tasks.Task` and
+  `Tasks.PlanFile` as `touches` (ids) and `touches_raw` (`tasks_nvim.touches`). It never blocks, never keeps a plan open
+  and is never counted: `plan:` stays the one membership, `closes_plan`, `plans.members`, the stages and the critical
+  path do not read it. `check`: `touches-unknown` (no plan of that id, open or finished), `bad-touches` (no id, an id
+  twice, the field on a learning path or a project) (errors), `touches-own-plan` (warning); a `[[slug]]` that names no
+  plan or several is a link problem. Circles and a finished plan are allowed. `docs/WORKFLOWS.md` sets it apart from
+  `plan`, `project`, `blocked_by`, `after`, `target`. Spec `tasks_touches_spec`.
 - `tasks hook install` also installs a pre-rebase hook for the shared checkout of a vault: there `git rebase` and a
   `git pull --rebase` that has to rebase (also with `--autostash`) are refused with a pointer to `tasks push` and a
   worktree of one's own (GIT-05; decision of 2026-11-30, option A of `ALL/entscheidung-hook-gegen-pull-und-rebase-im-geteilten`).

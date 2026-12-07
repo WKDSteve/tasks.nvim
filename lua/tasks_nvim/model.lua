@@ -1919,6 +1919,14 @@ function M.parse_text(text, ctx)
         end
       end
     end
+    -- the plans the task plays into (`tasks_nvim.touches`): never a membership, never a blocker
+    if meta.touches ~= nil then
+      local read = require("tasks_nvim.touches").read(as_list(meta.touches, "touches", bad), bad)
+      task.touches, task.touches_raw = read.ids, read.raw
+      for _, p in ipairs(read.pending) do
+        pending[#pending + 1] = { field = "touches", index = p.index, slug = p.slug, raw = p.raw }
+      end
+    end
     task.wikilinks = #pending > 0 and pending or nil
     local phase = as_text(meta.phase, "phase", bad)
     if phase then

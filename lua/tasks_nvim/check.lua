@@ -69,6 +69,9 @@
 ---    `phase:`; `plan-area`, `plan-phase`, `plan-target-unknown` (warnings): outside the plan's areas, a stage the
 ---    plan does not list, a target that exists nowhere; a broken plan file is reported with its own codes
 ---    (`plan-bad-status`, `plan-bad-area`, `plan-bad-target`, `plan-bad-gate`, ...)
+---  - `touches-unknown` (error): `touches:` of a task or a plan names no plan of the vault (open or finished);
+---    `bad-touches` (error): an entry that is no id, or an id named twice (a path or project with the field);
+---    `touches-own-plan` (warning): the task's own plan, or the plan itself (`tasks_nvim.touches`)
 ---  - `bad-after`, `bad-order`, `after-self`, `after-dangling` (errors): the soft edge `after` and the sort hint `order`
 ---  - `plan-project-unknown`, `plan-phase-without-project`, `task-plan-and-project`, `project-unknown` (errors): a plan or a
 ---    task names a project nobody wrote, a plan has a `phase:` but no project, a task has both `plan:` and `project:`;
@@ -875,6 +878,26 @@ local function plan_file_findings(findings, open_ids, names, scan_opts, is_finis
           )
         end
       end
+    end
+  end
+  -- the plans a task or a plan plays into (`touches`): a plan of the vault, open or finished, not the own one, each once
+  local touches = require("tasks_nvim.touches")
+  local function is_plan(id)
+    return by_id[id] ~= nil or is_finished(id)
+  end
+  local function touches_of(item, own)
+    for _, p in ipairs(touches.problems(item.touches, own, is_plan)) do
+      add(findings, p.level, p.code, item, p.message)
+    end
+  end
+  for _, t in pairs(open_ids) do
+    if checked[t.area] and t.touches then
+      touches_of(t, t.plan)
+    end
+  end
+  for _, file in ipairs(files) do
+    if checked[file.area] and file.touches then
+      touches_of(file, file.id)
     end
   end
   -- a plan that is being worked on (`doing`) with no open task left does not finish by itself (its last task was
