@@ -181,7 +181,7 @@ local function selection(ticks)
 end
 
 ---Fresh form text.
----@param opts? { area?: string, title?: string, summary?: string, areas?: string[], tags?: string, other?: string, refs?: string, links?: string, icon?: string, cover?: string, after?: string, plan?: string, project?: string, phase?: string, due?: string, start?: string, ticks?: table<string, string|string[]>, hint?: string, lang?: "de"|"en", sections?: table<string, string> }
+---@param opts? { area?: string, title?: string, summary?: string, areas?: string[], tags?: string, other?: string, refs?: string, links?: string, icon?: string, cover?: string, after?: string, plan?: string, touches?: string, project?: string, phase?: string, due?: string, start?: string, ticks?: table<string, string|string[]>, hint?: string, lang?: "de"|"en", sections?: table<string, string> }
 ---  `ticks` overrides the ticked values per field name; `hint` is the second line (the keys of the user's setup);
 ---  `lang` picks the headings of the body sections (default `de`); `sections` fills them (`acceptance` = its lines).
 ---@return string[] lines
@@ -242,6 +242,7 @@ function M.template(opts)
   lines[#lines + 1] = "Cover: " .. (opts.cover or "")
   lines[#lines + 1] = "After: " .. (opts.after or "")
   lines[#lines + 1] = "Plan: " .. (opts.plan or "")
+  lines[#lines + 1] = "Touches: " .. (opts.touches or "")
   lines[#lines + 1] = "Project: " .. (opts.project or "")
   lines[#lines + 1] = "Phase: " .. (opts.phase or "")
   lines[#lines + 1] = "Due: " .. (opts.due or "")
@@ -273,6 +274,7 @@ end
 ---@field cover string   # A picture below `assets/`; empty for none.
 ---@field after string   # Task ids, comma separated.
 ---@field plan string
+---@field touches string  # Plan ids or wikilinks the task plays into, comma separated.
 ---@field project string  # A task of a project itself (instead of `Plan:`).
 ---@field phase string
 ---@field due string     # `YYYY-MM-DD` or empty.
@@ -298,6 +300,7 @@ function M.parse(lines)
     cover = "",
     after = "",
     plan = "",
+    touches = "",
     project = "",
     phase = "",
     due = "",
@@ -350,6 +353,7 @@ function M.parse(lines)
           or key == "cover"
           or key == "after"
           or key == "plan"
+          or key == "touches"
           or key == "project"
           or key == "phase"
           or key == "due"
@@ -517,8 +521,9 @@ function M.validate(parsed, areas, root, lang)
       end
     end
   end
-  -- the relations are judged by the engine (`after-dangling`, `plan-unknown`, `project-unknown`, `plan-phase`), the dates here too
-  for _, key in ipairs({ "after", "plan", "project", "phase" }) do
+  -- the relations are judged by the engine (`after-dangling`, `plan-unknown`, `project-unknown`, `plan-phase`,
+  -- `touches-unknown`), the dates here too
+  for _, key in ipairs({ "after", "plan", "touches", "project", "phase" }) do
     local text = trim(parsed[key])
     if text ~= "" then
       opts[key] = text

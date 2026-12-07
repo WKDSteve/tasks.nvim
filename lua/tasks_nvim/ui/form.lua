@@ -329,6 +329,7 @@ end
 ---@field cover? string  # The `Cover:` line (a picture below `assets/`).
 ---@field after? string  # Task ids, comma separated.
 ---@field plan? string
+---@field touches? string  # Plan ids or wikilinks, comma separated.
 ---@field project? string
 ---@field phase? string
 ---@field due? string    # `YYYY-MM-DD`.
@@ -381,6 +382,7 @@ function M.open(opts)
       cover = opts.cover,
       after = opts.after,
       plan = opts.plan,
+      touches = opts.touches,
       project = opts.project,
       phase = opts.phase,
       due = opts.due,

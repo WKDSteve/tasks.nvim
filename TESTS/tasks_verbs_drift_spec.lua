@@ -261,6 +261,8 @@ return function(H)
         "summary",
         "tags",
         "title",
+        -- `touches=` in the editor, as `plan=`
+        "touches",
         "value",
         -- `waits_for=<key>` in the editor, as every field of `new` there
         "waits-for",

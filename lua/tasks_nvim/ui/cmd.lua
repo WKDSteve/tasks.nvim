@@ -1464,6 +1464,27 @@ end
 ---@see open_explorer
 M.open_explorer = open_explorer
 
+---Why the `touches` of a new task are refused (`edges.touches_problems`), as one message; nil when there are none or
+---they are fine.
+---@param touches? string|string[]
+---@param plan? string
+---@param root? string
+---@return string|nil
+local function touches_refusal(touches, plan, root)
+  if touches == nil or touches == "" then
+    return nil
+  end
+  local problems, err = require("tasks_nvim.edges").touches_problems(touches, plan, { root = root })
+  if not problems then
+    return "Touches: " .. tostring(err)
+  end
+  local msgs = {}
+  for _, p in ipairs(problems) do
+    msgs[#msgs + 1] = ("Touches: %s (%s)"):format(p.message, p.code)
+  end
+  return #msgs > 0 and table.concat(msgs, "; ") or nil
+end
+
 ---The form flow of `:Tasks new` without arguments: a Markdown form
 ---(`tasks.form`), then the question "attach assets?", then `mutate.new` -- the
 ---one write path the CLI uses too. A failure shows in the form, which stays
@@ -1513,6 +1534,7 @@ function M.task_new_form(given)
     cover = given.cover,
     after = given.after,
     plan = given.plan,
+    touches = given.touches,
     project = given.project,
     phase = given.phase,
     due = given.due,
@@ -1555,6 +1577,13 @@ function M.task_new_form(given)
             else
               notify.error(table.concat(msgs, "\n"))
             end
+          end
+          -- the plans it plays into are judged before anything is written (`touches-unknown`, `touches-own-plan`,
+          -- `bad-touches`): the form stays open with what was typed
+          local touch_err = touches_refusal(opts.touches, opts.plan, root)
+          if touch_err then
+            show_problems({ touch_err })
+            return
           end
           -- Several areas (`a, b`): one task in each. Every area is tried as a dry run first, so a bad one stops
           -- the whole thing and the form stays open with nothing written (a retry would double the others).
@@ -2030,6 +2059,7 @@ function M.task_new(ctx)
       "mode",
       "after",
       "plan",
+      "touches",
       "project",
       "phase",
       "due",
@@ -2078,6 +2108,7 @@ function M.task_new(ctx)
     "after",
     "order",
     "plan",
+    "touches",
     "project",
     "phase",
     "tags",
@@ -2097,6 +2128,12 @@ function M.task_new(ctx)
 
   ---@param values table<string, string>
   local function create(values)
+    -- the plans it plays into are judged before anything is written (`touches-unknown`, `touches-own-plan`)
+    local touch_err = touches_refusal(values.touches, values.plan, root)
+    if touch_err then
+      notify.error(touch_err)
+      return
+    end
     local res, err = mutate.new(area, {
       title = values.title,
       kind = values.kind,
@@ -2111,6 +2148,7 @@ function M.task_new(ctx)
       after = values.after,
       order = values.order,
       plan = values.plan,
+      touches = values.touches,
       project = values.project,
       phase = values.phase,
       due = ctx.kv.due,

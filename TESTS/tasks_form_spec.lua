@@ -241,6 +241,7 @@ return function(H)
     "status",
     "summary",
     "tags",
+    "touches",
     "value",
   }
   local in_form = {}
@@ -256,6 +257,7 @@ return function(H)
     "summary",
     "after",
     "plan",
+    "touches",
     "project",
     "phase",
     "due",
@@ -279,9 +281,6 @@ return function(H)
       -- the places in code: `code=` of `:Tasks new` and the command line, `set`; the forms have no line for them yet
       -- (`tasks.nvim/formular-zeile-code-fuer-code-stellen`)
       and name ~= "code"
-      -- the other plans a task plays into: `new` of the contract takes them, the forms have no line yet
-      -- (`tasks.nvim/formular-zeile-touches-in-tasks-new-und-im-formular-der-app`)
-      and name ~= "touches"
     then
       engine_new[#engine_new + 1] = name
     end
@@ -299,6 +298,7 @@ return function(H)
     title = "T",
     after = "a/one, a/two",
     plan = "a/the-plan",
+    touches = "a/other, [[wide]]",
     phase = "build",
     due = "2026-09-01",
     start = "2026-08-01",
@@ -308,6 +308,8 @@ return function(H)
   local rv = assert(form.validate(form.parse(rel), { "ALL" }))
   eq(rv.opts.after, "a/one, a/two")
   eq(rv.opts.plan, "a/the-plan")
+  ok(find(rel, "Touches: a/other, [[wide]]"), "prefilled")
+  eq(rv.opts.touches, "a/other, [[wide]]", "the line as typed: the engine reads ids and wikilinks")
   eq(rv.opts.phase, "build")
   eq(rv.opts.due, "2026-09-01")
   eq(rv.opts.start, "2026-08-01")
@@ -319,6 +321,7 @@ return function(H)
   ok(
     blank.opts.after == nil
       and blank.opts.plan == nil
+      and blank.opts.touches == nil
       and blank.opts.project == nil
       and blank.opts.phase == nil
       and blank.opts.due == nil

@@ -36,6 +36,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `Touches:` in the form of `:Tasks new` (plan ids or wikilinks, comma separated; `:Tasks new touches=...` fills it, and
+  `:Tasks new <area> <title> touches=...` takes it too): a plan that is none, the task's own plan or a plan named twice
+  (`touches-unknown`, `touches-own-plan`, `bad-touches`) is named in the form and nothing is written. The CLI's
+  `tasks new` takes `--touches=<id,...>` and, like `--plan`, writes the task and warns of a plan that does not exist.
+  Both ask `edges.touches_problems`, which reads the values as `set` does. Specs `tasks_form_touches_spec`,
+  `tasks_form_spec`, `tasks_cli_spec`.
 - `touches` in saved views and in `new` (additive, under the capability `touches`): `GroupField` (schema) and
   `views.GROUP_FIELDS` know `touches`, so a view saves `group_by` / `group_by2` `touches` (`tasks-export/1`
   `tasks.views`, `tasks-ops/1` `view_save`); `new` takes `touches` in `fields` and writes it like `after`, judged by

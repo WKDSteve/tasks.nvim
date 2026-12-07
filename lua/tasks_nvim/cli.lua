@@ -352,7 +352,7 @@ commands:
                                           of the vault's repository (rows marked src: git; the repository is not touched)
   migrate-actor [<area>] [--write]        propose actor=me for tasks that wait for you (status decision, tag
                                           needs-user) and leave every other task EMPTY; dry run unless --write
-  new <area>[,<area>...] <title> [--kind=k] [--prio=1..3] [--effort=XS..XL|0.5d] [--value=1..5] [--xp=N] [--actor=cdx|me|pair] [--after=id,id] [--order=2.5] [--plan=id|--project=id] [--phase=word] [--created=YYYY-MM-DD] [--tags=a,b]
+  new <area>[,<area>...] <title> [--kind=k] [--prio=1..3] [--effort=XS..XL|0.5d] [--value=1..5] [--xp=N] [--actor=cdx|me|pair] [--after=id,id] [--order=2.5] [--plan=id|--project=id] [--phase=word] [--touches=plan,plan] [--created=YYYY-MM-DD] [--tags=a,b]
        [--category=c,d] [--scope=a,b] [--severity=low|medium|high|critical] [--due=YYYY-MM-DD] [--start=YYYY-MM-DD] [--repeat=8w|1w,4w,12w] [--repeat-from=done|due] [--repeat-after=<id>|<path id>#<key>] [--refs=path,repo@sha] [--links=https://...,...]
        [--code=[repo:]path[#name],...]
        [--summary=text] [--slug=slug] [--status=s] [--waits-for=key] [--outcome=learned|seen|not-applicable] [--reason=text]
@@ -786,6 +786,7 @@ local SPECS = {
       "after",
       "order",
       "plan",
+      "touches",
       "project",
       "phase",
       "refs",
@@ -3852,6 +3853,7 @@ function commands.new(ctx)
     after = opt.after --[[@as string|nil]],
     order = opt.order --[[@as string|nil]],
     plan = opt.plan --[[@as string|nil]],
+    touches = opt.touches --[[@as string|nil]],
     project = opt.project --[[@as string|nil]],
     phase = opt.phase --[[@as string|nil]],
     refs = opt.refs --[[@as string|nil]],
@@ -3907,6 +3909,17 @@ function commands.new(ctx)
         project = new_opts.project,
         phase = new_opts.phase,
       }, { root = eo.root })
+      for _, problem in ipairs(problems or {}) do
+        ctx.warn("warn: " .. res.id .. ": " .. problem.message)
+      end
+    end
+    -- the plans it plays into, read as `set` reads them (ids or wikilinks); a plan that does not exist yet is a word
+    if new_opts.touches then
+      local problems = require("tasks_nvim.edges").touches_problems(
+        new_opts.touches,
+        new_opts.plan,
+        { root = eo.root }
+      )
       for _, problem in ipairs(problems or {}) do
         ctx.warn("warn: " .. res.id .. ": " .. problem.message)
       end

@@ -125,9 +125,13 @@ return function(H)
   r = run({ "new", "ALL", "Odd project", "--project=ALL/ghost-project", "--no-index" })
   eq(r.code, 0, r.err)
   has(r.err, "project ALL/ghost-project is no project file")
+  r = run({ "new", "ALL", "Odd touches", "--touches=ALL/ghost-plan", "--no-index" })
+  eq(r.code, 0, r.err)
+  has(H.read(root .. "/ALL/ROADMAP/tasks/odd-touches.md"), "touches: [ALL/ghost-plan]")
+  has(r.err, "ALL/odd-touches: touches ALL/ghost-plan: no plan of that id")
   r = run({ "new", "ALL", "Plain one", "--no-index" })
   eq(r.err, "", "no relation, no word")
-  for _, slug in ipairs({ "odd-plan", "odd-project", "plain-one" }) do
+  for _, slug in ipairs({ "odd-plan", "odd-project", "odd-touches", "plain-one" }) do
     vim.fn.delete(root .. "/ALL/ROADMAP/tasks/" .. slug .. ".md") -- later lists expect the fixture as it was
   end
   r = run({ "new", "ALL", "Tomorrow", "--created=2099-01-01", "--no-index" })

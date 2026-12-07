@@ -919,6 +919,7 @@ local function nested_routes()
         { key = "after", type = "TASK_IDS", desc = FIELD_DESC.after },
         { key = "order", type = "STRING", desc = FIELD_DESC.order },
         { key = "plan", type = "TASK_PLAN", desc = FIELD_DESC.plan },
+        { key = "touches", type = "STRING", desc = FIELD_DESC.touches },
         { key = "phase", type = "STRING", desc = FIELD_DESC.phase },
         { key = "due", type = "STRING", desc = FIELD_DESC.due },
         { key = "start", type = "STRING", desc = FIELD_DESC.start },

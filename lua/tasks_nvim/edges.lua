@@ -321,4 +321,49 @@ function M.validate(id, proposal, opts)
   return problems, nil
 end
 
+---What is wrong with the `touches` of a new task (`touches-unknown`, `touches-own-plan`, `bad-touches`), for the front
+---ends that write through `mutate.new` without judging relations (the form of `:Tasks new`, the CLI's `new`): the values
+---as typed (ids or wikilinks, comma separated), read as `set` reads them. `own_plan` (as typed) is the task's own plan,
+---only to tell `touches-own-plan`; its own faults are not reported here.
+---@param touches string|string[]
+---@param own_plan? string
+---@param opts { root?: string }
+---@return Tasks.EdgeProblem[]|nil problems  # empty when the touches are fine
+---@return string|nil err                     # a value that is no id or wikilink at all
+function M.touches_problems(touches, own_plan, opts)
+  local pairs_, perr = require("tasks_nvim.mutate").check_patch(
+    { touches = touches, plan = own_plan },
+    { root = opts.root }
+  )
+  if not pairs_ then
+    return nil, perr
+  end
+  ---@type Tasks.EdgeProposal
+  local proposal = {}
+  for _, kv in ipairs(pairs_) do
+    -- one id comes back as a string, several as a list (as `set` writes them)
+    if kv[1] == "touches" and type(kv[2]) == "string" then
+      proposal.touches = { kv[2] }
+    elseif kv[1] == "touches" and type(kv[2]) == "table" then
+      proposal.touches = kv[2]
+    elseif kv[1] == "plan" and type(kv[2]) == "string" then
+      proposal.plan = kv[2]
+    end
+  end
+  if not proposal.touches then
+    return {}, nil
+  end
+  local problems, err = M.validate(nil, proposal, { root = opts.root, new = true })
+  if not problems then
+    return nil, err
+  end
+  local out = {}
+  for _, p in ipairs(problems) do
+    if p.key == "touches" then
+      out[#out + 1] = p
+    end
+  end
+  return out, nil
+end
+
 return M
