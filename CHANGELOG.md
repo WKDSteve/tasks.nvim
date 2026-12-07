@@ -253,6 +253,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The move of an old claim (`<checkout>/.claims` into the shared git folder, on a write) keeps an old claim file that
+  cannot be read (a lock of another program) where it lies, still read, to move on a later write; before it removed
+  the file without having moved the claim. A file that reads but is no claim still goes. Spec
+  `tasks_claims_worktrees_spec`.
 - `project:` takes only a project as a finished project, like `plan:`: `check` (`project-unknown` for a task,
   `plan-project-unknown` for a plan file, instead of the warnings `project-done` / `plan-project-done`), `set` and `new`
   (refused with `details.problems` `project-unknown`) no longer take the id of a finished task, plan or learning path

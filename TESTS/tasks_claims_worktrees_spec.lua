@@ -151,6 +151,32 @@ return function(H)
   eq((claims.read(root, id) or {}).by, "X", "the claim moved whole")
   ok(claims.release(id, { root = root, by = "X" }), "released")
 
+  -- the first read of the old file fails (a lock of another program): the move does not know the claim, so it keeps the
+  -- file where it lies (still read) and moves it on a later write
+  H.write(old_file, claim_doc("X", "2099-01-01T00:00:00Z"))
+  local first_reads = 0
+  fsio.read = function(p, ...)
+    if fsio.norm(p) == fsio.norm(old_file) then
+      first_reads = first_reads + 1
+      return nil, "locked"
+    end
+    return read(p, ...)
+  end
+  local kept_ok, kept_err =
+    pcall(claims.acquire, "lib.nvim/more", { root = wt, by = "two", renew = true })
+  fsio.read = read
+  ok(kept_ok and kept_err, "a write with an unreadable old claim: " .. tostring(kept_err))
+  ok(first_reads > 0, "the old file was read")
+  ok(H.exists(old_file), "the old claim that could not be read stays where it lies")
+  eq((claims.read(wt, id) or {}).by, "X", "and still holds the task")
+  ok(
+    claims.acquire("lib.nvim/more", { root = wt, by = "two", renew = true }),
+    "a later write moves it"
+  )
+  ok(not H.exists(old_file), "moved now")
+  eq((claims.read(root, id) or {}).by, "X", "whole")
+  ok(claims.release(id, { root = root, by = "X" }), "released")
+
   -- a vault without git: the root, as before
   local plain = F.vault(H)
   F.task(H, plain, "lib.nvim", "alone", F.meta("Alone", "open"))

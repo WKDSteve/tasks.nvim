@@ -353,9 +353,13 @@ local function migrate(root)
   local uv = vim.uv or vim.loop
   for id, path in pairs(paths) do
     local target = claim_path(root, id)
-    local mine = load(path)
-    local moved = true
-    if target and mine and counting(load(target), mine) == mine then
+    -- an old file that cannot be read (a lock of another program) is a claim not known: it is kept, never removed; one
+    -- that reads but is no claim (damaged) blocks nobody and goes
+    local text = fsio.read(path)
+    local claim = text and decode(text)
+    local mine = claim and { claim = claim, text = text } or nil
+    local moved = text ~= nil
+    if moved and target and mine and counting(load(target), mine) == mine then
       -- the text read once: a second read that fails must not write an empty file and drop the claim
       moved = fsio.write_atomic(target, mine.text) == true
     end
