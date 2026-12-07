@@ -177,6 +177,8 @@ function M.validate(id, proposal, opts)
   -- the plans the task plays into (`tasks_nvim.touches`): plans of the vault (open, finished or made earlier in the same
   -- request), not its own plan, each once; `check` says the same of a file
   if proposal.touches ~= nil then
+    -- a finished plan only: a finished task, project or path shares the Backlog but is no plan
+    local finished_plan = require("tasks_nvim.touches").finished_plan_lookup(opts.root)
     local function is_plan(pid)
       for _, f in ipairs(shared.files) do
         if f.id == pid then
@@ -184,7 +186,7 @@ function M.validate(id, proposal, opts)
         end
       end
       local pending_file = (opts.pending_files or {})[pid]
-      return (pending_file and pending_file.kind == "plan") or index.is_done(pid)
+      return (pending_file and pending_file.kind == "plan") or finished_plan(pid)
     end
     for _, p in ipairs(require("tasks_nvim.touches").problems(proposal.touches, plan_id, is_plan)) do
       problems[#problems + 1] = {

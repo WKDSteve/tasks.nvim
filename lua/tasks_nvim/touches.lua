@@ -96,6 +96,36 @@ end
 ---@field target string        # the id the problem is about
 ---@field message string
 
+---A lookup "is `id` a finished plan": a closed plan file in the Backlog of its area (`projects.finished_kind`), never a
+---finished task, project or learning path (they share the Backlog and its id namespace). Each area's Backlog is read
+---once per lookup (through `backlog_cache`).
+---@param root string|nil
+---@return fun(id: string): boolean
+function M.finished_plan_lookup(root)
+  ---@type table<string, table<string, boolean>>
+  local per_area = {}
+  return function(id)
+    local area, slug = vault.parse_id(id)
+    if not root or not area or not slug then
+      return false
+    end
+    local set = per_area[area]
+    if set == nil then
+      set = {}
+      if vault.dir_listed(root, area) then
+        local projects = require("tasks_nvim.projects")
+        for _, item in ipairs(require("tasks_nvim.backlog_cache").tasks(root, area) or {}) do
+          if projects.finished_kind(item) == "plan" then
+            set[item.id] = true
+          end
+        end
+      end
+      per_area[area] = set
+    end
+    return set[id] == true
+  end
+end
+
 ---What is wrong with the `touches` of a task or a plan, for `check`: an id named twice (`bad-touches`), the item's own
 ---plan or the plan itself (`touches-own-plan`, a warning: it says nothing), an id that is no plan of the vault, open or
 ---finished (`touches-unknown`). A finished plan is fine; a circle is fine.

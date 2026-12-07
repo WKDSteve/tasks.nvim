@@ -1427,7 +1427,8 @@ function M.set(id, patch, opts)
   -- the other plans it plays into (`tasks_nvim.touches`): plans of the vault, open or finished, not itself, each once
   for _, kv in ipairs(pairs_) do
     if kv[1] == "touches" and kv[2] ~= mutate.REMOVE then
-      local finished = require("tasks_nvim.scan").finished_lookup({ root = root })
+      -- a finished plan only: a finished task, project or path shares the Backlog but is no plan
+      local finished = require("tasks_nvim.touches").finished_plan_lookup(root)
       local function is_plan(pid)
         return M.find(pid, { root = root }) ~= nil or finished(pid)
       end

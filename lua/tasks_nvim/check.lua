@@ -882,8 +882,10 @@ local function plan_file_findings(findings, open_ids, names, scan_opts, is_finis
   end
   -- the plans a task or a plan plays into (`touches`): a plan of the vault, open or finished, not the own one, each once
   local touches = require("tasks_nvim.touches")
+  -- a finished plan only: a finished task, project or path shares the Backlog but is no plan
+  local finished_plan = touches.finished_plan_lookup(scan_opts.root)
   local function is_plan(id)
-    return by_id[id] ~= nil or is_finished(id)
+    return by_id[id] ~= nil or finished_plan(id)
   end
   local function touches_of(item, own, self)
     for _, p in ipairs(touches.problems(item.touches, own, is_plan, self)) do

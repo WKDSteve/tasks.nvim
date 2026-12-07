@@ -248,6 +248,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `touches` takes only a plan as a finished plan: `check` (`touches-unknown`), `set` and `plan_set` (refused
+  with `details.problems` `touches-unknown`) no longer take the id of a finished task, project or learning path, which
+  share the Backlog with closed plans. A finished plan is told by `closed_kind: plan` (or, closed before the mark, the
+  keys only a plan has), as in `projects.finished_kind`. Spec `tasks_touches_spec`.
 - `entry_move`: an entry whose file cannot be read (rights, a lock of another program) is named so with the code
   `io` (`tasks-ops/1`), no longer as `no entry` / `not_found`; only an entry in a file and a folder at once was told so
   before. `checklist.entries` gives its errors by slug as a third answer. Spec `tasks_checklist_order_spec`.
