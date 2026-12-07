@@ -285,4 +285,41 @@ return function(H)
   refused =
     run({ op = "plan_set", id = ship.id, patch = { touches = { docs.id } }, if_match = "sha256:0" })
   eq(refused.error.code, "conflict", "if_match is the version of the plan file")
+
+  -- ── `new` takes `touches` in `fields`, judged as `set` judges it ──
+  local function born(fields, title)
+    return run({ op = "new", area = "lib.nvim", title = title or "Born touching", fields = fields })
+  end
+  local function born_code(fields)
+    local e = born(fields)
+    eq(e.ok, false, vim.inspect(e))
+    eq(e.error.code, "invalid_argument", vim.inspect(e))
+    return e.error.details.problems[1].code
+  end
+  eq(born_code({ touches = { "lib.nvim/nope" } }), "touches-unknown")
+  eq(born_code({ touches = { "lib.nvim/old-bug" } }), "touches-unknown", "a finished task")
+  eq(born_code({ touches = { ship.id, ship.id } }), "bad-touches")
+  eq(born_code({ plan = docs.id, touches = { docs.id } }), "touches-own-plan")
+  local made = born({ touches = { "[[ship]]", "lib.nvim/old-plan" } })
+  ok(made.ok, vim.inspect(made))
+  eq(
+    assert(scan.find(made.id, { root = root })).touches,
+    { ship.id, "lib.nvim/old-plan" },
+    "new writes touches (the wikilink resolved), a finished plan included"
+  )
+  -- a plan an earlier `plan_new` of the same request makes: a dry run judges it as the real run does
+  local probe = assert(ops.run({
+    dry_run = true,
+    ops = {
+      { op = "plan_new", area = "lib.nvim", title = "Fresh plan" },
+      {
+        op = "new",
+        area = "lib.nvim",
+        title = "Born with fresh",
+        fields = { touches = { "lib.nvim/fresh-plan" } },
+      },
+    },
+  }, { root = root, today = F.TODAY }))
+  ok(probe.ok, vim.inspect(probe))
+  eq(probe.results[2].outcome, "would_create", vim.inspect(probe.results[2]))
 end

@@ -140,6 +140,14 @@ mutate("a grouping by a field the engine does not have", "groupings", (d) => (d.
 mutate("a grouping that is written by an operation the engine does not have", "groupings", (d) => (d.fields[0].mode = "drag"));
 mutate("a view drawn in a way the engine does not have", "views", (d) => (d.views[0].display = "cube"));
 mutate("a view grouped by a field the engine does not have", "views", (d) => (d.views[0].group_by = "colour"));
+mutate("a view with rows by a misspelt touches", "views", (d) => (d.views.find((v) => v.group_by2).group_by2 = "touched"));
+// a view grouped by the plans its tasks play into (capability `touches`), in columns and as matrix rows
+{
+  const copy = structuredClone(docs["views"]);
+  copy.views[0].group_by = "touches";
+  copy.views.find((v) => v.group_by2).group_by2 = "touches";
+  report(validate(copy), "accepted: a view grouped by touches");
+}
 mutate("a view without the version of its file", "views", (d) => delete d.views[0].etag);
 mutate("an inverse of a view that is neither a save nor a delete", "result-views", (d) => (d.results[0].inverse.op = "view_rename"));
 mutate("an inverse delete of a view without the version it deletes", "result-views", (d) => delete d.results[0].inverse.if_match);

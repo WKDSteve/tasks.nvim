@@ -432,6 +432,9 @@ local function meta_pairs(meta)
   if meta.phase then
     pairs_[#pairs_ + 1] = { "phase", meta.phase }
   end
+  if meta.touches then
+    pairs_[#pairs_ + 1] = { "touches", meta.touches }
+  end
   if meta.tags then
     pairs_[#pairs_ + 1] = { "tags", meta.tags }
   end
@@ -1476,6 +1479,19 @@ function M.new(area, opts)
       return nil, serr, { code = "invalid_argument", details = details }
     end
   end
+  -- the other plans the task plays into (`tasks_nvim.touches`), written like `after`
+  local touches
+  if opts.touches ~= nil then
+    local ids, typed = id_list(opts.touches, "touches", resolver)
+    if not ids then
+      return nil, typed --[[@as string]]
+    end
+    local form = wikilinks.forms(nil, mode, resolver, typed --[[@as table<string, string>]])
+    for i, id in ipairs(ids) do
+      ids[i] = form(id)
+    end
+    touches = #ids > 0 and ids or nil
+  end
   local tags
   if opts.tags ~= nil then
     local list, lerr = string_list(opts.tags, "tags", true)
@@ -1681,6 +1697,7 @@ function M.new(area, opts)
       plan = plan,
       project = project,
       phase = opts.phase,
+      touches = touches,
       tags = tags,
       category = category,
       scope = scope,

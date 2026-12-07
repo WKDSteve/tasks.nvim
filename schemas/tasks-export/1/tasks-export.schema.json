@@ -5442,7 +5442,7 @@
       "additionalProperties": false
     },
     "GroupField": {
-      "enum": ["status", "prio", "actor", "kind", "effort", "value", "tags", "plan", "phase", "project", "area", "state", "cross"]
+      "enum": ["status", "prio", "actor", "kind", "effort", "value", "tags", "plan", "phase", "touches", "project", "area", "state", "cross"]
     },
     "ViewSelect": {
       "description": "Which tasks a view shows: every list narrows (an empty list does not), `query` is a word the title must hold.",

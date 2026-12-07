@@ -29,6 +29,7 @@ M.GROUP_FIELDS = {
   "tags",
   "plan",
   "phase",
+  "touches",
   "project",
   "area",
   "state",

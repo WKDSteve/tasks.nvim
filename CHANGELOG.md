@@ -36,6 +36,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `touches` in saved views and in `new` (additive, under the capability `touches`): `GroupField` (schema) and
+  `views.GROUP_FIELDS` know `touches`, so a view saves `group_by` / `group_by2` `touches` (`tasks-export/1`
+  `tasks.views`, `tasks-ops/1` `view_save`); `new` takes `touches` in `fields` and writes it like `after`, judged by
+  `edges.validate` as `set` judges it (`touches-unknown`, `touches-own-plan`, `bad-touches`; a plan an earlier
+  `plan_new` of the same request makes counts). Specs `tasks_views_spec`, `tasks_touches_spec`; golden `result-views`.
 - `touches` in the contract (`tasks-export/1` and `tasks-ops/1`, additive, capability `touches`): task entries carry
   `touches` and the plans of the snapshot `touches` and `touched_by` (`plans`, `tasks`, `open`: who plays into the plan,
   derived), each only when there is some; `tasks.groupings` has the field `touches` (`mode: set`, `multi: true`); `set`

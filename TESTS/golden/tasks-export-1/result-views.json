@@ -1,6 +1,6 @@
 {
   "client_op_id": "golden-views",
-  "digest": "sha256:d6fd46431584834a",
+  "digest": "sha256:a0afca17e7f6f4ac",
   "dry_run": false,
   "engine": {
     "git": "0000000",
@@ -23,6 +23,21 @@
         "op": "view_delete"
       },
       "n": 1,
+      "ok": true,
+      "op": "view_save",
+      "outcome": "created"
+    },
+    {
+      "changed_ids": [],
+      "etag_after": "sha256:005aa336971cb7e8",
+      "file": "cascade.nvim/ROADMAP/views/golden-touches.md",
+      "id": "cascade.nvim/golden-touches",
+      "inverse": {
+        "id": "cascade.nvim/golden-touches",
+        "if_match": "sha256:005aa336971cb7e8",
+        "op": "view_delete"
+      },
+      "n": 2,
       "ok": true,
       "op": "view_save",
       "outcome": "created"
@@ -57,7 +72,7 @@
           "title": "Columns by status"
         }
       },
-      "n": 2,
+      "n": 3,
       "ok": true,
       "op": "view_save",
       "outcome": "changed"
@@ -74,7 +89,7 @@
         "message": "the view lib.nvim/by-status is not the version the change was made on (it is sha256:bded52e3edddf808, the change was made on sha256:0000000000000000)",
         "retryable": false
       },
-      "n": 3,
+      "n": 4,
       "ok": false,
       "op": "view_save",
       "outcome": "failed"
@@ -112,7 +127,7 @@
           "title": "Prio by actor"
         }
       },
-      "n": 4,
+      "n": 5,
       "ok": true,
       "op": "view_delete",
       "outcome": "deleted"
@@ -124,7 +139,7 @@
         "message": "no such view: lib.nvim/not-there",
         "retryable": false
       },
-      "n": 5,
+      "n": 6,
       "ok": false,
       "op": "view_delete",
       "outcome": "failed"

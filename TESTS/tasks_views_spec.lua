@@ -275,6 +275,28 @@ return function(H)
   eq({ by_cross.ok, by_cross.outcome }, { true, "created" }, vim.inspect(by_cross))
   has(H.read(path_of(by_cross.id)), "group_by: cross")
 
+  -- a view grouped by the plans a task plays into (`touches`, a multi field of `tasks.groupings`), also as matrix rows
+  local by_touches = one({
+    op = "view_save",
+    area = "lib.nvim",
+    view = { title = "By touches", display = "matrix", group_by = "status", group_by2 = "touches" },
+  })
+  eq({ by_touches.ok, by_touches.outcome }, { true, "created" }, vim.inspect(by_touches))
+  has(H.read(path_of(by_touches.id)), "group_by2: touches")
+  local read_back
+  for _, v in ipairs(views.all(root)) do
+    if v.id == by_touches.id then
+      read_back = v
+    end
+  end
+  eq(read_back and read_back.group_by2, "touches", "the view reads back with its grouping")
+  local flat = one({
+    op = "view_save",
+    area = "lib.nvim",
+    view = { title = "Touches list", display = "list", group_by = "touches" },
+  })
+  eq({ flat.ok, flat.outcome }, { true, "created" }, vim.inspect(flat))
+
   -- by project: grouped by the derived field, narrowed to a project
   local by_project = one({
     op = "view_save",

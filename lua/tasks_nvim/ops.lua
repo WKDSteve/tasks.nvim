@@ -555,6 +555,7 @@ local NEW_FIELDS = {
   plan = true,
   project = true,
   phase = true,
+  touches = true,
   due = true,
   start = true,
   ["repeat"] = true,
@@ -564,7 +565,7 @@ local NEW_FIELDS = {
 M.NEW_FIELDS = NEW_FIELDS
 
 ---The keys of `NEW_FIELDS` that are relations: judged by `edges.validate` before the file is made.
-local NEW_RELATIONS = { "after", "plan", "project", "phase" }
+local NEW_RELATIONS = { "after", "plan", "project", "phase", "touches" }
 
 -- ── what a front end may write ───────────────────────────────────────────────
 

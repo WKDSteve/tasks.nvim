@@ -157,6 +157,7 @@
 ---@field links? "plain"|"wikilink"    # How `after` and `plan` are written (default: `setup({ links })` / `$TASKS_LINKS`, else `plain`).
 ---@field link_resolver? Tasks.LinkResolver
 ---@field phase? string               # The stage of that plan.
+---@field touches? string[]|string    # The other plans the task plays into (ids or wikilinks; never membership).
 ---@field actor? string               # `cdx`, `me` or `pair`.
 ---@field folder? boolean             # Create a folder task (`<slug>/<slug>.md`) so assets can be attached.
 ---@field refs? string[]|string       # Paths or `repo@commit`; a string is split at commas.

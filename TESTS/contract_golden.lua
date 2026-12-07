@@ -2249,6 +2249,17 @@ G.cases = {
           },
           {
             op = "view_save",
+            area = "cascade.nvim",
+            -- rows by the plans the tasks play into (capability `touches`)
+            view = {
+              title = "Golden touches",
+              display = "matrix",
+              group_by = "status",
+              group_by2 = "touches",
+            },
+          },
+          {
+            op = "view_save",
             id = "lib.nvim/by-status",
             view = {
               title = "Columns by status",
