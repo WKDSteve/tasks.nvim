@@ -331,12 +331,14 @@ end
 ---@return Tasks.EdgeProblem[]|nil problems  # empty when the touches are fine
 ---@return string|nil err                     # a value that is no id or wikilink at all
 function M.touches_problems(touches, own_plan, opts)
-  local pairs_, perr = require("tasks_nvim.mutate").check_patch(
-    { touches = touches, plan = own_plan },
-    { root = opts.root }
-  )
+  local mutate = require("tasks_nvim.mutate")
+  local pairs_, perr = mutate.check_patch({ touches = touches }, { root = opts.root })
   if not pairs_ then
     return nil, perr
+  end
+  -- the own plan only tells `touches-own-plan`: a plan that cannot be read is its own fault, said where it is written
+  if own_plan ~= nil then
+    vim.list_extend(pairs_, mutate.check_patch({ plan = own_plan }, { root = opts.root }) or {})
   end
   ---@type Tasks.EdgeProposal
   local proposal = {}

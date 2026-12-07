@@ -78,6 +78,11 @@ return function(H)
       {},
       "a fault of the plan itself is not one of touches"
     )
+    eq(
+      { edges.touches_problems(ship.id, "not a plan id!", { root = root }) },
+      { {} },
+      "nor is a plan that cannot be read at all: that one is said where the plan is written"
+    )
 
     -- ── the form: the command line fills the line, the submit judges it ──
     local captured
