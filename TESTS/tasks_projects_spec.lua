@@ -251,6 +251,20 @@ return function(H)
   eq(codes(run()), { "task-plan-and-project" }, "plan: and project: together")
   assert(mutate.set("ALL/decide", { plan = mutate.REMOVE, project = "ALL/ghost" }, o))
   eq(codes(run()), { "project-unknown" })
+  -- a finished task shares the Backlog and its ids but is no finished project; a finished project is one
+  H.write(
+    root .. "/ALL/Backlog/TASKS/2026-11-01_old-bug.md",
+    "---\ntitle: Old bug\nstatus: done\nkind: bug\n---\n\nFixed.\n"
+  )
+  H.write(
+    root .. "/ALL/Backlog/FEATURES/2026-11-02_old-project.md",
+    "---\ntitle: Old project\nstatus: done\nclosed_kind: project\n---\n\nOver.\n"
+  )
+  H.write(own_path, (H.read(own_path):gsub("project: ALL/ghost", "project: ALL/old-bug")))
+  eq(codes(run()), { "project-unknown" }, "a finished task as project")
+  H.write(own_path, (H.read(own_path):gsub("project: ALL/old%-bug", "project: ALL/old-project")))
+  eq(codes(run()), { "warn:project-done" }, "a finished project")
+  H.write(own_path, (H.read(own_path):gsub("project: ALL/old%-project", "project: ALL/ghost")))
   assert(mutate.set("ALL/decide", { project = "ALL/mobile", phase = "invented" }, o))
   eq(codes(run()), { "warn:project-phase" })
   assert(mutate.set("ALL/decide", { phase = mutate.REMOVE }, o))
@@ -265,6 +279,10 @@ return function(H)
   eq(codes(run()), { "plan-phase-without-project" })
   H.write(plan_path, (original:gsub("project: ALL/mobile", "project: ALL/ghost")))
   eq(codes(run()), { "plan-project-unknown" })
+  H.write(plan_path, (original:gsub("project: ALL/mobile", "project: ALL/old-bug")))
+  eq(codes(run()), { "plan-project-unknown" }, "a finished task as the project of a plan")
+  H.write(plan_path, (original:gsub("project: ALL/mobile", "project: ALL/old-project")))
+  eq(codes(run()), { "warn:plan-project-done" }, "a finished project of a plan")
   H.write(plan_path, original)
   eq(codes(run()), {})
 

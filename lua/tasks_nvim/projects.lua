@@ -328,6 +328,36 @@ function M.finished_items(opts)
   return out
 end
 
+---A lookup "is `id` a finished item of this kind": a closed file of `kind` in the Backlog of its area
+---(`finished_kind`), never a finished item of another kind (tasks, plans, projects and paths share the Backlog and its
+---id namespace). Each area's Backlog is read once per lookup (through `backlog_cache`).
+---@param root string|nil
+---@param kind "plan"|"project"|"path"|"task"
+---@return fun(id: string): boolean
+function M.finished_lookup(root, kind)
+  ---@type table<string, table<string, boolean>>
+  local per_area = {}
+  return function(id)
+    local area, slug = vault.parse_id(id)
+    if not root or not area or not slug then
+      return false
+    end
+    local set = per_area[area]
+    if set == nil then
+      set = {}
+      if vault.dir_listed(root, area) then
+        for _, item in ipairs(backlog_cache.tasks(root, area) or {}) do
+          if M.finished_kind(item) == kind then
+            set[item.id] = true
+          end
+        end
+      end
+      per_area[area] = set
+    end
+    return set[id] == true
+  end
+end
+
 ---@class Tasks.ProjectRollup
 ---@field plans_total integer   # The plans of the project, open and finished.
 ---@field plans_done integer    # The finished ones.

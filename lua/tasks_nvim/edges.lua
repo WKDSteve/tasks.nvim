@@ -227,7 +227,11 @@ function M.validate(id, proposal, opts)
     if not project_file and pending_file and pending_file.kind == "project" then
       project_file = pending_file
     end
-    if not project_file and not index.is_done(project_id) then
+    -- a finished project only: a finished task, plan or path shares the Backlog but is no project
+    if
+      not project_file
+      and not require("tasks_nvim.projects").finished_lookup(opts.root, "project")(project_id)
+    then
       problems[#problems + 1] = {
         code = "project-unknown",
         key = "project",

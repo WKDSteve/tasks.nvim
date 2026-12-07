@@ -1886,6 +1886,8 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
       busy[t.project] = true
     end
   end
+  -- a finished project only: a finished task, plan or path shares the Backlog but is no project
+  local finished_project = projects.finished_lookup(scan_opts.root, "project")
   local by_id = {}
   for _, file in ipairs(project_files) do
     by_id[file.id] = file
@@ -1943,7 +1945,7 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
       end
       local project = file.project and by_id[file.project]
       if file.project and not project then
-        if is_finished(file.project) then
+        if finished_project(file.project) then
           add(
             findings,
             "warn",
@@ -1989,7 +1991,7 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
       end
       local project = by_id[t.project]
       if not project then
-        if is_finished(t.project) then
+        if finished_project(t.project) then
           add(
             findings,
             "warn",

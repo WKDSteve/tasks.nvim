@@ -253,6 +253,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `project:` takes only a project as a finished project, like `plan:`: `check` (`project-unknown` for a task,
+  `plan-project-unknown` for a plan file, instead of the warnings `project-done` / `plan-project-done`), `set` and `new`
+  (refused with `details.problems` `project-unknown`) no longer take the id of a finished task, plan or learning path
+  as a project. `plan_new`/`plan_set` already asked for an open project. `projects.finished_lookup(root, kind)` is the
+  one lookup for both. Specs `tasks_edges_spec`, `tasks_projects_spec`.
 - `plan:` takes only a plan as a finished plan, like `touches`: `check` (`plan-unknown`), `set` and `new` (refused
   with `details.problems` `plan-unknown`) no longer take the id of a finished task, project or learning path as the
   plan of a task. Specs `tasks_edges_spec`, `tasks_plans_spec`.

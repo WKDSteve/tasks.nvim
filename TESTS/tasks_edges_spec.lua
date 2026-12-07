@@ -123,6 +123,26 @@ return function(H)
     { "plan-unknown" },
     "new: a finished task as plan"
   )
+  -- the same for project: a finished task, plan or path is no project; a finished project is one
+  for _, slug in ipairs({ "finished", "old-plan", "old-path" }) do
+    eq(
+      codes(validate("lib.nvim/loose", { project = "lib.nvim/" .. slug })),
+      { "project-unknown" },
+      "a finished " .. slug .. " is no project"
+    )
+  end
+  eq(
+    validate("lib.nvim/loose", { project = "lib.nvim/old-project" }),
+    {},
+    "a finished project may be named"
+  )
+  eq(
+    codes(
+      assert(edges.validate(nil, { project = "lib.nvim/finished" }, { root = root, new = true }))
+    ),
+    { "project-unknown" },
+    "new: a finished task as project"
+  )
   eq(validate("lib.nvim/loose", { plan = made.id }), {})
   eq(validate("lib.nvim/loose", { plan = made.id, phase = "build" }), {})
   local bad_phase = validate("lib.nvim/loose", { plan = made.id, phase = "invented" })
