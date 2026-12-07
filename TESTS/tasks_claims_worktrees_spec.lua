@@ -129,6 +129,28 @@ return function(H)
   )
   vim.fn.delete(orphan)
 
+  -- the move writes the text it read: a second read of the old file that fails (a lock of another program) never
+  -- writes an empty claim and drops the valid one
+  local fsio = require("tasks_nvim.fsio")
+  H.write(common .. "/.claims/lib.nvim/shared.json", claim_doc("gone", "2026-01-01T04:00:00Z"))
+  H.write(old_file, claim_doc("X", "2099-01-01T00:00:00Z"))
+  local read, reads = fsio.read, 0
+  fsio.read = function(p, ...)
+    if fsio.norm(p) == fsio.norm(old_file) then
+      reads = reads + 1
+      if reads > 1 then
+        return nil, "locked"
+      end
+    end
+    return read(p, ...)
+  end
+  local moved_ok, moved_err =
+    pcall(claims.acquire, "lib.nvim/more", { root = wt, by = "two", renew = true })
+  fsio.read = read
+  ok(moved_ok and moved_err, "a write moves the old claim: " .. tostring(moved_err))
+  eq((claims.read(root, id) or {}).by, "X", "the claim moved whole")
+  ok(claims.release(id, { root = root, by = "X" }), "released")
+
   -- a vault without git: the root, as before
   local plain = F.vault(H)
   F.task(H, plain, "lib.nvim", "alone", F.meta("Alone", "open"))

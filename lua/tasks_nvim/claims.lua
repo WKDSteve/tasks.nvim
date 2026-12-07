@@ -259,14 +259,14 @@ end
 
 ---The claim in one file, with its etag and path (`nil` when there is no claim there).
 ---@param path string|false|nil
----@return { claim: Tasks.Claim, etag: string, path: string }|nil
+---@return { claim: Tasks.Claim, etag: string, path: string, text: string }|nil
 local function load(path)
   if not path or not fsio.is_file(path) then
     return nil
   end
   local text = fsio.read(path)
   local claim = text and decode(text)
-  return claim and { claim = claim, etag = fsio.etag(text), path = path } or nil
+  return claim and { claim = claim, etag = fsio.etag(text), path = path, text = text } or nil
 end
 
 ---The claim of a task. A file that is no claim is none (a damaged file blocks nobody). A claim an older tasks.nvim left
@@ -356,7 +356,8 @@ local function migrate(root)
     local mine = load(path)
     local moved = true
     if target and mine and counting(load(target), mine) == mine then
-      moved = fsio.write_atomic(target, fsio.read(path) or "") == true
+      -- the text read once: a second read that fails must not write an empty file and drop the claim
+      moved = fsio.write_atomic(target, mine.text) == true
     end
     -- an old claim that could not be moved stays where it is (still read), to move on the next write
     if moved then
