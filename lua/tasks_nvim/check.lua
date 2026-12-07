@@ -2085,7 +2085,8 @@ local function claim_findings(findings, root, open_ids, names, today)
   for id, claim in pairs(all) do
     local area = vault.parse_id(id)
     if area and checked[area] then
-      local path = claims.path(root, id) or id
+      -- where the file lies: the shared folder or the checkout an older tasks.nvim kept it in
+      local path = select(3, claims.read(root, id)) or claims.path(root, id) or id
       if not open_ids[id] then
         add(
           findings,

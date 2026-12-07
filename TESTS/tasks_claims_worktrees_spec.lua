@@ -71,17 +71,63 @@ return function(H)
   ok(not H.exists(wt .. "/.claims/lib.nvim/shared.json"), "the old file is gone")
   ok(claims.release(id, { root = root, by = "old" }), "and it is released as any claim")
 
-  -- a claim left in a checkout and one in the shared folder: the shared one wins, the old file goes on the next write
+  ---A claim file as an older or another tasks.nvim writes it.
+  local function claim_doc(by, until_)
+    return ('{\n  "by": "%s",\n  "since": "2026-01-01T00:00:00Z",\n  "until": "%s"\n}\n'):format(
+      by,
+      until_
+    )
+  end
+
+  -- a claim left in a checkout and one in the shared folder, both valid: the one that runs longer wins (the shared one
+  -- here), the old file goes on the next write
   ok(claims.acquire(id, { root = root, by = "one" }), "a shared claim")
   H.write(
     wt .. "/.claims/lib.nvim/shared.json",
-    '{\n  "by": "stale",\n  "since": "2026-01-01T00:00:00Z",\n  "until": "2099-01-01T00:00:00Z"\n}\n'
+    claim_doc("stale", claims.add_seconds(claims.now(), 600))
   )
   eq((claims.read(wt, id) or {}).by, "one", "the shared claim wins")
   eq((claims.list(wt)[id] or {}).by, "one", "also in the list")
   ok(claims.acquire("lib.nvim/more", { root = wt, by = "two", renew = true }), "a write")
   ok(not H.exists(wt .. "/.claims/lib.nvim/shared.json"), "the stale file is gone")
   eq((claims.read(root, id) or {}).by, "one", "the shared claim is untouched")
+  ok(claims.release(id, { root = root, by = "one" }), "released")
+
+  -- an expired claim in the shared folder never hides a valid one an older tasks.nvim left in the checkout
+  H.write(common .. "/.claims/lib.nvim/shared.json", claim_doc("gone", "2026-01-01T04:00:00Z"))
+  local old_file = wt .. "/.claims/lib.nvim/shared.json"
+  H.write(old_file, claim_doc("X", "2099-01-01T00:00:00Z"))
+  local held, _, where = claims.read(wt, id)
+  eq((held or {}).by, "X", "read gives the valid old claim")
+  eq(real(where or ""), real(old_file), "and names the file it lies in")
+  eq((claims.list(wt)[id] or {}).by, "X", "list too")
+  local taken, terr = claims.acquire(id, { root = wt, by = "Z" })
+  eq(taken, nil, "a claim of somebody else is refused")
+  ok(tostring(terr):find("claimed by X", 1, true), tostring(terr))
+  ok(
+    claims.acquire("lib.nvim/more", { root = wt, by = "two", renew = true }),
+    "a write moves the old claims"
+  )
+  eq((claims.read(root, id) or {}).by, "X", "the valid claim moved over the expired one")
+  ok(not H.exists(old_file), "the old file is gone")
+  ok(claims.release(id, { root = root, by = "X" }), "released")
+
+  -- check names the file of an orphaned old claim where it lies (not the shared folder, where there is none)
+  local orphan = wt .. "/.claims/lib.nvim/finished.json"
+  H.write(orphan, claim_doc("X", "2099-01-01T00:00:00Z"))
+  local report = assert(require("tasks_nvim.check").run({ root = wt, area = "lib.nvim" }))
+  local named
+  for _, f in ipairs(report.findings) do
+    if f.code == "claim-orphan" then
+      named = f
+    end
+  end
+  ok(named, "the orphaned old claim is found: " .. vim.inspect(report.findings))
+  ok(
+    named and named.path == orphan and tostring(named.message):find(orphan, 1, true),
+    "and named where it lies: " .. vim.inspect(named)
+  )
+  vim.fn.delete(orphan)
 
   -- a vault without git: the root, as before
   local plain = F.vault(H)

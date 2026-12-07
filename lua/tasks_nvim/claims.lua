@@ -245,23 +245,44 @@ local function decode(text)
   }
 end
 
----The claim of a task. A file that is no claim is none (a damaged file blocks nobody).
+---Of two claims of one task (the shared folder's first, then one an older tasks.nvim left in the checkout), the one that
+---counts: the later `until`, the first on a tie. An expired claim never hides a valid one.
+---@param a table|nil
+---@param b table|nil
+---@return table|nil
+local function counting(a, b)
+  if not a or not b then
+    return a or b
+  end
+  return b.claim.until_ > a.claim.until_ and b or a
+end
+
+---The claim in one file, with its etag and path (`nil` when there is no claim there).
+---@param path string|false|nil
+---@return { claim: Tasks.Claim, etag: string, path: string }|nil
+local function load(path)
+  if not path or not fsio.is_file(path) then
+    return nil
+  end
+  local text = fsio.read(path)
+  local claim = text and decode(text)
+  return claim and { claim = claim, etag = fsio.etag(text), path = path } or nil
+end
+
+---The claim of a task. A file that is no claim is none (a damaged file blocks nobody). A claim an older tasks.nvim left
+---in the checkout counts when it runs longer than the one in the shared folder (an expired one never hides a valid one).
 ---@param root string
 ---@param id string
 ---@return Tasks.Claim|nil claim
 ---@return string|nil etag  # of the claim file
+---@return string|nil path  # of the claim file
 function M.read(root, id)
   local old = legacy_dir(root)
-  for _, path in ipairs({ claim_path(root, id), old and path_in(old, id) or false }) do
-    if path and fsio.is_file(path) then
-      local text = fsio.read(path)
-      local claim = text and decode(text)
-      if claim then
-        return claim, fsio.etag(text)
-      end
-    end
+  local found = counting(load(claim_path(root, id)), load(old and path_in(old, id)))
+  if not found then
+    return nil, nil, nil
   end
-  return nil, nil
+  return found.claim, found.etag, found.path
 end
 
 ---The claim files below one folder of claims, by task id.
@@ -296,30 +317,31 @@ local function files_in(base, out)
   end
 end
 
----Every claim of the vault, by task id (the shared folder first, then what an older tasks.nvim left in the checkout).
----Reads only: no folder is made.
+---Every claim of the vault, by task id (of a claim in the shared folder and one an older tasks.nvim left in the checkout,
+---the one that counts, as in `read`). Reads only: no folder is made.
 ---@param root string
 ---@return table<string, Tasks.Claim>
 function M.list(root)
-  local paths = {}
-  files_in(M.dir(root), paths)
+  local found = {}
   local old = legacy_dir(root)
-  if old then
-    files_in(old, paths)
+  for _, base in ipairs({ M.dir(root), old or false }) do
+    if base then
+      local paths = {}
+      files_in(base, paths)
+      for id, path in pairs(paths) do
+        found[id] = counting(found[id], load(path))
+      end
+    end
   end
   local out = {}
-  for id, path in pairs(paths) do
-    local text = fsio.read(path)
-    local claim = text and decode(text)
-    if claim then
-      out[id] = claim
-    end
+  for id, f in pairs(found) do
+    out[id] = f.claim
   end
   return out
 end
 
----Move the claims an older tasks.nvim kept in this checkout (`<root>/.claims`) into the shared folder; a claim the
----shared folder has already for the task wins. The old folder keeps its `.gitignore` (and the lock of `intent`).
+---Move the claims an older tasks.nvim kept in this checkout (`<root>/.claims`) into the shared folder; of a claim there
+---and the old one, the one that counts (`read`) stays. The old folder keeps its `.gitignore` (and the lock of `intent`).
 ---@param root string
 local function migrate(root)
   local old = legacy_dir(root)
@@ -331,11 +353,13 @@ local function migrate(root)
   local uv = vim.uv or vim.loop
   for id, path in pairs(paths) do
     local target = claim_path(root, id)
-    local text = fsio.read(path)
-    if target and text and decode(text) and not fsio.is_file(target) then
-      fsio.write_atomic(target, text)
+    local mine = load(path)
+    local moved = true
+    if target and mine and counting(load(target), mine) == mine then
+      moved = fsio.write_atomic(target, fsio.read(path) or "") == true
     end
-    if not target or fsio.is_file(target) or not (text and decode(text)) then
+    -- an old claim that could not be moved stays where it is (still read), to move on the next write
+    if moved then
       fsio.remove(path)
       uv.fs_rmdir(fsio.dirname(path))
     end

@@ -248,6 +248,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- An expired claim in the shared claims folder no longer hides a valid claim an older tasks.nvim left in a checkout's
+  `.claims/`: `read`, `list` (and so `claim`, `next`, `list`) take the claim that runs longer, the shared one on a tie;
+  the move into the shared folder keeps that one instead of always dropping the old file; `check` names an orphaned old
+  claim at the file where it lies. Spec `tasks_claims_worktrees_spec`.
 - Claims live in the git folder every worktree of a vault's clone shares (`git rev-parse --git-common-dir`, usually
   `.git/.claims/`), no longer in each checkout's `.claims/`: a claim made in one worktree now holds in every other one
   (`next` and `list` no longer offer the task there, `busy` sees it, `done` writes `started` from it). Decision D1 of the
