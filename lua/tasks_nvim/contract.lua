@@ -177,6 +177,7 @@ M.CAPABILITIES = {
   "tick_step",
   "time_entries",
   "time_ops",
+  "touches",
   "vault_marker",
   "view_delete",
   "view_save",
@@ -447,6 +448,8 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
     plan = task.plan,
     project = task.project,
     phase = task.phase,
+    -- the other plans the task plays into; only when it names some (capability `touches`)
+    touches = (task.touches and #task.touches > 0) and vim.list_slice(task.touches, 1) or nil,
     done_in = task.done_in,
     -- only when the task lists commits, so a document without them reads as before
     commits = (task.commits and #task.commits > 0) and vim.list_slice(task.commits, 1) or nil,
@@ -913,6 +916,60 @@ local function project_entries(view)
   return out
 end
 
+---`plans[].touched_by` (capability `touches`): per plan the open plans and open tasks whose `touches` name it, and
+---`open`, the open tasks that play into it, each once: the ones that name it and the open members of the plans that
+---name it. Derived, never written; only for a plan somebody names.
+---@param view Tasks.ContractView
+---@return table<string, table>
+local function touched_by_of(view)
+  local plans_of, tasks_of = {}, {}
+  for _, f in ipairs(view.files) do
+    for _, pid in ipairs(f.touches or {}) do
+      if pid ~= f.id then
+        plans_of[pid] = plans_of[pid] or {}
+        plans_of[pid][f.id] = true
+      end
+    end
+  end
+  for _, t in ipairs(view.open) do
+    for _, pid in ipairs(t.touches or {}) do
+      if pid ~= t.plan then
+        tasks_of[pid] = tasks_of[pid] or {}
+        tasks_of[pid][t.id] = true
+      end
+    end
+  end
+  local members = {}
+  for _, t in ipairs(view.open) do
+    if t.plan then
+      members[t.plan] = members[t.plan] or {}
+      members[t.plan][#members[t.plan] + 1] = t.id
+    end
+  end
+  local out = {}
+  for _, f in ipairs(view.files) do
+    local by_plans, by_tasks = plans_of[f.id], tasks_of[f.id]
+    if by_plans or by_tasks then
+      local plan_ids = vim.tbl_keys(by_plans or {})
+      local task_ids = vim.tbl_keys(by_tasks or {})
+      table.sort(plan_ids)
+      table.sort(task_ids)
+      local open = vim.deepcopy(by_tasks or {})
+      for _, pid in ipairs(plan_ids) do
+        for _, tid in ipairs(members[pid] or {}) do
+          open[tid] = true
+        end
+      end
+      out[f.id] = json.object({
+        plans = plan_ids,
+        tasks = task_ids,
+        open = vim.tbl_count(open),
+      })
+    end
+  end
+  return out
+end
+
 ---`rev`: what the vault looked like, from every task and plan file by id and version tag.
 ---@param view Tasks.ContractView
 ---@param entries table[]
@@ -1075,6 +1132,7 @@ function M.build_snapshot(opts)
   local reminders, reminder_errors = done_reminders(view.root)
   doc.reminders = reminders
   doc.plan = json.object(plan_head(view))
+  local touched = touched_by_of(view)
   doc.plans = vim.tbl_map(function(f)
     return with_links_and_assets({
       id = f.id,
@@ -1086,6 +1144,9 @@ function M.build_snapshot(opts)
       gate = f.gate,
       project = f.project,
       phase = f.phase,
+      -- the other plans it plays into, and who plays into it (capability `touches`); each only when there is some
+      touches = (f.touches and #f.touches > 0) and vim.list_slice(f.touches, 1) or nil,
+      touched_by = touched[f.id],
       etag = file_etag(view, f.path),
       valid = f.valid,
     }, f)
@@ -3259,6 +3320,12 @@ function M.groupings(opts)
     return t.phase
   end)
   add("phase", phases, "set", { truncated = phases_cut })
+  -- the plans the open tasks play into: a task stands in each group, one `set` writes the whole list (capability
+  -- `touches`)
+  local touched, touched_cut = grouping_values(view.open, function(t)
+    return t.touches
+  end)
+  add("touches", touched, "set", { truncated = touched_cut, multi = true })
   -- derived: a task stands in the project of its plan, or in its own (`projects.project_of`); read only
   local plan_projects = require("tasks_nvim.projects").plan_projects(view.files)
   local project_ids, projects_cut = grouping_values(view.open, function(t)

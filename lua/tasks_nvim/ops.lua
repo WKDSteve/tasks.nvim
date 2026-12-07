@@ -899,7 +899,7 @@ local function proposal_of(pairs_)
   local proposal = {}
   for _, kv in ipairs(pairs_) do
     local key, value = kv[1], kv[2]
-    if key == "blocked_by" or key == "after" then
+    if key == "blocked_by" or key == "after" or key == "touches" then
       proposal[key] = value == vim.NIL and {} or (type(value) == "table" and value or { value })
     elseif key == "plan" or key == "project" or key == "phase" then
       -- `false` removes the relation (`x and false or y` would yield `y`, so spell it out)

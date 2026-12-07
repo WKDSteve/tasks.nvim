@@ -115,6 +115,10 @@ mutate(
   "snapshot",
   (d) => delete d.tasks[0].problems,
 );
+mutate("an empty touches of a task", "snapshot-touches", (d) => (d.tasks.find((t) => t.touches).touches = []));
+mutate("touched_by without open", "snapshot-touches", (d) => delete d.plans.find((p) => p.touched_by).touched_by.open);
+mutate("a touched_by of -1 open", "snapshot-touches", (d) => (d.plans.find((p) => p.touched_by).touched_by.open = -1));
+mutate("a grouping field nobody defined", "groupings-touches", (d) => (d.fields[0].field = "touched"));
 mutate("a vault id that is not a string", "snapshot", (d) => (d.vault.id = 7));
 mutate("a views_rev that is no rev", "snapshot", (d) => (d.views_rev = "views:3"));
 mutate("schema 2", "hello", (d) => (d.schema = 2));

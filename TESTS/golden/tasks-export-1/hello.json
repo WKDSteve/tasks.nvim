@@ -115,6 +115,7 @@
     "tick_step",
     "time_entries",
     "time_ops",
+    "touches",
     "vault_marker",
     "view_delete",
     "view_save",

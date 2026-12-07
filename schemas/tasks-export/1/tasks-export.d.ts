@@ -265,6 +265,20 @@ export type Snapshot = Head & {
      */
     phase?: string;
     /**
+     * The other plans this plan plays into (`touches:` of the plan file, capability `touches`); only when it names some.
+     *
+     * @minItems 1
+     */
+    touches?: [string, ...string[]];
+    /**
+     * Who plays into this plan (capability `touches`, derived, never written): `plans` the open plans and `tasks` the open tasks whose `touches` name it (sorted), `open` the open tasks that play into it, each once (the tasks that name it and the open members of the plans that name it). Only when somebody names it.
+     */
+    touched_by?: {
+      plans: string[];
+      tasks: string[];
+      open: number;
+    };
+    /**
      * The version of a file: `sha256:` and 16 hex digits of the hash of its bytes.
      */
     etag?: string;
@@ -908,7 +922,7 @@ export type Links = Head & {
   incomplete: string[];
 };
 /**
- * tasks.groupings: the fields the open tasks can be grouped by, with the values each can have and how a reader writes it. `status`, `prio`, `actor`, `kind`, `effort` and `value` are the model's; `tags`, `plan`, `phase` and `project` (derived: the project of the task's plan, or its own) are the ones the open tasks name (at most 200, `truncated` says the rest); `area` is the areas of the vault; `state` and `cross` are derived (`cross`: `several` for a task `tasks.links` names among the tasks that touch two or more areas, else `one`). `mode` says which operation writes the field: `set` (a field of the file), `tags` (the list of tags: leaving one and taking another is one `set` of the whole list) or `move_area`; a field without `mode` is read only. The same `rev` as the snapshot of the same vault.
+ * tasks.groupings: the fields the open tasks can be grouped by, with the values each can have and how a reader writes it. `status`, `prio`, `actor`, `kind`, `effort` and `value` are the model's; `tags`, `plan`, `phase`, `touches` (the plans the open tasks play into: `multi`, a task stands in each group, one `set` writes the whole list; capability `touches`) and `project` (derived: the project of the task's plan, or its own) are the ones the open tasks name (at most 200, `truncated` says the rest); `area` is the areas of the vault; `state` and `cross` are derived (`cross`: `several` for a task `tasks.links` names among the tasks that touch two or more areas, else `one`). `mode` says which operation writes the field: `set` (a field of the file), `tags` (the list of tags: leaving one and taking another is one `set` of the whole list) or `move_area`; a field without `mode` is read only. The same `rev` as the snapshot of the same vault.
  */
 export type Groupings = Head & {
   kind: "tasks.groupings";
@@ -927,6 +941,7 @@ export type Groupings = Head & {
       | "plan"
       | "phase"
       | "project"
+      | "touches"
       | "area"
       | "state"
       | "cross";
@@ -2229,6 +2244,12 @@ export interface TaskEntry {
    */
   project?: string;
   phase?: string;
+  /**
+   * The other plans the task plays into (`touches:` of the file, capability `touches`): plan ids, each once. Never a membership: the task does not count in them, does not keep them open and does not wait on them. Only when the file names some.
+   *
+   * @minItems 1
+   */
+  touches?: [string, ...string[]];
   done_in?: string;
   commits?: string[];
   tags: string[];

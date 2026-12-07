@@ -813,6 +813,7 @@ local SETTABLE = {
   "plan",
   "project",
   "phase",
+  "touches",
   "refs",
   "links",
   "code",
@@ -1086,6 +1087,8 @@ local FIELD_NORMALIZERS = {
   end,
   blocked_by = id_list_field,
   after = id_list_field,
+  -- the plans the task plays into (`tasks_nvim.touches`); judged by `edges.validate` like `plan`
+  touches = id_list_field,
   plan = function(value, key, ctx)
     local needs = tostring(value):find("[[", 1, true)
     local id, typed = plan_ref(value, needs and ctx.resolver() or nil)
@@ -1266,7 +1269,7 @@ local function keep_block_lists(text, pairs_)
     -- only the id lists: a scalar field (status, summary, ...) that a file holds as a list is malformed and is
     -- repaired by writing the scalar
     if
-      (kv[1] == "blocked_by" or kv[1] == "after")
+      (kv[1] == "blocked_by" or kv[1] == "after" or kv[1] == "touches")
       and type(kv[2]) == "string"
       and e
       and e.block
@@ -1295,8 +1298,13 @@ local function link_forms(text, pairs_, typed, mode, resolver)
   for i, kv in ipairs(pairs_) do
     local key, value = kv[1], kv[2]
     if
-      (key == "blocked_by" or key == "after" or key == "plan" or key == "project")
-      and value ~= M.REMOVE
+      (
+        key == "blocked_by"
+        or key == "after"
+        or key == "plan"
+        or key == "project"
+        or key == "touches"
+      ) and value ~= M.REMOVE
     then
       local form = wikilinks.forms(meta[key], mode, resolver, typed[key])
       if type(value) == "table" then
@@ -1935,7 +1943,7 @@ function M.set(id, patch, opts)
   -- the bare links the scan left unresolved in this file: written back as they are, not refused (`id_list`)
   local kept_links = {}
   for _, p in ipairs(task.link_problems or {}) do
-    if p.field == "blocked_by" or p.field == "after" then
+    if p.field == "blocked_by" or p.field == "after" or p.field == "touches" then
       kept_links[p.field] = kept_links[p.field] or {}
       kept_links[p.field][p.raw] = true
     end

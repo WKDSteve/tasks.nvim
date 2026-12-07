@@ -148,4 +148,88 @@ return function(H)
   eq(members[1].id, "lib.nvim/last-member", "the touching task is no member")
   local pv = assert(done_flow.preview("lib.nvim/last-member", o))
   eq(pv.closes_plan, ship.id, "finishing the last member closes the plan, whoever touches it")
+
+  -- ── the contract: output, the derived touched_by, the grouping ──
+  local contract = require("tasks_nvim.contract")
+  local ops = require("tasks_nvim.ops")
+  ok(vim.tbl_contains(contract.CAPABILITIES, "touches"), "capability touches")
+  -- helper (no plan) touches ship, and so does the plan docs, which gets an open member of its own
+  plan_file("docs", "touches: [" .. ship.id .. "]\n")
+  F.task(
+    H,
+    root,
+    "lib.nvim",
+    "docs-member",
+    F.meta("Docs member", "open", { { "plan", docs.id } }),
+    "\nA summary.\n"
+  )
+  local snap = assert(contract.snapshot({ root = root }))
+  local by_id = {}
+  for _, pl in ipairs(snap.plans) do
+    by_id[pl.id] = pl
+  end
+  eq(by_id[docs.id].touches, { ship.id })
+  eq(by_id[docs.id].touched_by, nil, "nobody touches docs")
+  eq(vim.deepcopy(by_id[ship.id].touched_by), {
+    plans = { docs.id },
+    tasks = { "lib.nvim/helper" },
+    open = 2,
+  }, "helper itself and the open member of docs; never the plan's own members")
+  eq(by_id[ship.id].touches, nil)
+  local helper_entry, member_entry
+  for _, entry in ipairs(snap.tasks) do
+    if entry.id == "lib.nvim/helper" then
+      helper_entry = entry
+    elseif entry.id == "lib.nvim/last-member" then
+      member_entry = entry
+    end
+  end
+  eq(helper_entry.touches, { ship.id })
+  eq(member_entry.touches, nil, "a task without the field carries none")
+  local groupings = assert(contract.groupings({ root = root }))
+  local field
+  for _, f in ipairs(groupings.fields) do
+    if f.field == "touches" then
+      field = f
+    end
+  end
+  eq({ field.mode, field.multi, vim.deepcopy(field.values) }, { "set", true, { ship.id } })
+
+  -- ── the contract: writing it (`set`, `plan_set`), judged like check ──
+  local function run(op)
+    return assert(ops.run({ ops = { op } }, { root = root, today = F.TODAY })).results[1]
+  end
+  local set = run({ op = "set", id = "lib.nvim/docs-member", patch = { touches = { "[[ship]]" } } })
+  ok(set.ok, vim.inspect(set))
+  local member = assert(scan.find("lib.nvim/docs-member", { root = root }))
+  eq(member.touches, { ship.id }, "the wikilink resolved and written")
+  local refused =
+    run({ op = "set", id = "lib.nvim/docs-member", patch = { touches = { docs.id } } })
+  eq(refused.ok, false)
+  eq(refused.error.details.problems[1].code, "touches-own-plan")
+  refused = run({
+    op = "set",
+    id = "lib.nvim/docs-member",
+    patch = { touches = { ship.id, ship.id } },
+  })
+  eq(refused.error.details.problems[1].code, "bad-touches")
+  refused =
+    run({ op = "set", id = "lib.nvim/docs-member", patch = { touches = { "lib.nvim/nope" } } })
+  eq(refused.error.details.problems[1].code, "touches-unknown")
+  local removed = run({ op = "set", id = "lib.nvim/docs-member", patch = { touches = vim.NIL } })
+  ok(removed.ok, vim.inspect(removed))
+  eq(
+    assert(scan.find("lib.nvim/docs-member", { root = root })).touches,
+    nil,
+    "null removes the key"
+  )
+  local pset = run({ op = "plan_set", id = ship.id, patch = { touches = { "[[docs]]" } } })
+  ok(pset.ok, vim.inspect(pset))
+  eq(assert(plans.find(ship.id, { root = root })).touches, { docs.id })
+  refused = run({ op = "plan_set", id = ship.id, patch = { touches = { ship.id } } })
+  eq(refused.error.details.problems[1].code, "touches-own-plan")
+  ok(refused.error.message:find("the plan itself", 1, true), refused.error.message)
+  refused =
+    run({ op = "plan_set", id = ship.id, patch = { touches = { docs.id } }, if_match = "sha256:0" })
+  eq(refused.error.code, "conflict", "if_match is the version of the plan file")
 end

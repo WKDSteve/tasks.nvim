@@ -885,8 +885,8 @@ local function plan_file_findings(findings, open_ids, names, scan_opts, is_finis
   local function is_plan(id)
     return by_id[id] ~= nil or is_finished(id)
   end
-  local function touches_of(item, own)
-    for _, p in ipairs(touches.problems(item.touches, own, is_plan)) do
+  local function touches_of(item, own, self)
+    for _, p in ipairs(touches.problems(item.touches, own, is_plan, self)) do
       add(findings, p.level, p.code, item, p.message)
     end
   end
@@ -897,7 +897,7 @@ local function plan_file_findings(findings, open_ids, names, scan_opts, is_finis
   end
   for _, file in ipairs(files) do
     if checked[file.area] and file.touches then
-      touches_of(file, file.id)
+      touches_of(file, file.id, true)
     end
   end
   -- a plan that is being worked on (`doing`) with no open task left does not finish by itself (its last task was

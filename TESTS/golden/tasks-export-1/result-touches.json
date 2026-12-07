@@ -1,0 +1,133 @@
+{
+  "client_op_id": "golden-touches",
+  "digest": "sha256:918540e830c19e60",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/hub-door"
+      ],
+      "etag_after": "sha256:f324fb0a694b3308",
+      "etag_before": "sha256:cd3c2d4de5e499e0",
+      "id": "lib.nvim/hub-door",
+      "index": {
+        "action": "written"
+      },
+      "inverse": {
+        "id": "lib.nvim/hub-door",
+        "if_match": "sha256:f324fb0a694b3308",
+        "op": "set",
+        "patch": {
+          "touches": null
+        }
+      },
+      "n": 1,
+      "ok": true,
+      "op": "set",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/ship"
+      ],
+      "etag_after": "sha256:7a99f91b8bd2941c",
+      "etag_before": "sha256:08f210f5a6ed8f0d",
+      "file": "lib.nvim/ROADMAP/plans/ship.md",
+      "id": "lib.nvim/ship",
+      "index": {
+        "action": "written"
+      },
+      "inverse": {
+        "id": "lib.nvim/ship",
+        "if_match": "sha256:7a99f91b8bd2941c",
+        "op": "plan_set",
+        "patch": {
+          "touches": null
+        }
+      },
+      "n": 2,
+      "ok": true,
+      "op": "plan_set",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "details": {
+          "problems": [
+            {
+              "code": "touches-unknown",
+              "key": "touches",
+              "message": "touches lib.nvim/nirgends: no plan of that id (open or finished)",
+              "target": "lib.nvim/nirgends"
+            }
+          ]
+        },
+        "message": "touches lib.nvim/nirgends: no plan of that id (open or finished)",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "set",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "details": {
+          "problems": [
+            {
+              "code": "touches-own-plan",
+              "key": "touches",
+              "message": "touches names lib.nvim/docs, which is its own plan: plan: already says so",
+              "target": "lib.nvim/docs"
+            }
+          ]
+        },
+        "message": "touches names lib.nvim/docs, which is its own plan: plan: already says so",
+        "retryable": false
+      },
+      "n": 4,
+      "ok": false,
+      "op": "set",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "details": {
+          "problems": [
+            {
+              "code": "touches-own-plan",
+              "key": "touches",
+              "message": "touches names lib.nvim/hub, the plan itself",
+              "target": "lib.nvim/hub"
+            }
+          ]
+        },
+        "message": "touches names lib.nvim/hub, the plan itself",
+        "retryable": false
+      },
+      "n": 5,
+      "ok": false,
+      "op": "plan_set",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -13,6 +13,8 @@
 ---  - `plan-unknown`: the plan names no plan file (a finished plan is fine)
 ---  - `plan-phase`: the plan lists stages (`phase_order`) and the phase is not one of them; `check` warns, a change
 ---    that has not happened yet is refused
+---  - `touches-unknown`, `touches-own-plan`, `bad-touches`: `touches` names no plan (open or finished), the task's own
+---    plan, or a plan twice (`tasks_nvim.touches`; `check` warns of the own plan, a change is refused)
 ---  - `project-unknown`: the project names no project file (a finished project is fine); `task-plan-and-project`: the
 ---    task would have both `plan:` and `project:`; `project-phase`: the project lists stages and the phase is not one
 ---
@@ -31,6 +33,7 @@ local M = {}
 ---@field plan? string|false
 ---@field project? string|false
 ---@field phase? string|false
+---@field touches? string[]       # the plans the task plays into (an empty list removes the field)
 
 ---A task an earlier `new` of the same dry-run request would create: not on disk yet, but a node of the graph.
 ---@class Tasks.PendingTask
@@ -169,6 +172,28 @@ function M.validate(id, proposal, opts)
         table.concat(file.phase_order, ", ")
       ),
     }
+  end
+
+  -- the plans the task plays into (`tasks_nvim.touches`): plans of the vault (open, finished or made earlier in the same
+  -- request), not its own plan, each once; `check` says the same of a file
+  if proposal.touches ~= nil then
+    local function is_plan(pid)
+      for _, f in ipairs(shared.files) do
+        if f.id == pid then
+          return true
+        end
+      end
+      local pending_file = (opts.pending_files or {})[pid]
+      return (pending_file and pending_file.kind == "plan") or index.is_done(pid)
+    end
+    for _, p in ipairs(require("tasks_nvim.touches").problems(proposal.touches, plan_id, is_plan)) do
+      problems[#problems + 1] = {
+        code = p.code,
+        key = "touches",
+        target = p.target,
+        message = p.message,
+      }
+    end
   end
 
   -- project: the other way to belong to something, never together with a plan; the phase then is a stage of it

@@ -1106,6 +1106,7 @@ M.SET_KEYS = {
     "links",
     "icon",
     "cover",
+    "touches",
   },
   project = {
     "title",
@@ -1269,6 +1270,12 @@ function M.set(id, patch, opts)
         return nil, lerr, { code = "invalid_argument" }
       end
       pairs_[#pairs_ + 1] = { key, list }
+    elseif key == "touches" then
+      local list, terr = require("tasks_nvim.touches").ids_of(value, resolver)
+      if not list then
+        return nil, terr, { code = "invalid_argument" }
+      end
+      pairs_[#pairs_ + 1] = { key, #list > 0 and list or mutate.REMOVE }
     elseif key == "requires" then
       local list, lerr = require("tasks_nvim.requires").ids_of(value, resolver)
       if not list then
@@ -1411,6 +1418,22 @@ function M.set(id, patch, opts)
     if after.requires and #after.requires > 0 then
       local req = require("tasks_nvim.requires")
       local problems = req.problems(after, req.index({ root = root }))
+      if #problems > 0 then
+        return nil, problems[1].message, { code = "invalid_argument", problems = problems }
+      end
+    end
+  end
+
+  -- the other plans it plays into (`tasks_nvim.touches`): plans of the vault, open or finished, not itself, each once
+  for _, kv in ipairs(pairs_) do
+    if kv[1] == "touches" and kv[2] ~= mutate.REMOVE then
+      local finished = require("tasks_nvim.scan").finished_lookup({ root = root })
+      local function is_plan(pid)
+        return M.find(pid, { root = root }) ~= nil or finished(pid)
+      end
+      local problems = vim.tbl_map(function(p)
+        return { code = p.code, key = "touches", target = p.target, message = p.message }
+      end, require("tasks_nvim.touches").problems(kv[2], file.id, is_plan, true))
       if #problems > 0 then
         return nil, problems[1].message, { code = "invalid_argument", problems = problems }
       end

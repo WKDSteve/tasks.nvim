@@ -58,9 +58,42 @@ function M.read(list, bad)
   return out
 end
 
+---The ids a value of `touches` names, as a write takes it (`plan_set`): a list or a text split at commas (also in
+---brackets), each an id or a wikilink resolved to its id. An id named twice stays twice: `problems` refuses it.
+---@param value string[]|string
+---@param resolver? Tasks.LinkResolver
+---@return string[]|nil ids
+---@return string|nil err
+function M.ids_of(value, resolver)
+  local items = value
+  if type(value) ~= "table" then
+    local text = vim.trim(tostring(value))
+    if text:sub(1, 1) == "[" and text:sub(-1) == "]" and text:sub(1, 2) ~= "[[" then
+      text = text:sub(2, -2)
+    end
+    items = vim.split(text, ",", { plain = true })
+  end
+  local out = {}
+  for _, item in ipairs(items) do
+    local text = vim.trim(tostring(item))
+    if text ~= "" then
+      if text:find("[\r\n]") then
+        return nil, "touches: an entry must be one line"
+      end
+      local id, err = wikilinks.typed_id(text, "touches", resolver)
+      if not id then
+        return nil, err
+      end
+      out[#out + 1] = id
+    end
+  end
+  return out, nil
+end
+
 ---@class Tasks.TouchesProblem
 ---@field code "bad-touches"|"touches-own-plan"|"touches-unknown"
 ---@field level "error"|"warn"
+---@field target string        # the id the problem is about
 ---@field message string
 
 ---What is wrong with the `touches` of a task or a plan, for `check`: an id named twice (`bad-touches`), the item's own
@@ -69,13 +102,15 @@ end
 ---@param ids string[]
 ---@param own? string            # the task's `plan`, or the plan's own id
 ---@param is_plan fun(id: string): boolean  # an open plan file or a finished one
+---@param self? boolean         # `own` is the plan whose `touches` these are (not a task's plan)
 ---@return Tasks.TouchesProblem[]
-function M.problems(ids, own, is_plan)
+function M.problems(ids, own, is_plan, self)
   local out, seen = {}, {}
   for _, id in ipairs(ids or {}) do
     if seen[id] then
       out[#out + 1] = {
         code = "bad-touches",
+        target = id,
         level = "error",
         message = "touches names " .. id .. " twice",
       }
@@ -84,12 +119,15 @@ function M.problems(ids, own, is_plan)
       if own and id == own then
         out[#out + 1] = {
           code = "touches-own-plan",
+          target = id,
           level = "warn",
-          message = "touches names " .. id .. ", which is its own plan: plan: already says so",
+          message = self and ("touches names " .. id .. ", the plan itself")
+            or ("touches names " .. id .. ", which is its own plan: plan: already says so"),
         }
       elseif not is_plan(id) then
         out[#out + 1] = {
           code = "touches-unknown",
+          target = id,
           level = "error",
           message = "touches " .. id .. ": no plan of that id (open or finished)",
         }

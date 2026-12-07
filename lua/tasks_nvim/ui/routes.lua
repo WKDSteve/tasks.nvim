@@ -746,6 +746,7 @@ local FIELD_DESC = {
   plan = "Plan file this task belongs to (area/slug)",
   project = "Project this task belongs to directly, instead of a plan (area/slug)",
   phase = "Stage of that plan (or project) the task belongs to",
+  touches = "Other plans it plays into without belonging to them (plan ids)",
 }
 
 ---The values worth a word of their own in the option float, per `key=`.

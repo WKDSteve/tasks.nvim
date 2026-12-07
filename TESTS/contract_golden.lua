@@ -109,6 +109,56 @@ local function write_task_with_tree(root)
   )
 end
 
+---Write the plans and tasks of the golden cases of `touches`: the plan `ship` with a member that plays into `docs`, the
+---plan `docs` that plays into `hub`, a task of `hub` and a task without a plan that plays into `hub` and `docs`.
+---@param root string
+local function write_touches(root)
+  local function put(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  local plans_dir = root .. "/lib.nvim/ROADMAP/plans"
+  local tasks_dir = root .. "/lib.nvim/ROADMAP/tasks"
+  ---@param dir string
+  ---@param slug string
+  ---@param head string[]  # the frontmatter lines after `title`
+  ---@param body string
+  local function file(dir, slug, head, body)
+    local lines = { "---" }
+    vim.list_extend(lines, head)
+    vim.list_extend(lines, { "created: 2026-01-01", "---", "", body, "" })
+    put(dir .. "/" .. slug .. ".md", table.concat(lines, "\n"))
+  end
+  file(plans_dir, "ship", { "title: Ship", "status: doing" }, "Goal.")
+  file(plans_dir, "docs", { "title: Docs", "status: doing", "touches: [lib.nvim/hub]" }, "Goal.")
+  file(plans_dir, "hub", { "title: Hub", "status: doing" }, "Goal.")
+  file(tasks_dir, "ship-it", {
+    "title: Ship it",
+    "status: open",
+    "plan: lib.nvim/ship",
+    "touches: [lib.nvim/docs]",
+  }, "A summary.")
+  file(
+    tasks_dir,
+    "docs-page",
+    { "title: Docs page", "status: open", "plan: lib.nvim/docs" },
+    "A summary."
+  )
+  file(
+    tasks_dir,
+    "hub-door",
+    { "title: Hub door", "status: open", "plan: lib.nvim/hub" },
+    "A summary."
+  )
+  file(tasks_dir, "cross-cut", {
+    "title: Cross cut",
+    "status: open",
+    'touches: [lib.nvim/hub, "[[docs]]"]',
+  }, "A summary.")
+end
+
 ---Learning paths and projects that build on each other, for the golden cases `paths-requires`, `snapshot-requires`
 ---and `result-requires`: a path that waits under the hard gate (levels, the line of the whole path held open), one
 ---whose requirement is finished, one naming an id that exists nowhere, an id of another vault and a broken entry, and a
@@ -1024,6 +1074,47 @@ G.cases = {
     request = function(root)
       write_requires(root)
       return '{"params":{}}'
+    end,
+  },
+  {
+    -- the plans a task or a plan plays into (capability `touches`): `touches` on the task and on the plan, `touched_by`
+    -- derived on the plans they name (`open`: the open tasks that play in, each once)
+    name = "snapshot-touches",
+    method = "snapshot",
+    fresh = true,
+    request = function(root)
+      write_touches(root)
+      return '{"params":{}}'
+    end,
+  },
+  {
+    -- the plans the open tasks play into as a grouping: `multi`, written by `set` (capability `touches`)
+    name = "groupings-touches",
+    method = "groupings",
+    fresh = true,
+    request = function(root)
+      write_touches(root)
+      return '{"params":{}}'
+    end,
+  },
+  {
+    -- writing `touches` (capability `touches`): `set` on a task (a wikilink resolved), `plan_set` on a plan, and the
+    -- refusals with `details.problems`: an id that is no plan, the task's own plan, the plan itself
+    name = "result-touches",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      write_touches(root)
+      return encode({
+        client_op_id = "golden-touches",
+        ops = {
+          { op = "set", id = "lib.nvim/hub-door", patch = { touches = { "[[ship]]" } } },
+          { op = "plan_set", id = "lib.nvim/ship", patch = { touches = { "lib.nvim/hub" } } },
+          { op = "set", id = "lib.nvim/docs-page", patch = { touches = { "lib.nvim/nirgends" } } },
+          { op = "set", id = "lib.nvim/docs-page", patch = { touches = { "lib.nvim/docs" } } },
+          { op = "plan_set", id = "lib.nvim/hub", patch = { touches = { "lib.nvim/hub" } } },
+        },
+      })
     end,
   },
   {

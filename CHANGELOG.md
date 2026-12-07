@@ -28,6 +28,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `touches` in the contract (`tasks-export/1` and `tasks-ops/1`, additive, capability `touches`): task entries carry
+  `touches` and the plans of the snapshot `touches` and `touched_by` (`plans`, `tasks`, `open`: who plays into the plan,
+  derived), each only when there is some; `tasks.groupings` has the field `touches` (`mode: set`, `multi: true`); `set`
+  takes `touches` in the patch of a task and `plan_set` in the patch of a plan, judged like `check` before the write
+  (`touches-unknown`, `touches-own-plan`, `bad-touches` in `details.problems`). Goldens `snapshot-touches`,
+  `groupings-touches`, `result-touches`; spec `tasks_touches_spec`.
 - `touches: [<plan ids>]` on a task and a plan file: the other plans it plays into (decision of 2026-12-06,
   `tasks.nvim/entscheidung-querschnitt-ueber-mehrere-plaene-touches`), ids or wikilinks, read into `Tasks.Task` and
   `Tasks.PlanFile` as `touches` (ids) and `touches_raw` (`tasks_nvim.touches`). It never blocks, never keeps a plan open

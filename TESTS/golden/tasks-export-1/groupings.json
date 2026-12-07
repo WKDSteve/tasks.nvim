@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:f603fec95d13faaa",
+  "digest": "sha256:f681c1e6efd56035",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -129,6 +129,15 @@
         "build",
         "test"
       ],
+      "writable": true
+    },
+    {
+      "field": "touches",
+      "mode": "set",
+      "multi": true,
+      "truncated": false,
+      "value_type": "string",
+      "values": [],
       "writable": true
     },
     {
