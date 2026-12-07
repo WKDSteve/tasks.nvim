@@ -146,6 +146,7 @@ return function(H)
     "rounds",
     "set_body",
     "set_section",
+    "task_delete",
     "task_finished",
     "tick_step",
     "time_ops",

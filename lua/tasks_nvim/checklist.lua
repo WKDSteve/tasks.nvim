@@ -1543,6 +1543,9 @@ local function tree_of(dir, own)
   return out, nil
 end
 
+---`tree_of` for the folder form of a task (`mutate.delete`): the same walk, the same refusal of a link.
+M.tree_of = tree_of
+
 ---Delete an entry with its attachments. The answer has what the entry held (`entry`, `had_assets`); an entry without
 ---attachments can be made again from it (`add` with its slug, `created`, `done`, tags and text).
 ---@param id string

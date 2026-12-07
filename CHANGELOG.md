@@ -5,6 +5,14 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Added
+
+- `task_delete` { id, if_match } (`tasks-ops/1`, capability `task_delete`): deletes an open task, its file or its folder
+  form whole, on the version `if_match` (required), under the lock of the task file and the claim guard of `set`; a link
+  in it is `forbidden`, a finished task `not_found`, no `inverse`. For a caller that takes back a task it just made when a
+  later step failed (`promote_across` of tasks-desktop: a list entry made a task of another vault). Golden
+  `result-task-delete`, spec `tasks_task_delete_spec`; task `tasks.nvim/task-delete-eine-eben-angelegte-task-ueber-die-engine`.
+
 ### Removed
 
 - **Removed capability `time_import_ics`** (`tasks-export/1` `hello`, `tasks-ops/1` `time_import`): a client that

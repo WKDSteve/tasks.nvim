@@ -3869,4 +3869,124 @@ function M.attach(id, src, opts)
   return result, nil
 end
 
+---Delete the open task `id`: its file, or its folder form whole with the attachments. Made to take back a task just
+---made (`new`, then `attach`) when a later step of the caller failed, so `opts.if_match` is required: only the version
+---the caller knows goes. Checked under the lock of the task file, as `set` checks (`precondition`: the version, a claim
+---of somebody else). A link as the file or anywhere in the folder is `forbidden` and nothing is deleted. The task file
+---goes last: a delete that stops half way leaves a task with fewer files, never files without a task. What other tasks
+---say about it (`blocked_by`, `after`, links) stays; `check` names it.
+---@param id string
+---@param opts { root?: string, if_match: string, dry_run?: boolean, drafts?: table<string, Tasks.DraftTask>, index?: boolean }
+---@return { id: string, area: string, path: string, folder: boolean, etag_before: string, index?: Tasks.IndexResult, index_err?: string }|nil result
+---@return string|nil err
+---@return table|nil info  # `{ code = "invalid_argument"|"not_found"|"conflict"|"forbidden"|"locked"|"lock_stuck"|"io" }`
+function M.delete(id, opts)
+  opts = opts or {}
+  if type(opts.if_match) ~= "string" or opts.if_match == "" then
+    return nil,
+      "deleting a task needs if_match: the version that may go",
+      { code = "invalid_argument" }
+  end
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  local task, ferr = M.find_open(id, root, opts.drafts)
+  if not task then
+    return nil, ferr or ("no open task " .. tostring(id)), { code = "not_found" }
+  end
+  local draft = opts.drafts and opts.drafts[task.id]
+  if not draft and fsio.is_link(task.path) then
+    return nil,
+      ("%s is a symbolic link or junction: it is not deleted"):format(task.id),
+      { code = "forbidden" }
+  end
+  local dir = task.folder and fsio.dirname(task.path) or nil
+  if dir and not draft and fsio.is_link(dir) then
+    return nil,
+      ("the folder of %s is a link: it is not deleted"):format(task.id),
+      { code = "forbidden" }
+  end
+  local text, rd_err = read_open(task, opts.drafts)
+  if not text then
+    return nil, "cannot read " .. task.path .. ": " .. tostring(rd_err)
+  end
+  local cerr, cinfo = precondition(task, text, { root = root, if_match = opts.if_match })
+  if cerr then
+    return nil, cerr, cinfo
+  end
+  local result = {
+    id = task.id,
+    area = task.area,
+    path = task.path,
+    folder = task.folder == true,
+    etag_before = fsio.etag(text),
+  }
+  local own = vim.fs.basename(task.path)
+  local checklist = require("tasks_nvim.checklist")
+  if opts.dry_run or draft then
+    if dir and not draft and not checklist.tree_of(dir, own) then
+      return nil,
+        ("the folder of %s holds a link: it is not deleted"):format(task.id),
+        { code = "forbidden" }
+    end
+    return result, nil
+  end
+  local ok, werr, winfo = fsio.with_lock(task.path, function()
+    local cur, curerr = fsio.read(task.path)
+    if not cur then
+      return nil, "cannot read " .. task.path .. ": " .. tostring(curerr)
+    end
+    local e, info = precondition(task, cur, { root = root, if_match = opts.if_match })
+    if e then
+      return nil, e, info
+    end
+    result.etag_before = fsio.etag(cur)
+    if dir then
+      local tree = checklist.tree_of(dir, own)
+      if not tree then
+        return nil,
+          ("the folder of %s holds a link: it is not deleted"):format(task.id),
+          { code = "forbidden" }
+      end
+      -- the files first (the folders below go once the lock file is gone), the task file last
+      for _, item in ipairs(tree) do
+        if not item.dir and fsio.norm(item.path) ~= fsio.norm(task.path) then
+          local done, derr = fsio.remove(item.path)
+          if not done then
+            return nil,
+              ("cannot delete a file of %s: %s"):format(task.id, tostring(derr)),
+              { code = "io" }
+          end
+        end
+      end
+    end
+    local removed, derr = fsio.remove(task.path)
+    if not removed then
+      return nil, ("cannot delete %s: %s"):format(task.id, tostring(derr)), { code = "io" }
+    end
+    return true
+  end)
+  if not ok then
+    if winfo and winfo.code then
+      return nil, werr, winfo
+    end
+    return nil, "cannot delete " .. task.path .. ": " .. tostring(werr), { code = "io" }
+  end
+  if dir then
+    -- the folders below, deepest first, then the folder of the task (its lock file went with the lock)
+    local uv = vim.uv or vim.loop
+    for _, item in ipairs(checklist.tree_of(dir, own) or {}) do
+      if item.dir then
+        uv.fs_rmdir(item.path)
+      end
+    end
+    uv.fs_rmdir(dir)
+  end
+  if opts.index ~= false then
+    result.index, result.index_err = index.write_area(task.area, { root = root })
+  end
+  return result, nil
+end
+
 return M

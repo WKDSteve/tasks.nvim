@@ -1,0 +1,76 @@
+{
+  "client_op_id": "golden-task-delete",
+  "digest": "sha256:a524e39b7a482b89",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "task_delete needs id and if_match",
+        "retryable": false
+      },
+      "n": 1,
+      "ok": false,
+      "op": "task_delete",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "conflict",
+        "details": {
+          "actual": "sha256:e0f5beeee8b836de",
+          "expected": "sha256:0000000000000000",
+          "id": "lib.nvim/gamma"
+        },
+        "message": "lib.nvim/gamma changed since it was read (its version is sha256:e0f5beeee8b836de, not sha256:0000000000000000)",
+        "retryable": false
+      },
+      "n": 2,
+      "ok": false,
+      "op": "task_delete",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "not_found",
+        "message": "no such open task: lib.nvim/nope",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "task_delete",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/gamma"
+      ],
+      "etag_before": "sha256:e0f5beeee8b836de",
+      "file": "lib.nvim/ROADMAP/tasks/gamma.md",
+      "id": "lib.nvim/gamma",
+      "index": {
+        "action": "written"
+      },
+      "n": 4,
+      "ok": true,
+      "op": "task_delete",
+      "outcome": "deleted"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

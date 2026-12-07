@@ -217,6 +217,7 @@ M.OPS = {
   "entry_delete",
   "entry_move",
   "entry_promote",
+  "task_delete",
 }
 
 ---The operations after which the milestones are brought in line (`milestones.settle`); `done` does it in its flow.
@@ -460,6 +461,7 @@ local FIELDS = {
     if_match = "string",
   },
   entry_delete = { id = "string", if_match = "string" },
+  task_delete = { id = "string", if_match = "string" },
   entry_move = { id = "string", before = "string", after = "string", if_match = "string" },
   entry_promote = { id = "string", area = "string", if_match = "string", lang = "string" },
   promote = {
@@ -517,6 +519,7 @@ for _, name in ipairs({
   "set_body",
   "set_section",
   "attach",
+  "task_delete",
 }) do
   FIELDS[name] = vim.tbl_extend("error", FIELDS[name], CLAIM_FIELDS)
 end
@@ -4543,8 +4546,48 @@ local function do_time_import(op, ctx)
   }
 end
 
+---`task_delete` { id, if_match }: delete the open task `id` (its file, or its folder form whole with the attachments) on
+---the version `if_match` (`mutate.delete`). Made to take back a task just made when a later step of the caller failed;
+---no inverse (the files are gone; the vault's history has them).
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_task_delete(op, ctx)
+  if op.id == nil or op.if_match == nil then
+    return refuse("invalid_argument", "task_delete needs id and if_match")
+  end
+  local r, err, info = mutate.delete(op.id, {
+    root = ctx.root,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+    drafts = drafts_of(ctx),
+    index = false,
+  })
+  if not r then
+    return mutate_failure(ctx, err, info)
+  end
+  if ctx.dry then
+    -- a later operation of the request no longer finds it (a task an earlier `new` of the dry run would make)
+    if ctx.drafts then
+      ctx.drafts[r.id] = nil
+    end
+    ctx.created[r.id] = nil
+  else
+    ctx.touched[r.area] = true
+  end
+  return {
+    ok = true,
+    id = r.id,
+    outcome = ctx.dry and "would_delete" or "deleted",
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    changed_ids = ctx.dry and {} or { r.id },
+  }
+end
+
 ---@type table<string, fun(op: table, ctx: Tasks.OpsCtx): table>
 local HANDLERS = {
+  task_delete = do_task_delete,
   time_add = do_time_add,
   time_set = do_time_set,
   time_remove = do_time_remove,

@@ -1991,6 +1991,24 @@ G.cases = {
     end,
   },
   {
+    -- `task_delete` (capability `task_delete`): refused without a version, on a stale one and for no open task; on the
+    -- version the vault holds the task goes, without an inverse
+    name = "result-task-delete",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      return encode({
+        client_op_id = "golden-task-delete",
+        ops = {
+          { op = "task_delete", id = "lib.nvim/gamma" },
+          { op = "task_delete", id = "lib.nvim/gamma", if_match = "sha256:0000000000000000" },
+          { op = "task_delete", id = "lib.nvim/nope", if_match = "sha256:0000000000000000" },
+          { op = "task_delete", id = "lib.nvim/gamma", if_match = etag(root, "lib.nvim/gamma") },
+        },
+      })
+    end,
+  },
+  {
     -- entries moved in the list's own order (capability `entry_order`): a ranked entry to the top of the ranked part (a
     -- rank below the first), the newest unranked one between two ranks (the middle of the gap), each with the inverse
     -- that moves it back; both `before` and `after`, a move onto itself and a stale version refused

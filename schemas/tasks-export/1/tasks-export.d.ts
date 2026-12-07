@@ -3659,7 +3659,8 @@ export interface ResultEntry {
     | "entry_set"
     | "entry_delete"
     | "entry_move"
-    | "entry_promote";
+    | "entry_promote"
+    | "task_delete";
   id?: string;
   /**
    * `contacts_import`: what was made of the text; `time_import`: what was made of the document (a dry run: what would be).

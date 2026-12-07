@@ -172,6 +172,7 @@ M.CAPABILITIES = {
   "snapshot",
   "started",
   "task",
+  "task_delete",
   "task_finished",
   "task_tree",
   "tick_step",
