@@ -248,6 +248,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `:Tasks list` in the editor shows a claimed task as `doing`, as `tasks list` does since `claim` writes only
+  `.claims/`: `--status=doing` finds it (also in the built-in dashboard, read anew on every load, and in the counts of
+  the named lists), and the outputs of `--to=` (buffer, file, csv, quickfix, mdview) and the dashboard's export name its
+  status `doing`. Spec `tasks_list_claimed_editor_spec`.
 - An expired claim in the shared claims folder no longer hides a valid claim an older tasks.nvim left in a checkout's
   `.claims/`: `read`, `list` (and so `claim`, `next`, `list`) take the claim that runs longer, the shared one on a tie;
   the move into the shared folder keeps that one instead of always dropping the old file; `check` names an orphaned old

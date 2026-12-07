@@ -873,6 +873,8 @@ function M.export(state, tasks, after)
         local ok, err = view.deliver(tasks, target, {
           force = force,
           format = choice.format,
+          -- a claimed task shows as `doing`, as in `:Tasks list --to=`
+          held = state.root and require("tasks_nvim.claims").valid(state.root) or nil,
           heading = ("Open tasks -- %s (%d)"):format(state.area or "all areas", #tasks),
           note = #chips > 0 and ("Filter: " .. table.concat(chips, ", ")) or nil,
           title = "tasks://tasks/" .. (state.area or "all"),

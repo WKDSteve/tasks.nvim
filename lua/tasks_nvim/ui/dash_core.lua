@@ -154,7 +154,7 @@ function M.list_counts(entries, root, area)
       open[#open + 1] = t
     end
   end
-  local shared
+  local shared, held
   for _, e in ipairs(entries) do
     local resolved = require("tasks_nvim.lists").resolve(e.def)
     if resolved and not resolved.filter.stale_refs then
@@ -166,7 +166,13 @@ function M.list_counts(entries, root, area)
           return wanted[t.area] == true
         end, open)
       end
-      local kept = model.filter(tasks, resolved.filter)
+      local lf = resolved.filter
+      if lf.status then
+        -- a claimed task counts as `doing`, as in `load`
+        held = held or require("tasks_nvim.claims").valid(root)
+        lf = vim.tbl_extend("force", {}, lf, { held = held })
+      end
+      local kept = model.filter(tasks, lf)
       local readiness = resolved.filter.readiness
       if readiness then
         -- as `load` judges it: from the plan of the whole vault, made once for every list that asks
@@ -216,6 +222,10 @@ function M.load(opts)
     shared = nil
   end
   local f = opts.filter
+  if f and f.status then
+    -- a claimed task counts as `doing` (the claim is the sign, `claim` writes no task file), read on every load
+    f = vim.tbl_extend("force", {}, f, { held = require("tasks_nvim.claims").valid(opts.root) })
+  end
   local defer = opts.defer_refs and f and f.stale_refs
   local filtered, stale_report
   if defer then

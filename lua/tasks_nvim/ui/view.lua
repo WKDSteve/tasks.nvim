@@ -19,6 +19,7 @@
 
 local harvest = require("lib.nvim.harvest")
 local render = require("lib.nvim.harvest.render")
+local claims = require("tasks_nvim.claims")
 local fsio = require("tasks_nvim.fsio")
 local model = require("tasks_nvim.model")
 
@@ -34,7 +35,7 @@ local EN_DASH = "–"
 
 ---@class Tasks.Column
 ---@field header string
----@field get fun(t: Tasks.Task): any
+---@field get fun(t: Tasks.Task, held?: table<string, Tasks.Claim>): any
 ---@field csv_only? boolean   # Left out of the Markdown table (too wide to read).
 
 ---@param value any
@@ -57,8 +58,9 @@ local COLUMNS = {
   },
   {
     header = "Status",
-    get = function(t)
-      return t.status
+    -- a claimed task shows as `doing` (the claim is the sign, the file keeps its own status), as in `tasks list`
+    get = function(t, held)
+      return claims.shown_status(t.status, held and held[t.id])
     end,
   },
   {
@@ -219,9 +221,10 @@ end
 
 ---@param tasks Tasks.Task[]
 ---@param format Tasks.Format
+---@param held? table<string, Tasks.Claim>  # The valid claims (`claims.valid`): a claimed task shows as `doing`.
 ---@return string[] headers
 ---@return string[][] rows
-local function matrix(tasks, format)
+local function matrix(tasks, format, held)
   local headers, cols = {}, {}
   for _, col in ipairs(COLUMNS) do
     if format == "csv" or not col.csv_only then
@@ -234,7 +237,7 @@ local function matrix(tasks, format)
   for i, t in ipairs(tasks) do
     local row = {}
     for c, col in ipairs(cols) do
-      local cell = or_empty(col.get(t), csv and "" or EN_DASH)
+      local cell = or_empty(col.get(t, held), csv and "" or EN_DASH)
       -- `id` and `path` come from file names: control characters (ESC, OSC, C1) never reach an export. The
       -- other cells are already clean, and a leading tab there is what `csv_safe` defuses.
       if col.header == "Task" or col.header == "Path" then
@@ -251,6 +254,7 @@ end
 ---@field format? Tasks.Format   # Default `md`.
 ---@field heading? string                    # Markdown only: the `#` line above the table.
 ---@field note? string                       # Markdown only: a line under the heading (the active filter).
+---@field held? table<string, Tasks.Claim>   # The valid claims (`claims.valid`): a claimed task shows as `doing`.
 
 ---Render tasks as text. Markdown gets a heading and a GFM table; CSV gets one
 ---header line and one line per task with the extra columns.
@@ -260,7 +264,7 @@ end
 function M.render(tasks, opts)
   opts = opts or {}
   local format = opts.format or "md"
-  local headers, rows = matrix(tasks, format)
+  local headers, rows = matrix(tasks, format, opts.held)
   if format == "csv" then
     return render.csv(headers, rows) .. "\n"
   end
@@ -279,15 +283,17 @@ end
 
 ---Quickfix entries, one per task, each jumping to line 1 of the task file.
 ---@param tasks Tasks.Task[]
+---@param held? table<string, Tasks.Claim>  # The valid claims (`claims.valid`): a claimed task shows as `doing`.
 ---@return table[] items
-function M.qf_items(tasks)
+function M.qf_items(tasks, held)
   local items = {}
   for i, t in ipairs(tasks) do
+    local status = claims.shown_status(t.status, held and held[t.id])
     items[i] = {
       filename = t.path,
       lnum = 1,
       col = 1,
-      text = ("%s  P%s  %s  %s"):format(t.status or "?", t.prio or "-", t.id, t.title),
+      text = ("%s  P%s  %s  %s"):format(status or "?", t.prio or "-", t.id, t.title),
     }
   end
   return items
@@ -370,7 +376,7 @@ function M.deliver(tasks, target, opts)
 
   if kind == "qf" then
     local list = require("lib.nvim.ui.list")
-    list.qf(M.qf_items(tasks), opts.title or "tasks")
+    list.qf(M.qf_items(tasks, opts.held), opts.title or "tasks")
     return true, nil
   end
 
@@ -384,6 +390,7 @@ function M.deliver(tasks, target, opts)
       format = "md",
       heading = opts.heading,
       note = opts.note,
+      held = opts.held,
     })
     -- The temp file is named after the last part of the title (`.../tasks/<area>`).
     local ok, err = require("tasks_nvim.ui.preview").open_text(
@@ -396,6 +403,7 @@ function M.deliver(tasks, target, opts)
     format = format,
     heading = opts.heading,
     note = opts.note,
+    held = opts.held,
   })
   local emit_opts = {
     title = opts.title,

@@ -1141,9 +1141,12 @@ function M.list(ctx)
   -- `--stale=refs` never makes the editor wait for git: every other criterion here, the refs in the background
   -- (`staleness.compute_async`), by the dashboard itself or before the delivery below.
   local refs = filter.stale_refs
-  local rest = filter
+  -- a claimed task shows as `doing` (the claim is the sign, `claim` writes no task file): in `--status=doing` and in
+  -- the outputs of `--to=`, as in `tasks list`. Only this pass: the dashboard reads the claims on every refresh itself.
+  local held = require("tasks_nvim.claims").valid(root)
+  local rest = vim.tbl_extend("force", {}, filter)
+  rest.held = held
   if refs then
-    rest = vim.tbl_extend("force", {}, filter)
     rest.stale_refs, rest.ref_stale, rest.ref_opts = nil, nil, nil
   end
   local filtered = model.filter(open, rest)
@@ -1242,6 +1245,7 @@ function M.list(ctx)
       local ok, err = view.deliver(shown, target, {
         force = force,
         format = flags.format,
+        held = held,
         heading = ("Offene Tasks — %s (%d)"):format(label, #shown),
         note = (function()
           local base = filter_note(flags)
