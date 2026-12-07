@@ -5,6 +5,14 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Removed
+
+- **Removed capability `time_import_ics`** (`tasks-export/1` `hello`, `tasks-ops/1` `time_import`): a client that
+  checked for it no longer finds it, `time_import` refuses an `ics` text with `invalid_argument`
+  (`details.problem` `ics_overlay_only`) and its result no longer carries `report.ics`. No known client used it
+  (tasks-desktop, tasks-mobile, tasks-web send only a `time-blocks/1` document). See the `time_import` entry under
+  Changed.
+
 ### Changed
 
 - `time_import` no longer takes an iCalendar text (`tasks-ops/1`): another program's calendar is laid over the views at
