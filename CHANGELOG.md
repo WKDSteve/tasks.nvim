@@ -248,6 +248,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `entry_move`: an entry whose file cannot be read (rights, a lock of another program) is named so with the code
+  `io` (`tasks-ops/1`), no longer as `no entry` / `not_found`; only an entry in a file and a folder at once was told so
+  before. `checklist.entries` gives its errors by slug as a third answer. Spec `tasks_checklist_order_spec`.
 - `:Tasks list` in the editor shows a claimed task as `doing`, as `tasks list` does since `claim` writes only
   `.claims/`: `--status=doing` finds it (also in the built-in dashboard, read anew on every load, and in the counts of
   the named lists), and the outputs of `--to=` (buffer, file, csv, quickfix, mdview) and the dashboard's export name its

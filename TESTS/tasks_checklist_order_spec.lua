@@ -4,7 +4,7 @@
 -- the inverse brings the order back; the refusals.
 
 return function(H)
-  local eq, ok = H.eq, H.ok
+  local eq, ok, has = H.eq, H.ok, H.has
   local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
   local checklist = require("tasks_nvim.checklist")
   local contract = require("tasks_nvim.contract")
@@ -460,6 +460,36 @@ return function(H)
     unreadable.error.message:find("cannot be read", 1, true),
     "the moved entry is named unreadable: " .. unreadable.error.message
   )
+  vim.fn.delete(twin, "rf")
+
+  -- a file that cannot be read (rights, a lock of another program) is named so too, not as missing
+  local read = fsio.read
+  local k1_path = assert(checklist.find(kid.K1, root)).path
+  local function unreadable_move(path, op)
+    fsio.read = function(p, ...)
+      if fsio.norm(p) == fsio.norm(path) then
+        return nil, "permission denied"
+      end
+      return read(p, ...)
+    end
+    local okr, res = pcall(one, op)
+    fsio.read = read
+    ok(okr, tostring(res))
+    return res
+  end
+  for _, case in ipairs({
+    { k2.path, { op = "entry_move", id = kid.K1, before = kid.K2 }, "the target" },
+    { k1_path, { op = "entry_move", id = kid.K1, after = kid.K2 }, "the moved entry" },
+  }) do
+    local res = unreadable_move(case[1], case[2])
+    eq(res.ok, false, vim.inspect(res))
+    ok(
+      res.error.message:find("cannot be read", 1, true),
+      case[3] .. " that cannot be read is named so: " .. vim.inspect(res.error)
+    )
+    has(res.error.message, "permission denied")
+    eq(res.error.code, "io", "an error of the file system, not of the request")
+  end
 
   -- ── ranks as the frontmatter writes them: exponent, fraction; no word, no hex ──
   local big = one({

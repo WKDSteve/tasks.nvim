@@ -648,16 +648,17 @@ function M.parse(text, ctx)
 end
 
 ---Every entry of list `list`, in the order of the list (`in_order`). A file that cannot be read is named in the second
----answer and left out.
+---answer and left out; the third answer holds the same messages by the slug of the entry they are about.
 ---@param root string
 ---@param list string
 ---@return Tasks.ChecklistEntry[] entries
 ---@return string[] errors
+---@return table<string, string> failed  # slug -> message, for every entry in `errors`
 function M.entries(root, list)
   local dir = M.dir(root, list)
-  local out, errors = {}, {}
+  local out, errors, failed = {}, {}, {}
   if not fsio.is_dir(dir) or fsio.is_link(dir) then
-    return out, errors
+    return out, errors, failed
   end
   local seen = {}
   for name, kind in vim.fs.dir(dir) do
@@ -677,15 +678,17 @@ function M.entries(root, list)
             M.parse(text, { list = list, slug = slug, path = path, folder = f == true })
         else
           errors[#errors + 1] = ("cannot read %s/%s: %s"):format(list, slug, tostring(rerr))
+          failed[slug] = errors[#errors]
         end
       elseif kind == "file" or fsio.is_file(dir .. "/" .. slug .. "/" .. slug .. ".md") then
         seen[slug] = true
         errors[#errors + 1] = tostring(f)
+        failed[slug] = errors[#errors]
       end
     end
   end
   table.sort(out, M.in_order)
-  return out, errors
+  return out, errors, failed
 end
 
 ---The ids of the entries of every list (`_list-<list>/<slug>`), sorted, each once, from the names in the list folders
@@ -1388,7 +1391,7 @@ function M.move(id, where, opts)
   end
   local result
   local ok, err, info = fsio.with_lock(lock_target(l), function()
-    local entries, errors = M.entries(root, list)
+    local entries, _, unreadable = M.entries(root, list)
     local moved, has_target
     for _, e in ipairs(entries) do
       if e.id == id then
@@ -1397,14 +1400,13 @@ function M.move(id, where, opts)
         has_target = true
       end
     end
-    -- an entry that is there but cannot be read (`errors` of `entries`) is named so, not as missing
+    -- an entry that is there but cannot be read (`failed` of `entries`, by slug) is named so, not as missing
     for _, want in ipairs({ { id, moved }, { target, has_target } }) do
       if not want[2] then
         local _, wslug = M.split_id(want[1])
-        for _, msg in ipairs(errors) do
-          if msg:find(list .. "/" .. wslug .. " ", 1, true) then
-            return nil, ("%s cannot be read, nothing is moved: %s"):format(want[1], msg)
-          end
+        local msg = wslug and unreadable[wslug]
+        if msg then
+          return nil, ("%s cannot be read, nothing is moved: %s"):format(want[1], msg)
         end
       end
     end
