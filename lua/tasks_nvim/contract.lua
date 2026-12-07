@@ -4275,7 +4275,8 @@ function M.contact(id, opts)
     local lines = { c.id .. "\t" .. (c.etag or "") }
     -- another contact with the same address changes who the participants are
     for _, e in ipairs(c.emails) do
-      for _, other in ipairs(idx.by_email[e:lower()] or {}) do
+      -- the key of the index (`mail_key` folds beyond ASCII too, `JÖRG@` and `jörg@` are one address)
+      for _, other in ipairs(idx.by_email[contacts.mail_key(e)] or {}) do
         if other ~= c.id then
           lines[#lines + 1] = other .. "\t" .. (idx.by_id[other].etag or "")
         end

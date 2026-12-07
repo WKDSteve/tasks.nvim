@@ -219,6 +219,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks.contact`: the revision follows another holder of the same address also when the address has a capital beyond
+  ASCII (`JÖRG@x.de` beside `jörg@x.de`): the lookup asked with `string.lower`, the index keys by `contacts.mail_key`
+  (since 12e7c6b). Spec `tasks_contacts_review_spec`.
 - The view `tasks` of a tree (the own tree of filetree.nvim) shows a claimed task as `doing`, as `list` does: since
   `claim` writes only `.claims/`, its state column read the file's `open`. The drive through the real tree
   (`TESTS/tasks_tree_drive_spec.lua`) checks the claim file instead of a `status: doing` in the task file. The claim

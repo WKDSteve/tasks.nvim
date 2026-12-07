@@ -108,4 +108,34 @@ return function(H)
   local id_err = read_call("contact", { id = "lib.nvim/+49 30 1234567" })
   has(id_err, "invalid_argument", id_err)
   ok(not id_err:find("1234567", 1, true), "the id named a number: " .. id_err)
+
+  -- 7. the revision of tasks.contact follows another holder of the same address, also when the address has a capital
+  -- beyond ASCII (the index keys by `mail_key`, the lookup must too); a pure ASCII pair beside it
+  local function rev_of(id)
+    local doc = vim.json.decode((read_call("contact", { id = id })))
+    ok(type(doc.rev) == "string", "a revision: " .. vim.inspect(doc))
+    return doc.rev
+  end
+  for _, pair in ipairs({
+    { "upper-joerg", "JÖRG@x.de", "lower-joerg", "jörg@x.de" },
+    { "upper-anna", "Anna@x.de", "lower-anna", "anna@x.de" },
+  }) do
+    local first, first_mail, other, other_mail = pair[1], pair[2], pair[3], pair[4]
+    H.write(
+      root .. "/lib.nvim/CONTACTS/" .. first .. ".md",
+      "---\nname: First\nemails: [" .. first_mail .. "]\n---\n\nX.\n"
+    )
+    H.write(
+      root .. "/lib.nvim/CONTACTS/" .. other .. ".md",
+      "---\nname: Second\nemails: [" .. other_mail .. "]\n---\n\nX.\n"
+    )
+    local before = rev_of("lib.nvim/" .. first)
+    local changed, changed_doc =
+      one({ op = "contact_set", id = "lib.nvim/" .. other, patch = { role = "changed" } })
+    eq(changed.ok, true, changed_doc)
+    ok(
+      rev_of("lib.nvim/" .. first) ~= before,
+      first_mail .. ": the revision did not follow the holder " .. other_mail
+    )
+  end
 end
