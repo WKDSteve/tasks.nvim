@@ -266,6 +266,13 @@ return function(H)
   eq(assert(index.write_area("lib.nvim", { root = root })).action, "written")
   eq(resets, 1, "the same count, another status: the view still reads again")
 
+  -- a claim from the tree writes no index (only `.claims/`), so the action itself asks the view again: else the
+  -- claimed task keeps showing `open` until something else changes
+  tree.claim({ { path = root .. "/lib.nvim/ROADMAP/tasks/beta.md" } })
+  ok(claims.read(root, "lib.nvim/beta") ~= nil, "the tree's claim action claims")
+  eq(resets, 2, "... and the view reads again")
+  ok(claims.release("lib.nvim/beta", { root = root }), "released")
+
   -- ── which nodes are tasks ──────────────────────────────────────────────────
   eq(tree.task_id(tasks[3]), "lib.nvim/alpha", "a node of the view")
   eq(tree.task_id({ path = root .. "/lib.nvim/ROADMAP/tasks/alpha.md" }), "lib.nvim/alpha")

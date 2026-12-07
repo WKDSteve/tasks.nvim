@@ -221,7 +221,8 @@ the version is not tagged yet (the repository is not published).
 
 - The view `tasks` of a tree (the own tree of filetree.nvim) shows a claimed task as `doing`, as `list` does: since
   `claim` writes only `.claims/`, its state column read the file's `open`. The drive through the real tree
-  (`TESTS/tasks_tree_drive_spec.lua`) checks the claim file instead of a `status: doing` in the task file.
+  (`TESTS/tasks_tree_drive_spec.lua`) checks the claim file instead of a `status: doing` in the task file. The claim
+  action of the tree asks the view to read again itself, as a claim writes no index a watcher would see.
 - Contacts, smaller faults: a dry run of an import names the ids the real run makes (it did not see a slug taken on
   disk after the first); `contact_set` refuses a second bad mail address or number in a file that has one already (the
   faults are counted per kind); a mail address is a duplicate in any case beyond ASCII too (`JÖRG@x.de` is
