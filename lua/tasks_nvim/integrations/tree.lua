@@ -120,15 +120,9 @@ end
 ---Claim every task of `nodes` like `:Tasks claim <id>`.
 ---@param nodes table[]
 function M.claim(nodes)
-  local areas = {}
+  -- `task_claim` asks the view to read again (a claim writes no index a watcher would see)
   for _, id in ipairs(ids_of(nodes)) do
     require("tasks_nvim.ui.cmd").task_claim(ctx_for(id))
-    areas[id:match("^[^/]+")] = true
-  end
-  -- a claim writes no index (only `.claims/`): no watcher sees it, so the view is asked to read again here, else a
-  -- claimed task keeps showing its file's status
-  for area in pairs(areas) do
-    counts.refresh_area(area, true)
   end
 end
 

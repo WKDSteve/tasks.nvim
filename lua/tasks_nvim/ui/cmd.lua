@@ -3269,12 +3269,19 @@ end
 
 -- ── task claim / unclaim ─────────────────────────────────────────────────────
 
----The file of an open task, to bring its buffers up to date after a claim set or took the status.
+---The file of an open task, to bring its buffers up to date after a claim set or took the status. A tree view of the
+---vault reads its area again too: a claim writes only `.claims/` and no index, so no watcher sees it, and the view
+---would keep showing the file's status (only when the tree integration is loaded; it is never loaded for this).
 ---@param id string
 local function refresh_task_buffers(id)
   local task = scan.find(id)
   if task and task.path then
     refresh_buffers(task.path)
+  end
+  local tree_counts = package.loaded["tasks_nvim.integrations.tree_counts"]
+  local area = type(id) == "string" and id:match("^([^/]+)/") or nil
+  if tree_counts and area then
+    tree_counts.refresh_area(area, true)
   end
 end
 

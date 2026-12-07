@@ -272,6 +272,26 @@ return function(H)
   ok(claims.read(root, "lib.nvim/beta") ~= nil, "the tree's claim action claims")
   eq(resets, 2, "... and the view reads again")
   ok(claims.release("lib.nvim/beta", { root = root }), "released")
+  -- the same for a claim typed as `:Tasks claim`, outside the tree, on a task whose file says `open`
+  F.task(H, root, "lib.nvim", "zeta", F.meta("Zeta", "open"))
+  eq(assert(index.write_area("lib.nvim", { root = root })).action, "written")
+  local before_typed = resets
+  local cmd = require("tasks_nvim.ui.cmd")
+  local function typed(id)
+    return { args = { id = id }, kv = {}, flags = {}, rest = {} }
+  end
+  cmd.task_claim(typed("lib.nvim/zeta"))
+  ok(claims.read(root, "lib.nvim/zeta") ~= nil, ":Tasks claim claims")
+  eq(resets, before_typed + 1, "... and a tree view reads again")
+  cmd.task_unclaim(typed("lib.nvim/zeta"))
+  eq(claims.read(root, "lib.nvim/zeta"), nil, ":Tasks unclaim gives it back")
+  eq(resets, before_typed + 2, "... and a tree view reads again")
+  vim.fn.delete(root .. "/lib.nvim/ROADMAP/tasks/zeta.md")
+  eq(
+    assert(index.write_area("lib.nvim", { root = root })).action,
+    "written",
+    "the fixture as it was"
+  )
 
   -- ── which nodes are tasks ──────────────────────────────────────────────────
   eq(tree.task_id(tasks[3]), "lib.nvim/alpha", "a node of the view")
