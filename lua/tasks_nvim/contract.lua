@@ -176,7 +176,6 @@ M.CAPABILITIES = {
   "task_tree",
   "tick_step",
   "time_entries",
-  "time_import_ics",
   "time_ops",
   "vault_marker",
   "view_delete",

@@ -3895,7 +3895,7 @@ export interface TimeImportReport {
     code?: string;
   }[];
   /**
-   * With `ics` in place of `doc` (capability `time_import_ics`): what the engine made of the iCalendar text. `events` read, `entries` made of them (an event over midnight or over several days is one per day), `skipped` events left out; `messages` name an event left out or read in part (a repeat read only once) by its number, never its title.
+   * No longer given (since 2026-12-07 `time_import` refuses an iCalendar text, `details.problem` `ics_overlay_only`; the capability `time_import_ics` is gone): what the engine made of the iCalendar text. `events` read, `entries` made of them (an event over midnight or over several days is one per day), `skipped` events left out; `messages` name an event left out or read in part (a repeat read only once) by its number, never its title.
    */
   ics?: {
     events: number;

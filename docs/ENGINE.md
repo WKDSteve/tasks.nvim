@@ -751,9 +751,11 @@ loses the source's entries there. Per day, an import
 
 A day kept in another zone than the document's is refused for that day; the others go on.
 
-**An iCalendar file (`.ics`).** `tasks time import <file.ics> --area=<area> [--type=] [--reason=] [--source=] [--tz=]`
-(and `time_import` with `ics` in place of `doc`) reads the events of a calendar export (Outlook, Google, casedesk) into
-such a document first (`tasks_nvim.ics_io`):
+**An iCalendar file (`.ics`) is read, never imported.** Another program's calendar is laid over the views at run time
+and nothing of it goes into the vault (decision of 2026-12-07): `tasks time import <file.ics>` and `time_import` with
+`ics` are refused (exit 2; `invalid_argument`, `details.problem` `ics_overlay_only`). `tasks_nvim.ics_io.to_blocks(text,
+opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document of the events (`opts.tz`, `type`,
+`reason`, `source`) and writes nothing:
 
 - `SUMMARY` is the title (one line, braces made round; a title that ends in a `#word` gets it in parentheses, so it does
   not read back as a tag); `CATEGORIES` are the tags (a blank becomes `-`; one with other signs is left out and counted).
@@ -761,12 +763,12 @@ such a document first (`tasks_nvim.ics_io`):
   entry per day (`24:00`, `00:00` at the seam), a day-long event (`VALUE=DATE`, the end not included) one `all-day`
   entry per day.
 - The key is `<UID>:<day>` (an `@` written `/`; a UID the key cannot hold is replaced by a hash of it), so a second
-  import of the same file changes nothing; `source` is `ics` unless `--source` names another.
-- The type is `--type`, else a category that is a type word (`work`, `absence`, ...; with `absence` a reason word gives
+  read of the same file gives the same keys; `source` is `ics` unless `opts.source` names another.
+- The type is `opts.type`, else a category that is a type word (`work`, `absence`, ...; with `absence` a reason word gives
   the reason, so the absences casedesk writes come back as such), else `note`.
 - Times with `Z` are UTC, with `TZID` in that zone (the file's `VTIMEZONE`, else the current rules of the EU, the US
   and some zones without summer time the engine knows, under their IANA and their Windows names), without either they
-  are the reader's wall time as they are. The zone of the document is `--tz`, else `X-WR-TIMEZONE`, else the zone of
+  are the reader's wall time as they are. The zone of the document is `opts.tz`, else `X-WR-TIMEZONE`, else the zone of
   the first event that has one; a file of day-long or floating events has none.
 - Never taken: participants (`ATTENDEE`, `ORGANIZER`), the place, the text, alarms: a calendar entry is no meeting.
 - A repeat (`RRULE`, `RDATE`) is read once, its first occurrence, and named; a `CANCELLED` event, one without a start or

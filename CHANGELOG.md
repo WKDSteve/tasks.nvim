@@ -7,6 +7,13 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- `time_import` no longer takes an iCalendar text (`tasks-ops/1`): another program's calendar is laid over the views at
+  run time and never written to the vault (decision of 2026-12-07, `tasks-desktop/entscheidung-fremde-kalender-nur-als-ueberlagerung-oder-auch`).
+  `ics` (and `tz`, `type`, `reason`, `source`) is `invalid_argument` with `details.problem` `ics_overlay_only`;
+  `tasks time import <file.ics>` (or a file that begins with `BEGIN:VCALENDAR`) exits 2 and writes nothing, its
+  `--type`, `--reason`, `--source`, `--tz` are gone. The capability `time_import_ics` and `report.ics` are no longer
+  given. `tasks_nvim.ics_io.to_blocks` stays as the pure reader for the overlay. Golden `result-time-import-ics` (the
+  refusal), spec `tasks_ics_io_spec`.
 - `claim` writes only `.claims/`: no `status: doing`, no `ROADMAP/TASKS.md`, so a claim leaves a shared checkout of the
   vault clean (decision of 2026-11-29, option 1 of `tasks.nvim/claim-schreibt-status-doing-in-den-geteilten-vault-nur`).
   The claim is the sign instead: `list` shows a claimed task as `doing` with a last cell `claim: <by> until <end>` and

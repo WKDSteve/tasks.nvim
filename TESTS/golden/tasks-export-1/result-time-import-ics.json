@@ -1,6 +1,6 @@
 {
   "client_op_id": "golden-time-import-ics",
-  "digest": "sha256:c88a7ad5f7f70ff9",
+  "digest": "sha256:8f4a19bb0805ba80",
   "dry_run": false,
   "engine": {
     "git": "0000000",
@@ -9,177 +9,23 @@
   },
   "generated_at": "2026-01-01T00:00:00Z",
   "kind": "tasks.result",
-  "ok": true,
+  "ok": false,
   "plugin": "tasks.nvim",
   "results": [
     {
-      "changed_ids": [
-        "lib.nvim/2026-01-05",
-        "lib.nvim/2026-01-06",
-        "lib.nvim/2026-01-07",
-        "lib.nvim/2026-01-08",
-        "lib.nvim/2026-01-09"
-      ],
-      "id": "lib.nvim",
-      "n": 1,
-      "ok": true,
-      "op": "time_import",
-      "outcome": "changed",
-      "report": {
-        "added": 6,
-        "conflicts": [],
-        "days": [
-          {
-            "added": 2,
-            "date": "2026-01-05",
-            "etag_after": "sha256:b23f8803a2a715c2",
-            "id": "lib.nvim/2026-01-05",
-            "kept": 0,
-            "outcome": "changed",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 0
-          },
-          {
-            "added": 1,
-            "date": "2026-01-06",
-            "etag_after": "sha256:6215b905d534aa88",
-            "id": "lib.nvim/2026-01-06",
-            "kept": 0,
-            "outcome": "changed",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 0
-          },
-          {
-            "added": 1,
-            "date": "2026-01-07",
-            "etag_after": "sha256:030bbe797749a1cb",
-            "id": "lib.nvim/2026-01-07",
-            "kept": 0,
-            "outcome": "changed",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 0
-          },
-          {
-            "added": 1,
-            "date": "2026-01-08",
-            "etag_after": "sha256:c961c955de5ab964",
-            "id": "lib.nvim/2026-01-08",
-            "kept": 0,
-            "outcome": "changed",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 0
-          },
-          {
-            "added": 1,
-            "date": "2026-01-09",
-            "etag_after": "sha256:905fd9d3ea9ccfed",
-            "id": "lib.nvim/2026-01-09",
-            "kept": 0,
-            "outcome": "changed",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 0
-          }
-        ],
-        "failed": 0,
-        "ics": {
-          "entries": 6,
-          "events": 5,
-          "messages": [
-            "event 4: repeats; only its first occurrence is read",
-            "event 5: cancelled, left out"
-          ],
-          "skipped": 1
-        },
-        "kept": 0,
-        "removed": 0,
-        "replaced": 0,
-        "source": "outlook",
-        "unchanged": 0
-      }
-    },
-    {
       "changed_ids": [],
-      "id": "lib.nvim",
-      "n": 2,
-      "ok": true,
-      "op": "time_import",
-      "outcome": "unchanged",
-      "report": {
-        "added": 0,
-        "conflicts": [],
-        "days": [
-          {
-            "added": 0,
-            "date": "2026-01-05",
-            "id": "lib.nvim/2026-01-05",
-            "kept": 0,
-            "outcome": "unchanged",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 2
-          },
-          {
-            "added": 0,
-            "date": "2026-01-06",
-            "id": "lib.nvim/2026-01-06",
-            "kept": 0,
-            "outcome": "unchanged",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 1
-          },
-          {
-            "added": 0,
-            "date": "2026-01-07",
-            "id": "lib.nvim/2026-01-07",
-            "kept": 0,
-            "outcome": "unchanged",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 1
-          },
-          {
-            "added": 0,
-            "date": "2026-01-08",
-            "id": "lib.nvim/2026-01-08",
-            "kept": 0,
-            "outcome": "unchanged",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 1
-          },
-          {
-            "added": 0,
-            "date": "2026-01-09",
-            "id": "lib.nvim/2026-01-09",
-            "kept": 0,
-            "outcome": "unchanged",
-            "removed": 0,
-            "replaced": 0,
-            "unchanged": 1
-          }
-        ],
-        "failed": 0,
-        "ics": {
-          "entries": 6,
-          "events": 5,
-          "messages": [
-            "event 4: repeats; only its first occurrence is read",
-            "event 5: cancelled, left out"
-          ],
-          "skipped": 1
+      "error": {
+        "code": "invalid_argument",
+        "details": {
+          "problem": "ics_overlay_only"
         },
-        "kept": 0,
-        "removed": 0,
-        "replaced": 0,
-        "source": "outlook",
-        "unchanged": 6
-      }
+        "message": "time_import takes no iCalendar text: a calendar of another program is shown as an overlay and never written to the vault (tasks_nvim.ics_io.to_blocks reads it)",
+        "retryable": false
+      },
+      "n": 1,
+      "ok": false,
+      "op": "time_import",
+      "outcome": "failed"
     }
   ],
   "schema": 1,

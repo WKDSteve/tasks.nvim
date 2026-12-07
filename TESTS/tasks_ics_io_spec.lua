@@ -1,5 +1,5 @@
--- TESTS/tasks_ics_io_spec.lua -- calendar entries from an iCalendar file (`tasks_nvim.ics_io`, `time_import` with
--- `ics`, the CLI `tasks time import <file.ics>`): the Outlook form (a VTIMEZONE of Windows names, folded lines,
+-- TESTS/tasks_ics_io_spec.lua -- calendar entries read from an iCalendar file (`tasks_nvim.ics_io`, a pure reader for
+-- the overlay; `time_import` and `tasks time import <file.ics>` refuse it, nothing goes into the vault): the Outlook form (a VTIMEZONE of Windows names, folded lines,
 -- escapes, an alarm, a series, a cancelled event), the Google form (UTC times, X-WR-TIMEZONE, a zone the file does not
 -- define, DURATION), the file casedesk writes (day-long absences, floating times, the type as a category); times over
 -- midnight and at the change of summer time; no participant, place or text of the event in the document. Every
@@ -265,7 +265,7 @@ return function(H)
   eq(ics.duration("PT"), nil)
   eq(ics.duration("P1X"), nil)
 
-  -- ── the write door: time_import with ics ──
+  -- ── no write door: another program's calendar is an overlay, never vault data (decision 2026-12-07) ──
   local root = F.vault(H)
   local AREA = "lib.nvim"
   local function one(op, dry)
@@ -273,59 +273,30 @@ return function(H)
       assert(ops_mod.run({ ops = { op }, dry_run = dry or nil }, { root = root, today = F.TODAY }))
     return d.results[1]
   end
-  local dry = one({ op = "time_import", area = AREA, ics = google }, true)
-  ok(dry.ok, vim.inspect(dry))
-  eq(dry.outcome, "would_change")
-  eq(dry.report.ics.events, 5)
-  eq(dry.report.ics.entries, 5)
-  eq(
-    vim.fn.filereadable(root .. "/" .. AREA .. "/TIME/2026-12-03.md"),
-    0,
-    "a dry run writes nothing"
-  )
-  local res = one({ op = "time_import", area = AREA, ics = google })
-  ok(res.ok, vim.inspect(res))
-  eq(res.outcome, "changed")
-  eq(res.report.added, 5)
-  local day_text = assert(io.open(root .. "/" .. AREA .. "/TIME/2026-12-03.md", "rb")):read("*a")
-  has(
-    day_text,
-    "09:00-10:15 work: Fokuszeit {source=ics key=7kq3m2abc0def1ghi2jkl3mno4/google.com:2026-12-03"
-  )
-  has(day_text, "tz: Europe/Vienna")
-  local again = one({ op = "time_import", area = AREA, ics = google })
-  eq(again.outcome, "unchanged", "a second import of the same file changes nothing")
-  eq(again.report.unchanged, 5)
-  -- the shape of the request
-  local function bad(op, code, needle)
-    local r = one(op)
-    eq(r.ok, false, vim.inspect(r))
-    eq(r.error.code, code)
-    has(r.error.message, needle)
+  local function no_day_file(date, why)
+    eq(vim.fn.filereadable(root .. "/" .. AREA .. "/TIME/" .. date .. ".md"), 0, why)
   end
-  bad({ op = "time_import", area = AREA }, "invalid_argument", "either doc or ics")
-  bad(
-    { op = "time_import", area = AREA, ics = google, doc = { schema = "time-blocks/1" } },
-    "invalid_argument",
-    "either"
-  )
-  bad(
-    { op = "time_import", area = AREA, doc = gdoc, type = "work" },
-    "invalid_argument",
-    "go with ics"
-  )
-  bad({ op = "time_import", area = AREA, ics = "nothing" }, "invalid_argument", "no iCalendar file")
-  bad(
-    { op = "time_import", area = AREA, ics = pto, reason = "sick" },
-    "invalid_argument",
-    "only an absence"
-  )
-  bad(
-    { op = "time_import", area = AREA, ics = string.rep("x", ops_mod.MAX_IMPORT_TEXT + 1) },
-    "payload_too_large",
-    "ics is longer"
-  )
-  -- the doc form is unchanged and carries no ics report
+  local function overlay_only(op, dry)
+    local r = one(op, dry)
+    eq(r.ok, false, vim.inspect(r))
+    eq(r.error.code, "invalid_argument")
+    eq(r.error.details, { problem = "ics_overlay_only" })
+    has(r.error.message, "overlay")
+  end
+  overlay_only({ op = "time_import", area = AREA, ics = google }, true)
+  overlay_only({ op = "time_import", area = AREA, ics = google })
+  no_day_file("2026-12-03", "an iCalendar text writes nothing")
+  -- the fields that went with ics are refused for the same reason, never as unknown fields
+  overlay_only({ op = "time_import", area = AREA, doc = gdoc, type = "work" })
+  overlay_only({ op = "time_import", area = AREA, doc = pdoc, tz = "Europe/Vienna", source = "pto" })
+  overlay_only({ op = "time_import", area = AREA, ics = pto, doc = pdoc })
+  local missing = one({ op = "time_import", area = AREA })
+  eq(missing.error.code, "invalid_argument")
+  has(missing.error.message, "needs area and doc")
+  -- the capability is gone, so a client does not offer the import
+  local caps = require("tasks_nvim.contract").CAPABILITIES
+  eq(vim.tbl_contains(caps, "time_import_ics"), false, "no capability time_import_ics")
+  -- a time-blocks/1 document still goes in, without a report of an iCalendar text
   local plain = one({ op = "time_import", area = AREA, doc = pdoc })
   ok(plain.ok, vim.inspect(plain))
   eq(plain.report.ics, nil)
@@ -344,37 +315,27 @@ return function(H)
     })
     return { code = code, out = table.concat(out), err = table.concat(err) }
   end
-  local r = run({ "time", "import", outlook_path, "--area=" .. AREA, "--type=work", "--dry-run" })
-  eq(r.code, 0, r.err)
-  has(r.out, "ics\t6 events\t7 entries\t1 left out")
-  has(r.err, "note: event 6: cancelled, left out")
-  eq(vim.fn.filereadable(root .. "/" .. AREA .. "/TIME/2026-12-24.md"), 0, "dry run")
-  r = run({ "time", "import", outlook_path, "--area=" .. AREA, "--type=work", "--format=json" })
-  eq(r.code, 0, r.err)
-  local entry = vim.json.decode(r.out)
-  eq(entry.report.ics.entries, 7)
-  has(
-    assert(io.open(root .. "/" .. AREA .. "/TIME/2026-12-24.md", "rb")):read("*a"),
-    "all-day work: Feiertage"
-  )
+  local r = run({ "time", "import", outlook_path, "--area=" .. AREA })
+  eq(r.code, 2, r.err)
+  has(r.err, "is an iCalendar file")
+  has(r.err, "overlay")
+  no_day_file("2026-12-24", "the CLI writes nothing of an .ics")
   -- a file that does not end in .ics but begins like one
   local plain_path = vim.fn.tempname() .. ".txt"
   local fh = assert(io.open(plain_path, "wb"))
-  fh:write(pto)
+  fh:write(outlook)
   fh:close()
   r = run({ "time", "import", plain_path, "--area=" .. AREA })
-  eq(r.code, 0, r.err)
-  -- the iCalendar options go with an iCalendar file only
+  eq(r.code, 2, r.err)
+  has(r.err, "is an iCalendar file")
+  -- a time-blocks/1 file still goes in
   local json_path = vim.fn.tempname() .. ".json"
   fh = assert(io.open(json_path, "wb"))
-  fh:write(vim.json.encode(pdoc))
+  fh:write(vim.json.encode(gdoc))
   fh:close()
-  r = run({ "time", "import", json_path, "--area=" .. AREA, "--type=work" })
-  eq(r.code, 2)
-  has(r.err, "--type goes with an iCalendar file (.ics) only")
-  r = run({ "time", "import", outlook_path, "--area=" .. AREA, "--type=meeting" })
-  eq(r.code, 2, "invalid_argument, like the other time commands")
-  has(r.err, "type must be one of")
+  r = run({ "time", "import", json_path, "--area=" .. AREA, "--dry-run" })
+  eq(r.code, 0, r.err)
+  has(r.out, "would_change")
   os.remove(plain_path)
   os.remove(json_path)
 end
