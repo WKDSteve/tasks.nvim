@@ -937,7 +937,8 @@ nvim --headless -u NONE -l scripts/tasks.lua unclaim lib.nvim/the-task --by=cdx-
 nvim --headless -u NONE -l scripts/tasks.lua next --by=cdx-chat-3
 ```
 
-`claim` reserves the task: it writes only `.claims/`, never the task file or `ROADMAP/TASKS.md`, and `list` shows the task as
+`claim` reserves the task: it writes only `.claims/` (in the git folder all worktrees of the clone share, so every
+worktree sees the claim; without git in the vault root), never the task file or `ROADMAP/TASKS.md`, and `list` shows the task as
 `doing` with a last cell `claim: <by> until <end>` (`--status=doing` finds it; `next` names the claim too). Another name is refused with the owner's name, the same name renews, an expired
 claim is taken over. `--force --note=<why>` passes a claim of somebody else. `set`, `done`, `attach` and `folderize` take
 `--by`, `--force` and `--note`; `next` takes `--by` and leaves out what others work on. `show` prints `claim: <by> since ... until ...`.

@@ -300,8 +300,13 @@ Not built: the editor form filled in from an intent (`:Tasks new`), the other mo
 
 A claim reserves an open task for the time somebody works on it, so two agents (two Claude chats, an agent and the editor)
 do not take the same task. `claim <id> --by=<name> [--for=4h]` writes who, since when and until when into
-`<vault>/.claims/<area>/<slug>.json` (UTC, seconds; a `.gitignore` of `*` is made beside it, so a claim lives on this machine,
-makes no commit noise and is no data of the vault). The claim is the visible sign: `claim` writes no task file and no
+`.claims/<area>/<slug>.json` in the git folder every worktree of the clone shares (`git rev-parse --git-common-dir`,
+usually `<vault>/.git/.claims/`), so a claim made in one checkout holds in every worktree of the same clone; a vault
+without git (or one below the top of its repository) keeps them in `<vault>/.claims/` (UTC, seconds; a `.gitignore` of
+`*` is made beside it). Either way a claim lives on this machine, makes no commit noise and is no data of the vault
+(decision D1 of 2026-12-07: before, each checkout had its own `.claims/`, and `next`, `list` and `busy` of another
+worktree did not see a claim). Claims an older tasks.nvim left in `<checkout>/.claims/` are still read and move into the
+shared folder on the next claim; a claim in the shared folder wins over one left in a checkout. The claim is the visible sign: `claim` writes no task file and no
 `ROADMAP/TASKS.md`, so a shared checkout of the vault stays clean (decision of 2026-11-29, option 1 of
 `tasks.nvim/claim-schreibt-status-doing-in-den-geteilten-vault-nur`). `list` shows a claimed task as `doing` with a last
 cell `claim: <by> until <end>` and `--status=doing` finds it, `next` ranks the caller's claimed task like `doing` and names
@@ -343,7 +348,8 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
 - **`check`**: `claim-expired`, `claim-orphan` (a claim file of a task that is not open: delete it) and `doing-unclaimed`
   (`doing` for seven days or more since `updated`, nobody claimed it), all warnings.
 - **Not built / limits.** The store is a file per claim on one machine: a vault synced by something that is no git
-  (OneDrive, Obsidian Sync) does not carry `.claims/` between machines on purpose. Not claimed: plans, areas.
+  (OneDrive, Obsidian Sync) does not carry `.claims/` between machines on purpose, and two clones of the vault on one
+  machine are two stores (only the worktrees of one clone share theirs). Not claimed: plans, areas.
   The editor has no `:Tasks claim` yet (the CLI and the ops door have). The module is `tasks_nvim.claims`; its store
   functions (`read`, `list`, `write`, `remove`) are the one place to replace for another backend (a frontmatter field).
 

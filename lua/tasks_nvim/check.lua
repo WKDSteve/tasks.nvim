@@ -2062,16 +2062,17 @@ local function claim_findings(findings, root, open_ids, names, today)
   for id, claim in pairs(all) do
     local area = vault.parse_id(id)
     if area and checked[area] then
-      local path = ("%s/%s/%s.json"):format(root .. "/" .. claims.DIR, area, id:match("/(.+)$"))
+      local path = claims.path(root, id) or id
       if not open_ids[id] then
         add(
           findings,
           "warn",
           "claim-orphan",
           { area = area, path = path, id = id },
-          ("claim of %s for a task that is not open (a finished or moved task keeps no claim): delete %s"):format(
+          ("claim of %s for a task that is not open (a finished or moved task keeps no claim): `release %s` or delete %s"):format(
             claim.by,
-            claims.DIR .. "/" .. area
+            id,
+            path
           )
         )
       elseif claim.until_ <= now then

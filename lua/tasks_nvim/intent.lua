@@ -515,15 +515,14 @@ function M.run(input, opts)
   if not opts.yes then
     return take()
   end
-  -- the lock file lives in `.claims/` (ignored by git, made beside the claims)
+  -- the lock file lives in the folder of the claims (`claims.dir`: never in git, made beside the claims)
   local claims = require("tasks_nvim.claims")
   local ok_dir, derr = claims.ensure_dir(root)
   if not ok_dir then
     return nil, tostring(derr)
   end
   local fsio = require("tasks_nvim.fsio")
-  local result, lerr =
-    fsio.with_lock(root .. "/" .. claims.DIR .. "/intent", take, { wait_ms = 10000 })
+  local result, lerr = fsio.with_lock(claims.dir(root) .. "/intent", take, { wait_ms = 10000 })
   if result == nil then
     return nil, tostring(lerr)
   end

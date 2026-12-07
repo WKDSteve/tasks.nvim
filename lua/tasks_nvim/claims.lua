@@ -3,8 +3,9 @@
 ---@brief Reservation of a task for the time somebody works on it (a claim), so two agents do not take the same task.
 ---@description
 --- A claim says WHO works on an open task, SINCE when and UNTIL when (it expires: a chat that died blocks nothing for
---- longer than its duration). It is kept in a small file outside the task files, `<vault>/.claims/<area>/<slug>.json`
---- (`{ by, since, until, note? }`, UTC, seconds), next to a `.gitignore` of `*`: a claim lives on this machine, makes no
+--- longer than its duration). It is kept in a small file outside the task files, `.claims/<area>/<slug>.json` in the git
+--- folder every worktree of the clone shares (`dir`; without git `<vault>/.claims/`), `{ by, since, until, note? }`, UTC,
+--- seconds, next to a `.gitignore` of `*`: a claim holds in every worktree of the clone, lives on this machine, makes no
 --- commit noise and is no part of the vault's data. The claim itself is the visible sign: `claim` writes no task file
 --- (a shared checkout of the vault stays clean), and `list`, `next`, `show` and `check` read the claim
 --- (`shown_status`: a claimed task shows as `doing`). A `status: doing` from earlier claims or set by hand is still read.
@@ -143,16 +144,88 @@ end
 
 -- ── the store: one JSON file per claim ───────────────────────────────────────
 
+---@param path string
+---@return boolean
+local function is_absolute(path)
+  return path:match("^/") ~= nil or path:match("^%a:[/\\]") ~= nil
+end
+
+---The git folder all checkouts of the repository share (`git rev-parse --git-common-dir`), when `root` is the top of a
+---checkout (its `.git` is there): read from `.git` and `commondir` without starting git, as `list` runs on every read.
+---`nil` for a vault without git, or one that is a sub-folder of a repository.
 ---@param root string
+---@return string|nil
+local function common_git_dir(root)
+  local dotgit = root .. "/.git"
+  local st = fsio.stat(dotgit)
+  if not st then
+    return nil
+  end
+  if st.type == "directory" then
+    return fsio.norm(dotgit)
+  end
+  -- a linked worktree: `.git` is a file `gitdir: <its folder in the main .git/worktrees>`, beside it `commondir`
+  local text = fsio.read(dotgit)
+  local gitdir = text and text:match("^gitdir:%s*(.-)%s*$")
+  if not gitdir or gitdir == "" then
+    return nil
+  end
+  if not is_absolute(gitdir) then
+    gitdir = root .. "/" .. gitdir
+  end
+  local common = fsio.read(gitdir .. "/commondir")
+  if not common then
+    -- a submodule's own git folder: nobody else shares it
+    return fsio.norm(gitdir)
+  end
+  common = vim.trim(common)
+  if not is_absolute(common) then
+    common = gitdir .. "/" .. common
+  end
+  return fsio.norm(fsio.realpath(common) or common)
+end
+
+---The folder of the claims of a vault: `.claims` in the git folder all worktrees of the clone share, so a claim made in
+---one checkout holds in every other one; without git (or for a vault below the top of its repository) `<root>/.claims`.
+---@param root string
+---@return string
+function M.dir(root)
+  local common = common_git_dir(root)
+  return common and (common .. "/" .. M.DIR) or (root .. "/" .. M.DIR)
+end
+
+---The folder an older tasks.nvim kept the claims of this checkout in (`<root>/.claims`), when it is not `dir`: still read,
+---and moved into `dir` on the next write.
+---@param root string
+---@return string|nil
+local function legacy_dir(root)
+  local old = root .. "/" .. M.DIR
+  if fsio.norm(old) == fsio.norm(M.dir(root)) then
+    return nil
+  end
+  return old
+end
+
+---@param base string
 ---@param id string
 ---@return string|nil path
-local function claim_path(root, id)
+local function path_in(base, id)
   local area, slug = vault.parse_id(id)
   if not area or not slug then
     return nil
   end
-  return ("%s/%s/%s/%s.json"):format(root, M.DIR, area, slug)
+  return ("%s/%s/%s.json"):format(base, area, slug)
 end
+
+---@param root string
+---@param id string
+---@return string|nil path
+local function claim_path(root, id)
+  return path_in(M.dir(root), id)
+end
+
+---Where the claim of a task is kept (the file need not exist).
+M.path = claim_path
 
 ---@param text string
 ---@return Tasks.Claim|nil
@@ -178,28 +251,27 @@ end
 ---@return Tasks.Claim|nil claim
 ---@return string|nil etag  # of the claim file
 function M.read(root, id)
-  local path = claim_path(root, id)
-  if not path or not fsio.is_file(path) then
-    return nil, nil
+  local old = legacy_dir(root)
+  for _, path in ipairs({ claim_path(root, id), old and path_in(old, id) or false }) do
+    if path and fsio.is_file(path) then
+      local text = fsio.read(path)
+      local claim = text and decode(text)
+      if claim then
+        return claim, fsio.etag(text)
+      end
+    end
   end
-  local text = fsio.read(path)
-  local claim = text and decode(text)
-  if not claim then
-    return nil, nil
-  end
-  return claim, fsio.etag(text)
+  return nil, nil
 end
 
----Every claim of the vault, by task id. Reads only: no folder is made.
----@param root string
----@return table<string, Tasks.Claim>
-function M.list(root)
-  local out = {}
-  local base = root .. "/" .. M.DIR
+---The claim files below one folder of claims, by task id.
+---@param base string
+---@param out table<string, string>
+local function files_in(base, out)
   local uv = vim.uv or vim.loop
   local areas = uv.fs_scandir(base)
   if not areas then
-    return out
+    return
   end
   while true do
     local area, kind = uv.fs_scandir_next(areas)
@@ -215,17 +287,59 @@ function M.list(root)
           break
         end
         local slug = name:match("^(.+)%.json$")
-        if slug and vault.valid_slug(slug) then
-          local id = area .. "/" .. slug
-          local claim = M.read(root, id)
-          if claim then
-            out[id] = claim
-          end
+        local id = slug and vault.valid_slug(slug) and (area .. "/" .. slug)
+        if id and not out[id] then
+          out[id] = base .. "/" .. area .. "/" .. name
         end
       end
     end
   end
+end
+
+---Every claim of the vault, by task id (the shared folder first, then what an older tasks.nvim left in the checkout).
+---Reads only: no folder is made.
+---@param root string
+---@return table<string, Tasks.Claim>
+function M.list(root)
+  local paths = {}
+  files_in(M.dir(root), paths)
+  local old = legacy_dir(root)
+  if old then
+    files_in(old, paths)
+  end
+  local out = {}
+  for id, path in pairs(paths) do
+    local text = fsio.read(path)
+    local claim = text and decode(text)
+    if claim then
+      out[id] = claim
+    end
+  end
   return out
+end
+
+---Move the claims an older tasks.nvim kept in this checkout (`<root>/.claims`) into the shared folder; a claim the
+---shared folder has already for the task wins. The old folder keeps its `.gitignore` (and the lock of `intent`).
+---@param root string
+local function migrate(root)
+  local old = legacy_dir(root)
+  if not old then
+    return
+  end
+  local paths = {}
+  files_in(old, paths)
+  local uv = vim.uv or vim.loop
+  for id, path in pairs(paths) do
+    local target = claim_path(root, id)
+    local text = fsio.read(path)
+    if target and text and decode(text) and not fsio.is_file(target) then
+      fsio.write_atomic(target, text)
+    end
+    if not target or fsio.is_file(target) or not (text and decode(text)) then
+      fsio.remove(path)
+      uv.fs_rmdir(fsio.dirname(path))
+    end
+  end
 end
 
 ---Make the folder of the claims and its `.gitignore` of `*` (what the claim files and the lock of `intent` live in).
@@ -233,7 +347,8 @@ end
 ---@return boolean|nil ok
 ---@return string|nil err
 function M.ensure_dir(root)
-  local ignore = root .. "/" .. M.DIR .. "/.gitignore"
+  -- inside the git folder git never looks; the `.gitignore` is for the folder in the vault root (no git)
+  local ignore = M.dir(root) .. "/.gitignore"
   if not fsio.is_file(ignore) then
     local ok, err = fsio.write_atomic(ignore, "*\n")
     if not ok then
@@ -243,7 +358,8 @@ function M.ensure_dir(root)
   return true, nil
 end
 
----Write the claim of a task (the folder and its `.gitignore` are made on the first claim).
+---Write the claim of a task (the folder and its `.gitignore` are made on the first claim; the claims an older
+---tasks.nvim left in the checkout move into the shared folder first).
 ---@param root string
 ---@param id string
 ---@param claim Tasks.Claim
@@ -254,13 +370,11 @@ local function write(root, id, claim)
   if not path then
     return nil, "invalid task id: " .. tostring(id)
   end
-  local ignore = root .. "/" .. M.DIR .. "/.gitignore"
-  if not fsio.is_file(ignore) then
-    local ok, err = fsio.write_atomic(ignore, "*\n")
-    if not ok then
-      return nil, "cannot write " .. ignore .. ": " .. tostring(err)
-    end
+  local made, merr = M.ensure_dir(root)
+  if not made then
+    return nil, merr
   end
+  migrate(root)
   local doc = ('{\n  "by": %s,\n  "note": %s,\n  "since": %s,\n  "until": %s\n}\n'):format(
     vim.json.encode(claim.by),
     vim.json.encode(claim.note or vim.NIL),
@@ -282,11 +396,14 @@ end
 ---@param id string
 ---@return boolean ok
 function M.remove(root, id)
-  local path = claim_path(root, id)
-  if path and fsio.lstat(path) then
-    return fsio.remove(path) == true
+  local old = legacy_dir(root)
+  local gone = true
+  for _, path in ipairs({ claim_path(root, id), old and path_in(old, id) or false }) do
+    if path and fsio.lstat(path) then
+      gone = fsio.remove(path) == true and gone
+    end
   end
-  return true
+  return gone
 end
 
 -- ── the rules ────────────────────────────────────────────────────────────────
@@ -432,7 +549,7 @@ function M.acquire(id, opts)
   end
   local now = opts.now or M.now()
   local result
-  local locked, lerr, linfo = fsio.with_lock(task.path, function()
+  local function take()
     local existing = M.read(root, id)
     local state = M.state(existing, by, now)
     if opts.renew and state ~= "own" then
@@ -461,6 +578,14 @@ function M.acquire(id, opts)
       result.taken_over = existing
     end
     return true, nil
+  end
+  local made, merr = M.ensure_dir(root)
+  if not made then
+    return nil, merr
+  end
+  local locked, lerr, linfo = fsio.with_lock(task.path, function()
+    -- the task file is this checkout's, the claim every worktree's: its own lock keeps two checkouts apart
+    return fsio.with_lock(claim_path(root, id) --[[@as string]], take)
   end)
   if not locked then
     return nil, lerr, linfo

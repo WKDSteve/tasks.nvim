@@ -1,0 +1,97 @@
+-- TESTS/tasks_claims_worktrees_spec.lua -- the claims live in the git folder every worktree of a clone shares
+-- (`git rev-parse --git-common-dir`): a claim made in one checkout holds in the other one (`read`, `list`, `guard`,
+-- `acquire`, the CLI's `list`), and the checkouts keep no `.claims/` of their own. A claim an older tasks.nvim left in a
+-- checkout is still read there and moves into the shared folder on the next write. A vault without git, or one below
+-- the top of its repository, keeps its claims in `<root>/.claims` as before.
+
+---@diagnostic disable: need-check-nil, param-type-mismatch
+
+return function(H)
+  local eq, ok = H.eq, H.ok
+  local R =
+    dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/vault_remote_fixture.lua")(H)
+  local git, F = R.git, R.F
+  local claims = require("tasks_nvim.claims")
+  local index = require("tasks_nvim.index")
+  local uv = vim.uv or vim.loop
+
+  local root = F.vault(H)
+  eq(select(2, git(root, { "init", "-q", "-b", "main" })), 0, "git init")
+  R.configure(root)
+  F.task(H, root, "lib.nvim", "shared", F.meta("Shared", "open"))
+  F.task(H, root, "lib.nvim", "more", F.meta("More", "open"))
+  ok(index.write_all({ root = root }), "indexes")
+  git(root, { "add", "." })
+  eq(select(2, git(root, { "commit", "-q", "-m", "seed" })), 0, "seed commit")
+  local wt = H.tmpdir() .. "/second-checkout"
+  eq(select(2, git(root, { "worktree", "add", "-q", "--detach", wt, "HEAD" })), 0, "worktree")
+  local common = git(root, { "rev-parse", "--path-format=absolute", "--git-common-dir" })
+  local id = "lib.nvim/shared"
+
+  -- one folder for both checkouts, in the shared git folder
+  local function real(p)
+    return uv.fs_realpath(p) or p
+  end
+  eq(real(claims.dir(root)), real(common .. "/.claims"), "the main checkout's folder")
+  eq(claims.dir(wt), claims.dir(root), "the worktree's folder is the same")
+
+  -- a claim in the main checkout holds in the worktree
+  local res, err = claims.acquire(id, { root = root, by = "one" })
+  ok(res, "claim in the main checkout: " .. tostring(err))
+  ok(H.exists(common .. "/.claims/lib.nvim/shared.json"), "the claim is in the shared git folder")
+  ok(not uv.fs_stat(root .. "/.claims"), "the main checkout keeps no .claims/")
+  local seen = claims.read(wt, id)
+  ok(seen and seen.by == "one", "the worktree reads the claim: " .. vim.inspect(seen))
+  eq((claims.list(wt)[id] or {}).by, "one", "and lists it")
+  local free, gerr = claims.guard(wt, id, { by = "two" })
+  eq(free, nil, "a write of somebody else in the worktree is refused")
+  ok(tostring(gerr):find("claimed by one", 1, true), tostring(gerr))
+  local second, serr = claims.acquire(id, { root = wt, by = "two" })
+  eq(second, nil, "a second claim in the worktree is refused")
+  ok(tostring(serr):find("claimed by one", 1, true), tostring(serr))
+  local code, said = R.run(wt, { "list", "lib.nvim" })
+  eq(code, 0, said)
+  ok(said:find("claim: one until", 1, true), "the CLI in the worktree shows the claim: " .. said)
+  ok(not uv.fs_stat(wt .. "/.claims"), "the worktree keeps no .claims/ either")
+
+  -- the owner gives it back from the other checkout
+  ok(claims.release(id, { root = wt, by = "one" }), "release in the worktree")
+  eq(claims.read(root, id), nil, "gone for the main checkout too")
+
+  -- the move: an older tasks.nvim left a claim in the worktree's checkout
+  H.write(
+    wt .. "/.claims/lib.nvim/shared.json",
+    '{\n  "by": "old",\n  "since": "2026-01-01T00:00:00Z",\n  "until": "2099-01-01T00:00:00Z"\n}\n'
+  )
+  eq((claims.read(wt, id) or {}).by, "old", "still read where it lies")
+  eq((claims.list(wt)[id] or {}).by, "old", "and listed")
+  eq(claims.read(root, id), nil, "the other checkout does not see it yet")
+  ok(claims.acquire("lib.nvim/more", { root = wt, by = "two" }), "the next write in the worktree")
+  eq((claims.read(root, id) or {}).by, "old", "moved: the main checkout sees it now")
+  ok(not H.exists(wt .. "/.claims/lib.nvim/shared.json"), "the old file is gone")
+  ok(claims.release(id, { root = root, by = "old" }), "and it is released as any claim")
+
+  -- a claim left in a checkout and one in the shared folder: the shared one wins, the old file goes on the next write
+  ok(claims.acquire(id, { root = root, by = "one" }), "a shared claim")
+  H.write(
+    wt .. "/.claims/lib.nvim/shared.json",
+    '{\n  "by": "stale",\n  "since": "2026-01-01T00:00:00Z",\n  "until": "2099-01-01T00:00:00Z"\n}\n'
+  )
+  eq((claims.read(wt, id) or {}).by, "one", "the shared claim wins")
+  eq((claims.list(wt)[id] or {}).by, "one", "also in the list")
+  ok(claims.acquire("lib.nvim/more", { root = wt, by = "two", renew = true }), "a write")
+  ok(not H.exists(wt .. "/.claims/lib.nvim/shared.json"), "the stale file is gone")
+  eq((claims.read(root, id) or {}).by, "one", "the shared claim is untouched")
+
+  -- a vault without git: the root, as before
+  local plain = F.vault(H)
+  F.task(H, plain, "lib.nvim", "alone", F.meta("Alone", "open"))
+  eq(claims.dir(plain), plain .. "/.claims", "no git: the vault root")
+  ok(claims.acquire("lib.nvim/alone", { root = plain, by = "one" }), "claim without git")
+  ok(H.exists(plain .. "/.claims/lib.nvim/alone.json"), "in the vault root")
+  eq(H.read(plain .. "/.claims/.gitignore"), "*\n", "never reaches git")
+
+  -- a folder below the top of a repository: its own root (no `.git` there)
+  local below = root .. "/lib.nvim"
+  eq(claims.dir(below), below .. "/.claims", "below the top: the folder itself")
+end

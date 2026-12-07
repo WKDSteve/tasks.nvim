@@ -219,6 +219,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Claims live in the git folder every worktree of a vault's clone shares (`git rev-parse --git-common-dir`, usually
+  `.git/.claims/`), no longer in each checkout's `.claims/`: a claim made in one worktree now holds in every other one
+  (`next` and `list` no longer offer the task there, `busy` sees it, `done` writes `started` from it). Decision D1 of the
+  review of wave 1 (2026-12-07, "Gemeinsamer Git-Ordner"). A vault without git, or one below the top of its repository,
+  keeps `<vault>/.claims/`. A claim an older version left in a checkout is still read there and moves into the shared
+  folder on the next claim; the shared one wins. `claim` also takes a lock on the claim file, so two worktrees claiming
+  at once have one winner. `claims.dir(root)` and `claims.path(root, id)` name the place; `check`'s `claim-orphan` names
+  the file. Spec `tasks_claims_worktrees_spec`.
 - `tasks.contact`: the revision follows another holder of the same address also when the address has a capital beyond
   ASCII (`JÖRG@x.de` beside `jörg@x.de`): the lookup asked with `string.lower`, the index keys by `contacts.mail_key`
   (since 12e7c6b). Spec `tasks_contacts_review_spec`.
