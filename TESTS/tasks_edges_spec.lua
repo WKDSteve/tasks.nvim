@@ -97,6 +97,32 @@ return function(H)
   eq(other.id, "lib.nvim/other")
 
   eq(codes(validate("lib.nvim/loose", { plan = "lib.nvim/no-such-plan" })), { "plan-unknown" })
+  -- a finished task, project or learning path shares the Backlog but is no plan; a finished plan is one
+  H.write(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-09-02_old-project.md",
+    "---\ntitle: Old project\nstatus: done\nclosed_kind: project\n---\n\nOver.\n"
+  )
+  H.write(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-09-03_old-path.md",
+    "---\ntitle: Old path\nstatus: done\nclosed_kind: path\n---\n\nLearnt.\n"
+  )
+  H.write(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-09-04_old-plan.md",
+    "---\ntitle: Old plan\nstatus: done\nclosed_kind: plan\n---\n\nGone.\n"
+  )
+  for _, slug in ipairs({ "finished", "old-project", "old-path" }) do
+    eq(
+      codes(validate("lib.nvim/loose", { plan = "lib.nvim/" .. slug })),
+      { "plan-unknown" },
+      "a finished " .. slug .. " is no plan"
+    )
+  end
+  eq(validate("lib.nvim/loose", { plan = "lib.nvim/old-plan" }), {}, "a finished plan may be named")
+  eq(
+    codes(assert(edges.validate(nil, { plan = "lib.nvim/finished" }, { root = root, new = true }))),
+    { "plan-unknown" },
+    "new: a finished task as plan"
+  )
   eq(validate("lib.nvim/loose", { plan = made.id }), {})
   eq(validate("lib.nvim/loose", { plan = made.id, phase = "build" }), {})
   local bad_phase = validate("lib.nvim/loose", { plan = made.id, phase = "invented" })

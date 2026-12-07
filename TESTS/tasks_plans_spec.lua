@@ -170,6 +170,13 @@ return function(H)
   )
   assert(mutate.set(loose, { plan = "lib.nvim/ghost-plan" }, o))
   eq(codes(assert(check.run({ root = root }))), { "plan-unknown" })
+  -- a finished task is no finished plan (it shares the Backlog and its ids)
+  H.write(
+    root .. "/lib.nvim/Backlog/TASKS/2026-11-01_old-bug.md",
+    "---\ntitle: Old bug\nstatus: done\nkind: bug\n---\n\nFixed.\n"
+  )
+  assert(mutate.set(loose, { plan = "lib.nvim/old-bug" }, o))
+  eq(codes(assert(check.run({ root = root }))), { "plan-unknown" }, "a finished task as plan")
   assert(mutate.set(loose, { plan = made.id, phase = "invented" }, o))
   eq(
     codes(assert(check.run({ root = root }))),

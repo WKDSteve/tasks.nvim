@@ -248,6 +248,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `plan:` takes only a plan as a finished plan, like `touches`: `check` (`plan-unknown`), `set` and `new` (refused
+  with `details.problems` `plan-unknown`) no longer take the id of a finished task, project or learning path as the
+  plan of a task. Specs `tasks_edges_spec`, `tasks_plans_spec`.
 - `touches` takes only a plan as a finished plan: `check` (`touches-unknown`), `set` and `plan_set` (refused
   with `details.problems` `touches-unknown`) no longer take the id of a finished task, project or learning path, which
   share the Backlog with closed plans. A finished plan is told by `closed_kind: plan` (or, closed before the mark, the

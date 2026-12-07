@@ -841,11 +841,13 @@ local function plan_file_findings(findings, open_ids, names, scan_opts, is_finis
       end
     end
   end
+  -- a finished plan only: a finished task, project or path shares the Backlog but is no plan
+  local finished_plan = require("tasks_nvim.touches").finished_plan_lookup(scan_opts.root)
   for _, t in pairs(open_ids) do
     if checked[t.area] and t.plan then
       local file = by_id[t.plan]
       if not file then
-        if not is_finished(t.plan) then
+        if not finished_plan(t.plan) then
           add(
             findings,
             "error",
@@ -882,8 +884,6 @@ local function plan_file_findings(findings, open_ids, names, scan_opts, is_finis
   end
   -- the plans a task or a plan plays into (`touches`): a plan of the vault, open or finished, not the own one, each once
   local touches = require("tasks_nvim.touches")
-  -- a finished plan only: a finished task, project or path shares the Backlog but is no plan
-  local finished_plan = touches.finished_plan_lookup(scan_opts.root)
   local function is_plan(id)
     return by_id[id] ~= nil or finished_plan(id)
   end

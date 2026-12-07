@@ -144,15 +144,18 @@ function M.validate(id, proposal, opts)
     if not file and pending_file and pending_file.kind == "plan" then
       file = pending_file
     end
-    if not file and not index.is_done(plan_id) then
-      if proposal.plan ~= nil then
-        problems[#problems + 1] = {
-          code = "plan-unknown",
-          key = "plan",
-          target = plan_id,
-          message = "plan " .. plan_id .. " is no plan file (ROADMAP/plans/<slug>.md)",
-        }
-      end
+    -- a finished plan only: a finished task, project or path shares the Backlog but is no plan
+    if
+      not file
+      and proposal.plan ~= nil
+      and not require("tasks_nvim.touches").finished_plan_lookup(opts.root)(plan_id)
+    then
+      problems[#problems + 1] = {
+        code = "plan-unknown",
+        key = "plan",
+        target = plan_id,
+        message = "plan " .. plan_id .. " is no plan file (ROADMAP/plans/<slug>.md)",
+      }
     end
   end
   if
