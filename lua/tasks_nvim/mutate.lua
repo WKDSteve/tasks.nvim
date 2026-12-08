@@ -3819,7 +3819,29 @@ function M.attach(id, src, opts)
     path, folderized, original = dest, true, before
   end
   local asset = fsio.dirname(path) .. "/" .. asset_dir .. "/" .. name
-  local copied, cerr = fsio.copy_whole(src, asset)
+  -- The copy and the `updated` bump happen under the lock of the task file, the lock `delete` takes: a delete either
+  -- waits for the attach or has taken the task before it, and then nothing is copied (never files without a task).
+  local copied, cerr, gone, bumped, bump_err = false, nil, false, false, nil
+  local today_patch = { { "updated", today } }
+  local locked, lerr = fsio.with_lock(path, function()
+    if not fsio.is_file(path) then
+      gone = true
+      return true
+    end
+    copied, cerr = fsio.copy_whole(src, asset)
+    if copied then
+      bumped, bump_err = fm.update(path, today_patch)
+    end
+    return true
+  end)
+  if gone then
+    -- the lock made the folder again; it holds nothing now
+    pcall((vim.uv or vim.loop).fs_rmdir, fsio.dirname(path))
+    return nil, ("%s was deleted meanwhile: nothing attached"):format(task.id)
+  end
+  if not locked then
+    copied, cerr = false, "cannot lock " .. path .. ": " .. tostring(lerr)
+  end
   if not copied then
     local why = fsio.is_copy_exists(cerr) and ("asset exists: " .. asset .. " (pass --name=)")
       or ("cannot copy to " .. asset .. ": " .. tostring(cerr))
@@ -3846,9 +3868,8 @@ function M.attach(id, src, opts)
   local ext = name:match("%.([%w]+)$")
   local is_image = ext ~= nil and IMAGE_EXT[ext:lower()] == true
   local link = (is_image and "![%s](%s)" or "[%s](%s)"):format(name, rel)
-  -- The asset is copied and the link is valid; only the `updated` bump can fail (a locked file, say). It is
+  -- The asset is copied and the link is valid; only the `updated` bump can have failed (a locked file, say). It is
   -- reported in the result instead of being dropped.
-  local bumped, bump_err = fm.update(path, { { "updated", today } })
 
   local result = {
     id = task.id,

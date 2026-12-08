@@ -178,4 +178,57 @@ return function(H)
     "conflict",
     "the draft has its own version: " .. vim.inspect(both[2])
   )
+
+  -- ── a delete while an attach copies: never an attachment without its task ───
+  local mutate = require("tasks_nvim.mutate")
+  local raced = one({ op = "new", area = "lib.nvim", title = "Delete me while attaching" })
+  local raced_dir = root .. "/lib.nvim/ROADMAP/tasks/delete-me-while-attaching"
+  H.write(uploads .. "/u4", "a picture")
+  local real_copy = fsio.copy_whole
+  local deleted, delete_err
+  fsio.copy_whole = function(from, to)
+    fsio.copy_whole = real_copy
+    -- the other writer comes in now, on the version it knows (the folder form `attach` just made)
+    local cur = assert(scan.find(raced.id, { root = root }))
+    deleted, delete_err =
+      mutate.delete(raced.id, { root = root, if_match = fsio.etag(assert(fsio.read(cur.path))) })
+    return real_copy(from, to)
+  end
+  local attached, attach_err = mutate.attach(raced.id, uploads .. "/u4", { root = root })
+  fsio.copy_whole = real_copy
+  local task_file = raced_dir .. "/delete-me-while-attaching.md"
+  local asset_file = raced_dir .. "/assets/u4"
+  if fsio.is_file(task_file) then
+    -- the delete waited for the attach and gave up: the task stays, with its attachment
+    eq(deleted, nil, "the delete did not happen: " .. tostring(delete_err))
+    ok(attached ~= nil, "the attach went through: " .. tostring(attach_err))
+    ok(fsio.is_file(asset_file), "the attachment lies beside its task")
+    eq(attached and attached.updated_err, nil, "the bump under the lock went through")
+  else
+    -- the delete won: the attach reports it and leaves nothing behind
+    eq(attached, nil, "an attach to a deleted task is no success: " .. vim.inspect(attached))
+    ok(deleted ~= nil, tostring(delete_err))
+    ok(not fsio.is_file(asset_file), "no attachment without its task")
+    ok(vim.uv.fs_stat(raced_dir) == nil, "no folder without its task")
+  end
+
+  -- ── a delete after the folder form, before the attach locks: nothing attached ─
+  local early = one({ op = "new", area = "lib.nvim", title = "Delete me before the lock" })
+  local early_dir = root .. "/lib.nvim/ROADMAP/tasks/delete-me-before-the-lock"
+  local real_lock = fsio.with_lock
+  local early_deleted, early_err
+  fsio.with_lock = function(...)
+    fsio.with_lock = real_lock
+    local cur = assert(scan.find(early.id, { root = root }))
+    early_deleted, early_err =
+      mutate.delete(early.id, { root = root, if_match = fsio.etag(assert(fsio.read(cur.path))) })
+    return real_lock(...)
+  end
+  local early_attached, early_attach_err =
+    mutate.attach(early.id, uploads .. "/u4", { root = root, name = "late.txt" })
+  fsio.with_lock = real_lock
+  ok(early_deleted ~= nil, "the delete went first: " .. tostring(early_err))
+  eq(early_attached, nil, "an attach to a deleted task is no success")
+  ok(tostring(early_attach_err):find("deleted meanwhile", 1, true), tostring(early_attach_err))
+  ok(vim.uv.fs_stat(early_dir) == nil, "no folder without its task")
 end
