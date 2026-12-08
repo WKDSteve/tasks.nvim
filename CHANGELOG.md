@@ -267,6 +267,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `task_delete` removes the claim of the task it deleted (not in a dry run, not when refused): a task made again with
+  the same id is no longer held by the old claim. Spec `tasks_task_delete_spec`.
+- A finished project or plan named in `new --project=`/`--plan=`/`--touches=` (and in `check`) is known again when the
+  vault comes from `setup` or `$TASKS_VAULT` instead of `--vault`; `project:` warned since the change below. Spec
+  `tasks_edges_spec`.
+- `attach` copies the file and bumps `updated` under the lock of the task file, the lock `task_delete` takes: a delete
+  during an attach no longer leaves an attachment and its folder without a task, and an attach to a task deleted
+  meanwhile fails ("was deleted meanwhile") instead of answering success. Spec `tasks_task_delete_spec`.
 - The move of an old claim (`<checkout>/.claims` into the shared git folder, on a write) keeps an old claim file that
   cannot be read (a lock of another program) where it lies, still read, to move on a later write; before it removed
   the file without having moved the claim. A file that reads but is no claim still goes. Spec
