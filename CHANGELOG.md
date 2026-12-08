@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `--no-tag=a,b`: `tasks list` and `tasks next` (also `--format=json`) leave out the tasks carrying one of these tags,
+  e.g. `--no-tag=needs-live-test` hides the acceptance lists; with `--tag` both apply, nothing is left out by default.
+  The same in Neovim: `:Tasks list --no-tag=` and the entry `no-tag` of the dashboard's `f` menu (chip
+  `[without tag: …]`, kept between sessions). `next` prints `left_out: N ready task(s) with an excluded tag (--no-tag)`.
+  No contract change: the json form passes it as an option of the call, `left_out` of `tasks.next` still counts only
+  `not_category`. Spec `tasks_no_tag_spec`; task `tasks.nvim/tasks-list-und-next-no-tag-schliesst-tasks-mit-einem-tag-aus`.
 - `task_delete` { id, if_match } (`tasks-ops/1`, capability `task_delete`): deletes an open task, its file or its folder
   form whole, on the version `if_match` (required), under the lock of the task file and the claim guard of `set`; a link
   in it is `forbidden`, a finished task `not_found`, no `inverse`. For a caller that takes back a task it just made when a

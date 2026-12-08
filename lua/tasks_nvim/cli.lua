@@ -107,7 +107,7 @@ usage: tasks <command> [args]          (bin/ of the checkout on the PATH: bin/ta
                                         (the same in any shell without bin/ on the PATH)
 
 commands:
-  list [<area>|<area>,<area>,...] [--status=a,b] [--prio=1,2|<=2] [--effort=S,M|<=M|>=XL] [--kind=k] [--tag=t]
+  list [<area>|<area>,<area>,...] [--status=a,b] [--prio=1,2|<=2] [--effort=S,M|<=M|>=XL] [--kind=k] [--tag=t] [--no-tag=a,b]
        [--category=c,d] [--severity=high,critical] [--value=4,5|>=4] [--actor=cdx,me,pair,none]
        [--waits-for=key,key|none] [--outcome=learned,seen,not-applicable|none] [--ci=pending,green,red|none]
        [--stale=<days>|refs] [--stale-refs] [--blocked] [--reminders] [--ready|--waiting] [--unestimated] [--quick-win]
@@ -120,6 +120,7 @@ commands:
        (<area>: an area, an area group, or a comma list of them (`list streamtap,takt,pult`), as for plan and estimate;
         --effort=>=XL / >=5d: at least that much, sizes and days on one scale (XL is 5d);
         --missing: a task that lacks any of these (prio stays optional; `check` says nothing about it);
+        --no-tag=a,b: leave out every task carrying one of these tags (e.g. needs-live-test); with --tag both apply;
         --group-by=area: a line `# <area>  <n> tasks  <days> d from <n>` before the tasks of each area, the order of
         --sort inside it; with json the document carries `groups`)
        (categories: @CATEGORIES@; --category=bug also finds kind=bug;
@@ -274,8 +275,9 @@ commands:
        [--write=<file> [--scope=<name>] [--check] ]   replace only the generated block of a document
                                           stages, ready tasks, decisions by leverage, critical path
                                           (--for: the task and everything that has to be finished before it)
-  next [<area>] [--n=3] [--actor=cdx|me|pair|none] [--not-category=a,b] [--format=text|json]   the best ready tasks, with the reason
-                                          (--not-category: leave the ready tasks of these categories out, e.g. learning)
+  next [<area>] [--n=3] [--actor=cdx|me|pair|none] [--not-category=a,b] [--no-tag=a,b] [--format=text|json]   the best ready tasks, with the reason
+                                          (--not-category: leave the ready tasks of these categories out, e.g. learning;
+                                          --no-tag: leave the ready tasks carrying one of these tags out, e.g. needs-live-test)
   call <method> [--params=<json>|-] [--pretty]   the machine contract (tasks-export/1): hello, snapshot, list, task, next,
                                           areas, done_preview and ops (the write door); `-` reads the JSON from stdin; the document
                                           on stdout, a tasks.error on failure (exit 1, 2 for a bad request)
@@ -522,6 +524,7 @@ local SPECS = {
       "effort",
       "kind",
       "tag",
+      "no-tag",
       "category",
       "severity",
       "waits-for",
@@ -649,7 +652,7 @@ local SPECS = {
     },
     flag = { "blocked", "stale-refs", "unestimated", "by-actor", "paths" },
   },
-  next = { value = { "n", "actor", "format", "by", "not-category" }, flag = {} },
+  next = { value = { "n", "actor", "format", "by", "not-category", "no-tag" }, flag = {} },
   ["plan-new"] = {
     value = {
       "areas",
@@ -973,6 +976,7 @@ local function filter_option_map(opt)
     effort = opt.effort --[[@as string|nil]],
     kind = opt.kind --[[@as string|nil]],
     tag = opt.tag --[[@as string|nil]],
+    not_tag = opt["no-tag"] --[[@as string|nil]],
     category = opt.category --[[@as string|nil]],
     severity = opt.severity --[[@as string|nil]],
     waits_for = opt["waits-for"] --[[@as string|nil]],
@@ -3616,8 +3620,16 @@ commands["next"] = function(ctx)
       not_category[#not_category + 1] = c
     end
   end
+  local not_tag = nil
+  if ctx.args.opt["no-tag"] ~= nil then
+    not_tag = split_commas(tostring(ctx.args.opt["no-tag"]))
+    if #not_tag == 0 then
+      ctx.warn("error: --no-tag needs a value")
+      return 2
+    end
+  end
   if format == "json" then
-    return contract_cli.next_json(ctx, area, count, actor, not_category)
+    return contract_cli.next_json(ctx, area, count, actor, not_category, not_tag)
   end
   local pick, err = next_pick.pick_from_vault({
     root = ctx.eo.root,
@@ -3626,6 +3638,7 @@ commands["next"] = function(ctx)
     area = area,
     actor = actor,
     not_category = not_category,
+    not_tag = not_tag,
     n = count - 1,
     by = ctx.args.opt.by --[[@as string|nil]],
   })

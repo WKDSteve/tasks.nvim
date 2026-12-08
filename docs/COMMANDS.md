@@ -41,6 +41,7 @@ member areas, and a comma list of areas and groups for all of them (`:Tasks list
 | `--value=4,5` / `--value=>=4` | the written `value` (1-5, the expected benefit), or "this or more"; a task without a value never matches |
 | `--actor=a,b` | any of `cdx me pair none`: who can do it. `me` also finds `status: decision` and the tag `needs-user` (derived, nothing to migrate); `none` finds the tasks nobody classified |
 | `--tag=a,b` | any of these tags |
+| `--no-tag=a,b` | none of these tags: a task carrying one of them is left out (`--no-tag=needs-live-test` hides the acceptance lists; nothing is left out by default). With `--tag` both apply. Headless `list` and `next`, `:Tasks list`, and the entry `no-tag` of the dashboard's `f` menu (the chip `[without tag: …]`) |
 | `--plan=area/slug,...` / `--phase=a,b` | the tasks of these plan files / the tasks in these stages of their plan (the CLI takes the same; `--stale-refs` there is the editor's `--stale=refs`) |
 | `--stale=<days>` | not updated for at least that many days (no date counts as stale) |
 | `--stale=refs` | a file named in the task's `refs:` changed on a later day than `updated` (git commit date, mtime as fallback); the heading names the changed files. Details in [ENGINE.md](ENGINE.md#--stalerefs----tasks-whose-referenced-files-changed) (section `--stale=refs`) |
@@ -97,7 +98,7 @@ counts, the active filter chips and, when it is not the default, the sort order:
 | `s` | advance the status of the marked (else the current) tasks: `doing` -> `decision` -> `blocked` -> `open` -> `parked` -> `doing` |
 | `p` | advance the prio: none -> 1 -> 2 -> 3 -> none (3 -> none removes the key) |
 | `D` | finish after **one** confirmation naming every task (engine `done`, moved to `Backlog/`) |
-| `f` | set a filter chip: pick `status`, `prio`, `effort` (`XS`..`XL`, `<=S`, `<=M`), `kind`, `category`, `severity`, `value`, `actor`, `tag`, `blocked`, `reminders` (toggle: shown as the chip `[reminder due]`), `overdue` (toggle: the chip `[overdue]`, the `due:` date is before today), `unestimated`, `quick-win` (toggle: value and effort at the quick-win thresholds, shown as the one chip `[quick-win]`), `stale-refs` (toggle: shows the chip `[stale: refs]`),
+| `f` | set a filter chip: pick `status`, `prio`, `effort` (`XS`..`XL`, `<=S`, `<=M`), `kind`, `category`, `severity`, `value`, `actor`, `tag`, `no-tag` (hide the tasks carrying that tag, e.g. `needs-live-test`; the chip `[without tag: …]`), `blocked`, `reminders` (toggle: shown as the chip `[reminder due]`), `overdue` (toggle: the chip `[overdue]`, the `due:` date is before today), `unestimated`, `quick-win` (toggle: value and effort at the quick-win thresholds, shown as the one chip `[quick-win]`), `stale-refs` (toggle: shows the chip `[stale: refs]`),
 `plan` and `phase` (the plans and stages in use), `readiness` (`ready` / `waiting`: the same cut as `list --ready` / `--waiting`, which the dashboard keeps when it was
 opened with them) or "clear all", then a value (`(any)` clears one chip) |
 | `gl` (input window `<M-l>`) | named lists, each with the number of open tasks it selects (`abnahme-by-hand (26)`; a list that checks refs is not counted): pick one to make it the view (its filter, sort and area), `Save the current filter and sort as a list ...` (asks for a name; replacing a saved list asks first), `Rename a saved list ...`, `Delete a saved list ...`. Lists of `setup()` and built-in lists cannot be deleted here |
@@ -774,6 +775,9 @@ before `decision`; the effective prio; the earlier `due` date (undated after dat
 "your next task": they are listed apart ("an AI session could take ..."); `--actor=cdx` asks for that queue instead.
 The headless `tasks next --not-category=learning` (and `not_category` of the contract) leaves the ready tasks of those
 categories out, from the pick, the alternatives and the `cdx` queue, and says how many (`left_out`; the text answer prints a line `left_out: N ready task(s) ...`, one word before the colon like every other line).
+`tasks next --no-tag=needs-live-test` does the same for the ready tasks carrying one of those tags (the text answer:
+`left_out: N ready task(s) with an excluded tag (--no-tag)`); with `--format=json` they are left out too, but the
+document does not count them (`left_out` stays the count of `not_category`: `--no-tag` is no parameter of the contract).
 When there is nothing, the answer says which kind of nothing: **never** "all done" while work is only waiting
 ("Nothing can be started. Still open: 4 for you, 6 blocked, 3 parked."). Parked tasks that name what they wait for are
 broken down: "30 parked (25 waiting for mac, 3 for licence)".

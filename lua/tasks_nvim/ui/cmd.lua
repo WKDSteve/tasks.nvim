@@ -322,6 +322,7 @@ local function filter_note(flags)
     "value",
     "actor",
     "tag",
+    "no-tag",
     "sheet",
     "claimed",
   }) do
@@ -379,6 +380,7 @@ local function filter_options(flags)
     value = flags.value,
     actor = flags.actor,
     tag = flags.tag,
+    not_tag = flags["no-tag"],
     stale = flags.stale,
     blocked = flags.blocked,
     unestimated = flags.unestimated,
@@ -1064,6 +1066,7 @@ function M.list(ctx)
     value = flags.value,
     actor = flags.actor,
     tag = flags.tag,
+    not_tag = flags["no-tag"],
     stale = flags.stale,
     blocked = flags.blocked,
     reminders = flags.reminders,

@@ -201,7 +201,8 @@ lists = {
 
 Six are built in (`quick-wins`, `small-and-important`, `unestimated`, and the three groups of the acceptance:
 `abnahme-inbox`, `abnahme-manual`, `abnahme-by-hand` = `--tag=needs-live-test --sheet=none`); the dashboard's lists menu
-shows how many open tasks each selects. A saved list of the same name replaces a built-in one, a list of `setup()` replaces a saved one ([docs/COMMANDS.md](docs/COMMANDS.md#tasks-lists)). The headless CLI
+shows how many open tasks each selects. The other way round, `--no-tag=needs-live-test` (`tasks list`, `tasks next`,
+`:Tasks list`, the `no-tag` entry of the dashboard's `f` menu) hides the acceptance lists; by default they are shown. A saved list of the same name replaces a built-in one, a list of `setup()` replaces a saved one ([docs/COMMANDS.md](docs/COMMANDS.md#tasks-lists)). The headless CLI
 has no `setup()`: it knows the built-in and the saved lists.
 
 `chain.marker_docs` of `setup()` applies in any vault. The documents of `$TASKS_MARKER_DOCS` belong to the vault of

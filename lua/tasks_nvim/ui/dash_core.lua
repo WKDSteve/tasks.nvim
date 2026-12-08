@@ -62,6 +62,7 @@ M.FILTER_DIMS = {
   "value",
   "actor",
   "tag",
+  "no-tag",
   "blocked",
   "reminders",
   "overdue",
@@ -634,6 +635,9 @@ function M.chips(f)
   if f.tag and #f.tag > 0 then
     chips[#chips + 1] = "tag: " .. joined(f.tag)
   end
+  if f.not_tag and #f.not_tag > 0 then
+    chips[#chips + 1] = "without tag: " .. joined(f.not_tag)
+  end
   if f.sheet and #f.sheet > 0 then
     chips[#chips + 1] = "sheet: " .. joined(f.sheet)
   end
@@ -772,6 +776,8 @@ function M.set_dim(f, dim, value)
     out.stale_refs = value and true or nil
   elseif dim == "readiness" then
     out.readiness = (value == "ready" or value == "waiting") and value or nil
+  elseif dim == "no-tag" then
+    out.not_tag = value ~= nil and { tostring(value) } or nil
   elseif
     dim == "status"
     or dim == "kind"
@@ -831,7 +837,7 @@ function M.dim_choices(dim, tasks)
     end
     table.sort(out)
     return out
-  elseif dim == "tag" then
+  elseif dim == "tag" or dim == "no-tag" then
     local seen, out = {}, {}
     for _, t in ipairs(tasks) do
       for _, tag in ipairs(t.tags) do
@@ -890,6 +896,9 @@ function M.filter_to_options(f)
   if f.tag and #f.tag > 0 then
     o.tag = joined(f.tag)
   end
+  if f.not_tag and #f.not_tag > 0 then
+    o.not_tag = joined(f.not_tag)
+  end
   if f.stale then
     o.stale = f.stale
   end
@@ -943,6 +952,7 @@ function M.filter_from_stored(opts)
     effort = type(opts.effort) == "string" and opts.effort or nil,
     kind = type(opts.kind) == "string" and opts.kind or nil,
     tag = type(opts.tag) == "string" and opts.tag or nil,
+    not_tag = type(opts.not_tag) == "string" and opts.not_tag or nil,
     category = type(opts.category) == "string" and opts.category or nil,
     severity = type(opts.severity) == "string" and opts.severity or nil,
     waits_for = type(opts.waits_for) == "string" and opts.waits_for or nil,

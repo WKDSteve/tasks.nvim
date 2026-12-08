@@ -2423,6 +2423,7 @@ function M.filter(tasks, f)
   f = f or {}
   local status, kind, area = to_set(f.status), to_set(f.kind), to_set(f.area)
   local prio, tag = to_set(f.prio), to_set(f.tag)
+  local not_tag = to_set(f.not_tag)
   local category = to_set(f.category)
   local effort, severity = to_set(f.effort), to_set(f.severity)
   local outcome = to_set(f.outcome)
@@ -2479,6 +2480,14 @@ function M.filter(tasks, f)
       for _, name in ipairs(t.tags) do
         if tag[name] then
           keep = true
+          break
+        end
+      end
+    end
+    if keep and not_tag then
+      for _, name in ipairs(t.tags) do
+        if not_tag[name] then
+          keep = false
           break
         end
       end

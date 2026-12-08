@@ -44,6 +44,7 @@ local M = {}
 ---@field area_set? table<string, boolean>      # The areas `area` stands for when it is an area group.
 ---@field actor? string                         # `cdx`, `me`, `pair` or `none`: that queue instead of the human's.
 ---@field not_category? string[]                # Ready tasks of one of these categories are left out (`model.categories`).
+---@field not_tag? string[]                     # Ready tasks carrying one of these tags are left out (`--no-tag`).
 ---@field n? integer                            # Runners-up to return (default 2).
 ---@field cdx? integer                          # Tasks for an AI session to list apart (default 3).
 ---@field unlisted? integer                     # Tasks of a status nobody knows (see `NextEmpty.unlisted`).
@@ -61,6 +62,7 @@ local M = {}
 ---@field empty? Tasks.NextEmpty
 ---@field incomplete? string[]                  # Folders that could not be read: the answer may be incomplete.
 ---@field left_out? integer                     # Ready tasks left out by `not_category`.
+---@field left_out_tag? integer                 # Ready tasks left out by `not_tag`.
 ---@field later? integer                      # Ready tasks left out because their `start` day has not come.
 ---@field claimed? integer                    # Ready tasks left out because somebody else has claimed them (`foreign` of the options).
 ---@field held? table<string, Tasks.Claim>     # The valid claims of the vault (`pick_from_vault` only): the lines of `next` name them.
@@ -107,6 +109,21 @@ function M.pick(opts)
   local excluded = {}
   for _, c in ipairs(opts.not_category or {}) do
     excluded[c] = true
+  end
+  -- the tags asked to be left out (`not_tag`), as a set
+  local excluded_tags = {}
+  for _, tag in ipairs(opts.not_tag or {}) do
+    excluded_tags[tag] = true
+  end
+  ---@param task Tasks.Task
+  ---@return boolean
+  local function tag_left_out(task)
+    for _, tag in ipairs(task.tags or {}) do
+      if excluded_tags[tag] then
+        return true
+      end
+    end
+    return false
   end
   ---@param task Tasks.Task
   ---@return boolean
@@ -182,6 +199,9 @@ function M.pick(opts)
     elseif left_out(node.task) then
       -- of a category the caller does not want now (`not_category`): not offered, not in the AI queue, counted
       result.left_out = (result.left_out or 0) + 1
+    elseif tag_left_out(node.task) then
+      -- carries a tag the caller does not want now (`not_tag`, e.g. needs-live-test): not offered, counted
+      result.left_out_tag = (result.left_out_tag or 0) + 1
     elseif wanted(node.task, opts.actor) then
       candidates[#candidates + 1] = node.task
       result.ready.vault = result.ready.vault + 1
@@ -328,7 +348,7 @@ function M.due_reminders(open, finished, today)
 end
 
 ---The same over the vault on disk: every open task, the finished ids looked up in the Backlogs when needed.
----@param opts { root?: string, by?: string, done?: { id: string, area: string }, area?: string, actor?: string, not_category?: string[], n?: integer, cdx?: integer, today?: string, reminders?: boolean }
+---@param opts { root?: string, by?: string, done?: { id: string, area: string }, area?: string, actor?: string, not_category?: string[], not_tag?: string[], n?: integer, cdx?: integer, today?: string, reminders?: boolean }
 ---@return Tasks.NextPick|nil result
 ---@return string|nil err
 function M.pick_from_vault(opts)
@@ -380,6 +400,7 @@ function M.pick_from_vault(opts)
     area_set = opts.area and scan.area_set(vault.root(opts) or "", opts.area) or nil,
     actor = opts.actor,
     not_category = opts.not_category,
+    not_tag = opts.not_tag,
     n = opts.n,
     cdx = opts.cdx,
   })

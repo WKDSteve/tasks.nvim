@@ -593,6 +593,11 @@ local LIST_FLAGS = {
   },
   { name = "tag", type = "TASK_TAGS", desc = "Only tasks carrying one of these tags" },
   {
+    name = "no-tag",
+    type = "TASK_TAGS",
+    desc = "Leave out the tasks carrying one of these tags (e.g. needs-live-test)",
+  },
+  {
     name = "list",
     type = "TASK_LIST",
     desc = "Start from a named list; the options you give win",
@@ -836,7 +841,7 @@ local function nested_routes()
       }),
       desc = "List the open tasks of one area, a group or a comma list of them (default: all) as a Markdown table in a scratch buffer; filter with --status= --prio= --effort=S,M|<=M --kind= --category="
         .. table.concat(model.CATEGORIES, "|")
-        .. " --severity=low|medium|high|critical --tag= --stale=<days>|refs (refs: a file named in refs: changed since updated) --blocked, order with --sort=default|prio-effort|severity|frecency, deliver with --to=buffer|clipboard|qf|file:<path>|mdview (a browser preview through mdview.nvim, Markdown only) and --format=md|csv",
+        .. " --severity=low|medium|high|critical --tag= --no-tag= --stale=<days>|refs (refs: a file named in refs: changed since updated) --blocked, order with --sort=default|prio-effort|severity|frecency, deliver with --to=buffer|clipboard|qf|file:<path>|mdview (a browser preview through mdview.nvim, Markdown only) and --format=md|csv",
       run = function(ctx)
         cmd().list(ctx)
       end,

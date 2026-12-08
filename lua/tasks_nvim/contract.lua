@@ -2412,8 +2412,10 @@ function M.intent(params, opts)
 end
 
 ---What to start next. `not_category` leaves the ready tasks of those categories out (capability `next_not_category`).
+---`opts.not_tag` (no parameter of the contract: the CLI's `next --format=json --no-tag=`) leaves the ready tasks carrying
+---one of those tags out; the document does not count them.
 ---@param params? { n?: integer, actor?: string, area?: string, not_category?: string[] }
----@param opts? { root?: string }
+---@param opts? { root?: string, not_tag?: string[] }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
 function M.next(params, opts)
@@ -2467,6 +2469,7 @@ function M.next(params, opts)
     area = params.area,
     actor = params.actor,
     not_category = params.not_category,
+    not_tag = opts and opts.not_tag,
     n = params.n,
   })
   if not pick then

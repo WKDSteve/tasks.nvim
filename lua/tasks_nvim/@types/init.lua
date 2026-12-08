@@ -80,6 +80,7 @@
 ---@field prio_max? integer           # Matches prio <= prio_max (a task without prio never matches).
 ---@field kind? string|string[]
 ---@field tag? string|string[]
+---@field not_tag? string|string[]      # Leaves out every task carrying one of these tags (`--no-tag`); with `tag` both apply.
 ---@field category? string|string[]   # Matches any effective category (`model.categories`).
 ---@field effort? string|string[]      # Matches the written effort exactly (`XS`..`XL`, `0.5d`).
 ---@field effort_max? string           # Matches an effort of at most this (sizes and days on one scale; no effort never matches).
