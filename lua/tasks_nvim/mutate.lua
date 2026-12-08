@@ -3973,6 +3973,8 @@ function M.delete(id, opts)
     end
     return nil, "cannot delete " .. task.path .. ": " .. tostring(werr), { code = "io" }
   end
+  -- a deleted task has no claim: a task made again with the same id is not held by the old one
+  claims.remove(root, task.id)
   if dir then
     -- the folders below, deepest first, then the folder of the task (its lock file went with the lock)
     local uv = vim.uv or vim.loop

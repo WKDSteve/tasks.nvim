@@ -8,6 +8,7 @@ return function(H)
   local ops = require("tasks_nvim.ops")
   local fsio = require("tasks_nvim.fsio")
   local scan = require("tasks_nvim.scan")
+  local claims = require("tasks_nvim.claims")
 
   local root = F.vault(H)
   local uploads = H.tmpdir() .. "/uploads"
@@ -129,6 +130,32 @@ return function(H)
   })
   eq(refused.error and refused.error.code, "conflict", vim.inspect(refused))
   ok(fsio.is_file(fresh.path), "a claimed task stays")
+  ok(claims.read(root, held.id) ~= nil, "a refused delete leaves the claim")
+
+  -- ── the own claim goes with the task: the same id made again is free ─────────
+  local mine = one({ op = "new", area = "lib.nvim", title = "Delete me mine" })
+  eq(one({ op = "claim", id = mine.id, by = "me", ["for"] = "1h" }).ok, true)
+  ok(claims.read(root, mine.id) ~= nil, "the task is claimed")
+  local mine_task = assert(scan.find(mine.id, { root = root }))
+  local mine_dry = one({
+    op = "task_delete",
+    id = mine.id,
+    if_match = fsio.etag(assert(fsio.read(mine_task.path))),
+    by = "me",
+  }, { dry_run = true })
+  eq(mine_dry.outcome, "would_delete", vim.inspect(mine_dry))
+  ok(claims.read(root, mine.id) ~= nil, "a dry run leaves the claim")
+  local mine_gone = one({
+    op = "task_delete",
+    id = mine.id,
+    if_match = fsio.etag(assert(fsio.read(mine_task.path))),
+    by = "me",
+  })
+  eq(mine_gone.ok, true, vim.inspect(mine_gone))
+  eq(claims.read(root, mine.id), nil, "the claim of the deleted task is gone")
+  local again = one({ op = "new", area = "lib.nvim", title = "Delete me mine" })
+  eq(again.id, mine.id, "the same title makes the same id")
+  eq(claims.read(root, again.id), nil, "the task made again is not claimed")
 
   -- ── a finished task is no open task ──────────────────────────────────────────
   local finished = root .. "/lib.nvim/Backlog/TASKS/2026-10-01_finished-one.md"
