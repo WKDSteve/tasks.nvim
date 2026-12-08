@@ -331,10 +331,13 @@ end
 ---A lookup "is `id` a finished item of this kind": a closed file of `kind` in the Backlog of its area
 ---(`finished_kind`), never a finished item of another kind (tasks, plans, projects and paths share the Backlog and its
 ---id namespace). Each area's Backlog is read once per lookup (through `backlog_cache`).
----@param root string|nil
+---@param root string|nil  # nil: the configured vault (`setup`, `$TASKS_VAULT`), as `scan.finished_lookup` does
 ---@param kind "plan"|"project"|"path"|"task"
 ---@return fun(id: string): boolean
 function M.finished_lookup(root, kind)
+  if not root then
+    root = vault.root()
+  end
   ---@type table<string, table<string, boolean>>
   local per_area = {}
   return function(id)

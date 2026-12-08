@@ -143,6 +143,18 @@ return function(H)
     { "project-unknown" },
     "new: a finished task as project"
   )
+  -- without a root (the CLI with $TASKS_VAULT only, no --vault) the vault is the configured one, for the finished
+  -- files too: a finished project or plan is still known
+  local env_was = vim.env.TASKS_VAULT
+  vim.env.TASKS_VAULT = root
+  for _, case in ipairs({
+    { { project = "lib.nvim/old-project" }, "a finished project without a root" },
+    { { plan = "lib.nvim/old-plan" }, "a finished plan without a root" },
+    { { touches = { "lib.nvim/old-plan" } }, "a finished plan in touches without a root" },
+  }) do
+    eq(assert(edges.validate(nil, case[1], { new = true })), {}, case[2])
+  end
+  vim.env.TASKS_VAULT = env_was
   eq(validate("lib.nvim/loose", { plan = made.id }), {})
   eq(validate("lib.nvim/loose", { plan = made.id, phase = "build" }), {})
   local bad_phase = validate("lib.nvim/loose", { plan = made.id, phase = "invented" })
