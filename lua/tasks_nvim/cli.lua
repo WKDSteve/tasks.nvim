@@ -3242,8 +3242,8 @@ local function h_mm(n)
 end
 
 ---`time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]`: the figures of a window
----(default: the first of this month to today, by week; `tasks.time_stats`): a line per period with the work and the
----minutes per type, then the tags.
+---(default: the first of this month to today, by week; a `--since` after today without `--until` is that one day;
+---`tasks.time_stats`): a line per period with the work and the minutes per type, then the tags.
 TIME_SUBS.stats = function(ctx, rest)
   local opt = ctx.args.opt
   local by = opt.by or "week"
@@ -3252,9 +3252,15 @@ TIME_SUBS.stats = function(ctx, rest)
     ctx.warn("error: --by must be day, week, month or year")
     return 2
   end
+  local since = opt.since or (ctx.eo.today:sub(1, 8) .. "01")
+  -- a window that begins after today (a month planned ahead) ends on its first day unless --until says more
+  local until_ = opt["until"]
+  if until_ == nil then
+    until_ = (type(since) == "string" and since > ctx.eo.today) and since or ctx.eo.today
+  end
   local doc, err = contract.time_stats({
-    since = opt.since or (ctx.eo.today:sub(1, 8) .. "01"),
-    ["until"] = opt["until"] or ctx.eo.today,
+    since = since,
+    ["until"] = until_,
     area = rest[1] or opt.area,
   }, { root = ctx.eo.root })
   if not doc then

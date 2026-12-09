@@ -269,4 +269,24 @@ return function(H)
   })
   eq(code, 2)
   has(table.concat(err), "--by must be day, week, month or year")
+
+  -- a --since after today without --until is that one day, not "since is after until"
+  out, err = {}, {}
+  code = require("tasks_nvim.cli").run({
+    "time",
+    "stats",
+    "--since=2026-12-28",
+    "--by=day",
+    "--vault=" .. root,
+    "--today=" .. F.TODAY,
+  }, {
+    out = function(x)
+      out[#out + 1] = x
+    end,
+    err = function(x)
+      err[#err + 1] = x
+    end,
+  })
+  eq(code, 0, table.concat(err))
+  has(table.concat(out), "2026-12-28\t2026-12-28..2026-12-28\twork 8:50\t")
 end

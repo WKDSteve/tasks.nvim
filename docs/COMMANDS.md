@@ -1367,7 +1367,8 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
   title, tags), then one `total` line per type with its minutes and day-long entries (`tasks.time_entries`). A day
   file with a line the engine cannot read is named on stderr.
 - `tasks time stats [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|month|year] [--format=json]`
-  gives the figures of a window (default: the first of this month to today, by week; at most 400 days;
+  gives the figures of a window (default: the first of this month to today, by week; a `--since` after today without `--until` is that one
+  day; at most 400 days;
   `tasks.time_stats`): one line per period (`period`, `from..to`, `work H:MM`, the minutes per type, a day-long entry
   as `<n>d`, an absence per reason), then one `tag` line per tag with its minutes (`(none)` for the entries without a
   tag). `--format=json` prints the whole document (also the weekdays and the quarter hours of the day).
