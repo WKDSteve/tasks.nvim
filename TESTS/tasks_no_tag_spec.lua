@@ -215,4 +215,28 @@ return function(H)
   local stored = core.filter_to_options(nf)
   eq(stored.not_tag, "needs-live-test")
   eq(core.filter_from_stored(stored).not_tag, { "needs-live-test" }, "kept between sessions")
+
+  -- the menu itself: `f`, then `no-tag`, then a tag the open tasks carry
+  local orig_select = vim.ui.select
+  local offered = {}
+  local answers = { "no-tag", "needs-live-test" }
+  vim.ui.select = function(items, opts, on_choice)
+    offered[#offered + 1] = { prompt = opts.prompt, items = items }
+    on_choice(table.remove(answers, 1))
+  end
+  local state = { root = root, filter = {}, persist = false }
+  local after_calls = 0
+  dash.set_filter(state, function()
+    after_calls = after_calls + 1
+  end)
+  vim.ui.select = orig_select
+  ok(vim.tbl_contains(offered[1].items, "no-tag"), "the f menu lists no-tag")
+  eq(offered[2].prompt, "Filter no-tag")
+  ok(
+    vim.tbl_contains(offered[2].items, "needs-live-test")
+      and vim.tbl_contains(offered[2].items, "docs"),
+    "it offers the tags of the open tasks: " .. table.concat(offered[2].items, ",")
+  )
+  eq(state.filter.not_tag, { "needs-live-test" })
+  eq(after_calls, 1)
 end

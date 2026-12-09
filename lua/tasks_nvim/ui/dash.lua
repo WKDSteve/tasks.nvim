@@ -641,6 +641,9 @@ local function set_filter(state, after)
   end)
 end
 
+---@see set_filter
+M.set_filter = set_filter
+
 ---Make a named list the view: its filter, its sort order and, when it names one, its area.
 ---@param state Tasks.DashState
 ---@param entry Tasks.ListEntry
