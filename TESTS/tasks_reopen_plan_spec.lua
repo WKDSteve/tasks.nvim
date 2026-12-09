@@ -115,4 +115,37 @@ return function(H)
   r = run({ "done", t1, "--no-next", "--no-plan-close" })
   eq(r.code, 0, r.err)
   lacks(r.out, "plan-kept")
+
+  -- ── the operation `done` of tasks-ops/1 takes `keep_plan`: the same finish, the plan named in `plans_kept` ──
+  local api = require("tasks_nvim.api")
+  ---@param id string
+  ---@param extra? table
+  ---@return table entry
+  local function op_done(id, extra)
+    local found = assert(scan.find(id, { root = root }))
+    local entry = vim.tbl_extend(
+      "force",
+      { op = "done", id = id, confirm = mutate.confirm_token(id, found.etag) },
+      extra or {}
+    )
+    local body =
+      api.call("ops", vim.json.encode({ ops = { entry } }), { root = root, today = TODAY })
+    local doc = vim.json.decode(body)
+    eq(doc.kind, "tasks.result", body)
+    return doc.results[1]
+  end
+  local kplan, ktask = plan_with_task("Operation behalten")
+  local res = op_done(ktask, { keep_plan = true })
+  eq(res.outcome, "done", vim.inspect(res))
+  eq(res.plans_kept, { kplan.id })
+  eq(#res.plans_closed, 0)
+  ok(plans.find(kplan.id, { root = root }), "the plan is open")
+  eq(scan.find_done(kplan.id, { root = root }), nil)
+  ok(scan.find_done(ktask, { root = root }), "the task is finished")
+  -- without the option the operation closes the plan, as before, and names nothing kept
+  local cplan, ctask = plan_with_task("Operation schliessen")
+  res = op_done(ctask)
+  eq(res.plans_closed, { cplan.id })
+  eq(res.plans_kept, nil)
+  ok(scan.find_done(cplan.id, { root = root }), "the plan is finished")
 end

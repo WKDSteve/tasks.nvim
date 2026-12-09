@@ -3817,6 +3817,10 @@ export interface ResultEntry {
   steps_ticked?: number;
   plans_closed?: string[];
   /**
+   * `done` with `keep_plan`: the plans this finish would have closed and left open (only when there are some).
+   */
+  plans_kept?: string[];
+  /**
    * The projects this finish closed after the plan (capability `projects`).
    */
   projects_closed?: string[];

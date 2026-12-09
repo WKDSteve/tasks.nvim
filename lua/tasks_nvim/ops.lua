@@ -18,7 +18,7 @@
 ---    refs, links, code, status, slug, after, plan, phase); `after`, `plan` and `phase` are judged as `set` judges them
 ---    (`tasks_nvim.edges`: a target that exists nowhere, a plan that is no plan file, a phase not in its `phase_order`)
 ---  - `reorder` { id, after?, before?, group?, if_match? }: move a task inside its group (`batch.reorder`)
----  - `done` { id, confirm, done_in?, commits?, remind? }: finish a task (`commits`: `repo@sha` entries added to the task's own). `confirm` is the token of `done_preview` for the version of the
+---  - `done` { id, confirm, done_in?, commits?, remind?, keep_plan? }: finish a task (`commits`: `repo@sha` entries added to the task's own; `keep_plan` true: do not finish the plan or project it was the last open member of, `plans_kept` names the plan). `confirm` is the token of `done_preview` for the version of the
 ---    file that was shown; a task that changed since is a `conflict`
 ---  - `tick_step` { id, n, done?, if_match? }: tick (`done` true, the default) or untick step `n` of the `## Plan` section of an
 ---    open task; a dropped step is refused; the answer has an `inverse`
@@ -276,6 +276,7 @@ local FIELDS = {
     outcome_reason = "string",
     ci = "string",
     ack = "boolean",
+    keep_plan = "boolean",
   },
   move_area = { id = "string", to_area = "string", if_match = "string" },
   tick_step = {
@@ -1784,6 +1785,7 @@ local function do_done(op, ctx)
     outcome_reason = op.outcome_reason,
     ci = op.ci,
     ack = op.ack == true,
+    keep_plan = op.keep_plan == true,
     pick_next = false,
   })
   if not flow then
@@ -1827,6 +1829,8 @@ local function do_done(op, ctx)
     etag_before = etag,
     steps_ticked = flow.steps_ticked,
     plans_closed = flow.plans_closed,
+    -- `keep_plan`: the plans this finish would have closed and left open (only then)
+    plans_kept = #flow.plans_kept > 0 and flow.plans_kept or nil,
     projects_closed = flow.projects_closed,
     -- capability `milestones`: only when the finish reached or opened one
     milestones_reached = #flow.milestones_reached > 0 and flow.milestones_reached or nil,

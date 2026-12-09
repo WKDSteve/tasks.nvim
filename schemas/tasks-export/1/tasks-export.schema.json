@@ -6149,6 +6149,13 @@
             "type": "string"
           }
         },
+        "plans_kept": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "`done` with `keep_plan`: the plans this finish would have closed and left open (only when there are some)."
+        },
         "projects_closed": {
           "type": "array",
           "items": {

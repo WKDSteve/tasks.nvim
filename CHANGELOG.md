@@ -8,8 +8,10 @@ the version is not tagged yet (the repository is not published).
 ### Added
 
 - `tasks done <id> --no-plan-close`: finish a task without finishing the plan or project it was the last open member of
-  (a task merged into another); the line `plan-kept` names the plan that stays open. CLI and `done_flow` (`keep_plan`)
-  only, not an operation of `tasks-ops/1`.
+  (a task merged into another); the line `plan-kept` names the plan that stays open. The operation `done` of
+  `tasks-ops/1` takes the same as `keep_plan` (boolean, additive: a request without it is unchanged) and names the plan
+  in `plans_kept` of its entry (schema, `docs/CONTRACT.md`); task
+  `tasks.nvim/ops-done-option-keep-plan-no-plan-close-auch-in-der`.
 - `learn_next` takes `areas` like `learn_history`, `learn_notes` and `learn_evidence` (several areas or groups; an empty
   list names no path, `area` and `areas` add up). Additive, the document is unchanged. Specs hold that `learn_history`
   with `areas: []` returns no path and no streak (`tasks_learn_history_spec`, `tasks_learn_next_spec`); task
