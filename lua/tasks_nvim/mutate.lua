@@ -2611,6 +2611,168 @@ end
 ---@field dry_run? boolean
 ---@field drafts? table<string, Tasks.DraftTask>   # A dry run: the tasks earlier `new` ops would create.
 
+---`reopen` of a finished plan, project or learning path (`closed_kind`): the file (a folder with its assets whole)
+---goes back from `Backlog/FEATURES/<date>_<slug>` to `ROADMAP/plans|projects|paths/<slug>`, `closed_kind` is dropped,
+---the status is `planning` (or `doing`/`parked` when asked for), its row leaves the README of the Backlog.
+---@param finished Tasks.Task
+---@param kind "plan"|"project"|"path"
+---@param opts Tasks.ReopenOpts
+---@param root string
+---@param area string
+---@param slug string
+---@return table|nil result
+---@return string|nil err
+---@return table|nil info
+local function reopen_file(finished, kind, opts, root, area, slug)
+  local id = area .. "/" .. slug
+  local status = opts.status
+  if status == nil or status == "open" then
+    status = "planning"
+  end
+  if status == "done" or not vim.tbl_contains(require("tasks_nvim.plans").STATUSES, status) then
+    return nil,
+      ("a %s comes back as planning, doing or parked, not '%s'"):format(kind, tostring(status))
+  end
+  local today = opts.today or model.today()
+  if not model.is_date(today) then
+    return nil, "today is not a date (YYYY-MM-DD): " .. tostring(today)
+  end
+  if fsio.is_link(finished.path) then
+    return nil,
+      ("%s is a symbolic link or junction: it is not moved"):format(id),
+      { code = "forbidden" }
+  end
+  local old_text, rd_err = fsio.read(finished.path)
+  if not old_text then
+    return nil, "cannot read " .. finished.path .. ": " .. tostring(rd_err)
+  end
+  local etag = fsio.etag(old_text)
+  if opts.if_match ~= nil and etag ~= opts.if_match then
+    return nil,
+      ("%s changed since it was read (its version is %s, not %s)"):format(
+        id,
+        etag,
+        tostring(opts.if_match)
+      ),
+      { code = "conflict", id = id, expected = opts.if_match, actual = etag }
+  end
+  local new_text, uerr = fm.update_text(old_text, {
+    { "status", status },
+    { "closed_kind", M.REMOVE },
+    { "updated", today },
+  })
+  if not new_text then
+    return nil, "cannot update " .. finished.path .. ": " .. tostring(uerr)
+  end
+  local target = finished.folder and vault.plan_folder_path(root, kind, area, slug)
+    or vault.file_kind_path(kind, root, area, slug)
+  local target_dir = fsio.dirname(target)
+  local taken = fsio.is_file(vault.task_path(root, area, slug))
+    or fsio.is_dir(vault.task_dir(root, area, slug))
+    or fsio.is_file(vault.file_kind_path(kind, root, area, slug))
+    or fsio.is_file(vault.plan_folder_path(root, kind, area, slug))
+    or (finished.folder and fsio.is_dir(target_dir))
+  if taken then
+    return nil,
+      ("there is an open task or plan of this name already: %s"):format(id),
+      { code = "exists" }
+  end
+  local moves = { { from = finished.path, to = target } }
+  if opts.relink ~= false then
+    new_text = relink.rewrite(new_text, fsio.dirname(finished.path), target_dir, moves)
+  end
+  local result = {
+    id = id,
+    area = area,
+    path = target,
+    changed = true,
+    etag_before = etag,
+    etag_after = fsio.etag(new_text),
+    notes = {},
+  }
+  if opts.dry_run then
+    return result, nil
+  end
+  local slashed = finished.path:gsub(string.char(92), "/")
+  local rel = slashed:match("/Backlog/%u+/(.+)$")
+  local bucket = slashed:match("/Backlog/(%u+)/")
+  if finished.folder then
+    local src_dir = fsio.dirname(finished.path)
+    local made, merr = fsio.mkdirp(fsio.dirname(target_dir))
+    if not made then
+      return nil, "cannot create " .. fsio.dirname(target_dir) .. ": " .. tostring(merr)
+    end
+    local moved, mverr = fsio.rename(src_dir, target_dir)
+    if not moved then
+      return nil, "cannot move " .. src_dir .. ": " .. tostring(mverr)
+    end
+    local moved_file = target_dir .. "/" .. finished.path:match("([^/]+)$")
+    local created, cerr = fsio.create_exclusive(target, new_text)
+    local removed, xerr
+    if created then
+      removed, xerr = fsio.remove(moved_file)
+    end
+    if not created or not removed then
+      local rolled = fsio.rename(target_dir, src_dir)
+      return nil,
+        ("cannot bring %s back (%s)%s"):format(
+          id,
+          tostring(created and xerr or cerr),
+          rolled and "" or ": the folder stays at " .. target_dir
+        )
+    end
+  else
+    local made, merr = fsio.mkdirp(target_dir)
+    if not made then
+      return nil, "cannot create " .. target_dir .. ": " .. tostring(merr)
+    end
+    local created, cerr = fsio.create_exclusive(target, new_text)
+    if not created then
+      return nil, "cannot write " .. target .. ": " .. tostring(cerr)
+    end
+    local removed, xerr = fsio.remove(finished.path)
+    if not removed and fsio.is_file(finished.path) then
+      fsio.remove(target)
+      return nil, ("cannot remove the finished file of %s: %s"):format(id, tostring(xerr))
+    end
+  end
+  local readme = vault.backlog_readme(root, area)
+  if bucket and rel and fsio.is_file(readme) then
+    local res, rd_err2 = fsio.with_lock(readme, function()
+      local text, e = fsio.read(readme)
+      if not text then
+        return nil, "cannot read " .. readme .. ": " .. tostring(e)
+      end
+      local fresh, changed = M.readme_remove_row(text, bucket, rel)
+      if not changed then
+        return { changed = false }, nil
+      end
+      local ok, werr = fsio.write_atomic(readme, fresh)
+      if not ok then
+        return nil, "cannot write " .. readme .. ": " .. tostring(werr)
+      end
+      return { changed = true }, nil
+    end)
+    if not res then
+      result.notes[#result.notes + 1] = "the row of the Backlog README stays: " .. tostring(rd_err2)
+    end
+  end
+  if opts.relink ~= false then
+    result.relinked = relink.follow(root, moves, { skip = { target } })
+    for _, e in ipairs(result.relinked.errors) do
+      result.notes[#result.notes + 1] = "a link to the file was not moved back: " .. e
+    end
+  end
+  if opts.index ~= false then
+    local _, ierr = index.write_area(area, { root = root })
+    if ierr then
+      result.notes[#result.notes + 1] = "the overview of the area was not written: "
+        .. tostring(ierr)
+    end
+  end
+  return result, nil
+end
+
 ---Bring a finished task back: its file goes from `Backlog/<bucket>/` to `ROADMAP/tasks/`, `status` is `open` again,
 ---`done_in` and `remind` are dropped, and its row leaves the README of the Backlog. A task that is open already is
 ---`changed = false`. A task that is a folder is not moved (its pieces would need the same care as `done` takes).
@@ -2640,6 +2802,11 @@ function M.reopen(id, opts)
   local finished = scan.find_done(id, { root = root })
   if not finished then
     return nil, "no such finished task: " .. id, { code = "not_found" }
+  end
+  -- a closed plan, project or learning path is a file of its own kind, not a task (`closed_kind`)
+  local finished_kind = require("tasks_nvim.projects").finished_kind(finished)
+  if finished_kind ~= "task" then
+    return reopen_file(finished, finished_kind, opts, root, area, slug)
   end
   if finished.folder then
     return nil, ("%s is a folder task: move it back by hand"):format(id)

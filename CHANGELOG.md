@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks done <id> --no-plan-close`: finish a task without finishing the plan or project it was the last open member of
+  (a task merged into another); the line `plan-kept` names the plan that stays open. CLI and `done_flow` (`keep_plan`)
+  only, not an operation of `tasks-ops/1`.
 - `learn_next` takes `areas` like `learn_history`, `learn_notes` and `learn_evidence` (several areas or groups; an empty
   list names no path, `area` and `areas` add up). Additive, the document is unchanged. Specs hold that `learn_history`
   with `areas: []` returns no path and no streak (`tasks_learn_history_spec`, `tasks_learn_next_spec`); task
@@ -282,6 +285,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks reopen` (and the operation `reopen`) on a finished plan, project or learning path (`closed_kind`) put it into
+  `ROADMAP/tasks/` as a task; it now goes back to `ROADMAP/plans|projects|paths/` (a folder one as a folder with its
+  assets), as `planning` (or `doing`/`parked`), without `closed_kind`. Spec `tasks_reopen_plan_spec`; task
+  `tasks.nvim/reopen-holt-einen-geschlossenen-plan-als-task-zurueck-done`.
 - `task_delete` removes the claim of the task it deleted (not in a dry run, not when refused): a task made again with
   the same id is no longer held by the old claim. Spec `tasks_task_delete_spec`.
 - A finished project or plan named in `new --project=`/`--plan=`/`--touches=` (and in `check`) is known again when the

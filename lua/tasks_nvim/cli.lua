@@ -392,6 +392,8 @@ commands:
   done <area>/<slug> [--ack] [--commits=repo@sha,repo@sha] [--done-in=text] [--date=YYYY-MM-DD] [--remind=7d|YYYY-MM-DD]
                                           [--by=<name>] [--force --note=<why>]  (a claimed task: see claim)
                                           [--no-next] [--unblock] [--last]  (--commits adds to the task's own `commits`)
+                                          [--no-plan-close]  do not finish the plan (or project) this task was the last
+                                          open member of, e.g. a task merged into another: the line `plan-kept` names it
                                           [--outcome=learned|seen|not-applicable] [--reason=text]  how it ended:
                                           seen and not-applicable need a reason (or the task's own outcome_reason)
                                           [--ci=pending|green|red]  the CI state of the commits (later:
@@ -848,7 +850,7 @@ local SPECS = {
       "reason",
       "commit-message",
     },
-    flag = { "no-index", "no-next", "unblock", "last", "force", "ack", "commit" },
+    flag = { "no-index", "no-next", "unblock", "last", "force", "ack", "commit", "no-plan-close" },
   },
   reopen = { value = { "status", "commit-message" }, flag = { "commit" } },
   point = { value = { "state", "reason", "result" }, flag = { "ack" } },
@@ -4301,7 +4303,7 @@ local function done_command(ctx)
   local id = args.pos[1]
   if not id or #args.pos > 1 then
     ctx.warn(
-      "error: usage: done <area>/<slug> [--commits=repo@sha,...] [--done-in=text] [--date=YYYY-MM-DD] [--remind=7d|YYYY-MM-DD] [--outcome=learned|seen|not-applicable] [--reason=text] [--ci=pending|green|red] [--commit] [--commit-message=text]"
+      "error: usage: done <area>/<slug> [--commits=repo@sha,...] [--done-in=text] [--date=YYYY-MM-DD] [--remind=7d|YYYY-MM-DD] [--outcome=learned|seen|not-applicable] [--reason=text] [--ci=pending|green|red] [--no-plan-close] [--commit] [--commit-message=text]"
     )
     return 2
   end
@@ -4320,6 +4322,7 @@ local function done_command(ctx)
     date = args.opt.date --[[@as string|nil]],
     index = not args.opt["no-index"],
     last = args.opt.last == true,
+    keep_plan = args.opt["no-plan-close"] == true,
     by = args.opt.by --[[@as string|nil]],
     force = args.opt.force == true,
     note = args.opt.note --[[@as string|nil]],
@@ -4348,6 +4351,13 @@ local function done_command(ctx)
   end
   for _, r in ipairs(flow.routines_started or {}) do
     ctx.say(("routine-started\t%s\t%s\tafter %s"):format(r.id, r.due, r.after))
+  end
+  for _, plan_id in ipairs(flow.plans_kept) do
+    ctx.say(
+      ("plan-kept\t%s\tthe last open member is done, the plan stays open (--no-plan-close)"):format(
+        plan_id
+      )
+    )
   end
   for _, plan_id in ipairs(flow.plans_closed) do
     ctx.say(

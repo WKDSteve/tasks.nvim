@@ -49,6 +49,7 @@ local M = {}
 ---@field refresh_docs? boolean  # Refresh the generated blocks of the configured documents (default true; a batch does it once).
 ---@field defer_stale_refs? boolean  # The editor: blocks recorded with `--stale=refs` stay as they are (no `git log`).
 ---@field last? boolean        # Finish a routine (`repeat`) for good: no next round.
+---@field keep_plan? boolean   # Do not finish the plan or project this task was the last open member of (the task was merged into another, not carried out): `flow.plans_kept` names the plan.
 ---@field defer_plan_close? boolean  # Leave step b to the caller (`close_plans`): a batch checks each plan once, not per task.
 ---@field defer_routines? boolean  # Leave the routines that wait for this (`repeat_after`) to the caller: `routine_refs` names what to settle; a batch scans once.
 
@@ -60,6 +61,7 @@ local M = {}
 ---@field plan_summaries table<string, Tasks.PlanSummary>  # What each closed plan amounted to.
 ---@field freed string[]             # Ids of tasks whose last open blocker this was (set with `next`).
 ---@field plans_closed string[]      # Ids of plan files closed because their last member is done.
+---@field plans_kept string[]        # Plans this finish would have closed but `keep_plan` left open.
 ---@field projects_closed string[]   # Ids of project files closed because their last plan and own task is done (a parked plan does not hold a project open).
 ---@field project_summaries table<string, Tasks.ProjectSummary>  # What each closed project amounted to.
 ---@field milestones_reached string[]   # Milestones this finish reached (`milestones.settle`).
@@ -805,6 +807,7 @@ function M.run(id, opts)
     steps_ticked = 0,
     freed = {},
     plans_closed = {},
+    plans_kept = {},
     plan_summaries = {},
     projects_closed = {},
     project_summaries = {},
@@ -924,7 +927,16 @@ function M.run(id, opts)
 
   -- b. the plan this task belonged to: finished when no member is left open
   local project_ids = { done.project_id }
-  if done.plan_id and not opts.defer_plan_close then
+  if opts.keep_plan then
+    -- what would have been finished is only named, nothing is written
+    if done.plan_id then
+      step("checking the plan " .. done.plan_id, function()
+        local res =
+          M.close_plans({ done.plan_id }, vim.tbl_extend("force", opts, { dry_run = true }))
+        vim.list_extend(flow.plans_kept, res.closed)
+      end)
+    end
+  elseif done.plan_id and not opts.defer_plan_close then
     step("closing the plan " .. done.plan_id, function()
       local res = M.close_plans({ done.plan_id }, opts)
       vim.list_extend(flow.plans_closed, res.closed)
@@ -940,7 +952,7 @@ function M.run(id, opts)
 
   -- b2. the project: of the plan that was just finished, or the one the task belongs to itself. Finished when no
   -- plan (other than a parked one) and no task of its own is left open. A batch does this once at its end.
-  if #project_ids > 0 and not opts.defer_plan_close then
+  if #project_ids > 0 and not opts.defer_plan_close and not opts.keep_plan then
     step("closing the project", function()
       local res = M.close_projects(project_ids, opts)
       vim.list_extend(flow.projects_closed, res.closed)

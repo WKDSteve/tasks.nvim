@@ -1021,6 +1021,11 @@ so a finished task can be traced back to its code afterwards. `commits=` adds to
 list at any time, and `tasks check` reports a malformed entry (`bad-commit`). `done_in` stays
 free text.
 
+Headless `tasks done <id> --no-plan-close` finishes the task without finishing the plan (or project) it was the last
+open member of: for a task that was merged into another one, not carried out. The line
+`plan-kept<TAB><plan id><TAB>...` names the plan that would have been finished; it stays open. (Not part of the
+operation `done` of `tasks-ops/1` yet.)
+
 A finished task is entered into the Backlog index `<area>/Backlog/README.md`; an area that has none yet (a new one) gets the file
 with that first row, as closing a plan does.
 
@@ -1071,7 +1076,9 @@ The way back from `done`, never by hand: the finished file goes from `Backlog/<b
 `status: open` (or the status given), `done_in`, `remind` and `waits_for` (unless it comes back parked) are dropped, its
 row leaves `Backlog/README.md` and the index of the area is written. `commits` and the rest of the file stay: they are
 the history of the task. A milestone that this task had reached goes back to `doing`. It asks first (`--yes` skips the
-question); `<Tab>` offers the finished tasks only. A folder task is refused (move it back by hand), so is a name an
+question); `<Tab>` offers the finished tasks only. A finished **plan, project or learning path** (`closed_kind`) comes
+back as that, to `ROADMAP/plans|projects|paths/<slug>` (a folder one as a folder with its assets), with `status:
+planning` (`--status=doing|parked` is allowed, a task's statuses are not), without `closed_kind`. A folder task is refused (move it back by hand), so is a name an
 open task or plan has taken.
 
 Headless it is `tasks reopen <id> [--status=]` (the operation `reopen` of `tasks-ops/1`): the id as `show` takes it,
