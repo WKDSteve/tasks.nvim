@@ -805,6 +805,9 @@ group) for a worktime view and its statistics; the page draws the numbers, it co
   (`first`) or end (`last`) their work in it.
 - A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`; a
   file whose name is no day is named and not counted.
+- **Overlapping entries each count, as written**: `09:00-10:00 work` and `09:30-10:30 work` give `work` 120, and the
+  quarter hours 09:30 and 09:45 30 minutes of work each. The figures are the sums of the lines, not the time covered;
+  two areas with the same day are summed the same way (`first`/`last` are the earliest and the latest of both).
 
 A year of day files (365 files, 3650 entries) is read and counted in one call in about 0.1 s warm and 1.2 s cold
 (loading the engine included) on the author's machine; the document is about 90 KB.

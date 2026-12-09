@@ -289,4 +289,85 @@ return function(H)
   })
   eq(code, 0, table.concat(err))
   has(table.concat(out), "2026-12-28\t2026-12-28..2026-12-28\twork 8:50\t")
+
+  -- an --until before this month without --since begins on the first of its own month (review of ffee5f0)
+  out, err = {}, {}
+  code = require("tasks_nvim.cli").run({
+    "time",
+    "stats",
+    "--until=2026-09-30",
+    "--by=month",
+    "--vault=" .. root,
+    "--today=" .. F.TODAY,
+  }, {
+    out = function(x)
+      out[#out + 1] = x
+    end,
+    err = function(x)
+      err[#err + 1] = x
+    end,
+  })
+  eq(code, 0, table.concat(err))
+  has(table.concat(out), "2026-09\t2026-09-01..2026-09-30\twork 0:00\t")
+
+  -- ── a second vault: overlaps, two areas on one day, the bounds ──
+  local root2 = F.vault(H)
+  local function day2(area, date, body)
+    H.write(
+      root2 .. "/" .. area .. "/TIME/" .. date .. ".md",
+      "---\ndate: " .. date .. "\n---\n\n" .. body
+    )
+  end
+  local function call2(params)
+    local t = api.call("time_stats", { params = params }, { root = root2, today = F.TODAY })
+    return vim.json.decode(t)
+  end
+  -- overlapping entries each count, as written
+  day2("lib.nvim", "2026-03-02", "- 09:00-10:00 work: A\n- 09:30-10:30 work: B\n")
+  -- the same day in a second area: summed, first and last over both
+  day2("cascade.nvim", "2026-03-02", "- 07:30-08:00 work: Early\n- 18:00-18:15 work: Late\n")
+  local o = call2({ since = "2026-03-02", ["until"] = "2026-03-02" })
+  eq(o.days[1].work, 120 + 30 + 15, "the overlap counts twice, the second area adds")
+  eq(o.days[1].first, "07:30", "the earliest of both areas")
+  eq(o.days[1]["last"], "18:15", "the latest of both areas")
+  eq(o.weekdays[1].worked, 1, "one day, though two areas")
+  local slot = o.quarters[9 * 4 + 2 + 1] -- 09:30
+  eq(slot.start, "09:30")
+  eq(slot.by_type, { { type = "work", minutes = 30, days = 0, count = 2 } })
+  eq(o.quarters[9 * 4 + 1].by_type[1].minutes, 15, "09:00 is covered by A alone")
+  eq(o.quarters[30 + 1].first, 1, "07:30 begins the day")
+  eq(o.quarters[9 * 4 + 1].first, 0, "the first of lib.nvim is not the first of the day")
+
+  -- the window: exactly 400 days pass, 401 are refused
+  local model = require("tasks_nvim.model")
+  local d400 = call2({ since = "2026-01-01", ["until"] = model.add_days("2026-01-01", 399) })
+  eq(d400.kind, "tasks.time_stats", vim.inspect(d400.message))
+  eq(#d400.days, 400)
+  eq(
+    call2({ since = "2026-01-01", ["until"] = model.add_days("2026-01-01", 400) }).code,
+    "invalid_argument"
+  )
+
+  -- more than 500 tags: the ones with the fewest minutes go, the row without a tag stays last
+  local a, b = {}, {}
+  for i = 1, 300 do
+    a[#a + 1] = ("- 08:00-08:15 work: x #t%03d"):format(i)
+  end
+  for i = 301, 502 do
+    b[#b + 1] = ("- 08:00-08:15 work: x #t%03d"):format(i)
+  end
+  -- one tag with more minutes, so it is first and never cut
+  b[#b + 1] = "- 09:00-11:00 work: big #t999"
+  b[#b + 1] = "- 12:00-12:30 break"
+  day2("lib.nvim", "2026-05-04", table.concat(a, "\n") .. "\n")
+  day2("lib.nvim", "2026-05-05", table.concat(b, "\n") .. "\n")
+  local many = call2({ since = "2026-05-04", ["until"] = "2026-05-05" })
+  eq(many.problems, {})
+  eq(many.tags_truncated, true)
+  eq(#many.tags, ts.MAX_TAGS + 1, "500 tags and the row without a tag")
+  eq(many.tags[1].tag, "t999")
+  eq(many.tags[#many.tags].tag, nil)
+  eq(many.tags[#many.tags].minutes, 30)
+  eq(many.tags[ts.MAX_TAGS].tag, "t499", "a tie of minutes is cut by name")
+  eq(many.days[2].work, 202 * 15 + 120, "the period rows count every entry, cut or not")
 end
