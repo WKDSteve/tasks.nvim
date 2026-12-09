@@ -168,6 +168,12 @@ return function(H)
     )
   )
   eq(attrs.not_tag, "needs-live-test")
+  local _, merr = require("tasks_nvim.plan_scope").marker_attrs(
+    { not_tag = "a--b" },
+    {},
+    { area = "lib.nvim", root = root }
+  )
+  has(tostring(merr), "--no-tag=a--b cannot be recorded", "the error names the option as typed")
 
   -- ── :Tasks list --no-tag= (the picker) ───────────────────────────────────
   vault.set_root(root)

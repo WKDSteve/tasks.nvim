@@ -360,10 +360,9 @@ function M.marker_attrs(filter_opt, view, target, key)
   local function put(name, value)
     local text = tostring(value)
     if text == "" or text:find("%s") or text:find("--", 1, true) then
-      return ("--%s=%s cannot be recorded in a marker line (no blanks, no `--`)"):format(
-        name:gsub("_", "-"),
-        text
-      )
+      -- the option as typed: `not_tag` is `--no-tag`, every other key is its name with `-`
+      local flag = name == "not_tag" and "no-tag" or (name:gsub("_", "-"))
+      return ("--%s=%s cannot be recorded in a marker line (no blanks, no `--`)"):format(flag, text)
     end
     attrs[name] = text
   end
