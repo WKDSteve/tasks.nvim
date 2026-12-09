@@ -141,6 +141,18 @@ return function(H)
   lacks(text, "| Stage | Plan |", "a project with paths only shows no table of plans")
   lacks(text, loose, "a path of no project is not in it")
 
+  -- without --write the table is printed and nothing is written
+  local before = H.read(doc_path)
+  code, out, err = run({ "projects", "--of=" .. project.id })
+  eq(code, 0, err)
+  -- no document to take the language from: the vault's (German)
+  has(out, "| Lernpfad | Status | Punkte | Offen | Fortschritt |")
+  has(out, "| `" .. a .. "` Block A | planning | 4 | 2 | 50 % |")
+  eq(H.read(doc_path), before)
+  code, _, err = run({ "projects", "--of=" .. project.id, "--check" })
+  eq(code, 2)
+  has(err, "need --of")
+
   -- a plan of the project brings the table of plans back, above the paths
   assert(plans.new(A, vim.tbl_extend("force", o, { title = "Umbau", project = project.id })))
   code, _, err = run({ "projects", "--of=" .. project.id, "--write=" .. doc_path })
@@ -149,6 +161,19 @@ return function(H)
   local plans_at = text:find("| Stage | Plan |", 1, true)
   local paths_at = text:find("| Learning path |", 1, true)
   ok(plans_at and paths_at and plans_at < paths_at, text)
+
+  -- ── a project with paths but no `## Lernpfade` section gets a hint ──
+  local function hint_for(id)
+    for _, f in ipairs(assert(require("tasks_nvim.check").run(o)).findings) do
+      if f.id == id and f.code == "project-no-paths-section" then
+        return f
+      end
+    end
+  end
+  ok(hint_for(project.id), "paths name it, the file has no section")
+  eq(hint_for(project.id).severity, "info")
+  H.write(project.path, assert(H.read(project.path)) .. "\n## Lernpfade\n\ntext\n")
+  eq(hint_for(project.id), nil)
 
   -- ── an open learning path is open work of its project: check and project-close see it ──
   local curriculum = assert(plans.new(

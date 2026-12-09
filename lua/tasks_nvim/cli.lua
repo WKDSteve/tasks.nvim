@@ -288,6 +288,7 @@ commands:
   projects [<area>]                       the project files: id, status, location, title, plans finished/all, tasks
                                           finished/all, days still open, learning paths finished/all and their mean
                                           progress (paths 1/4 40 %)
+  projects --of=<id>                      print the overview table of one project (add --write=<file> to put it into a block)
   estimate [<area>] [--for=<id>] [filters as for list]   sums of effort and value, what is missing, quick wins
   list|plan|estimate @<name> [more options]   run a named list (see `lists`); options you give override its own
   lists [save <name>|delete <name>|rename <old> <new>|show <name>] [filters] [--sort=] [--area=] [--desc=]

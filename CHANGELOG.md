@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `projects --of=<id>` without `--write` prints the overview table (the block body) and changes nothing; before it
+  stopped with "go together". `check` hints `project-no-paths-section` (info) for a project that learning paths name
+  but whose file has no `## Lernpfade` section. Specs in `tasks_project_paths_spec`; task
+  `tasks.nvim/projects-of-ohne-write-ausgeben`.
 - `--no-tag=a,b`: `tasks list` and `tasks next` (also `--format=json`), and `plan`, `estimate`, `quickwins` with the
   other filters of `list` (a `plan --write` block records it), leave out the tasks carrying one of these tags,
   e.g. `--no-tag=needs-live-test` hides the acceptance lists; with `--tag` both apply, nothing is left out by default.

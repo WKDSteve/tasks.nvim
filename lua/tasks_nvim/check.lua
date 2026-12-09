@@ -1876,9 +1876,13 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
       busy[p.project] = true
     end
   end
+  local with_paths = {}
   for _, p in ipairs(require("tasks_nvim.paths").all(scan_opts) or {}) do
-    if p.project and p.status ~= "parked" then
-      busy[p.project] = true
+    if p.project then
+      with_paths[p.project] = true
+      if p.status ~= "parked" then
+        busy[p.project] = true
+      end
     end
   end
   for _, t in pairs(open_ids) do
@@ -1908,6 +1912,20 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
           file,
           "target " .. file.target .. " does not exist"
         )
+      end
+      -- learning paths hang in the project, but its file has no `## Lernpfade` to hold their generated table
+      -- (a project made without `--template=learning`): `projects --of --write` has no block to refresh
+      if with_paths[file.id] then
+        local text = file.path and fsio.read(file.path) or ""
+        if not text:find("\n## Lernpfade[ \t]*\r?\n") then
+          add(
+            findings,
+            "info",
+            "project-no-paths-section",
+            file,
+            "learning paths name this project, but the file has no section '## Lernpfade' for their table (projects --of=<id> --write=<file>)"
+          )
+        end
       end
       -- a project being worked on with no open plan and no own open task does not finish by itself either
       if file.status == "doing" and not busy[file.id] then

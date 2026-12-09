@@ -441,8 +441,8 @@ end
 local function write_overview(ctx)
   local opt = ctx.args.opt
   local id, write_to = opt.of, opt.write
-  if type(id) ~= "string" or type(write_to) ~= "string" then
-    ctx.warn("error: --of=<project> and --write=<file> go together (--scope=<name>, --check)")
+  if type(id) ~= "string" or (type(write_to) ~= "string" and (opt.scope or opt.check)) then
+    ctx.warn("error: --scope=<name> and --check need --of=<project> and --write=<file>")
     return 2
   end
   local plan_scope = require("tasks_nvim.plan_scope")
@@ -456,12 +456,17 @@ local function write_overview(ctx)
     ctx.warn("error: " .. tostring(serr))
     return 1
   end
-  local doc = fsio.doc_path(write_to)
-  local lang = require("tasks_nvim.projects").lang_for(fsio.read(doc), root)
+  -- without --write: print the block as it would be written, change nothing
+  local doc = type(write_to) == "string" and fsio.doc_path(write_to) or nil
+  local lang = require("tasks_nvim.projects").lang_for(doc and fsio.read(doc) or nil, root)
   local made = plan_scope.overview_body(id, root, shared, lang)
   if not made.body then
     ctx.warn("error: " .. tostring(made.skip))
     return 1
+  end
+  if not doc then
+    ctx.say(made.body)
+    return 0
   end
   local key = type(opt.scope) == "string" and opt.scope or (id:match("([^/]+)$") or id)
   local attrs = { overview = id }
