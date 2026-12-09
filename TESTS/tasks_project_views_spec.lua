@@ -232,7 +232,11 @@ return function(H)
   )
   eq(run({ "projects", "--of=ALL/mobile", "--write=" .. doc, "--scope=mobile", "--check" }).code, 0)
   eq(run({ "projects", "--of=ALL/ghost", "--write=" .. doc }).code, 1)
-  eq(run({ "projects", "--of=ALL/mobile" }).code, 2, "--of needs --write")
+  -- without --write the table is printed, nothing is written; --scope and --check need a document
+  local printed = run({ "projects", "--of=ALL/mobile" })
+  eq(printed.code, 0, printed.err)
+  has(printed.out, "|")
+  eq(run({ "projects", "--of=ALL/mobile", "--check" }).code, 2, "--check needs --write")
   -- the refresh after a finish rebuilds it from the marker alone
   local plan_scope = require("tasks_nvim.plan_scope")
   H.write(doc, (written:gsub("| 1 | 1 |", "| 9 | 9 |")))

@@ -144,6 +144,8 @@ return function(H)
         "last",
         "no-index",
         "no-next",
+        -- a task merged into another does not finish its plan: for scripts and agents, not asked in the editor
+        "no-plan-close",
         "note",
         -- `outcome=` and `reason=` are key=value words of `:Tasks done`, as `commits=` and `remind=` are
         "outcome",
