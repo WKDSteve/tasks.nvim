@@ -216,6 +216,7 @@ M.OPS = {
   "entry_set",
   "entry_delete",
   "entry_move",
+  "entry_relist",
   "entry_promote",
   "task_delete",
 }
@@ -459,11 +460,13 @@ local FIELDS = {
     done_on = "string",
     tags = "strings",
     body = "string",
+    favorite = "boolean",
     if_match = "string",
   },
   entry_delete = { id = "string", if_match = "string" },
   task_delete = { id = "string", if_match = "string" },
   entry_move = { id = "string", before = "string", after = "string", if_match = "string" },
+  entry_relist = { id = "string", list = "string", fields = "object", if_match = "string" },
   entry_promote = { id = "string", area = "string", if_match = "string", lang = "string" },
   promote = {
     container = "string",
@@ -3691,19 +3694,28 @@ local function do_entry_add(op, ctx)
     end
     list, slug = id_list, id_slug
   end
-  -- `rank` is the one number of `fields`: the place of an entry made again in the list's own order
+  -- `rank` is the one number of `fields`: the place of an entry made again in the list's own order; `favorite` the
+  -- one boolean: an entry made again that was pinned on top
   local rank = type(op.fields) == "table" and op.fields.rank or nil
   if rank ~= nil and type(rank) ~= "number" then
     return refuse("invalid_argument", "entry_add: fields.rank must be a number")
   end
+  local favorite = type(op.fields) == "table" and op.fields.favorite or nil
+  if favorite ~= nil and type(favorite) ~= "boolean" then
+    return refuse("invalid_argument", "entry_add: fields.favorite must be true or false")
+  end
   local text_fields = op.fields
-  if rank ~= nil then
+  if rank ~= nil or favorite ~= nil then
     text_fields = vim.deepcopy(op.fields)
     text_fields.rank = nil
+    text_fields.favorite = nil
   end
   local fields, ferr = created_fields(text_fields, { created = true, done = true })
   if not fields then
-    return refuse("invalid_argument", "entry_add: " .. ferr .. " (rank as a number)")
+    return refuse(
+      "invalid_argument",
+      "entry_add: " .. ferr .. " (rank as a number, favorite as true or false)"
+    )
   end
   local r, err, info = checklist.add(list, op.title, {
     root = ctx.root,
@@ -3712,6 +3724,7 @@ local function do_entry_add(op, ctx)
     created = fields.created,
     done = fields.done,
     rank = rank,
+    favorite = favorite,
     tags = op.tags,
     body = op.body,
     dry_run = ctx.dry,
@@ -3735,8 +3748,9 @@ local function do_entry_add(op, ctx)
   return entry
 end
 
----`entry_set` { id, title?, done?, tags?, body?, if_match? }: change an entry of a checklist: its title, tick it
----(`done: true`) or open it again (`done: false`), its tags (the whole list) or its text; the answer has an `inverse`.
+---`entry_set` { id, title?, done?, tags?, body?, favorite?, if_match? }: change an entry of a checklist: its title,
+---tick it (`done: true`) or open it again (`done: false`), its tags (the whole list), its text, or pin it on top of its
+---list (`favorite: true`) and take it back (`false`); the answer has an `inverse`.
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -3749,9 +3763,10 @@ local function do_entry_set(op, ctx)
       and op.done_on == nil
       and op.tags == nil
       and op.body == nil
+      and op.favorite == nil
     )
   then
-    return refuse("invalid_argument", "entry_set needs id and title, done, tags or body")
+    return refuse("invalid_argument", "entry_set needs id and title, done, tags, body or favorite")
   end
   if has_control(op.title) or has_control(op.body) or any_control(op.tags) then
     return refuse("invalid_argument", "the change contains a control character")
@@ -3762,11 +3777,14 @@ local function do_entry_set(op, ctx)
   if op.body and too_long(op.body, M.MAX_BODY) then
     return refuse("payload_too_large", ("body is longer than %d characters"):format(M.MAX_BODY))
   end
-  local r, err, info = require("tasks_nvim.checklist").set(
-    op.id,
-    { title = op.title, done = op.done, done_on = op.done_on, tags = op.tags, body = op.body },
-    { root = ctx.root, today = ctx.today, if_match = op.if_match, dry_run = ctx.dry }
-  )
+  local r, err, info = require("tasks_nvim.checklist").set(op.id, {
+    title = op.title,
+    done = op.done,
+    done_on = op.done_on,
+    tags = op.tags,
+    body = op.body,
+    favorite = op.favorite,
+  }, { root = ctx.root, today = ctx.today, if_match = op.if_match, dry_run = ctx.dry })
   if not r then
     return meeting_failure(ctx, err, info)
   end
@@ -3790,13 +3808,14 @@ local function do_entry_set(op, ctx)
     end
     back.tags = r.before.tags
     back.body = r.before.body
+    back.favorite = r.before.favorite
     entry.inverse = json.object(back)
   end
   return entry
 end
 
 ---`entry_delete` { id, if_match? }: delete an entry of a checklist with its attachments. An entry without attachments
----can be made again: its inverse is `entry_add` with its id, title, tags, text, time, state and rank; one with attachments has
+---can be made again: its inverse is `entry_add` with its id, title, tags, text, time, state, rank and favorite; one with attachments has
 ---no inverse (the files are gone; the vault's history has them).
 ---@param op table
 ---@param ctx Tasks.OpsCtx
@@ -3834,7 +3853,12 @@ local function do_entry_delete(op, ctx)
       op = "entry_add",
       id = e.id,
       title = e.title,
-      fields = json.object({ created = e.created, done = e.done, rank = e.rank }),
+      fields = json.object({
+        created = e.created,
+        done = e.done,
+        rank = e.rank,
+        favorite = e.favorite,
+      }),
     }
     if #e.tags > 0 then
       back.tags = e.tags
@@ -3886,6 +3910,60 @@ local function do_entry_move(op, ctx)
       id = r.id,
       before = r.back.before,
       after = r.back.after,
+      if_match = r.etag_after,
+    })
+  end
+  return entry
+end
+
+---`entry_relist` { id, list, fields?, if_match? }: move an entry of a checklist with its attachments into another list
+---of the vault (`checklist.relist`): it keeps its slug, state, tags, text and `favorite`, and has no rank there
+---(`fields.rank`, a number, gives it one). `id` of the answer is the entry in its new list, `from` where it was. Its inverse is an
+---`entry_relist` back, with the rank it had.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_entry_relist(op, ctx)
+  if op.id == nil or op.list == nil then
+    return refuse("invalid_argument", "entry_relist needs id and list")
+  end
+  local rank = type(op.fields) == "table" and op.fields.rank or nil
+  if rank ~= nil and type(rank) ~= "number" then
+    return refuse("invalid_argument", "entry_relist: fields.rank must be a number")
+  end
+  if
+    type(op.fields) == "table"
+    and next(op.fields, nil) ~= nil
+    and (next(op.fields, nil) ~= "rank" or next(op.fields, "rank") ~= nil)
+  then
+    return refuse("invalid_argument", "entry_relist: fields takes rank only")
+  end
+  local r, err, info = require("tasks_nvim.checklist").relist(op.id, op.list, {
+    root = ctx.root,
+    rank = rank,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    return meeting_failure(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    from = r.from,
+    outcome = ctx.dry and "would_move" or "moved",
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    etag_after = (not ctx.dry) and r.etag_after or nil,
+    changed_ids = ctx.dry and {} or { r.from, r.id },
+  }
+  if not ctx.dry then
+    local from_list = require("tasks_nvim.checklist").split_id(r.from)
+    entry.inverse = json.object({
+      op = "entry_relist",
+      id = r.id,
+      list = from_list,
+      fields = r.rank_before ~= nil and json.object({ rank = r.rank_before }) or nil,
       if_match = r.etag_after,
     })
   end
@@ -4609,6 +4687,7 @@ local HANDLERS = {
   entry_set = do_entry_set,
   entry_delete = do_entry_delete,
   entry_move = do_entry_move,
+  entry_relist = do_entry_relist,
   entry_promote = do_entry_promote,
   meeting_new = do_meeting_new,
   meeting_set = do_meeting_set,

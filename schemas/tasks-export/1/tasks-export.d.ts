@@ -1372,7 +1372,7 @@ export type Checklists = Head & {
   }[];
 };
 /**
- * tasks.checklist: the entries of one checklist in the list's own order (those without a `rank` first, newest first, then those with one, the lowest first; capability `entry_order`) that the filter lets through (`since`, `until`: the day made; `tag`; `q`: every word in the title, text or tags; `state`), one page. `tags` counts the tags of the whole list. Capability `checklists`; entries are written with `entry_add`, `entry_set`, `entry_delete`, `entry_move`, `entry_promote`, attachments with `attach` and `board_save`.
+ * tasks.checklist: the entries of one checklist in the list's own order (the favorites first, capability `entry_favorite`; in each part those without a `rank` first, newest first, then those with one, the lowest first; capability `entry_order`) that the filter lets through (`since`, `until`: the day made; `tag`; `q`: every word in the title, text or tags; `state`), one page. `tags` counts the tags of the whole list. Capability `checklists`; entries are written with `entry_add`, `entry_set`, `entry_delete`, `entry_move`, `entry_relist`, `entry_promote`, attachments with `attach` and `board_save`.
  */
 export type ChecklistDocument = Head & {
   kind: "tasks.checklist";
@@ -3095,6 +3095,10 @@ export interface ChecklistEntry {
    * A calendar day, YYYY-MM-DD.
    */
   done?: string;
+  /**
+   * Pinned on top of its list (`entry_set` with `favorite`, capability `entry_favorite`): the favorites stand before the other entries, each part in the list's own order. Absent on the others.
+   */
+  favorite?: true;
   tags: string[];
   /**
    * The Markdown after the frontmatter, trimmed and cut; untrusted text.
@@ -3659,6 +3663,7 @@ export interface ResultEntry {
     | "entry_set"
     | "entry_delete"
     | "entry_move"
+    | "entry_relist"
     | "entry_promote"
     | "task_delete";
   id?: string;
@@ -3736,7 +3741,7 @@ export interface ResultEntry {
     given: boolean;
   };
   /**
-   * `entry_promote`: the entry of a checklist the new task was made from, `_list-<list>/<slug>` (capability `checklists`); `id` is the new task.
+   * `entry_promote`: the entry of a checklist the new task was made from, `_list-<list>/<slug>` (capability `checklists`); `id` is the new task. `entry_relist`: the entry where it was (capability `entry_relist`); `id` is the entry in its new list.
    */
   from?: string;
   /**
@@ -3979,7 +3984,8 @@ export interface Inverse {
     | "entry_add"
     | "entry_set"
     | "entry_delete"
-    | "entry_move";
+    | "entry_move"
+    | "entry_relist";
   /**
    * `time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day.
    */
@@ -4080,7 +4086,7 @@ export interface Inverse {
   view?: {};
   patch?: {};
   /**
-   * `contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`), and the entry's `rank` as a number (capability `entry_order`).
+   * `contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`), and the entry's `rank` as a number (capability `entry_order`) and `favorite` as true (capability `entry_favorite`); `entry_relist`: the `rank` the entry had in the list it came from, absent when it had none (capability `entry_relist`).
    */
   fields?: {};
   /**
@@ -4091,6 +4097,14 @@ export interface Inverse {
    * A calendar day, YYYY-MM-DD.
    */
   done_on?: string;
+  /**
+   * `entry_set`: whether the entry was pinned on top of its list (capability `entry_favorite`).
+   */
+  favorite?: boolean;
+  /**
+   * `entry_relist`: the list the entry came from (capability `entry_relist`); `id` is the entry where it is now.
+   */
+  list?: string;
   /**
    * `entry_add`, `entry_set`: the tags the entry had (capability `checklists`).
    */

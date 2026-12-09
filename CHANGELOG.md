@@ -7,6 +7,15 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Favorites of a checklist (capability `entry_favorite`): `entry_set` takes `favorite` (true pins the entry on top of
+  its list with `favorite: true` in its frontmatter, false takes it back; the inverse gives back what it was), and
+  `tasks.checklist` names it on the item. The favorites stand before the other entries, each part in the list's own
+  order; `entry_move` moves an entry only inside its part. `entry_add` takes `fields.favorite` and the inverse of
+  `entry_delete` carries it. Additive: a list without favorites is ordered as before.
+- `entry_relist` { id, list, fields?, if_match? } (capability `entry_relist`): moves an entry of a checklist with its
+  attachments into another list of the vault; it keeps its slug, state, tags, text and favorite and has no rank there.
+  The inverse moves it back with the rank it had. Spec `tasks_checklist_favorite_spec`, goldens `checklist-favorite`
+  and `result-entry-favorite`.
 - `tasks done <id> --no-plan-close`: finish a task without finishing the plan or project it was the last open member of
   (a task merged into another); the line `plan-kept` names the plan that stays open. The operation `done` of
   `tasks-ops/1` takes the same as `keep_plan` (boolean, additive: a request without it is unchanged) and names the plan

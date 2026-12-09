@@ -11,8 +11,9 @@
 ---
 --- An entry has the frontmatter `title`, `created` (`YYYY-MM-DDTHH:MM:SSZ`), `rank` (a number: its place in the list's
 --- own order, set by `move`; absent on a new entry), `done` (the day it was ticked; absent while open), `tags` and
---- `updated`; its text is Markdown below. The order of a list (`in_order`): the entries without a rank first, newest
---- first, so a new entry comes on top; then those with a rank, the lowest first. Its id is
+--- `updated`, and `favorite: true` on an entry pinned on top; its text is Markdown below. The order of a list
+--- (`in_order`): the favorites first, then the others; in each part the entries without a rank first, newest first, so
+--- a new entry comes on top; then those with a rank, the lowest first. An entry moves to another list with `relist`. Its id is
 --- `_list-<list>/<slug>`. It gets attachments the way a task does (`mutate.attach`, `board_save`: the plain file becomes
 --- the folder form), and it can become a task of an area (`promote`): the task gets its title, text, tags and
 --- attachments, and the entry is gone.
@@ -76,6 +77,7 @@ M.MAX_TAG = 40
 ---@field created string       # `YYYY-MM-DDTHH:MM:SSZ` (or what the file says when it says something else)
 ---@field rank? number         # its place in the list's own order (`move`); nil: among the new ones on top
 ---@field done? string         # `YYYY-MM-DD`: ticked on that day
+---@field favorite? true       # pinned on top of its list
 ---@field tags string[]
 ---@field body string          # the text after the frontmatter, trimmed
 ---@field path string
@@ -595,12 +597,16 @@ local function rank_of(value)
   return nil
 end
 
----Whether entry `a` stands before entry `b` in the order of a list: those without a rank first, newest first
----(`created`, then the slug, both descending); then those with a rank, the lowest first (an equal rank: newest first).
+---Whether entry `a` stands before entry `b` in the order of a list: the favorites before the others; in each part
+---those without a rank first, newest first (`created`, then the slug, both descending); then those with a rank, the
+---lowest first (an equal rank: newest first).
 ---@param a Tasks.ChecklistEntry
 ---@param b Tasks.ChecklistEntry
 ---@return boolean
 function M.in_order(a, b)
+  if (a.favorite == true) ~= (b.favorite == true) then
+    return a.favorite == true
+  end
   if (a.rank == nil) ~= (b.rank == nil) then
     return a.rank == nil
   end
@@ -639,6 +645,7 @@ function M.parse(text, ctx)
     created = type(meta.created) == "string" and meta.created or "",
     rank = rank_of(meta.rank),
     done = (type(done) == "string" and model.is_date(done)) and done or nil,
+    favorite = (meta.favorite == true or meta.favorite == "true") or nil,
     tags = tags_of(meta.tags),
     body = body,
     path = ctx.path,
@@ -839,10 +846,11 @@ end
 
 ---Make an entry of list `list`. `#words` in the title become tags (`split_tags`), with `opts.tags`. Its slug is the time
 ---and the title (`20261125-204107-sap-ticket`), a taken one gets `-2`, ...; `opts.slug` names it (then a taken slug is
----an error). `opts.created`, `opts.done` and `opts.rank` carry an entry that is made again (the inverse of `delete`).
+---an error). `opts.created`, `opts.done`, `opts.rank` and `opts.favorite` carry an entry that is made again (the inverse
+---of `delete`).
 ---@param list string
 ---@param title string
----@param opts { root?: string, today?: string, now?: integer, slug?: string, created?: string, done?: string, rank?: number, tags?: string[], body?: string, dry_run?: boolean, wait_ms?: integer }
+---@param opts { root?: string, today?: string, now?: integer, slug?: string, created?: string, done?: string, rank?: number, favorite?: boolean, tags?: string[], body?: string, dry_run?: boolean, wait_ms?: integer }
 ---@return { id: string, slug: string, path: string, tags: string[] }|nil
 ---@return string|nil err
 ---@return table|nil info
@@ -892,6 +900,9 @@ function M.add(list, title, opts)
   end
   if opts.done then
     pairs_list[#pairs_list + 1] = { "done", opts.done }
+  end
+  if opts.favorite == true then
+    pairs_list[#pairs_list + 1] = { "favorite", true }
   end
   if #tags > 0 then
     pairs_list[#pairs_list + 1] = { "tags", tags }
@@ -1025,9 +1036,10 @@ local function locked(id, root, if_match, fn)
 end
 
 ---Change an entry: `patch.title` (one line), `patch.done` (true ticks it today, false opens it again), `patch.tags`
----(the whole list) and `patch.body` (its text). The answer has the values before (`before`) for an undo.
+---(the whole list), `patch.body` (its text) and `patch.favorite` (true pins it on top of its list, false takes it back
+---among the others). The answer has the values before (`before`) for an undo.
 ---@param id string
----@param patch { title?: string, done?: boolean, done_on?: string, tags?: string[], body?: string }
+---@param patch { title?: string, done?: boolean, done_on?: string, tags?: string[], body?: string, favorite?: boolean }
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
 ---@return { id: string, path: string, changed: boolean, etag_before: string, etag_after: string, before: table }|nil
 ---@return string|nil err
@@ -1048,9 +1060,10 @@ function M.set(id, patch, opts)
       and key ~= "done_on"
       and key ~= "tags"
       and key ~= "body"
+      and key ~= "favorite"
     then
       return nil,
-        ("unknown field '%s' (an entry takes: title, done, tags, body)"):format(
+        ("unknown field '%s' (an entry takes: title, done, tags, body, favorite)"):format(
           fsio.clean(tostring(key))
         ),
         { code = "invalid_argument" }
@@ -1066,6 +1079,9 @@ function M.set(id, patch, opts)
   end
   if patch.body ~= nil and type(patch.body) ~= "string" then
     return nil, "body must be a text", { code = "invalid_argument" }
+  end
+  if patch.favorite ~= nil and type(patch.favorite) ~= "boolean" then
+    return nil, "favorite must be true or false", { code = "invalid_argument" }
   end
   local title, tags
   if patch.title ~= nil then
@@ -1104,6 +1120,10 @@ function M.set(id, patch, opts)
     if tags ~= nil and table.concat(tags, " ") ~= table.concat(entry.tags, " ") then
       list[#list + 1] = { "tags", #tags > 0 and tags or fm.REMOVE }
       before.tags = entry.tags
+    end
+    if patch.favorite ~= nil and patch.favorite ~= (entry.favorite == true) then
+      list[#list + 1] = { "favorite", patch.favorite and true or fm.REMOVE }
+      before.favorite = entry.favorite == true
     end
     local text = cur
     if #list > 0 then
@@ -1347,6 +1367,7 @@ end
 ---Move entry `id` right before `where.before` or right after `where.after` (exactly one, an entry of the same list) in
 ---the list's own order (`move_plan`), under the lock of the list. Only the `rank` of the entries is written (the
 ---moved one last, on the version `opts.if_match` names); `updated` stays, the order is the list's, not the entry's.
+---A favorite moves among the favorites, another entry among the others (`invalid_argument` across).
 ---The answer has where it stood (`back`: the way back is a move there) and every entry written (`written`).
 ---@param id string
 ---@param where { before?: string, after?: string }
@@ -1397,7 +1418,7 @@ function M.move(id, where, opts)
       if e.id == id then
         moved = e
       elseif e.id == target then
-        has_target = true
+        has_target = e
       end
     end
     -- an entry that is there but cannot be read (`failed` of `entries`, by slug) is named so, not as missing
@@ -1422,10 +1443,28 @@ function M.move(id, where, opts)
         ),
         { code = "conflict", id = id, expected = opts.if_match, actual = moved.etag }
     end
-    local plan, perr, pinfo = M.move_plan(entries, id, where)
+    -- the favorites stand above the others whatever their ranks: an entry moves among the entries of its own part
+    local favorite = moved.favorite == true
+    if has_target and (has_target.favorite == true) ~= favorite then
+      return nil,
+        favorite and ("%s is a favorite and moves only among the favorites"):format(id)
+          or ("%s is not a favorite and moves only below the favorites"):format(id),
+        { code = "invalid_argument" }
+    end
+    local group, others_part = {}, {}
+    for _, e in ipairs(entries) do
+      if (e.favorite == true) == favorite then
+        group[#group + 1] = e
+      else
+        others_part[#others_part + 1] = e.id
+      end
+    end
+    local plan, perr, pinfo = M.move_plan(group, id, where)
     if not plan then
       return nil, perr, pinfo
     end
+    plan.order = favorite and vim.list_extend(plan.order, others_part)
+      or vim.list_extend(others_part, plan.order)
     result = {
       id = id,
       path = moved.path,
@@ -1691,6 +1730,157 @@ function M.promote(id, area, opts)
     end
     result.moved = #moved
     return true
+  end)
+  if not ok then
+    return nil, err, info
+  end
+  if folder_of_entry then
+    uv.fs_rmdir(folder_of_entry)
+  end
+  return result, nil
+end
+
+---Move entry `id` into list `to` of the same vault, with its attachments; it keeps its slug (`_list-<to>/<slug>`), its
+---title, text, tags, state and `favorite`. In the new list it has no `rank` (it stands among the entries without one,
+---by its age); `opts.rank` gives it one instead (the way back of a move: where it stood). Under the lock of the list
+---`to` (the one `add` takes) and of the entry: the text is written into the new list first, the attachments follow,
+---the old text goes last; a failure on the way takes the new text and the attachments back.
+---@param id string
+---@param to string  # the id of the list, `_list-<slug>`
+---@param opts { root?: string, if_match?: string, rank?: number, dry_run?: boolean }
+---@return { id: string, from: string, path: string, etag_before: string, etag_after: string, rank_before?: number, moved: integer }|nil
+---@return string|nil err
+---@return table|nil info
+function M.relist(id, to, opts)
+  opts = opts or {}
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  local from_list, slug = M.split_id(id)
+  if not from_list then
+    return nil, slug, { code = "invalid_argument" }
+  end
+  if type(to) ~= "string" or M.list_slug(to) == nil then
+    return nil, "to must be the id of a list (_list-<slug>)", { code = "invalid_argument" }
+  end
+  if to == from_list then
+    return nil, ("%s is in %s already"):format(id, to), { code = "invalid_argument" }
+  end
+  if opts.rank ~= nil and rank_of(opts.rank) == nil then
+    return nil,
+      ("rank must be a number within %d"):format(M.MAX_RANK),
+      { code = "invalid_argument" }
+  end
+  local l, lerr, linfo = M.list(root, to)
+  if not l then
+    return nil, lerr, linfo
+  end
+  if fsio.is_link(l.dir) then
+    return nil,
+      to .. " is a symbolic link or junction: it is not written through",
+      { code = "forbidden" }
+  end
+  local had_file = fsio.is_file(l.path)
+  local result
+  local folder_of_entry
+  local ok, err, info = fsio.with_lock(lock_target(l), function()
+    -- `list_delete` removes the folder under this lock: gone now means it came first
+    if not fsio.is_dir(l.dir) or (had_file and not fsio.is_file(l.path)) then
+      return nil, "no list " .. to, { code = "not_found" }
+    end
+    local count = 0
+    for name in vim.fs.dir(l.dir) do
+      if not list_lock(name) then
+        count = count + 1
+      end
+    end
+    if count > M.MAX_ENTRIES then
+      return nil,
+        ("the list holds %d entries already"):format(M.MAX_ENTRIES),
+        { code = "payload_too_large" }
+    end
+    return locked(id, root, opts.if_match, function(entry, cur)
+      local dest_dir = l.dir .. "/" .. slug
+      local dest_file = l.dir .. "/" .. slug .. ".md"
+      if fsio.is_file(dest_file) or fsio.is_dir(dest_dir) then
+        return nil, ("the id %s/%s is taken"):format(to, slug), { code = "exists" }
+      end
+      local text = cur
+      if opts.rank ~= entry.rank then
+        local new_text, uerr = fm.update_text(
+          cur,
+          { { "rank", opts.rank == nil and fm.REMOVE or opts.rank } },
+          { create = true }
+        )
+        if not new_text then
+          return nil, ("cannot change %s: %s"):format(id, tostring(uerr))
+        end
+        text = new_text
+      end
+      local new_path = entry.folder and (dest_dir .. "/" .. slug .. ".md") or dest_file
+      result = {
+        id = to .. "/" .. slug,
+        from = entry.id,
+        path = fsio.norm(new_path),
+        etag_before = entry.etag,
+        etag_after = fsio.etag(text),
+        rank_before = entry.rank,
+        moved = 0,
+      }
+      if opts.dry_run then
+        return true
+      end
+      local made_dir = false
+      if entry.folder then
+        local mk, mkerr = fsio.mkdirp(dest_dir)
+        if not mk then
+          return nil, ("cannot make the folder of %s in %s: %s"):format(id, to, tostring(mkerr))
+        end
+        made_dir = true
+      end
+      local created, cerr = fsio.create_exclusive(new_path, text)
+      if not created then
+        if made_dir then
+          uv.fs_rmdir(dest_dir)
+        end
+        return nil, ("cannot write %s into %s: %s"):format(id, to, tostring(cerr))
+      end
+      local moved = {}
+      local function undo(why)
+        for i = #moved, 1, -1 do
+          fsio.rename(moved[i].to, moved[i].from)
+        end
+        fsio.remove(new_path)
+        if made_dir then
+          uv.fs_rmdir(dest_dir)
+        end
+        return nil, why
+      end
+      if entry.folder then
+        folder_of_entry = fsio.dirname(entry.path)
+        local own = vim.fs.basename(entry.path)
+        for name in vim.fs.dir(folder_of_entry) do
+          if name ~= own and not own_lock(name, own) then
+            local from, dest = folder_of_entry .. "/" .. name, dest_dir .. "/" .. name
+            if fsio.is_link(from) then
+              return undo(("%s holds a link: it is not moved"):format(id))
+            end
+            local mv, mverr = fsio.rename(from, dest)
+            if not mv then
+              return undo(("cannot move the attachments of %s: %s"):format(id, tostring(mverr)))
+            end
+            moved[#moved + 1] = { from = from, to = dest }
+          end
+        end
+      end
+      local removed, derr = fsio.remove(entry.path)
+      if not removed then
+        return undo(("cannot delete %s from %s: %s"):format(id, from_list, tostring(derr)))
+      end
+      result.moved = #moved
+      return true
+    end)
   end)
   if not ok then
     return nil, err, info

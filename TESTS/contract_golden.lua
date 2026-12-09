@@ -629,6 +629,24 @@ function G.write_checklist_order(root)
   )
 end
 
+---Write the lists of the golden cases `checklist-favorite` and `result-entry-favorite` into `root` (made-up entries): the
+---list of `write_checklist_order` with "Danach" pinned on top (`favorite: true`), and an empty list "Ablage".
+---@param root string
+function G.write_checklist_favorite(root)
+  G.write_checklist_order(root)
+  local function write(path, text)
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  write(
+    root .. "/_list-reihenfolge/20260118-080000-danach.md",
+    "---\ntitle: Danach\ncreated: 2026-01-18T08:00:00Z\nrank: 2000\nfavorite: true\nupdated: 2026-01-18\n---\n"
+  )
+  vim.fn.mkdir(root .. "/_list-ablage", "p")
+  write(root .. "/_list-ablage/list.md", "---\ntitle: Ablage\ncreated: 2026-01-02T07:00:00Z\n---\n")
+end
+
 ---Write the calendar entries of the golden cases `time-entries` and `result-time-import` into `root`: a day with an
 ---imported entry, one changed by hand, a manual one with a note and a day-long absence, and a day with a broken line
 ---(still read, with its problem).
@@ -1444,6 +1462,17 @@ G.cases = {
     end,
   },
   {
+    -- a favorite (capability `entry_favorite`): pinned on top of the list before the entries without a rank, with
+    -- `favorite: true`; the others carry no such field
+    name = "checklist-favorite",
+    method = "checklist",
+    fresh = true,
+    request = function(root)
+      G.write_checklist_favorite(root)
+      return '{"params":{"id":"_list-reihenfolge"}}'
+    end,
+  },
+  {
     -- the contacts of an area as one CSV text (capability `contacts_export`): the valid ones by id, a phone that starts
     -- with + guarded by a leading ' against a spreadsheet formula, the broken one left out
     name = "contacts-export",
@@ -2046,6 +2075,39 @@ G.cases = {
             id = "_list-reihenfolge/20260115-080000-auch-neu",
             after = "_list-reihenfolge/20260101-080000-zuerst",
             if_match = "sha256:0000000000000000",
+          },
+        },
+      })
+    end,
+  },
+  {
+    -- favorites (capability `entry_favorite`) and moving an entry into another list (capability `entry_relist`): an
+    -- entry pinned (the inverse unpins), a move across the favorites refused, the favorite unpinned (the inverse pins),
+    -- an entry with a rank moved into the other list (the inverse moves it back with its rank), the same list refused
+    name = "result-entry-favorite",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      G.write_checklist_favorite(root)
+      return encode({
+        client_op_id = "golden-entry-favorite",
+        ops = {
+          { op = "entry_set", id = "_list-reihenfolge/20260120-080000-neu", favorite = true },
+          {
+            op = "entry_move",
+            id = "_list-reihenfolge/20260115-080000-auch-neu",
+            before = "_list-reihenfolge/20260118-080000-danach",
+          },
+          { op = "entry_set", id = "_list-reihenfolge/20260118-080000-danach", favorite = false },
+          {
+            op = "entry_relist",
+            id = "_list-reihenfolge/20260101-080000-zuerst",
+            list = "_list-ablage",
+          },
+          {
+            op = "entry_relist",
+            id = "_list-reihenfolge/20260115-080000-auch-neu",
+            list = "_list-reihenfolge",
           },
         },
       })

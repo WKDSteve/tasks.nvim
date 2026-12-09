@@ -1,0 +1,106 @@
+{
+  "client_op_id": "golden-entry-favorite",
+  "digest": "sha256:57ac3e041ae47768",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "_list-reihenfolge/20260120-080000-neu"
+      ],
+      "etag_after": "sha256:432996b9fb248626",
+      "etag_before": "sha256:cdfc53e9a3fb22e9",
+      "file": "_list-reihenfolge/20260120-080000-neu.md",
+      "id": "_list-reihenfolge/20260120-080000-neu",
+      "inverse": {
+        "favorite": false,
+        "id": "_list-reihenfolge/20260120-080000-neu",
+        "if_match": "sha256:432996b9fb248626",
+        "op": "entry_set"
+      },
+      "n": 1,
+      "ok": true,
+      "op": "entry_set",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "_list-reihenfolge/20260115-080000-auch-neu is not a favorite and moves only below the favorites",
+        "retryable": false
+      },
+      "n": 2,
+      "ok": false,
+      "op": "entry_move",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [
+        "_list-reihenfolge/20260118-080000-danach"
+      ],
+      "etag_after": "sha256:7562b97e22013789",
+      "etag_before": "sha256:fe5cb82defafe6df",
+      "file": "_list-reihenfolge/20260118-080000-danach.md",
+      "id": "_list-reihenfolge/20260118-080000-danach",
+      "inverse": {
+        "favorite": true,
+        "id": "_list-reihenfolge/20260118-080000-danach",
+        "if_match": "sha256:7562b97e22013789",
+        "op": "entry_set"
+      },
+      "n": 3,
+      "ok": true,
+      "op": "entry_set",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [
+        "_list-reihenfolge/20260101-080000-zuerst",
+        "_list-ablage/20260101-080000-zuerst"
+      ],
+      "etag_after": "sha256:e51d09a9ed31da0d",
+      "etag_before": "sha256:25a2dec2ec197db9",
+      "file": "_list-ablage/20260101-080000-zuerst.md",
+      "from": "_list-reihenfolge/20260101-080000-zuerst",
+      "id": "_list-ablage/20260101-080000-zuerst",
+      "inverse": {
+        "fields": {
+          "rank": 1000
+        },
+        "id": "_list-ablage/20260101-080000-zuerst",
+        "if_match": "sha256:e51d09a9ed31da0d",
+        "list": "_list-reihenfolge",
+        "op": "entry_relist"
+      },
+      "n": 4,
+      "ok": true,
+      "op": "entry_relist",
+      "outcome": "moved"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "_list-reihenfolge/20260115-080000-auch-neu is in _list-reihenfolge already",
+        "retryable": false
+      },
+      "n": 5,
+      "ok": false,
+      "op": "entry_relist",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

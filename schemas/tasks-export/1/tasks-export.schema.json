@@ -1558,6 +1558,10 @@
           "type": "number"
         },
         "done": { "description": "The day the entry was ticked; absent while it is open.", "$ref": "#/$defs/Date" },
+        "favorite": {
+          "description": "Pinned on top of its list (`entry_set` with `favorite`, capability `entry_favorite`): the favorites stand before the other entries, each part in the list's own order. Absent on the others.",
+          "const": true
+        },
         "tags": { "type": "array", "items": { "type": "string" } },
         "text": { "type": "string", "description": "The Markdown after the frontmatter, trimmed and cut; untrusted text." },
         "folder": { "const": true },
@@ -1597,7 +1601,7 @@
       "unevaluatedProperties": false
     },
     "ChecklistDocument": {
-      "description": "tasks.checklist: the entries of one checklist in the list's own order (those without a `rank` first, newest first, then those with one, the lowest first; capability `entry_order`) that the filter lets through (`since`, `until`: the day made; `tag`; `q`: every word in the title, text or tags; `state`), one page. `tags` counts the tags of the whole list. Capability `checklists`; entries are written with `entry_add`, `entry_set`, `entry_delete`, `entry_move`, `entry_promote`, attachments with `attach` and `board_save`.",
+      "description": "tasks.checklist: the entries of one checklist in the list's own order (the favorites first, capability `entry_favorite`; in each part those without a `rank` first, newest first, then those with one, the lowest first; capability `entry_order`) that the filter lets through (`since`, `until`: the day made; `tag`; `q`: every word in the title, text or tags; `state`), one page. `tags` counts the tags of the whole list. Capability `checklists`; entries are written with `entry_add`, `entry_set`, `entry_delete`, `entry_move`, `entry_relist`, `entry_promote`, attachments with `attach` and `board_save`.",
       "allOf": [{ "$ref": "#/$defs/Head" }],
       "type": "object",
       "required": ["kind", "rev", "digest", "list", "state", "total", "matching", "offset", "limit", "tags", "items", "incomplete"],
@@ -5676,7 +5680,7 @@
       "required": ["op", "id"],
       "properties": {
         "op": {
-          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move"]
+          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist"]
         },
         "entry": {
           "description": "`time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day.",
@@ -5789,7 +5793,7 @@
           "type": "object"
         },
         "fields": {
-          "description": "`contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`), and the entry's `rank` as a number (capability `entry_order`).",
+          "description": "`contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`), and the entry's `rank` as a number (capability `entry_order`) and `favorite` as true (capability `entry_favorite`); `entry_relist`: the `rank` the entry had in the list it came from, absent when it had none (capability `entry_relist`).",
           "type": "object"
         },
         "title": {
@@ -5799,6 +5803,14 @@
         "done_on": {
           "description": "`entry_set` as the inverse of opening an entry: the day it was ticked on (capability `checklists`).",
           "$ref": "#/$defs/Date"
+        },
+        "favorite": {
+          "description": "`entry_set`: whether the entry was pinned on top of its list (capability `entry_favorite`).",
+          "type": "boolean"
+        },
+        "list": {
+          "description": "`entry_relist`: the list the entry came from (capability `entry_relist`); `id` is the entry where it is now.",
+          "type": "string"
         },
         "tags": {
           "description": "`entry_add`, `entry_set`: the tags the entry had (capability `checklists`).",
@@ -5917,7 +5929,7 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_promote", "task_delete"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "task_delete"]
         },
         "id": {
           "type": "string"
@@ -6022,7 +6034,7 @@
           "additionalProperties": false
         },
         "from": {
-          "description": "`entry_promote`: the entry of a checklist the new task was made from, `_list-<list>/<slug>` (capability `checklists`); `id` is the new task.",
+          "description": "`entry_promote`: the entry of a checklist the new task was made from, `_list-<list>/<slug>` (capability `checklists`); `id` is the new task. `entry_relist`: the entry where it was (capability `entry_relist`); `id` is the entry in its new list.",
           "type": "string"
         },
         "promoted_from": {

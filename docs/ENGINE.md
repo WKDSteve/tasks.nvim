@@ -597,9 +597,11 @@ entry too (its first line is the title). A `#word` in a typed line becomes a tag
 attachments along. The documents `tasks.checklists` and `tasks.checklist` (with the filter `since`, `until`, `tag`,
 `q`, `state`) and the operations are in [CONTRACT.md](CONTRACT.md).
 
-The order of a list (`checklist.in_order`): the entries without a `rank` first, newest first (`created`, then the
-slug, both descending), so a new entry comes on top; then the ranked ones, the lowest rank first (an equal rank:
-newest first). Every filter shows its hits in this order. `entry_move` (`checklist.move`) puts an entry right before
+The order of a list (`checklist.in_order`): the favorites first (`favorite: true`, set with `entry_set`), then the
+others; in each part the entries without a `rank` first, newest first (`created`, then the slug, both descending), so
+a new entry comes on top; then the ranked ones, the lowest rank first (an equal rank: newest first). `entry_move` moves
+an entry only inside its part, and `entry_relist` (`checklist.relist`) moves it with its attachments into another list,
+where it has no rank. Every filter shows its hits in this order. `entry_move` (`checklist.move`) puts an entry right before
 or after another: it gets a whole number in the gap between its new neighbours (steps of 1000 where there is room,
 `1500` between `1000` and `2000`); the unranked entries below its new place get ranks too, as an unranked entry always
 stands above the ranked ones, and when the gap holds too few whole numbers the ranked entries below join one by one

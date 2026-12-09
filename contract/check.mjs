@@ -130,6 +130,9 @@ mutate("a list with an option the engine does not have", "lists-builtin", (d) =>
 mutate("a list from a source of its own", "lists-builtin", (d) => (d.lists[0].source = "cloud"));
 mutate("a checklist entry whose rank is text", "checklist-order", (d) => (d.items[2].rank = "1000"));
 mutate("an inverse move of an operation the engine does not have", "result-entry-move", (d) => (d.results[0].inverse.op = "entry_shuffle"));
+mutate("a checklist entry that is a favorite as false", "checklist-favorite", (d) => (d.items[0].favorite = false));
+mutate("an inverse pin whose favorite is text", "result-entry-favorite", (d) => (d.results[0].inverse.favorite = "no"));
+mutate("an inverse relist without a known field", "result-entry-favorite", (d) => (d.results[3].inverse.rank = 1000));
 // every option a stored list can carry (lists.FIELD_ORDER) is one the schema takes
 {
   const copy = structuredClone(docs["lists-builtin"]);
