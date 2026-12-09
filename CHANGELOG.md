@@ -7,7 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
-- `--no-tag=a,b`: `tasks list` and `tasks next` (also `--format=json`) leave out the tasks carrying one of these tags,
+- `--no-tag=a,b`: `tasks list` and `tasks next` (also `--format=json`), and `plan`, `estimate`, `quickwins` with the
+  other filters of `list` (a `plan --write` block records it), leave out the tasks carrying one of these tags,
   e.g. `--no-tag=needs-live-test` hides the acceptance lists; with `--tag` both apply, nothing is left out by default.
   The same in Neovim: `:Tasks list --no-tag=` and the entry `no-tag` of the dashboard's `f` menu (chip
   `[without tag: …]`, kept between sessions). `next` prints `left_out: N ready task(s) with an excluded tag (--no-tag)`.

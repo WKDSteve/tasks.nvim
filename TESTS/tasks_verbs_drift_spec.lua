@@ -307,8 +307,9 @@ return function(H)
         "tz",
       },
     },
-    -- `--not-category` serves a client (the app hides learning tasks); the editor's `:Tasks next` is the human's own ask
-    ["next"] = { composer = {}, cli = { "by", "format", "not-category" } },
+    -- `--not-category` serves a client (the app hides learning tasks), `--no-tag` a script that hides the acceptance
+    -- lists; the editor's `:Tasks next` is the human's own ask (the dashboard's `f` menu has `no-tag`)
+    ["next"] = { composer = {}, cli = { "by", "format", "no-tag", "not-category" } },
     ["plan"] = { composer = { "force", "list", "to" }, cli = { "stale-refs" } },
     ["quickwins"] = {
       composer = { "force", "phase", "to" },

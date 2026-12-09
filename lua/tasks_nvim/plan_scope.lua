@@ -329,6 +329,7 @@ local FILTER_KEYS = {
   "effort",
   "kind",
   "tag",
+  "not_tag",
   "category",
   "severity",
   "waits_for",

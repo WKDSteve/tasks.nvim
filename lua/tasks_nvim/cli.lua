@@ -293,7 +293,7 @@ commands:
   lists [save <name>|delete <name>|rename <old> <new>|show <name>] [filters] [--sort=] [--area=] [--desc=]
                                           the named lists (built in, saved, from setup({ lists })); `save` stores the
                                           filters you give under a name, `delete` / `rename` change saved lists only
-  quickwins [<area>] [--status=a,b] [--prio=..] [--kind=k] [--tag=t] [--category=c,d] [--actor=..] [--stale=..] [--plan=<id>]
+  quickwins [<area>] [--status=a,b] [--prio=..] [--kind=k] [--tag=t] [--no-tag=a,b] [--category=c,d] [--actor=..] [--stale=..] [--plan=<id>]
        [--min-value=1..5] [--max-effort=XS..XL|0.5d] [--format=tsv|md|ids] [--by-actor] [--paths] [--report=<file>]
                                           the quick wins (value >= 4 and effort <= S, both written; thresholds from
                                           setup({ quick_wins })), best return first, plus the small tasks that miss a
@@ -573,6 +573,7 @@ local SPECS = {
       "effort",
       "kind",
       "tag",
+      "no-tag",
       "category",
       "severity",
       "waits-for",
@@ -595,6 +596,7 @@ local SPECS = {
       "effort",
       "kind",
       "tag",
+      "no-tag",
       "category",
       "severity",
       "waits-for",
@@ -639,6 +641,7 @@ local SPECS = {
       "prio",
       "kind",
       "tag",
+      "no-tag",
       "category",
       "severity",
       "waits-for",

@@ -147,6 +147,28 @@ return function(H)
   eq(r.code, 2)
   has(r.err, "--no-tag needs a value")
 
+  -- ── plan, estimate, quickwins take the filters of list, this one too ─────
+  r = run({ "plan", "lib.nvim", "--format=ids" })
+  eq(r.code, 0)
+  has(r.out, "lib.nvim/accept")
+  r = run({ "plan", "lib.nvim", "--no-tag=needs-live-test", "--format=ids" })
+  eq(r.code, 0)
+  lacks(r.out, "lib.nvim/accept", "plan leaves it out")
+  has(r.out, "lib.nvim/plain")
+  r = run({ "estimate", "lib.nvim", "--no-tag=needs-live-test" })
+  eq(r.code, 0, "estimate takes it: " .. r.err)
+  r = run({ "quickwins", "lib.nvim", "--no-tag=needs-live-test" })
+  eq(r.code, 0, "quickwins takes it: " .. r.err)
+  -- a `plan --write` block records it, so the refresh after a finish builds the same block
+  local attrs = assert(
+    require("tasks_nvim.plan_scope").marker_attrs(
+      { not_tag = "needs-live-test" },
+      {},
+      { area = "lib.nvim", root = root }
+    )
+  )
+  eq(attrs.not_tag, "needs-live-test")
+
   -- ── :Tasks list --no-tag= (the picker) ───────────────────────────────────
   vault.set_root(root)
   local dash = require("tasks_nvim.ui.dash")
