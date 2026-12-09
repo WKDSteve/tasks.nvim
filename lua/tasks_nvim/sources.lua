@@ -41,6 +41,7 @@ local M = {}
 ---@field fixed? string      # `fix`: the address a permanent redirect (301, 308) leads to; the link is rewritten to it.
 ---@field kept? string       # `fix`: why a moved link was left as it is.
 ---@field broader? boolean   # `redirected` to a broader page of the same host (`M.broader`).
+---@field sideways? boolean  # `redirected` to another page of the same section and depth that shares no word with it (`M.sideways`).
 
 M.DEFAULT_TIMEOUT = 8
 M.CONCURRENCY = 6
@@ -392,6 +393,61 @@ function M.broader(old, new)
   return #n > 0 and #n < #o and n[1] == o[1]
 end
 
+---The words of a path segment, lower case, those of at least 3 letters (`multi-access-edge-computing`).
+---@param seg string
+---@return table<string, boolean> words
+---@return integer count   # of words of any length
+local function words_of(seg)
+  local set, n = {}, 0
+  for w in seg:lower():gmatch("[%w]+") do
+    n = n + 1
+    if #w >= 3 then
+      set[w] = true
+    end
+  end
+  return set, n
+end
+
+---Whether a redirect leads from a topic page to a DIFFERENT page of the same depth and section: the same parent path,
+---an old last segment of a topic (two words or more) and a new one that shares no word with it
+---(`/technologies/multi-access-edge-computing` -> `/technologies/ict-infrastructure-operations`). The server did not
+---move the page, it replaced it by an area page, so the link no longer points at what it was written for. A plain
+---rename that keeps a word (`/docs/install-guide` -> `/docs/install`) and a segment of one word (`/a/b/c` ->
+---`/a/b/d`) are not held. No page is fetched: the address says it.
+---@param old string
+---@param new string
+---@return boolean
+function M.sideways(old, new)
+  if host_of(old) ~= host_of(new) then
+    return false
+  end
+  local o, n = {}, {}
+  for seg in path_of(old):gmatch("[^/]+") do
+    o[#o + 1] = seg
+  end
+  for seg in path_of(new):gmatch("[^/]+") do
+    n[#n + 1] = seg
+  end
+  if #o < 2 or #n ~= #o or o[#o] == n[#n] then
+    return false
+  end
+  for i = 1, #o - 1 do
+    if o[i] ~= n[i] then
+      return false
+    end
+  end
+  local old_words, old_count = words_of(o[#o])
+  if old_count < 2 then
+    return false
+  end
+  for w in pairs(words_of(n[#n])) do
+    if old_words[w] then
+      return false
+    end
+  end
+  return true
+end
+
 ---Follow an address by hand and return where its PERMANENT redirects (301, 308) lead: a temporary one (302, 303, 307)
 ---ends the walk, as does a plain answer. At most 5 hops. nil: it is not moved for good.
 ---@param url string
@@ -453,6 +509,8 @@ local function resolve_moved(
           r.kept = pin .. " (--allow-version-pin)"
         elseif not allow_broader and M.broader(r.row.url, target) then
           r.kept = "broader page: check by hand (--allow-broader)"
+        elseif not allow_broader and M.sideways(r.row.url, target) then
+          r.kept = "another page of the section, no word in common: check by hand (--allow-broader)"
         elseif target == r.row.url then
           r.kept = "same address"
         else
@@ -485,6 +543,7 @@ function M.check_text(text, opts)
           p.state = M.classify(p, opts.spa_hosts)
           -- seen before anything is written: the `redirected` line says so
           p.broader = p.state == "redirected" and M.broader(row.url, p.final) or nil
+          p.sideways = p.state == "redirected" and M.sideways(row.url, p.final) or nil
           results[at] = p
           running = running - 1
           finished = finished + 1

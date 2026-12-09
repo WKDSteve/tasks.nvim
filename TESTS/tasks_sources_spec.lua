@@ -43,6 +43,11 @@ return function(H)
         status, extra = "301 Moved Permanently", "Location: /a/b\r\n"
       elseif path == "/a/b/x" then
         status, extra = "301 Moved Permanently", "Location: /a/b/d\r\n"
+      elseif path == "/t/edge-computing" then
+        -- a topic page replaced by an area page of the same depth (ETSI: multi-access-edge-computing)
+        status, extra = "301 Moved Permanently", "Location: /t/ict-infrastructure\r\n"
+      elseif path == "/t/install-guide" then
+        status, extra = "301 Moved Permanently", "Location: /t/install\r\n"
       elseif path == "/otherhost" then
         -- the same server under another name: a different host as far as the table is concerned
         status = "301 Moved Permanently"
@@ -418,6 +423,53 @@ return function(H)
   local taken_b = run({ "check", "--sources", doc, "--fix", "--allow-broader" })
   has(taken_b.out, "fixed\t" .. doc .. ":7\t" .. base .. "/a/b/c -> " .. base .. "/a/b")
   eq(run({ "check", "--allow-broader" }).code, 2, "--allow-broader belongs to --sources")
+
+  -- ── a topic page replaced by an area page of the same depth is held too ──
+  eq(sources.sideways(base .. "/t/edge-computing", base .. "/t/ict-infrastructure"), true)
+  eq(
+    sources.sideways(base .. "/t/edge-computing", base .. "/t/edge-network"),
+    false,
+    "a word in common"
+  )
+  eq(
+    sources.sideways(base .. "/t/install-guide", base .. "/t/install"),
+    false,
+    "a rename that keeps a word"
+  )
+  eq(sources.sideways(base .. "/a/b/c", base .. "/a/b/d"), false, "a segment of one word")
+  eq(
+    sources.sideways(base .. "/t/edge-computing", base .. "/u/ict-infrastructure"),
+    false,
+    "another parent"
+  )
+  eq(
+    sources.sideways(base .. "/t/edge-computing", base .. "/t/ict/infrastructure"),
+    false,
+    "another depth"
+  )
+  H.write(doc, table_doc({ "/t/edge-computing", "/t/install-guide" }))
+  local side_seen = run({ "check", "--sources", doc })
+  has(side_seen.out, "/t/ict-infrastructure (another page of the section: check by hand)")
+  lacks(side_seen.out, "/t/install (another", "a rename that keeps a word has no hint")
+  local side = run({ "check", "--sources", doc, "--fix" })
+  has(
+    side.out,
+    "kept\t"
+      .. doc
+      .. ":7\t"
+      .. base
+      .. "/t/edge-computing\tanother page of the section, no word in common"
+  )
+  has(
+    side.out,
+    "fixed\t" .. doc .. ":8\t" .. base .. "/t/install-guide -> " .. base .. "/t/install"
+  )
+  has(H.read(doc), "](" .. base .. "/t/edge-computing)", "the replaced page is not written")
+  local side_taken = run({ "check", "--sources", doc, "--fix", "--allow-broader" })
+  has(
+    side_taken.out,
+    "fixed\t" .. doc .. ":7\t" .. base .. "/t/edge-computing -> " .. base .. "/t/ict-infrastructure"
+  )
 
   -- usage
   eq(run({ "check", "--fix" }).code, 2, "--fix belongs to --sources")

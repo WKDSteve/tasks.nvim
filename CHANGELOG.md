@@ -285,6 +285,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `check --sources --fix` held a move to a BROADER page but still wrote a topic page replaced by an area page of the same
+  depth (ETSI `/technologies/multi-access-edge-computing` -> `/technologies/ict-infrastructure-operations`). It is now
+  `kept` (`--allow-broader` takes it) when the parent is the same, the old last segment has two words or more and the
+  new one shares no word with it; the `redirected` line says `another page of the section: check by hand`. Spec
+  `tasks_sources_spec`; task `tasks.nvim/check-sources-fix-seitwaerts-umleitung-auf-eine`.
 - `tasks reopen` (and the operation `reopen`) on a finished plan, project or learning path (`closed_kind`) put it into
   `ROADMAP/tasks/` as a task; it now goes back to `ROADMAP/plans|projects|paths/` (a folder one as a folder with its
   assets), as `planning` (or `doing`/`parked`), without `closed_kind`. Spec `tasks_reopen_plan_spec`; task

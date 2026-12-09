@@ -462,8 +462,9 @@ commands:
                                           look at the `fixed old -> new` lines first). A target that only adds
                                           a query (?view=...) or a version/date segment (/2026-07-28/, /v2.1/)
                                           pins an evergreen link: `kept` unless --allow-version-pin; a move to a
-                                          broader page (/a/b/c -> /a/b) is `kept` unless --allow-broader, and
-                                          its `redirected` line says so. A 2xx from a host that
+                                          broader page (/a/b/c -> /a/b), or to another page of the section with
+                                          no word in common (/t/multi-access-edge-computing -> /t/ict-infrastructure)
+                                          is `kept` unless --allow-broader, and its `redirected` line says so. A 2xx from a host that
                                           answers 200 for any path (single-page app: help.sap.com; more with
                                           --spa-host=) is `unverified`, check it in the browser; no exit 1
   relink [<area>] [--dry-run]             mend the dead relative links to .md files below ROADMAP/, Backlog/ and
@@ -4966,7 +4967,7 @@ local function check_sources(ctx)
       end
       if r.state ~= "ok" then
         local note = r.state == "redirected"
-            and (" -> " .. r.final .. (r.broader and " (broader page: check by hand)" or ""))
+            and (" -> " .. r.final .. (r.broader and " (broader page: check by hand)" or r.sideways and " (another page of the section: check by hand)" or ""))
           or r.state == "unverified" and " (SPA: check in the browser)"
           or (r.timeout and " (timeout)" or "")
         ctx.say(
