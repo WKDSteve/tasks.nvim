@@ -75,7 +75,7 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.plans` | Plan files, `<area>/ROADMAP/plans/<slug>.md` (or the folder form `<slug>/<slug>.md`, whose other files are assets: `assets` lists them): frontmatter `title`, `status` (planning / doing / parked / done), `areas`, `target`, `phase_order`, `gate` (`hard`), `links` (http/https), dates; no task list. `parse` / `from_file` always return a plan (a broken one carries errors), `area` / `all` / `find` read them, `members` picks the tasks that name one, `new` creates one (never overwrites), `close` finishes one like a task (moved to `Backlog/FEATURES/`, a README row, snapshot and rollback), `summary` says what a finished plan amounted to. | `parse`, `area`, `all`, `find`, `members`, `new`, `close`, `summary` |
 | `tasks_nvim.contacts_io` | Contacts as vCard (3.0, 4.0) and CSV: `parse_vcf`, `parse_csv`, `write_vcf`, `write_csv`, `import_file`, `export`; offline, see [Contacts](#contacts-contacts) |
 | `tasks_nvim.contacts` / `tasks_nvim.contact_write` | Contact files, `<area>/CONTACTS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Contacts](#contacts-contacts): `parse` (`name`, `org`, `role`, `emails`, `phones`, `tz`, `tags`, the text and the notes section), `area`/`all`/`find`, `is_email`, `is_phone`, `scrub` (takes a mail address and a phone number out of a text); `contact_write.new`/`set`/`delete`/`edit_text` under the lock of the file, on the version the caller read |
-| `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md`, see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read |
+| `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md`, see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read; `tasks_nvim.time_stats.build` counts a window ([Figures over a window](#figures-over-a-window-time_stats)) |
 | `tasks_nvim.ics_io` | An iCalendar file (`VEVENT`) as a `time-blocks/1` document, see [Calendar entries](#calendar-entries-time): `to_blocks(text, opts)` (pure; `opts.tz`, `type`, `reason`, `source`), the zones of the file or the ones it knows (`ZONES`), `duration` |
 | `tasks_nvim.checklist` | Checklists, see [Checklists](#checklists-_list-): lists as folders `_list-<slug>/` (`list.md`: the name), an entry per file (`title`, `created`, `done`, `tags`, Markdown text; the folder form with `assets/`); `lists`/`list`/`list_new`/`list_set`/`list_delete`, `entries`/`entry_ids`/`find`/`filter`, `split_tags` (the `#words` of a typed line), `add`/`set`/`delete`/`promote` under the lock of the file, on the version the caller read |
 | `tasks_nvim.meetings` | Meeting files, `<area>/MEETINGS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Meetings](#meetings-meetings): a meeting is no task and names its tasks (`tasks:`); `by_task` derives the meetings of a task. `parse` / `from_file` always return a meeting (a broken one carries errors; a parse cache by mtime and size), `area` / `all` / `find` read them, `online_service` tells the service of an address, `parse_duration`, `parse_notify`, `is_tz` read the fields; a series (`repeat`) is computed into its occurrences (`occurrence_days`, `expand`), `find_any` also reads an occurrence without a file. | `parse`, `from_file`, `area`, `all`, `find`, `find_any`, `by_task`, `less`, `online_service`, `occurrence_days`, `occurrence`, `expand` |
@@ -779,6 +779,35 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
 - Never taken: participants (`ATTENDEE`, `ORGANIZER`), the place, the text, alarms: a calendar entry is no meeting.
 - A repeat (`RRULE`, `RDATE`) is read once, its first occurrence, and named; a `CANCELLED` event, one without a start or
   an end, one in a zone that is not known is left out and named by its number (never its title).
+
+#### Figures over a window (`time_stats`)
+
+`tasks_nvim.time_stats` (pure) and the read method `time_stats` (`tasks.time_stats`, capability `time_stats`;
+`tasks time stats`) count the entries of a window of days (`since` .. `until`, at most 400 days, `area` an area or a
+group) for a worktime view and its statistics; the page draws the numbers, it computes none:
+
+- **Every period of the window is a row**, also without entries: `days`, `weeks` (ISO, Monday to Sunday, `YYYY-Www` of
+  the year of its Thursday), `months` (`YYYY-MM`), `years` (`YYYY`), each cut to the window (`from`, `to`, `dates`;
+  `partial` when the period reaches beyond it). A row has `work` (the minutes of `work`) and `by_type` (minutes, days,
+  count per type in the order of `time_entries.TYPES`; an `absence` per reason). The weeks are the series of a trend,
+  the days the cells of a heatmap; a period row is where a target and a balance (Soll/Ist) will go.
+- **A day-long entry is a day, never minutes**: it counts in `days` of its type and is named on its day row
+  (`all_day`: `id`, `area`, `type`, `reason`, `title`).
+- **Wall times as written**: an entry counts from its start to its end as the day file writes them; the day's `tz` is
+  not converted (`zones` names the zones of the window). `24:00` closes the day; an entry never spills into the next
+  (an entry over midnight is written as two). A day also has `first` and `last`: the beginning of its first and the
+  end of its last `work` entry.
+- `tags`: one row per tag, most minutes first (an entry with two tags counts in both), at most 500 (`tags_truncated`);
+  the entries without a tag in the last row, which has no `tag`.
+- `weekdays`: seven rows (1 Monday .. 7 Sunday) with how many such days the window has (`dates`), on how many there
+  was `work` (`worked`), and their sums. `quarters`: 96 rows, one per quarter hour of the day, with the minutes the
+  entries cover in it (an entry 08:50-09:10 gives 10 minutes to 08:45 and 10 to 09:00) and how many days begin
+  (`first`) or end (`last`) their work in it.
+- A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`; a
+  file whose name is no day is named and not counted.
+
+A year of day files (365 files, 3650 entries) is read and counted in one call in about 0.1 s warm and 1.2 s cold
+(loading the engine included) on the author's machine; the document is about 90 KB.
 
 ### Reports (`ROADMAP/reports/` and `ROADMAP/nachschlagewerke/`)
 

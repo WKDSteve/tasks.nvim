@@ -180,6 +180,7 @@ M.CAPABILITIES = {
   "tick_step",
   "time_entries",
   "time_ops",
+  "time_stats",
   "touches",
   "vault_marker",
   "view_delete",
@@ -4141,6 +4142,140 @@ function M.time_entries(params, opts)
     doc.items = items
     doc.sums = vim.tbl_map(json.object, sums)
     doc.totals = vim.tbl_map(json.object, totals)
+    doc.problems = problems
+    doc.incomplete = vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, type(errors) == "table" and errors or {})
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+---A sum by type of `time_stats` as the document carries it.
+---@param s table
+---@return table
+local function time_sum(s)
+  return json.object({
+    type = s.type,
+    reason = s.reason,
+    minutes = s.minutes,
+    days = s.days,
+    count = s.count,
+  })
+end
+
+---A period row of `time_stats` (day, week, month, year) as the document carries it.
+---@param r table
+---@return table
+local function time_period(r)
+  return json.object({
+    period = r.period,
+    from = r.from,
+    to = r.to,
+    dates = r.dates,
+    partial = r.partial,
+    work = r.work,
+    first = r.first,
+    ["last"] = r["last"],
+    by_type = vim.tbl_map(time_sum, r.by_type),
+    all_day = r.all_day and vim.tbl_map(json.object, r.all_day) or nil,
+  })
+end
+
+---`tasks.time_stats`: the figures of the calendar entries of a window of days (`since` to `until`, both given, at most
+---`time_entries.MAX_DAYS` days; `area` an area or a group): the sums per day, ISO week, month and year by type (an
+---absence by reason; a day-long entry counts as a day, never as minutes, and is named on its day), per tag (the
+---entries without a tag in one row without `tag`), and the patterns over the weekdays and the quarter hours of the day.
+---Every period of the window is a row, also without entries. A day file with a broken line counts with the entries it
+---could read and is named in `problems`. The rules: `tasks_nvim.time_stats`. Capability `time_stats`.
+---@param params table
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.time_stats(params, opts)
+  local te = require("tasks_nvim.time_entries")
+  local ts = require("tasks_nvim.time_stats")
+  params = params or {}
+  if not model.is_date(params.since) or not model.is_date(params["until"]) then
+    return nil, bad_argument("since and until must be days (YYYY-MM-DD)")
+  end
+  if params.since > params["until"] then
+    return nil, bad_argument("since is after until")
+  end
+  local span = model.days_between(params.since, params["until"])
+  if span and span + 1 > te.MAX_DAYS then
+    return nil, bad_argument(("a window holds %d days at most"):format(te.MAX_DAYS))
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local area_set
+    if params.area ~= nil then
+      local scope = vault.area_scope(root, params.area)
+      if not scope then
+        return nil,
+          {
+            code = "not_found",
+            message = "unknown area: " .. tostring(params.area),
+            retryable = false,
+          }
+      end
+      area_set = scope.set
+    end
+    local days, errors =
+      te.all({ root = root, since = params.since, ["until"] = params["until"], areas = area_set })
+    local lines, problems = {}, {}
+    for _, day in ipairs(days or {}) do
+      lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
+      for i, msg in ipairs(day.errors) do
+        problems[#problems + 1] = json.object({
+          id = day.id,
+          file = relative(root, day.path) or vim.fs.basename(day.path),
+          code = day.error_codes[i] or "invalid",
+          msg = redact(root, msg),
+        })
+      end
+    end
+    local s = ts.build(days or {}, params.since, params["until"], te.TYPES)
+    local doc = M.head("tasks.time_stats", root)
+    doc.since, doc["until"], doc.area = params.since, params["until"], params.area
+    doc.types = vim.list_slice(te.TYPES, 1)
+    doc.reasons = vim.list_slice(te.REASONS, 1)
+    doc.zones = s.zones
+    doc.totals = vim.tbl_map(time_sum, s.totals)
+    doc.days = vim.tbl_map(time_period, s.days)
+    doc.weeks = vim.tbl_map(time_period, s.weeks)
+    doc.months = vim.tbl_map(time_period, s.months)
+    doc.years = vim.tbl_map(time_period, s.years)
+    doc.tags = vim.tbl_map(function(r)
+      return json.object({
+        tag = r.tag,
+        minutes = r.minutes,
+        days = r.days,
+        count = r.count,
+        by_type = vim.tbl_map(time_sum, r.by_type),
+      })
+    end, s.tags)
+    doc.tags_truncated = s.tags_truncated
+    doc.weekdays = vim.tbl_map(function(r)
+      return json.object({
+        weekday = r.weekday,
+        dates = r.dates,
+        worked = r.worked,
+        work = r.work,
+        by_type = vim.tbl_map(time_sum, r.by_type),
+      })
+    end, s.weekdays)
+    doc.quarters = vim.tbl_map(function(r)
+      return json.object({
+        slot = r.slot,
+        start = r.start,
+        first = r.first,
+        ["last"] = r["last"],
+        by_type = vim.tbl_map(time_sum, r.by_type),
+      })
+    end, s.quarters)
     doc.problems = problems
     doc.incomplete = vim.tbl_map(function(e)
       return redact(root, tostring(e))

@@ -118,6 +118,7 @@
     "tick_step",
     "time_entries",
     "time_ops",
+    "time_stats",
     "touches",
     "vault_marker",
     "view_delete",

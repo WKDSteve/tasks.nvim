@@ -316,6 +316,17 @@ local methods = {
       return contract.time_entries(params, opts)
     end,
   },
+  time_stats = {
+    params = {
+      since = "string",
+      ["until"] = "string",
+      area = "string",
+    },
+    required = { "since", "until" },
+    run = function(params, opts)
+      return contract.time_stats(params, opts)
+    end,
+  },
   reports = {
     params = { area = "string", kind = "string" },
     run = function(params, opts)

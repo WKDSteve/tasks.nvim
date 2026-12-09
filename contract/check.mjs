@@ -194,6 +194,13 @@ mutate("a meeting beginning that is no time", "meetings", (d) => (d.items[1].sta
 mutate("a meeting task that is no id", "meetings", (d) => (d.items[1].tasks = ["alpha"]));
 mutate("a notification with a field nobody defined", "meetings", (d) => (d.items[1].notify[0].when = "now"));
 mutate("a meetings page without undated", "meetings", (d) => delete d.undated);
+mutate("time figures of a type nobody defined", "time-stats", (d) => (d.totals[0].type = "overtime"));
+mutate("a time figure in hours", "time-stats", (d) => (d.days[0].work = 1.5));
+mutate("a week that is no ISO week", "time-stats", (d) => (d.weeks[0].period = "2026-1"));
+mutate("a quarter hour past the day", "time-stats", (d) => (d.quarters[0].slot = 96));
+mutate("a weekday 0", "time-stats", (d) => (d.weekdays[0].weekday = 0));
+mutate("a day-long entry without its id", "time-stats", (d) => delete d.days[2].all_day[0].id);
+mutate("time figures without quarters", "time-stats", (d) => delete d.quarters);
 mutate("a quick proposal without a day", "meeting-parse", (d) => delete d.fields.date);
 mutate("a quick proposal with a field meeting_new does not take", "meeting-parse", (d) => (d.fields.status = "done"));
 mutate("a quick proposal with a time that is none", "meeting-parse", (d) => (d.fields.time = "25:00"));

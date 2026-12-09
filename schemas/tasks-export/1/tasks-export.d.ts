@@ -34,6 +34,7 @@ export type TasksExport =
   | ContactDocument
   | ContactsExport
   | TimeEntries
+  | TimeStats
   | Reports
   | ReportDocument
   | RuleDocument
@@ -1291,6 +1292,66 @@ export type TimeEntries = Head & {
  * The type of a calendar entry that is no meeting: `work` (proof of work time), `break`, `away` (away from the work at hand), `absence` (with a `reason`), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
  */
 export type TimeType = "work" | "break" | "away" | "absence" | "travel" | "note";
+/**
+ * tasks.time_stats: the figures of the calendar entries that are no meetings of a window of days (at most 400): the sums per day, ISO week, month and year by type (`days`, `weeks`, `months`, `years`: the series for a heatmap and a trend), per tag (`tags`, the entries without a tag in the last row, which has no `tag`; an entry with two tags counts in both), per ISO weekday (`weekdays`, 1 Monday .. 7 Sunday) and per quarter hour of the day (`quarters`, 96 slots, `first`/`last`: the days whose first `work` begins or whose last `work` ends there). The times are the wall times of the day files as written; `zones` names the zones the window's days give. A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`. Capability `time_stats`.
+ */
+export type TimeStats = Head & {
+  kind: "tasks.time_stats";
+  rev: Rev;
+  digest: Digest;
+  since: Date;
+  until: Date;
+  area?: string;
+  /**
+   * The types this engine knows, in its order (the order of every `by_type`).
+   */
+  types: string[];
+  reasons: string[];
+  zones: string[];
+  totals: TimeStatsSum[];
+  days: TimeStatsPeriod[];
+  weeks: TimeStatsPeriod[];
+  months: TimeStatsPeriod[];
+  years: TimeStatsPeriod[];
+  tags: {
+    tag?: string;
+    minutes: number;
+    days: number;
+    count: number;
+    by_type: TimeStatsSum[];
+  }[];
+  /**
+   * More than 500 tags: the ones with the fewest minutes are left out (the row without a tag stays).
+   */
+  tags_truncated?: true;
+  weekdays: {
+    weekday: number;
+    /**
+     * The days of this weekday in the window.
+     */
+    dates: number;
+    /**
+     * Of them, the days with a `work` entry.
+     */
+    worked: number;
+    work: number;
+    by_type: TimeStatsSum[];
+  }[];
+  quarters: {
+    slot: number;
+    start: string;
+    first: number;
+    last: number;
+    by_type: TimeStatsSum[];
+  }[];
+  problems: {
+    id: string;
+    file: string;
+    code: string;
+    msg: string;
+  }[];
+  incomplete: string[];
+};
 /**
  * tasks.reports: the reports and reference works of the vault or of an area, by area, newest first. Capability `reports`.
  */
@@ -2971,6 +3032,52 @@ export interface TimeSum {
    */
   days: number;
   count: number;
+}
+/**
+ * The entries of one type in a row of `tasks.time_stats` (an absence per `reason`): the minutes of the timed entries and the day-long ones as days. In `quarters` the minutes are the ones the entries cover in that quarter hour.
+ */
+export interface TimeStatsSum {
+  type: TimeType;
+  reason?: string;
+  minutes: number;
+  /**
+   * The day-long entries; they never count as minutes.
+   */
+  days: number;
+  count: number;
+}
+/**
+ * A day, ISO week (`YYYY-Www`, Monday to Sunday), month (`YYYY-MM`) or year (`YYYY`) of `tasks.time_stats`, cut to the window: `from` and `to` are its days inside the window, `dates` how many, `partial` when the period reaches beyond it. Every period of the window is a row, also without entries.
+ */
+export interface TimeStatsPeriod {
+  period: string;
+  from: Date;
+  to: Date;
+  dates: number;
+  partial?: true;
+  /**
+   * The minutes of the type `work`.
+   */
+  work: number;
+  /**
+   * A day only: the beginning of its first `work` entry (wall time as written).
+   */
+  first?: string;
+  /**
+   * A day only: the end of its last `work` entry.
+   */
+  last?: string;
+  by_type: TimeStatsSum[];
+  /**
+   * A day only (always there, maybe empty): its day-long entries, by id.
+   */
+  all_day?: {
+    id: string;
+    area: string;
+    type: TimeType;
+    reason?: string;
+    title: string;
+  }[];
 }
 /**
  * A report (`<area>/ROADMAP/reports/`) or reference work (`<area>/ROADMAP/nachschlagewerke/`). A file that does not follow the form is listed all the same.

@@ -1366,6 +1366,11 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
   lists the entries of a window (default: today; `--until` defaults to `--since`), one line each (`id`, time, type,
   title, tags), then one `total` line per type with its minutes and day-long entries (`tasks.time_entries`). A day
   file with a line the engine cannot read is named on stderr.
+- `tasks time stats [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|month|year] [--format=json]`
+  gives the figures of a window (default: the first of this month to today, by week; at most 400 days;
+  `tasks.time_stats`): one line per period (`period`, `from..to`, `work H:MM`, the minutes per type, a day-long entry
+  as `<n>d`, an absence per reason), then one `tag` line per tag with its minutes (`(none)` for the entries without a
+  tag). `--format=json` prints the whole document (also the weekdays and the quarter hours of the day).
 - `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
   [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`.
 - `tasks time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]` removes one (`time_remove`; the place `n` as `time list`

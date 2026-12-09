@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The figures of the calendar entries over a window (`tasks-export/1`, additive, capability `time_stats`): the read
+  method `time_stats` { since, until, area? } gives `tasks.time_stats` with every day, ISO week, month and year of the
+  window (also empty ones) and their minutes by type (an absence per reason; a day-long entry counts as a day and is
+  named on its day), the sums per tag (the untagged entries in one row), the weekdays and the 96 quarter hours of the
+  day; wall times as written, `24:00` closes the day, a broken day file counts with what it could read and is named.
+  `tasks time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]`. New module
+  `tasks_nvim.time_stats`; schema, types, golden `time-stats`, spec `tasks_time_stats_spec`; task
+  `tasks.nvim/worktime-auswertungen-der-kalendereintraege-summen-je`.
 - Favorites of a checklist (capability `entry_favorite`): `entry_set` takes `favorite` (true pins the entry on top of
   its list with `favorite: true` in its frontmatter, false takes it back; the inverse gives back what it was), and
   `tasks.checklist` names it on the item. The favorites stand before the other entries, each part in the list's own

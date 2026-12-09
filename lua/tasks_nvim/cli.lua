@@ -244,6 +244,9 @@ commands:
   time [list] [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--format=json]
                                           the calendar entries that are no meetings (default: today), then the minutes
                                           per type (tasks.time_entries)
+  time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]
+                                          the figures of a window (default: this month to today, by week): work and
+                                          minutes per type per period, then per tag (tasks.time_stats)
   time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md; types: work, break, away, absence
                                           (vacation, sick, holiday, comp_time), travel, note
@@ -769,7 +772,7 @@ local SPECS = {
     flag = { "dry-run", "bom", "raw" },
   },
   time = {
-    value = { "since", "until", "area", "type", "tag", "source", "format", "tags", "note" },
+    value = { "since", "until", "area", "type", "tag", "source", "format", "tags", "note", "by" },
     flag = { "dry-run" },
   },
   reports = { value = { "kind", "format" }, flag = {} },
@@ -3231,6 +3234,61 @@ TIME_SUBS.list = function(ctx, rest)
   return 0
 end
 
+---Minutes as `H:MM`.
+---@param n integer
+---@return string
+local function h_mm(n)
+  return ("%d:%02d"):format(math.floor(n / 60), n % 60)
+end
+
+---`time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]`: the figures of a window
+---(default: the first of this month to today, by week; `tasks.time_stats`): a line per period with the work and the
+---minutes per type, then the tags.
+TIME_SUBS.stats = function(ctx, rest)
+  local opt = ctx.args.opt
+  local by = opt.by or "week"
+  local key = ({ day = "days", week = "weeks", month = "months", year = "years" })[by]
+  if not key then
+    ctx.warn("error: --by must be day, week, month or year")
+    return 2
+  end
+  local doc, err = contract.time_stats({
+    since = opt.since or (ctx.eo.today:sub(1, 8) .. "01"),
+    ["until"] = opt["until"] or ctx.eo.today,
+    area = rest[1] or opt.area,
+  }, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  local function kinds(list)
+    local out = {}
+    for _, s in ipairs(list) do
+      local name = s.type .. (s.reason and ("/" .. s.reason) or "")
+      out[#out + 1] = s.days > 0 and s.minutes == 0 and ("%s=%dd"):format(name, s.days)
+        or s.days > 0 and ("%s=%s+%dd"):format(name, h_mm(s.minutes), s.days)
+        or ("%s=%s"):format(name, h_mm(s.minutes))
+    end
+    return table.concat(out, " ")
+  end
+  for _, r in ipairs(doc[key]) do
+    ctx.say(
+      ("%s\t%s..%s\twork %s\t%s"):format(r.period, r.from, r.to, h_mm(r.work), kinds(r.by_type))
+    )
+  end
+  for _, t in ipairs(doc.tags) do
+    ctx.say(("tag\t%s\t%s\t%s"):format(t.tag or "(none)", h_mm(t.minutes), kinds(t.by_type)))
+  end
+  for _, p in ipairs(doc.problems) do
+    ctx.warn(("warn: %s: %s"):format(p.file, p.msg))
+  end
+  return 0
+end
+
 ---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`
 TIME_SUBS.add = function(ctx, rest)
   local opt = ctx.args.opt
@@ -3340,7 +3398,7 @@ TIME_SUBS.import = function(ctx, rest)
   return rep.failed > 0 and 1 or 0
 end
 
----`tasks time list|add|remove|import ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
+---`tasks time list|stats|add|remove|import ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.time = function(ctx)

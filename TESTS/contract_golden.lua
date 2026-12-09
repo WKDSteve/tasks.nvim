@@ -1418,6 +1418,18 @@ G.cases = {
     end,
   },
   {
+    -- the figures of the calendar entries of a window (capability `time_stats`): every day, ISO week (the first one cut
+    -- to the window), month and year with the sums by type, the day-long absence named on its day and counted as a day,
+    -- the tags with the untagged row last, the weekdays and the quarter hours; the broken line is named in `problems`
+    name = "time-stats",
+    method = "time_stats",
+    fresh = true,
+    request = function(root)
+      G.write_time(root)
+      return '{"params":{"since":"2026-01-04","until":"2026-01-07"}}'
+    end,
+  },
+  {
     -- the checklists of the vault by title, with their counts (capability `checklists`); a folder without its list.md is
     -- a list named by its slug
     name = "checklists",
