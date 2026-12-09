@@ -151,6 +151,13 @@ return function(H)
   eq(#call({ paths = { "lib.nvim/signale" } }).paths, 1)
   eq(#call({ areas = { "cascade.nvim" } }).points, 0, "no row in scope: no step at all, never 0")
   eq(call({ areas = { "cascade.nvim" } }).first, nil)
+  -- a device with no area released asks with an empty list: no path of any area, no streak from foreign paths
+  local none, none_code = call({ areas = {} })
+  eq(none_code, nil, vim.inspect(none))
+  eq(#none.paths, 0, "an empty areas list names no path")
+  eq(#none.points, 0)
+  eq(none.first, nil)
+  eq(none.streak, nil, "no streak out of paths of other areas")
   -- the pace and the forecast, once the series reaches four weeks back
   local far = call({ since = "2026-01-28", ["until"] = "2026-01-30" }, "2026-01-30")
   local proz = far.paths[1]

@@ -378,7 +378,13 @@ local methods = {
     end,
   },
   learn_next = {
-    params = { area = "string", paths = "string_list", machine = "string", n = "integer" },
+    params = {
+      area = "string",
+      areas = "string_list",
+      paths = "string_list",
+      machine = "string",
+      n = "integer",
+    },
     run = function(params, opts)
       return require("tasks_nvim.contract_learn").next(params, opts)
     end,

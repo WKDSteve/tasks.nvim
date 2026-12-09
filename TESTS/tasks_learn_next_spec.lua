@@ -63,6 +63,18 @@ return function(H)
 
   local doc, code = call()
   eq(code, nil, vim.inspect(doc))
+  -- `areas` as for learn_history: the same document for the area of the paths, nothing for none or another one
+  local function paths_of(d)
+    return vim.tbl_map(function(i)
+      return i.path
+    end, d.items)
+  end
+  local all_paths = paths_of(doc)
+  eq(paths_of(call({ areas = { "lib.nvim" } })), all_paths)
+  eq(paths_of(call({ area = "lib.nvim", areas = { "lib.nvim" } })), all_paths)
+  eq(#call({ areas = {} }).items, 0, "an empty areas list names no path")
+  eq(#call({ areas = { "cascade.nvim" } }).items, 0)
+  eq(select(2, call({ areas = { "nope" } })), "not_found")
   eq(
     vim.tbl_map(function(i)
       return i.path .. ":" .. i.stage

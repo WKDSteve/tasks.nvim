@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `learn_next` takes `areas` like `learn_history`, `learn_notes` and `learn_evidence` (several areas or groups; an empty
+  list names no path, `area` and `areas` add up). Additive, the document is unchanged. Specs hold that `learn_history`
+  with `areas: []` returns no path and no streak (`tasks_learn_history_spec`, `tasks_learn_next_spec`); task
+  `tasks.nvim/learn-history-und-learn-next-spec-fuer-eine-leere`.
 - `projects --of=<id>` without `--write` prints the overview table (the block body) and changes nothing; before it
   stopped with "go together". `check` hints `project-no-paths-section` (info) for a project that learning paths name
   but whose file has no `## Lernpfade` section. Specs in `tasks_project_paths_spec`; task

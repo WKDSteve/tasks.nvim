@@ -156,7 +156,7 @@ end
 ---one is named. Paths with such a point only; `doing` before `idle`, then the most recently active first (the last day
 ---the series of the learning figures saw a change, else `updated`), then by id. Each item carries the `etag` of its
 ---path file, so a client writes a point on the version it read (`node_set` `if_match`).
----@param params? { area?: string, paths?: string[], machine?: string, n?: integer }
+---@param params? { area?: string, areas?: string[], paths?: string[], machine?: string, n?: integer }
 ---@param opts? { root?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
