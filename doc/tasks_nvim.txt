@@ -132,6 +132,10 @@ A wrong key or value is ignored with a message and listed in
 ==============================================================================
 4. COMMANDS                                                             *:Tasks*
 
+  :Tasks {subcommand} [args]
+      Lists, makes, changes and finishes the tasks of a vault. Each
+      subcommand follows below.
+
   :Tasks list [{area}|all] [filters] [--sort=] [--to=] [--format=] [--force]
       Open tasks: a dashboard, or a table to a buffer, the clipboard, the
       quickfix list, a file, a browser preview. An existing file is only
