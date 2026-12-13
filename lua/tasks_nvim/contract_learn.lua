@@ -10,6 +10,7 @@
 local contract = require("tasks_nvim.contract")
 local fsio = require("tasks_nvim.fsio")
 local json = require("lib.nvim.json.canonical")
+local exercise = require("tasks_nvim.exercise")
 local learn = require("tasks_nvim.learn")
 local lernbaum = require("tasks_nvim.lernbaum")
 local vault = require("tasks_nvim.vault")
@@ -142,6 +143,9 @@ local function point_entry(node)
     xp = node.xp,
     safety = node.safety_eff and true or nil,
     machine = node.machine_eff and vim.list_slice(node.machine_eff, 1) or nil,
+    -- capability `learn_next_needs_result`: an exercise with a `Nachweis` and no `Ergebnis` is learned with a result
+    -- (`node_result`), never with a tick (`node_set` refuses it, `LP-04`)
+    needs_result = exercise.needs_result(node.note) or nil,
   }
 end
 

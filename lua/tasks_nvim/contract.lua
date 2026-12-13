@@ -108,6 +108,7 @@ M.CAPABILITIES = {
   "learn_evidence",
   "learn_history",
   "learn_next",
+  "learn_next_needs_result",
   "learn_notes",
   "links",
   "list",

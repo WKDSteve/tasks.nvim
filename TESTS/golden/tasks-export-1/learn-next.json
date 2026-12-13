@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:c3587b7acf26e6f2",
+  "digest": "sha256:c604b4fd49f894dd",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -39,6 +39,30 @@
     },
     {
       "area": "lib.nvim",
+      "etag": "sha256:deec3c57246cca37",
+      "path": "lib.nvim/uebungen",
+      "points": [
+        {
+          "index": 1,
+          "key": "dateien",
+          "label": "Übung: Dateien anlegen",
+          "needs_result": true,
+          "stage_index": 1,
+          "stage_label": "Übung: Dateien anlegen"
+        },
+        {
+          "index": 2,
+          "key": "rechte",
+          "label": "Übung: Rechte setzen",
+          "stage_index": 2,
+          "stage_label": "Übung: Rechte setzen"
+        }
+      ],
+      "stage": "doing",
+      "title": "Übungen"
+    },
+    {
+      "area": "lib.nvim",
       "etag": "sha256:caf64b80e694007f",
       "path": "lib.nvim/signale",
       "points": [
@@ -65,7 +89,7 @@
   "kind": "tasks.learn_next",
   "machine": "workstation",
   "plugin": "tasks.nvim",
-  "rev": "rev:1787c4",
+  "rev": "rev:2f6d88",
   "schema": 1,
   "vault": {
     "id": "vault"

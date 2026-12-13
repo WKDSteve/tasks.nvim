@@ -1241,6 +1241,30 @@ G.cases = {
     fresh = true,
     request = function(root)
       G.write_learn_paths(root)
+      -- exercises (capability `learn_next_needs_result`): one with a `Nachweis` and no `Ergebnis` needs a result, one
+      -- whose result is written and one without a `Nachweis` do not
+      local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/paths/uebungen.md", "wb"))
+      fh:write(table.concat({
+        "---",
+        "title: Übungen",
+        "status: doing",
+        "created: 2026-01-01",
+        "updated: 2026-01-02",
+        "---",
+        "",
+        "## Lernpunkte",
+        "",
+        "- [ ] Übung: Dateien anlegen {#dateien}",
+        "  > **Aufgabe:** Lege drei Dateien an.",
+        "  > **Nachweis:** Ausgabe von `ls -l` einfügen.",
+        "  > **Ergebnis:**",
+        "- [ ] Übung: Rechte setzen {#rechte}",
+        "  > **Aufgabe:** Setze die Rechte.",
+        "  > **Nachweis:** Ausgabe von `ls -l` einfügen.",
+        "  > **Ergebnis:** -rw-r--r-- a.txt",
+        "",
+      }, "\n"))
+      fh:close()
       return '{"params":{"machine":"workstation","n":2}}'
     end,
   },

@@ -249,4 +249,65 @@ return function(H)
   local c2, _, err2 = run({ "learn" })
   eq(c2, 2)
   has(err2, "usage: learn next")
+
+  -- an exercise that needs a result (capability `learn_next_needs_result`): `needs_result` on the point with a
+  -- `Nachweis` and no `Ergebnis`, the rule `node_set` refuses a plain `learned` by; gone once the result is written
+  ok(vim.tbl_contains(hello.capabilities, "learn_next_needs_result"))
+  local ue = root .. "/lib.nvim/ROADMAP/paths/uebungen.md"
+  H.write(
+    ue,
+    table.concat({
+      "---",
+      "title: Übungen",
+      "status: doing",
+      "---",
+      "",
+      "## Lernpunkte",
+      "",
+      "- [ ] Übung mit Nachweis {#mit}",
+      "  > **Aufgabe:** Lege drei Dateien an.",
+      "  > **Nachweis:** Ausgabe von `ls -l` einfügen.",
+      "- [ ] Übung ohne Nachweis {#ohne}",
+      "  > **Aufgabe:** Lies die Manpage.",
+      "- [ ] Einfacher Punkt {#einfach}",
+      "",
+    }, "\n")
+  )
+  local function flags(d)
+    local seen = {}
+    for _, p in ipairs(d.items[1].points) do
+      seen[p.key] = p.needs_result == true
+    end
+    return seen
+  end
+  local ex_doc = call({ paths = { "lib.nvim/uebungen" } })
+  eq(
+    flags(ex_doc),
+    { mit = true, ohne = false, einfach = false },
+    "only the exercise with a Nachweis needs a result"
+  )
+  local refused = vim.json.decode((api.call(
+    "ops",
+    vim.json.encode({
+      ops = {
+        {
+          op = "node_set",
+          id = "lib.nvim/uebungen",
+          point = "mit",
+          state = "learned",
+          if_match = ex_doc.items[1].etag,
+        },
+      },
+    }),
+    { root = root, today = F.TODAY }
+  )))
+  eq(refused.kind, "tasks.result", vim.inspect(refused))
+  has(tostring(refused.results[1].error and refused.results[1].error.message), "needs a result")
+  eq(refused.results[1].ok, false, "the point the document flags is the one node_set refuses")
+  H.write(ue, (H.read(ue):gsub("(einfügen%.\n)", "%1  > **Ergebnis:** a b c\n", 1)))
+  eq(
+    flags(call({ paths = { "lib.nvim/uebungen" } })).mit,
+    false,
+    "with a result written it is a plain point"
+  )
 end

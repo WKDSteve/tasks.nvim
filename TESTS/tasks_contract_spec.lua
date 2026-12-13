@@ -159,6 +159,7 @@ return function(H)
     "view_no_tags",
     "view_save",
     "late_blockers",
+    "learn_next_needs_result",
     "participant_contacts",
     "contacts_import",
     "contacts_export_skipped",

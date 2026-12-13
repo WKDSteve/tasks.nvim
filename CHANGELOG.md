@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `learn_next` says which point needs a result (`tasks-export/1`, additive, capability `learn_next_needs_result`): a
+  learn point carries `needs_result: true` when it is an exercise whose note names a `Nachweis` and has no `Ergebnis`
+  yet (`exercise.needs_result`, the rule `node_set` refuses a plain `learned` by) - a reader leads to where the result
+  is written instead of offering a tick. Golden `learn-next`, spec `tasks_learn_next_spec`. Task
+  `tasks.nvim/learn-next-meldet-ob-ein-punkt-einen-nachweis-braucht`.
 - `done_preview` names the routines the finish starts (`tasks-export/1`, additive, capability
   `done_preview_routines`): `starts_routines` lists `{ id, after }` of every routine whose `repeat_after` waits for the
   task (or a point of it, or the learning point it was promoted from) and that has no round yet - what `done` reports

@@ -3653,6 +3653,10 @@ export interface LearnPoint {
    * @minItems 1
    */
   machine?: ["private" | "workstation" | "wsl", ...("private" | "workstation" | "wsl")[]];
+  /**
+   * The point is an exercise whose note names a `Nachweis` and has no `Ergebnis` yet: it is learned with a result (`node_result`), a `node_set` to `learned` without one is refused. A reader offers no plain tick for it but leads to where the result is written. Capability `learn_next_needs_result`; only when true.
+   */
+  needs_result?: true;
 }
 /**
  * What changed in a step: points learned, seen and dropped, XP earned and hours done (differences of the series, may be negative when a mark was taken back).

@@ -153,6 +153,7 @@ mutate("a view with rows by a misspelt touches", "views", (d) => (d.views.find((
 }
 mutate("a view without the version of its file", "views", (d) => delete d.views[0].etag);
 mutate("a routine the finish starts without what it waits for", "donepreview-starts-routines", (d) => delete d.starts_routines[0].after);
+mutate("a learn point that needs a result said as false", "learn-next", (d) => (d.items.find((i) => i.path === "lib.nvim/uebungen").points[1].needs_result = false));
 mutate("a view that leaves out a tag given as a word, not a list", "views", (d) => (d.views[0].select.no_tags = "needs-live-test"));
 mutate("an inverse of a view that is neither a save nor a delete", "result-views", (d) => (d.results[0].inverse.op = "view_rename"));
 mutate("an inverse delete of a view without the version it deletes", "result-views", (d) => delete d.results[0].inverse.if_match);

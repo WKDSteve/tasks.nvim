@@ -545,7 +545,8 @@
         "h_max": { "type": "number", "minimum": 0 },
         "xp": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "The XP the point counts (`PathNode.xp`)." },
         "safety": { "const": true, "description": "The point is `{safety}` or below one: closing it needs `ack`." },
-        "machine": { "type": "array", "minItems": 1, "items": { "enum": ["private", "workstation", "wsl"] }, "description": "The machines the point may be practised on; absent: every machine." }
+        "machine": { "type": "array", "minItems": 1, "items": { "enum": ["private", "workstation", "wsl"] }, "description": "The machines the point may be practised on; absent: every machine." },
+        "needs_result": { "const": true, "description": "The point is an exercise whose note names a `Nachweis` and has no `Ergebnis` yet: it is learned with a result (`node_result`), a `node_set` to `learned` without one is refused. A reader offers no plain tick for it but leads to where the result is written. Capability `learn_next_needs_result`; only when true." }
       },
       "additionalProperties": false
     },
