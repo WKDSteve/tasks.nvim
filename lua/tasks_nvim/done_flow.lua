@@ -771,6 +771,9 @@ function M.preview(id, opts)
         root = root,
         ids = { pv.id or id },
         points = task and type(task.point) == "string" and { task.point } or nil,
+        -- the open tasks of the pass above (every open task of the vault, the filter `scan.open_tasks` applies), so
+        -- the vault is not read a second time; without that pass `waiting` scans itself
+        open = shared and shared.open or nil,
       })
     or {}
   return pv, nil

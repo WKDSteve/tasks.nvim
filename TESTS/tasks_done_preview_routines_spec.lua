@@ -83,6 +83,19 @@ return function(H)
   )
   eq(routine_after.waiting({ root = root }), {}, "nothing asked for: nothing named")
 
+  -- the preview reads the open tasks once: `waiting` gets the list of the chain's pass, no second scan of the vault
+  local scan = require("tasks_nvim.scan")
+  local real_open_tasks, second_scans = scan.open_tasks, 0
+  scan.open_tasks = function(...)
+    second_scans = second_scans + 1
+    return real_open_tasks(...)
+  end
+  local ok_pv, pv = pcall(done_flow.preview, trigger.id, o)
+  scan.open_tasks = real_open_tasks
+  ok(ok_pv, tostring(pv))
+  eq(pv.starts_routines, expected, "the same routines from the list of the chain's pass")
+  eq(second_scans, 0, "done_preview does not scan the open tasks a second time")
+
   -- the learning point the task was promoted from: a routine waiting for exactly that point is named
   local promoted = assert(mutate.new(A, with({ title = "Aus einem Punkt" })))
   local text = H.read(promoted.path)
