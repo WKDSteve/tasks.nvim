@@ -2,7 +2,7 @@
   "area": "lib.nvim",
   "bucket": "TASKS",
   "confirm": "done-98c1b0df33935da9-120e04",
-  "digest": "sha256:1e880253f51c16a0",
+  "digest": "sha256:c1baeeb485c7b34a",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -23,6 +23,7 @@
   },
   "resumed": false,
   "schema": 1,
+  "starts_routines": [],
   "steps_ticked": 0,
   "to": "lib.nvim/Backlog/TASKS/2026-01-02_delta.md",
   "vault": {

@@ -1744,6 +1744,31 @@ G.cases = {
   { name = "error-unknown-parameter", method = "list", request = '{"params":{"colour":"red"}}' },
   { name = "donepreview", method = "done_preview", request = '{"params":{"id":"lib.nvim/delta"}}' },
   {
+    -- routines that wait for the task (`repeat_after`, capability `done_preview_routines`): the preview names them, the
+    -- one that has started already (it has a due date) and the one waiting for another task not
+    name = "donepreview-starts-routines",
+    method = "done_preview",
+    fresh = true,
+    request = function(root)
+      local function routine(slug, head)
+        local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/tasks/" .. slug .. ".md", "wb"))
+        fh:write(
+          "---\ntitle: "
+            .. slug
+            .. "\nstatus: open\nrepeat: 1w,4w,12w\n"
+            .. head
+            .. "created: 2026-01-01\nupdated: 2026-01-01\n---\n\nAgain.\n"
+        )
+        fh:close()
+      end
+      routine("delta-review", "repeat_after: lib.nvim/delta\n")
+      routine("delta-recap", "repeat_after: lib.nvim/delta\n")
+      routine("delta-started", "repeat_after: lib.nvim/delta\ndue: 2026-01-08\n")
+      routine("alpha-review", "repeat_after: lib.nvim/alpha\n")
+      return '{"params":{"id":"lib.nvim/delta"}}'
+    end,
+  },
+  {
     -- a ladder (capability `repeat_steps`): the open round carries `repeat` as a ladder, its `repeat_step` and what
     -- the routine started after; the preview of its last round says that the finish ends the routine
     name = "donepreview-ladder-last",

@@ -84,6 +84,7 @@ M.CAPABILITIES = {
   "contacts_export_skipped",
   "contacts_import",
   "done_preview",
+  "done_preview_routines",
   "eff_prio",
   "entry_favorite",
   "entry_order",
@@ -3450,6 +3451,12 @@ function M.done_preview(id, opts)
   doc.next_round = pv.next_round and json.object({ due = pv.next_round.due }) or nil
   -- capability `repeat_steps`: the last round of a ladder starts none
   doc.ends_routine = pv.ends_routine == true or nil
+  -- capability `done_preview_routines`: the routines that wait for this task (`repeat_after`) and that `done` starts
+  local starts = {}
+  for _, r in ipairs(pv.starts_routines or {}) do
+    starts[#starts + 1] = json.object({ id = r.id, after = r.after })
+  end
+  doc.starts_routines = json.memo(starts)
   doc.freed = vim.list_slice(pv.freed, 1)
   doc.etag = pv.etag
   doc.confirm = pv.confirm

@@ -2,7 +2,7 @@
   "area": "lib.nvim",
   "bucket": "TASKS",
   "confirm": "done-daa7ad988b73dacb-f6da83",
-  "digest": "sha256:32138e328294755c",
+  "digest": "sha256:c376b6e5f822b984",
   "ends_routine": true,
   "engine": {
     "git": "0000000",
@@ -22,6 +22,7 @@
   },
   "resumed": false,
   "schema": 1,
+  "starts_routines": [],
   "steps_ticked": 0,
   "to": "lib.nvim/Backlog/TASKS/2026-01-02_review-2026-03-02.md",
   "vault": {

@@ -1950,6 +1950,13 @@ export type DonePreview = Head & {
     due: Date;
   };
   /**
+   * The routines that wait with their first round for this task, or for the learning point it was promoted from (`repeat_after`), sorted by id: `done` starts them (`routines_started` in its result), and an inverse does not take that back, so a reader that finishes without asking asks when the list is not empty. One that waits for a point starts only when that point counts as finished then. Capability `done_preview_routines`; empty when none waits.
+   */
+  starts_routines?: {
+    id: string;
+    after: string;
+  }[];
+  /**
    * Open tasks that wait on nothing but this one.
    */
   freed?: string[];

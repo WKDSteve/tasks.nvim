@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `done_preview` names the routines the finish starts (`tasks-export/1`, additive, capability
+  `done_preview_routines`): `starts_routines` lists `{ id, after }` of every routine whose `repeat_after` waits for the
+  task (or a point of it, or the learning point it was promoted from) and that has no round yet - what `done` reports
+  afterwards as `routines_started`, and what an inverse cannot take back. New `routine_after.waiting`; spec
+  `tasks_done_preview_routines_spec`. Task `tasks.nvim/donepreview-nennt-die-routinen-die-der-abschluss-startet`.
 - A saved view can leave out tasks by tag (`tasks-export/1`, additive, capability `view_no_tags`): `ViewSelect.no_tags`
   (`sel_no_tags` in the view file) - a task that carries one of these tags is not in the view, also when it carries a
   tag of `tags` (the exclusion wins; a tag in both lists is allowed). `view_save` reads and writes it; a view without it

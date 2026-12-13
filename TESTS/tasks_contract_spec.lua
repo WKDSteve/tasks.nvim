@@ -92,6 +92,7 @@ return function(H)
     "attach",
     "ci",
     "claims",
+    "done_preview_routines",
     "eff_prio",
     "entry_favorite",
     "entry_order",

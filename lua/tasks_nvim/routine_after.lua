@@ -100,6 +100,51 @@ local function about(ref, ids)
   return ids[ref] == true or ids[ref:match("^([^#]+)#") or ""] == true
 end
 
+---Whether an open task is a routine that waits with its first round (`repeat_after`, a valid `repeat`, no `due`).
+---@param t Tasks.Task
+---@return boolean
+local function waits(t)
+  local ref = t.repeat_after
+  return type(ref) == "string"
+    and model.is_repeat_after(ref)
+    and model.is_repeat_steps(t.repeat_every)
+    and not model.is_date(t.due)
+end
+
+---The routines that wait for one of `opts.ids` (a task or path, `path#key` counts for its path) or for one of the points
+---`opts.points` names exactly (`<container>#<key>`), and have no round yet: what finishing them may start, before it is
+---finished (`done_preview`, capability `done_preview_routines`). One that waits for a point starts only when that point
+---counts as finished then. Nothing is written.
+---@param opts { root?: string, ids?: string[], points?: string[], open?: Tasks.Task[] }
+---@return { id: string, after: string }[]  # Sorted by id.
+function M.waiting(opts)
+  local out = {}
+  local root = vault.root(opts)
+  if not root then
+    return out
+  end
+  local ids, points = {}, {}
+  for _, id in ipairs(opts.ids or {}) do
+    ids[id] = true
+  end
+  for _, p in ipairs(opts.points or {}) do
+    points[p] = true
+  end
+  if next(ids) == nil and next(points) == nil then
+    return out
+  end
+  local open = opts.open or require("tasks_nvim.scan").open_tasks({ root = root }) or {}
+  for _, t in ipairs(open) do
+    if waits(t) and (about(t.repeat_after, ids) or points[t.repeat_after]) then
+      out[#out + 1] = { id = t.id, after = t.repeat_after }
+    end
+  end
+  table.sort(out, function(a, b)
+    return a.id < b.id
+  end)
+  return out
+end
+
 ---Start the routines that wait for something now finished: each open task with `repeat_after`, a valid `repeat` and no
 ---`due` gets its first round (`due`, `start`, `remind`). `opts.ids` limits it to the references of those ids (a task,
 ---a path, `path#key` counts for its path); without it every waiting routine is looked at.
@@ -129,13 +174,7 @@ function M.settle(opts)
   local mutate = require("tasks_nvim.mutate")
   for _, t in ipairs(open) do
     local ref = t.repeat_after
-    if
-      type(ref) == "string"
-      and model.is_repeat_after(ref)
-      and model.is_repeat_steps(t.repeat_every)
-      and not model.is_date(t.due)
-      and (not filter or about(ref, filter))
-    then
+    if waits(t) and (not filter or about(ref, filter)) then
       local r = M.resolve(ref, root, today)
       local due = r.state == "finished" and model.first_round_due(t, r.date) or nil
       if due then

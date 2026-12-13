@@ -670,6 +670,7 @@ end
 ---@field freed string[]        # Open tasks that wait on nothing but this one.
 ---@field next_round? { due: string }  # The due date of the next round, when the task is a routine.
 ---@field ends_routine? boolean  # The task is the last round of a ladder: finishing it ends the routine.
+---@field starts_routines? { id: string, after: string }[]  # Routines that wait for this task or its learning point (`repeat_after`) without a round yet: finishing it may start them.
 
 ---What finishing `id` would do, chain included, with nothing written: `mutate.done_preview` plus the plan it would
 ---close and the tasks it would free. The `confirm` token in the answer is what `run` is confirmed with.
@@ -761,6 +762,17 @@ function M.preview(id, opts)
       end
     end
   end
+  -- the routines that wait for this task, or for the learning point it was promoted from (`repeat_after`): `done`
+  -- starts them (`routines_started`), and that is not taken back by an inverse, so a reader asks before it finishes
+  local root = vault.root(opts)
+  local task = root and mutate.find_open(pv.id or id, root) or nil
+  pv.starts_routines = root
+      and require("tasks_nvim.routine_after").waiting({
+        root = root,
+        ids = { pv.id or id },
+        points = task and type(task.point) == "string" and { task.point } or nil,
+      })
+    or {}
   return pv, nil
 end
 

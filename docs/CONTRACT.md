@@ -371,7 +371,10 @@ Optional text under the question.
 
 **Finishing a task takes two steps** on purpose. `done_preview` (a read method, `{"id": ...}`) answers `tasks.donepreview`:
 the target, the README row, the steps it would tick, the plan it would close (`closes_plan`) and the project that follows it (`closes_project`: no other plan except a parked one and no task of its own is open), the tasks it would free
-(`freed`), the next round of a routine (`next_round.due`), the `etag` of the file it read and a `confirm` token for exactly that version. `done` needs the token; if the
+(`freed`), the next round of a routine (`next_round.due`), the routines that wait for it (`starts_routines`, capability
+`done_preview_routines`: `{ id, after }` of every routine whose `repeat_after` names this task, a point of it, or the
+learning point it was promoted from, and that has no round yet - `done` starts them, an inverse does not take that back,
+so a reader that finishes without asking asks when the list is not empty), the `etag` of the file it read and a `confirm` token for exactly that version. `done` needs the token; if the
 file changed since, it is a `conflict` and nothing moves. A task that is finished already answers `unchanged`, so a
 repeated request does no harm. The token is not a secret (the engine keeps no state); a host that needs authorisation
 adds its own.
