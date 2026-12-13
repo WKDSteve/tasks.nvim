@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:a3464ed7be25d3d4",
+  "digest": "sha256:b86eb4e433f8c059",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -15,7 +15,7 @@
       "message": "display 'cube' is unknown (expected columns, list, matrix)"
     }
   ],
-  "rev": "rev:ecf754",
+  "rev": "rev:ddf9ca",
   "schema": 1,
   "vault": {
     "id": "vault"
@@ -33,6 +33,7 @@
         "actors": [],
         "areas": [],
         "kinds": [],
+        "no_tags": [],
         "plans": [],
         "projects": [],
         "statuses": [
@@ -52,7 +53,7 @@
       ],
       "created": "2026-01-01",
       "display": "matrix",
-      "etag": "sha256:9845766db3ff5796",
+      "etag": "sha256:e42e61b9ed968892",
       "group_by": "prio",
       "group_by2": "actor",
       "id": "lib.nvim/prio-by-actor",
@@ -63,6 +64,9 @@
           "cascade.nvim"
         ],
         "kinds": [],
+        "no_tags": [
+          "needs-live-test"
+        ],
         "plans": [],
         "projects": [],
         "query": "build",

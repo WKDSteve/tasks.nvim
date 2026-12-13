@@ -6,7 +6,9 @@
 ---version tag (`if_match`) like every other file it writes.
 ---
 ---Frontmatter: `title`, `group_by`, `group_by2`, `display`, `collapsed` (the groups that are folded), `sel_areas`,
----`sel_statuses`, `sel_actors`, `sel_kinds`, `sel_tags`, `sel_plans`, `sel_projects`, `sel_query`, `created`, `updated`.
+---`sel_statuses`, `sel_actors`, `sel_kinds`, `sel_tags`, `sel_no_tags`, `sel_plans`, `sel_projects`, `sel_query`, `created`,
+---`updated`. `sel_no_tags` leaves out a task that carries one of its tags, even one that carries a tag of `sel_tags` too
+---(the exclusion wins; a tag in both lists is allowed and means "never").
 local fm = require("lib.nvim.markdown.frontmatter")
 local view_file = require("lib.nvim.view_file")
 local fsio = require("tasks_nvim.fsio")
@@ -44,6 +46,7 @@ M.SELECT = {
   { name = "actors", key = "sel_actors" },
   { name = "kinds", key = "sel_kinds" },
   { name = "tags", key = "sel_tags" },
+  { name = "no_tags", key = "sel_no_tags" },
   { name = "plans", key = "sel_plans" },
   { name = "projects", key = "sel_projects" },
 }

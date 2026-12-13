@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A saved view can leave out tasks by tag (`tasks-export/1`, additive, capability `view_no_tags`): `ViewSelect.no_tags`
+  (`sel_no_tags` in the view file) - a task that carries one of these tags is not in the view, also when it carries a
+  tag of `tags` (the exclusion wins; a tag in both lists is allowed). `view_save` reads and writes it; a view without it
+  keeps its bytes. Task `tasks.nvim/gespeicherte-ansicht-select-no-tags-schliesst-tasks-mit`.
 - The figures of the calendar entries over a window (`tasks-export/1`, additive, capability `time_stats`): the read
   method `time_stats` { since, until, area? } gives `tasks.time_stats` with every day, ISO week, month and year of the
   window (also empty ones) and their minutes by type (an absence per reason; a day-long entry counts as a day and is

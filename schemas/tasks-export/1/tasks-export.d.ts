@@ -2779,7 +2779,7 @@ export interface View {
   updated?: string;
 }
 /**
- * Which tasks a view shows: every list narrows (an empty list does not), `query` is a word the title must hold.
+ * Which tasks a view shows: every list narrows (an empty list does not), `query` is a word the title must hold. `no_tags` (capability `view_no_tags`) leaves out every task that carries one of its tags, also one that carries a tag of `tags`: the exclusion wins, a tag in both lists means the view never shows a task with it.
  */
 export interface ViewSelect {
   areas: string[];
@@ -2787,6 +2787,7 @@ export interface ViewSelect {
   actors: string[];
   kinds: string[];
   tags: string[];
+  no_tags?: string[];
   plans: string[];
   projects?: string[];
   query?: string;

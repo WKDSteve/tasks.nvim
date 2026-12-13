@@ -184,6 +184,7 @@ M.CAPABILITIES = {
   "touches",
   "vault_marker",
   "view_delete",
+  "view_no_tags",
   "view_save",
   "views",
   "waits",

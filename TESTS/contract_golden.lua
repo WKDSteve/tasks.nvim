@@ -2336,7 +2336,12 @@ G.cases = {
               title = "Golden view",
               display = "list",
               group_by = "kind",
-              select = { actors = { "me" } },
+              -- `no_tags` (capability `view_no_tags`): a tag in both lists is allowed, the exclusion wins
+              select = {
+                actors = { "me" },
+                tags = { "golden", "ui" },
+                no_tags = { "needs-live-test", "ui" },
+              },
             },
           },
           {

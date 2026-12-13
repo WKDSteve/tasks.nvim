@@ -5582,7 +5582,7 @@
       "enum": ["status", "prio", "actor", "kind", "effort", "value", "tags", "plan", "phase", "touches", "project", "area", "state", "cross"]
     },
     "ViewSelect": {
-      "description": "Which tasks a view shows: every list narrows (an empty list does not), `query` is a word the title must hold.",
+      "description": "Which tasks a view shows: every list narrows (an empty list does not), `query` is a word the title must hold. `no_tags` (capability `view_no_tags`) leaves out every task that carries one of its tags, also one that carries a tag of `tags`: the exclusion wins, a tag in both lists means the view never shows a task with it.",
       "type": "object",
       "required": ["areas", "statuses", "actors", "kinds", "tags", "plans"],
       "properties": {
@@ -5591,6 +5591,7 @@
         "actors": {"type": "array", "items": {"type": "string"}},
         "kinds": {"type": "array", "items": {"type": "string"}},
         "tags": {"type": "array", "items": {"type": "string"}},
+        "no_tags": {"type": "array", "items": {"type": "string"}},
         "plans": {"type": "array", "items": {"type": "string"}},
         "projects": {"type": "array", "items": {"type": "string"}},
         "query": {

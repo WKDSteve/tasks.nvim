@@ -113,6 +113,7 @@ return function(H)
     actors = {},
     kinds = {},
     tags = { "golden" },
+    no_tags = {},
     plans = {},
     projects = {},
     query = "build",
@@ -311,6 +312,54 @@ return function(H)
   eq({ by_project.ok, by_project.outcome }, { true, "created" }, vim.inspect(by_project))
   has(H.read(path_of(by_project.id)), "group_by: project")
   has(H.read(path_of(by_project.id)), "ALL/mobile")
+
+  -- leaving out by tag (capability `view_no_tags`): through the write door, alone and with `tags`, a tag in both lists
+  -- kept as given (the exclusion wins, the reader leaves such a task out); the document names the list
+  local no_live = one({
+    op = "view_save",
+    area = "lib.nvim",
+    view = {
+      title = "Without live tests",
+      display = "list",
+      group_by = "status",
+      select = { no_tags = { "needs-live-test" } },
+    },
+  })
+  eq({ no_live.ok, no_live.outcome }, { true, "created" }, vim.inspect(no_live))
+  has(H.read(path_of(no_live.id)), "sel_no_tags: [needs-live-test]")
+  local both = one({
+    op = "view_save",
+    area = "lib.nvim",
+    view = {
+      title = "UI without live tests",
+      display = "list",
+      group_by = "status",
+      select = { tags = { "ui", "mobile" }, no_tags = { "needs-live-test", "mobile" } },
+    },
+  })
+  eq({ both.ok, both.outcome }, { true, "created" }, vim.inspect(both))
+  local selects = {}
+  for _, v in ipairs(listing().views) do
+    selects[v.id] = v.select
+  end
+  eq(selects[no_live.id].no_tags, { "needs-live-test" })
+  eq(selects[no_live.id].tags, {})
+  eq(
+    { selects[both.id].tags, selects[both.id].no_tags },
+    { { "ui", "mobile" }, { "needs-live-test", "mobile" } },
+    "a tag in both lists is no error: the exclusion wins"
+  )
+  eq(selects[by_project.id].no_tags, {}, "a view without the list has it empty")
+  local unknown = one({
+    op = "view_save",
+    area = "lib.nvim",
+    view = { title = "Typo", display = "list", group_by = "status", select = { no_tag = { "x" } } },
+  })
+  eq(
+    { unknown.ok, unknown.error and unknown.error.code },
+    { false, "invalid_argument" },
+    vim.inspect(unknown)
+  )
 
   -- a view changed outside (a pull) is a new `views_rev` of the snapshot - the one `tasks.views` names - and changes its
   -- digest, so that a reader that shows the views learns of it; the `rev` of the tasks stays, and no other document

@@ -1,6 +1,6 @@
 {
   "client_op_id": "golden-views",
-  "digest": "sha256:a0afca17e7f6f4ac",
+  "digest": "sha256:300df72fba6fdf3d",
   "dry_run": false,
   "engine": {
     "git": "0000000",
@@ -14,12 +14,12 @@
   "results": [
     {
       "changed_ids": [],
-      "etag_after": "sha256:4a859d38ff816fa8",
+      "etag_after": "sha256:0808255a71e438e9",
       "file": "cascade.nvim/ROADMAP/views/golden-view.md",
       "id": "cascade.nvim/golden-view",
       "inverse": {
         "id": "cascade.nvim/golden-view",
-        "if_match": "sha256:4a859d38ff816fa8",
+        "if_match": "sha256:0808255a71e438e9",
         "op": "view_delete"
       },
       "n": 1,
@@ -60,6 +60,7 @@
             "actors": [],
             "areas": [],
             "kinds": [],
+            "no_tags": [],
             "plans": [],
             "projects": [],
             "statuses": [
@@ -96,7 +97,7 @@
     },
     {
       "changed_ids": [],
-      "etag_before": "sha256:9845766db3ff5796",
+      "etag_before": "sha256:e42e61b9ed968892",
       "file": "lib.nvim/ROADMAP/views/prio-by-actor.md",
       "id": "lib.nvim/prio-by-actor",
       "inverse": {
@@ -116,6 +117,9 @@
               "cascade.nvim"
             ],
             "kinds": [],
+            "no_tags": [
+              "needs-live-test"
+            ],
             "plans": [],
             "projects": [],
             "query": "build",

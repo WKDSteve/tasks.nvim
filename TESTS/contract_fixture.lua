@@ -273,7 +273,7 @@ function M.build(H)
   view(
     "prio-by-actor",
     "title: Prio by actor\ndisplay: matrix\ngroup_by: prio\ngroup_by2: actor\ncollapsed: ['3']\n"
-      .. "sel_areas: [lib.nvim, cascade.nvim]\nsel_tags: [golden]\nsel_query: build"
+      .. "sel_areas: [lib.nvim, cascade.nvim]\nsel_tags: [golden]\nsel_no_tags: [needs-live-test]\nsel_query: build"
   )
   view("broken", "title: A view nobody can draw\ndisplay: cube\ngroup_by: status")
   return root

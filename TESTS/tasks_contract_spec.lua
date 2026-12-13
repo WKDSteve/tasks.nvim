@@ -155,6 +155,7 @@ return function(H)
     "touches",
     "vault_marker",
     "view_delete",
+    "view_no_tags",
     "view_save",
     "late_blockers",
     "participant_contacts",

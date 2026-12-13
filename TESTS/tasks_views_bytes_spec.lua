@@ -62,4 +62,71 @@ return function(H)
     )
   )
   eq(H.read(plain.path), MINIMAL, "tasks views: a minimal view file")
+
+  -- `no_tags` (capability `view_no_tags`): written as `sel_no_tags` right after `sel_tags`, read back, and gone again
+  -- when a change leaves it out; a view file without it keeps its bytes on a save of the same view
+  local HIDING = "---\ntitle: Hide live tests\ndisplay: list\ngroup_by: status\nsel_tags: [ui, x]\n"
+    .. "sel_no_tags: [needs-live-test, x]\ncreated: 2026-04-04\nupdated: 2026-04-04\n---\n\n"
+  local hiding_def = {
+    title = "Hide live tests",
+    display = "list",
+    group_by = "status",
+    select = { tags = { "ui", "x" }, no_tags = { "needs-live-test", "x" } },
+  }
+  local hiding = assert(views.save(root, "lib.nvim", hiding_def, { today = "2026-04-04" }))
+  eq(
+    H.read(hiding.path),
+    HIDING,
+    "tasks views: sel_no_tags follows sel_tags, a tag in both lists is kept"
+  )
+  local hidden
+  for _, v in ipairs(views.all(root)) do
+    if v.id == hiding.id then
+      hidden = v
+    end
+  end
+  eq(
+    hidden and hidden.select.no_tags,
+    { "needs-live-test", "x" },
+    "tasks views: no_tags reads back"
+  )
+  eq(
+    views.def_of(hidden).select.no_tags,
+    { "needs-live-test", "x" },
+    "tasks views: the inverse carries no_tags"
+  )
+  local tags_only = vim.deepcopy(hiding_def)
+  tags_only.select.no_tags = nil
+  assert(
+    views.save(
+      root,
+      "lib.nvim",
+      tags_only,
+      { slug = hiding.slug, if_match = hiding.etag_after, today = "2026-04-04" }
+    )
+  )
+  eq(
+    H.read(hiding.path),
+    "---\ntitle: Hide live tests\ndisplay: list\ngroup_by: status\nsel_tags: [ui, x]\n"
+      .. "created: 2026-04-04\nupdated: 2026-04-04\n---\n\n",
+    "tasks views: a change without no_tags takes the key away"
+  )
+  local plain_text = H.read(plain.path)
+  local plain_etag = require("tasks_nvim.fsio").etag(plain_text)
+  assert(
+    views.save(
+      root,
+      "lib.nvim",
+      { title = "Plain", display = "columns", group_by = "actor" },
+      { slug = plain.slug, if_match = plain_etag, today = "2026-03-03" }
+    )
+  )
+  eq(H.read(plain.path), plain_text, "tasks views: a view without no_tags keeps its bytes")
+  local bad = views.normalize({
+    title = "Bad",
+    display = "list",
+    group_by = "status",
+    select = { no_tags = { "" } },
+  })
+  eq(bad, nil, "tasks views: no_tags holds words like every list of the selection")
 end
