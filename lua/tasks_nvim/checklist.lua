@@ -1840,13 +1840,352 @@ function M.delete(id, opts)
   return result, nil
 end
 
+-- ── children: how many are open, a point of the text and back ───────────────
+
+---How many entries stand below each entry of `entries` (every level) and how many of them are open, by the id of the
+---entry above; an entry without children is absent. Over the tree of `checklist.tree`, so an entry in a loop of
+---parents written by hand counts once.
+---@param entries Tasks.ChecklistEntry[]
+---@return table<string, { total: integer, open: integer }>
+function M.child_counts(entries)
+  local ordered, _, parent_of = M.tree(entries)
+  local counts = {}
+  for _, e in ipairs(ordered) do
+    local up = parent_of[e.id]
+    while up do
+      local c = counts[up] or { total = 0, open = 0 }
+      counts[up] = c
+      c.total = c.total + 1
+      if not e.done then
+        c.open = c.open + 1
+      end
+      up = parent_of[up]
+    end
+  end
+  return counts
+end
+
+---@class Tasks.ChecklistItem
+---@field first integer   # its first line in the text (1-based)
+---@field last integer    # its last line (the lines indented below it belong to it)
+---@field title string
+---@field done boolean    # `- [x]`
+---@field checkbox boolean # written `- [ ]` or `- [x]`, not a plain `- `
+---@field body string     # the lines below it, one indent out, trimmed
+
+---The points of a text: every line that starts with `- `, `* ` or `+ ` at its left edge (outside a code fence), with
+---the lines indented below it (a blank line belongs to it when an indented one follows). A point with nothing after
+---its mark is left out.
+---@param text string
+---@return Tasks.ChecklistItem[] items
+---@return string[] lines  # the lines of `text`
+function M.items(text)
+  local lines = vim.split(fsio.lf(text or ""), "\n", { plain = true })
+  local items, i, fence = {}, 1, false
+  local function indented(l)
+    return l ~= nil and (l:match("^  ") ~= nil or l:match("^\t") ~= nil)
+  end
+  while i <= #lines do
+    local l = lines[i]
+    local rest = not fence and l:match("^[-*+] +(.*)$")
+    if l:match("^%s*```") or l:match("^%s*~~~") then
+      fence = not fence
+    end
+    if rest then
+      local box, text_after = rest:match("^%[([ xX])%]%s+(.*)$")
+      if not box and rest:match("^%[([ xX])%]%s*$") then
+        box, text_after = rest:match("^%[([ xX])%]"), ""
+      end
+      local j, sub = i + 1, {}
+      while j <= #lines do
+        if indented(lines[j]) then
+          sub[#sub + 1] = lines[j]
+          j = j + 1
+        elseif not lines[j]:match("%S") then
+          local k = j
+          while k <= #lines and not lines[k]:match("%S") do
+            k = k + 1
+          end
+          if not indented(lines[k]) then
+            break
+          end
+          for m = j, k - 1 do
+            sub[#sub + 1] = lines[m]
+          end
+          j = k
+        else
+          break
+        end
+      end
+      local min
+      for _, x in ipairs(sub) do
+        if x:match("%S") then
+          local ind = #x:match("^%s*")
+          if not min or ind < min then
+            min = ind
+          end
+        end
+      end
+      local out = {}
+      for _, x in ipairs(sub) do
+        out[#out + 1] = x:sub((min or 0) + 1)
+      end
+      local title = vim.trim(box and text_after or rest)
+      if title ~= "" then
+        items[#items + 1] = {
+          first = i,
+          last = j - 1,
+          title = title,
+          done = box == "x" or box == "X",
+          checkbox = box ~= nil,
+          body = vim.trim(table.concat(out, "\n")),
+        }
+      end
+      i = j
+    else
+      i = i + 1
+    end
+  end
+  return items, lines
+end
+
+---The lines of a point: `- [x] title` when done, `- [ ] title` when `checkbox`, else `- title`; its text two spaces in
+---below it, each line one level deeper per `level`.
+---@param title string
+---@param done boolean
+---@param body string
+---@param checkbox boolean
+---@param level? integer
+---@return string[]
+function M.item_lines(title, done, body, checkbox, level)
+  local pad = string.rep("  ", level or 0)
+  local head = done and "- [x] " or (checkbox and "- [ ] " or "- ")
+  local out = { pad .. head .. title }
+  if body ~= "" then
+    for _, x in ipairs(vim.split(body, "\n", { plain = true })) do
+      out[#out + 1] = x == "" and "" or (pad .. "  " .. x)
+    end
+  end
+  return out
+end
+
+---The title of an entry as one point: its title with its tags as `#tag` (`add` makes them tags again).
+---@param e Tasks.ChecklistEntry
+---@return string
+local function point_title(e)
+  local t = e.title
+  if #e.tags > 0 then
+    t = t .. " #" .. table.concat(e.tags, " #")
+  end
+  return t
+end
+
+---Make point `n` (1-based, `items`) of the text of entry `id` an entry of its own, nested right under it: the point's
+---words are its title (`#words` become tags), the lines indented below it its text, `- [x]` ticks it (today). The
+---point leaves the text. The text is written first, the new entry second; if that fails, the text comes back.
+---@param id string
+---@param n integer
+---@param opts { root?: string, today?: string, now?: integer, created?: string, if_match?: string, dry_run?: boolean }
+---@return { id: string, from: string, item: integer, path: string, etag_before: string, etag_after: string, child_etag?: string }|nil
+---@return string|nil err
+---@return table|nil info
+function M.from_item(id, n, opts)
+  opts = opts or {}
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  if type(n) ~= "number" or n < 1 or n % 1 ~= 0 then
+    return nil, "item must be a whole number from 1", { code = "invalid_argument" }
+  end
+  local found, ferr, finfo = M.find(id, root)
+  if not found then
+    return nil, ferr, finfo
+  end
+  local entry
+  for _, e in ipairs((M.entries(root, found.list))) do
+    if e.slug == found.slug then
+      entry = e
+    end
+  end
+  if not entry then
+    return nil, "no entry " .. fsio.clean(id), { code = "not_found" }
+  end
+  if opts.if_match ~= nil and opts.if_match ~= entry.etag then
+    return nil,
+      ("%s is not the version the change was made on (it is %s, the change was made on %s)"):format(
+        entry.id,
+        entry.etag,
+        tostring(opts.if_match)
+      ),
+      { code = "conflict", id = entry.id, expected = opts.if_match, actual = entry.etag }
+  end
+  if depth_of(M.entries(root, found.list), found.slug) + 1 > M.MAX_DEPTH then
+    return nil,
+      ("a point of %s would stand deeper than %d levels"):format(entry.id, M.MAX_DEPTH),
+      { code = "invalid_argument" }
+  end
+  local items, lines = M.items(entry.body)
+  local item = items[n]
+  if not item then
+    return nil,
+      ("%s has %d point(s) in its text, not %d"):format(entry.id, #items, n),
+      { code = "not_found" }
+  end
+  local kept = {}
+  for i, l in ipairs(lines) do
+    if i < item.first or i > item.last then
+      kept[#kept + 1] = l
+    end
+  end
+  local body = vim.trim((table.concat(kept, "\n"):gsub("\n\n\n+", "\n\n")))
+  local result = { from = entry.id, item = n, path = entry.path, etag_before = entry.etag }
+  if opts.dry_run then
+    result.id = entry.list .. "/?"
+    result.etag_after = entry.etag
+    return result, nil
+  end
+  local set, serr, sinfo = M.set(
+    entry.id,
+    { body = body },
+    { root = root, if_match = entry.etag, today = opts.today }
+  )
+  if not set then
+    return nil, serr, sinfo
+  end
+  local made, aerr, ainfo = M.add(entry.list, item.title, {
+    root = root,
+    today = opts.today,
+    now = opts.now,
+    created = opts.created,
+    parent = entry.slug,
+    done = item.done and (opts.today or model.today()) or nil,
+    body = item.body ~= "" and item.body or nil,
+  })
+  if not made then
+    M.set(entry.id, { body = entry.body }, { root = root, if_match = set.etag_after })
+    return nil, aerr, ainfo
+  end
+  result.id = made.id
+  result.etag_after = set.etag_after
+  local cur = fsio.read(made.path)
+  result.child_etag = cur and fsio.etag(cur) or nil
+  return result, nil
+end
+
+---Put entry `id` back into the text of the entry it stands under, as a point (`item_lines`: `- [x]` when done, `- [ ]`
+---when the text has checkbox points already, else `- `; its tags as `#tag`, its text indented below it), and delete
+---it. `opts.at` is the place it gets among the points (1-based; default: after the last). Not for an entry at the top,
+---one with children or one with attachments. The text is written first; if the delete fails, it comes back.
+---@param id string
+---@param opts { root?: string, at?: integer, if_match?: string, dry_run?: boolean }
+---@return { id: string, from: string, item: integer, path: string, etag_before: string, etag_after: string }|nil
+---@return string|nil err
+---@return table|nil info
+function M.to_item(id, opts)
+  opts = opts or {}
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  if opts.at ~= nil and (type(opts.at) ~= "number" or opts.at < 1 or opts.at % 1 ~= 0) then
+    return nil, "at must be a whole number from 1", { code = "invalid_argument" }
+  end
+  local found, ferr, finfo = M.find(id, root)
+  if not found then
+    return nil, ferr, finfo
+  end
+  local entries = M.entries(root, found.list)
+  local by_slug = {}
+  for _, e in ipairs(entries) do
+    by_slug[e.slug] = e
+  end
+  local child = by_slug[found.slug]
+  if not child then
+    return nil, "no entry " .. fsio.clean(id), { code = "not_found" }
+  end
+  if opts.if_match ~= nil and opts.if_match ~= child.etag then
+    return nil,
+      ("%s is not the version the change was made on (it is %s, the change was made on %s)"):format(
+        child.id,
+        child.etag,
+        tostring(opts.if_match)
+      ),
+      { code = "conflict", id = child.id, expected = opts.if_match, actual = child.etag }
+  end
+  local parent = child.parent and by_slug[child.parent]
+  if not parent then
+    return nil,
+      child.id .. " stands at the top: there is no entry to put it into",
+      { code = "invalid_argument" }
+  end
+  local _, height = subtree(entries, child.slug)
+  if height > 0 then
+    return nil,
+      child.id .. " has entries below it: take them out first",
+      { code = "invalid_argument" }
+  end
+  if child.folder then
+    return nil,
+      child.id .. " has attachments: they cannot go into a point",
+      { code = "invalid_argument" }
+  end
+  local items, lines = M.items(parent.body)
+  local checkbox = child.done ~= nil
+  for _, it in ipairs(items) do
+    checkbox = checkbox or it.checkbox
+  end
+  local point = M.item_lines(point_title(child), child.done ~= nil, child.body, checkbox)
+  local at = math.min(opts.at or (#items + 1), #items + 1)
+  local out = {}
+  if #items == 0 then
+    out = parent.body == "" and {} or vim.list_extend(vim.deepcopy(lines), { "" })
+    vim.list_extend(out, point)
+  else
+    local before = at <= #items and items[at].first or (items[#items].last + 1)
+    for i = 1, before - 1 do
+      out[#out + 1] = lines[i]
+    end
+    vim.list_extend(out, point)
+    for i = before, #lines do
+      out[#out + 1] = lines[i]
+    end
+  end
+  local body = vim.trim(table.concat(out, "\n"))
+  local result =
+    { id = parent.id, from = child.id, item = at, path = parent.path, etag_before = parent.etag }
+  if opts.dry_run then
+    result.etag_after = parent.etag
+    return result, nil
+  end
+  local set, serr, sinfo = M.set(
+    parent.id,
+    { body = body },
+    { root = root, if_match = parent.etag }
+  )
+  if not set then
+    return nil, serr, sinfo
+  end
+  local gone, derr, dinfo = M.delete(child.id, { root = root, if_match = child.etag })
+  if not gone then
+    M.set(parent.id, { body = parent.body }, { root = root, if_match = set.etag_after })
+    return nil, derr, dinfo
+  end
+  result.etag_after = set.etag_after
+  return result, nil
+end
+
 ---Make entry `id` a task of `area`: the task (`mutate.new`, a folder task when the entry has attachments) gets the
 ---entry's title, text and tags, the attachments move into the task's folder, then the entry is gone. A failure on the
----way takes the task back and leaves the entry as it was.
+---way takes the task back and leaves the entry as it was. An entry with entries below it needs `opts.children`:
+---`"take"` puts them into the task's text as points (`- [ ]`/`- [x]`, nested as they stood, each with its text and tags;
+---not when one has attachments) and deletes them from the list afterwards; `"keep"` leaves them in the list, its
+---children one level up (under the entry's own parent, or at the top). `left` names those that could not be deleted
+---or moved up afterwards (the task is made; they stand in the list).
 ---@param id string
 ---@param area string
----@param opts { root?: string, today?: string, if_match?: string, lang?: "de"|"en", dry_run?: boolean }
----@return { id: string, from: string, path: string, moved: integer, area: string }|nil
+---@param opts { root?: string, today?: string, if_match?: string, lang?: "de"|"en", dry_run?: boolean, children?: "take"|"keep" }
+---@return { id: string, from: string, path: string, moved: integer, area: string, children: integer, left: string[] }|nil
 ---@return string|nil err
 ---@return table|nil info
 function M.promote(id, area, opts)
@@ -1858,17 +2197,74 @@ function M.promote(id, area, opts)
   if type(area) ~= "string" or not vault.has_area(root, area) then
     return nil, "unknown area: " .. fsio.clean(tostring(area)), { code = "invalid_argument" }
   end
+  if opts.children ~= nil and opts.children ~= "take" and opts.children ~= "keep" then
+    return nil, "children must be take or keep", { code = "invalid_argument" }
+  end
+  -- the entries below it, in the order of the tree, each with its level below the entry (1: a child)
+  local below, direct = {}, {}
+  local found = M.find(id, root)
+  if found then
+    local entries = M.entries(root, found.list)
+    local ordered, depth, parent_of = M.tree(entries)
+    local own = found.list .. "/" .. found.slug
+    local inside, base = false, nil
+    for _, e in ipairs(ordered) do
+      if e.id == own then
+        inside, base = true, depth[e.id]
+      elseif inside then
+        if depth[e.id] <= base then
+          break
+        end
+        below[#below + 1] = { entry = e, level = depth[e.id] - base }
+        if parent_of[e.id] == own then
+          direct[#direct + 1] = e
+        end
+      end
+    end
+  end
+  if #below > 0 and opts.children == nil then
+    return nil,
+      ("%s has %d entr%s below it: children=take puts them into the task, children=keep leaves them in the list"):format(
+        id,
+        #below,
+        #below == 1 and "y" or "ies"
+      ),
+      { code = "invalid_argument", children = #below }
+  end
+  if opts.children == "take" then
+    for _, b in ipairs(below) do
+      if b.entry.folder then
+        return nil,
+          b.entry.id
+            .. " has attachments: it cannot go into the task as a point (children=keep leaves it)",
+          { code = "invalid_argument" }
+      end
+    end
+  end
   local mutate = require("tasks_nvim.mutate")
   local result
   local folder_of_entry
+  local parent_slug
   local ok, err, info = locked(id, root, opts.if_match, function(entry)
+    parent_slug = entry.parent
+    local body = entry.body
+    if opts.children == "take" and #below > 0 then
+      local points = {}
+      for _, b in ipairs(below) do
+        vim.list_extend(
+          points,
+          M.item_lines(point_title(b.entry), b.entry.done ~= nil, b.entry.body, true, b.level - 1)
+        )
+      end
+      body = vim.trim(body .. "\n\n" .. table.concat(points, "\n"))
+    end
     local made, merr, minfo = mutate.new(area, {
       root = root,
       title = entry.title,
       today = opts.today,
       folder = entry.folder or nil,
       tags = #entry.tags > 0 and entry.tags or nil,
-      body = entry.body ~= "" and entry.body or nil,
+      body = body ~= "" and body or nil,
       lang = opts.lang,
       dry_run = opts.dry_run,
       index = false,
@@ -1876,7 +2272,15 @@ function M.promote(id, area, opts)
     if not made then
       return nil, merr, minfo
     end
-    result = { id = made.id, from = entry.id, path = made.path, moved = 0, area = area }
+    result = {
+      id = made.id,
+      from = entry.id,
+      path = made.path,
+      moved = 0,
+      area = area,
+      children = #below,
+      left = {},
+    }
     if opts.dry_run then
       return true
     end
@@ -1922,6 +2326,23 @@ function M.promote(id, area, opts)
   end
   if folder_of_entry then
     uv.fs_rmdir(folder_of_entry)
+  end
+  if not opts.dry_run and #below > 0 then
+    if opts.children == "take" then
+      -- the deepest first: an entry never loses its parent while it is still there
+      for i = #below, 1, -1 do
+        local e = below[i].entry
+        if not M.delete(e.id, { root = root, if_match = e.etag }) then
+          table.insert(result.left, 1, e.id)
+        end
+      end
+    else
+      for _, e in ipairs(direct) do
+        if not M.set(e.id, { parent = parent_slug or "" }, { root = root, if_match = e.etag }) then
+          result.left[#result.left + 1] = e.id
+        end
+      end
+    end
   end
   return result, nil
 end

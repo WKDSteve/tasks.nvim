@@ -94,6 +94,7 @@ return function(H)
     "claims",
     "done_preview_routines",
     "eff_prio",
+    "entry_children",
     "entry_favorite",
     "entry_nest",
     "entry_order",

@@ -202,6 +202,8 @@ return {
       promote = "T",
       indent = ">>",
       outdent = "<<",
+      split = "gs",
+      join = "gJ",
       filter = "f",
       clear = "F",
       state = "s",

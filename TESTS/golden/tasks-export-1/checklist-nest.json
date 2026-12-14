@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:5c868f7e6d466b99",
+  "digest": "sha256:8d661eed0054e67a",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -20,6 +20,8 @@
       "title": "Waise"
     },
     {
+      "children": 2,
+      "children_open": 2,
       "created": "2026-01-01T08:00:00Z",
       "depth": 0,
       "etag": "sha256:25a2dec2ec197db9",
@@ -32,6 +34,8 @@
       "title": "Zuerst"
     },
     {
+      "children": 1,
+      "children_open": 1,
       "created": "2026-01-15T08:00:00Z",
       "depth": 1,
       "etag": "sha256:194c335f0063cdc5",

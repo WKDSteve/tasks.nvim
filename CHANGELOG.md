@@ -7,6 +7,15 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- What an entry of a checklist does with the entries below it (`tasks-export/1`, additive, capability
+  `entry_children`): `tasks.checklist` counts them on each item (`children`, `children_open`, every level, over the
+  whole list); `entry_promote` of an entry with children needs `children` (`take`: they go into the task's text as
+  points and leave the list; `keep`: they stay, one level up; `left` names what could not follow); `entry_from_item`
+  makes a point of an entry's text (`- ...`, with the lines indented below it) an entry nested under it and
+  `entry_to_item` puts one back, each the other's inverse (`checklist.items`, `item_lines`, `from_item`, `to_item`,
+  `child_counts`). The checklist buffer shows `(2/3 open)`, asks on `T` what becomes of the children and has `gs` /
+  `gJ` (`keys.checklist.split`, `join`). Golden `result-entry-children`; spec `tasks_checklist_children_spec`. Task
+  `tasks.nvim/checklisten-unter-eintraege-child-je-eintrag`.
 - Entries of a checklist nest under others (`tasks-export/1`, additive, capability `entry_nest`): `entry_set` takes
   `parent` (the id or slug of an entry of the same list, `""` for the top) and writes `parent: <slug>`; a loop, another
   list and more than `checklist.MAX_DEPTH` (5) levels are refused. `tasks.checklist` gives its page as a tree

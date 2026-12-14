@@ -86,6 +86,7 @@ M.CAPABILITIES = {
   "done_preview",
   "done_preview_routines",
   "eff_prio",
+  "entry_children",
   "entry_favorite",
   "entry_nest",
   "entry_order",
@@ -4362,7 +4363,9 @@ end
 
 ---`tasks.checklist`: the entries of one checklist in the list's order (`checklist.in_order`: those without a rank
 ---newest first, then those with a rank, the lowest first), as a tree (`checklist.tree`: a child right below its parent,
----with `parent`, the id it stands under, and `depth`, 0 at the top), that the filter lets through (`checklist.filter`:
+---with `parent`, the id it stands under, and `depth`, 0 at the top; `children` and `children_open` count the entries
+---below it over the whole list, `points` the titles of the points of its text, capability `entry_children`), that the
+---filter lets through (`checklist.filter`:
 ---`since`, `until`, `tag`, `q`, `state`), one page; `tags` are the tags of the whole list with how often each stands.
 ---Capability `checklists`.
 ---@param params { id: string, since?: string, until?: string, tag?: string, q?: string, state?: string, limit?: integer, offset?: integer }
@@ -4443,12 +4446,25 @@ function M.checklist(params, opts)
     -- stands at the top of the page
     local depth, parent_of
     matching, depth, parent_of = checklist.tree(matching)
+    -- how many stand below each entry, over the whole list (a filter does not hide that a child is still open)
+    local below = checklist.child_counts(all)
     local items, lines = {}, { l.id .. "\t" .. l.etag }
     for i = offset + 1, math.min(#matching, offset + limit) do
       local e = matching[i]
       local item = checklist_entry(root, e)
       item.parent = parent_of[e.id]
       item.depth = depth[e.id]
+      if below[e.id] then
+        item.children = below[e.id].total
+        item.children_open = below[e.id].open
+      end
+      -- the points of its text, each of which `entry_from_item` makes an entry (by its place, 1-based)
+      local points = checklist.items(e.body)
+      if #points > 0 then
+        item.points = vim.tbl_map(function(it)
+          return clip(it.title, M.LIMITS.title)
+        end, points)
+      end
       items[#items + 1] = item
       lines[#lines + 1] = e.id .. "\t" .. e.etag
     end

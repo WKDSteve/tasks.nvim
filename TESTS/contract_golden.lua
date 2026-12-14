@@ -2207,6 +2207,45 @@ G.cases = {
     end,
   },
   {
+    -- what an entry does with the entries below it (capability `entry_children`): a point of a text made an entry
+    -- nested under it (the inverse puts it back), an entry put back into its parent's text as a point (the inverse makes
+    -- it again), a promote of an entry with children refused without `children`, then taken into the task as points
+    name = "result-entry-children",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      G.write_checklist_nest(root)
+      return encode({
+        client_op_id = "golden-entry-children",
+        ops = {
+          {
+            op = "entry_set",
+            id = "_list-reihenfolge/20260101-080000-zuerst",
+            body = "Vorher.\n\n- [ ] Brot\n- [x] Milch #laden\n  fettarm",
+          },
+          {
+            op = "entry_from_item",
+            id = "_list-reihenfolge/20260101-080000-zuerst",
+            item = 2,
+            created = "2026-01-21T08:00:00Z",
+          },
+          { op = "entry_to_item", id = "_list-reihenfolge/20260120-080000-neu" },
+          {
+            op = "entry_promote",
+            id = "_list-reihenfolge/20260101-080000-zuerst",
+            area = "lib.nvim",
+          },
+          {
+            op = "entry_promote",
+            id = "_list-reihenfolge/20260101-080000-zuerst",
+            area = "lib.nvim",
+            children = "take",
+          },
+        },
+      })
+    end,
+  },
+  {
     name = "result-entry-favorite",
     method = "ops",
     fresh = true,

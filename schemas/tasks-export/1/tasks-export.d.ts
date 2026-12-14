@@ -3222,6 +3222,18 @@ export interface ChecklistEntry {
    * `tasks.checklist`: how deep it stands in the tree of the list (0 at the top, 1 below one parent, ...; capability `entry_nest`).
    */
   depth?: number;
+  /**
+   * `tasks.checklist`: how many entries stand below it, every level, over the whole list whatever the filter (capability `entry_children`); absent on an entry without children.
+   */
+  children?: number;
+  /**
+   * `tasks.checklist`: how many of `children` are open (capability `entry_children`).
+   */
+  children_open?: number;
+  /**
+   * `tasks.checklist`: the titles of the points of its text (a line `- `, `* ` or `+ ` at the left edge, with the lines indented below it), in their order: `entry_from_item` with `item` n makes the n-th an entry nested under it (capability `entry_children`); absent when the text has none. Untrusted text.
+   */
+  points?: string[];
   tags: string[];
   /**
    * The Markdown after the frontmatter, trimmed and cut; untrusted text.
@@ -3792,6 +3804,8 @@ export interface ResultEntry {
     | "entry_move"
     | "entry_relist"
     | "entry_promote"
+    | "entry_from_item"
+    | "entry_to_item"
     | "task_delete";
   id?: string;
   /**
@@ -3868,7 +3882,7 @@ export interface ResultEntry {
     given: boolean;
   };
   /**
-   * `entry_promote`: the entry of a checklist the new task was made from, `_list-<list>/<slug>` (capability `checklists`); `id` is the new task. `entry_relist`: the entry where it was (capability `entry_relist`); `id` is the entry in its new list.
+   * `entry_promote`: the entry of a checklist the new task was made from, `_list-<list>/<slug>` (capability `checklists`); `id` is the new task. `entry_relist`: the entry where it was (capability `entry_relist`); `id` is the entry in its new list. `entry_from_item`: the entry whose text the point left; `id` is the new entry. `entry_to_item`: the entry that is gone; `id` is the entry whose text took it (capability `entry_children`).
    */
   from?: string;
   /**
@@ -3889,6 +3903,10 @@ export interface ResultEntry {
   container?: string;
   etag_before?: Etag;
   etag_after?: Etag;
+  /**
+   * `entry_promote` with `children`: the entries below it that could not be deleted (`take`) or moved up (`keep`) after the task was made; they stand in the list (capability `entry_children`).
+   */
+  left?: string[];
   inverse?: Inverse;
   /**
    * What a reorder wrote: these `set` operations give every file it wrote its old `order` back (send them all instead of `inverse`, which only restores the place: a task that had no `order` would keep one, and the neighbours the move numbered stay numbered).
@@ -4112,7 +4130,9 @@ export interface Inverse {
     | "entry_set"
     | "entry_delete"
     | "entry_move"
-    | "entry_relist";
+    | "entry_relist"
+    | "entry_from_item"
+    | "entry_to_item";
   /**
    * `time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day.
    */
@@ -4232,6 +4252,14 @@ export interface Inverse {
    * `entry_set`: the id of the entry it stood nested under, empty when it stood at the top (capability `entry_nest`).
    */
   parent?: string;
+  /**
+   * `entry_from_item`: the point of the entry's text to make an entry again, 1-based (capability `entry_children`).
+   */
+  item?: number;
+  /**
+   * `entry_to_item`: the place among the points of the text the entry goes back to, 1-based (capability `entry_children`).
+   */
+  at?: number;
   /**
    * `entry_relist`: the list the entry came from (capability `entry_relist`); `id` is the entry where it is now.
    */

@@ -144,7 +144,8 @@ end
 
 ---The lines of a list's buffer: its title with the open count, the filter, then one line per entry shown, as a tree
 ---(`checklist.tree`: a child right below its parent, two spaces in per level), each `[ ]`/`[x]`, the day it was made,
----the title, the tags, the day it was ticked.
+---the title, the tags, how many of the entries below it are open (`(2/3 open)`, over the whole list), the day it was
+---ticked.
 ---@param list Tasks.Checklist
 ---@param all Tasks.ChecklistEntry[]   # every entry of the list
 ---@param shown Tasks.ChecklistEntry[] # the ones the filter lets through, in their order
@@ -177,6 +178,7 @@ function M.render(list, all, shown, f)
   local rows = {}
   local depth, parent
   shown, depth, parent = checklist.tree(shown)
+  local below = checklist.child_counts(all)
   for _, e in ipairs(shown) do
     local indent = string.rep("  ", depth[e.id] or 0)
     local box = e.done and "[x]" or "[ ]"
@@ -188,6 +190,11 @@ function M.render(list, all, shown, f)
       line = line .. "  #" .. table.concat(e.tags, " #")
     end
     local tag_to = #line
+    local count_from = #line
+    if below[e.id] then
+      line = line .. ("  (%d/%d open)"):format(below[e.id].open, below[e.id].total)
+    end
+    local count_to = #line
     if e.done then
       line = line .. "  (done " .. e.done .. ")"
     end
@@ -199,6 +206,10 @@ function M.render(list, all, shown, f)
     if tag_to > tag_from then
       marks[#marks + 1] =
         { line = l0, col = tag_from + 2, end_col = tag_to, group = "TasksChecklistTag" }
+    end
+    if count_to > count_from then
+      marks[#marks + 1] =
+        { line = l0, col = count_from + 2, end_col = count_to, group = "TasksChecklistDay" }
     end
     if e.done then
       marks[#marks + 1] =
@@ -290,7 +301,7 @@ function M.refresh(buf, focus)
   st.errors_seen = key
   local shown = checklist.filter(all, st.filter)
   local lines, rows, marks, depth, parent = M.render(list, all, shown, st.filter)
-  st.depth, st.parent = depth, parent
+  st.depth, st.parent, st.all = depth, parent, all
 
   -- the window the key was pressed in when it shows the list (a second window on the same list keeps its own cursor),
   -- else the first one that shows it
@@ -378,6 +389,8 @@ function M.help_lines(keys)
     { "promote", "make it a task of an area" },
     { "indent", "nest it under the entry above it (same level)" },
     { "outdent", "take it one level out" },
+    { "split", "make a point of its text an entry below it" },
+    { "join", "put it back into its parent's text as a point" },
     { "filter", "filter: #tag since:<day> until:<day> state:open|done words" },
     { "clear", "clear the filter" },
     { "state", "show all, the open or the done ones" },
@@ -488,6 +501,53 @@ local function actions(buf)
         end)
       end,
     },
+    split = {
+      desc = "a point of the text as an entry",
+      fn = function()
+        with_entry(buf, function(e)
+          local items = checklist.items(e.body)
+          if #items == 0 then
+            notify.info("its text has no points (- ...)")
+            return
+          end
+          local function split(n)
+            local made = run_op({ op = "entry_from_item", id = e.id, item = n, if_match = e.etag })
+            M.refresh(buf, made and made.id or e.id)
+          end
+          if #items == 1 then
+            split(1)
+            return
+          end
+          local numbered = {}
+          for i, it in ipairs(items) do
+            numbered[i] = { n = i, title = it.title }
+          end
+          vim.ui.select(numbered, {
+            prompt = "Which point",
+            format_item = function(it)
+              return one_line(it.title)
+            end,
+          }, function(it)
+            if it then
+              split(it.n)
+            end
+          end)
+        end)
+      end,
+    },
+    join = {
+      desc = "back into the parent's text",
+      fn = function()
+        with_entry(buf, function(e)
+          if not e.parent then
+            notify.info("it stands at the top: there is no text to put it into")
+            return
+          end
+          local made = run_op({ op = "entry_to_item", id = e.id, if_match = e.etag })
+          M.refresh(buf, made and made.id or nil)
+        end)
+      end,
+    },
     promote = {
       desc = "make the entry a task",
       fn = function()
@@ -504,11 +564,44 @@ local function actions(buf)
             if not area then
               return
             end
-            local made = run_op({ op = "entry_promote", id = e.id, area = area, if_match = e.etag })
-            if made then
-              notify.info(("%s is now the task %s"):format(e.id, tostring(made.id)))
+            local function promote(children)
+              local made = run_op({
+                op = "entry_promote",
+                id = e.id,
+                area = area,
+                if_match = e.etag,
+                children = children,
+              })
+              if made then
+                notify.info(("%s is now the task %s"):format(e.id, tostring(made.id)))
+                if made.left then
+                  notify.warn("still in the list: " .. table.concat(made.left, ", "))
+                end
+              end
+              M.refresh(buf)
             end
-            M.refresh(buf)
+            local n = checklist.child_counts(st.all or {})[e.id]
+            if not n then
+              promote(nil)
+              return
+            end
+            local choices = {
+              { children = "take", label = "take them into the task as points" },
+              { children = "keep", label = "keep them in the list, one level up" },
+            }
+            -- a select must close before the next one opens
+            vim.schedule(function()
+              vim.ui.select(choices, {
+                prompt = ("%d entr%s below it"):format(n.total, n.total == 1 and "y" or "ies"),
+                format_item = function(c)
+                  return c.label
+                end,
+              }, function(c)
+                if c then
+                  promote(c.children)
+                end
+              end)
+            end)
           end)
         end)
       end,

@@ -345,6 +345,41 @@ return function(H)
   press("<<")
   eq(line(5):sub(1, 3), "[ ]", "<< takes it out to the top")
   ok(not fsio.read(eins.path):find("parent:", 1, true), "no parent in the file any more")
+
+  -- the count of the open entries below; gJ puts a child into its parent's text, gs makes it an entry again
+  vim.api.nvim_win_set_cursor(0, { 5, 0 })
+  press(">>")
+  has(line(4), "Zwei  (1/1 open)", "the parent counts its open children")
+  vim.api.nvim_win_set_cursor(0, { 5, 0 })
+  press("gJ")
+  eq(#checklist.entries(root, "_list-baum"), 1, "Eins is a point of Zwei now")
+  vim.api.nvim_win_set_cursor(0, { 4, 0 })
+  local zwei = cursor_entry()
+  eq(zwei.body, "- Eins")
+  ok(not line(4):find("open)", 1, true), "no children: no count")
+  press("gs")
+  eq(#checklist.entries(root, "_list-baum"), 2, "gs makes the point an entry again")
+  has(line(5), "Eins")
+  eq(line(5):sub(1, 2), "  ", "nested below Zwei")
+  eq(assert(checklist.find(zwei.id, root)).body, "", "the point left the text")
+
+  -- T on an entry with children asks what becomes of them: taken, they are points of the task
+  vim.api.nvim_win_set_cursor(0, { 4, 0 })
+  local asked = {}
+  ---@diagnostic disable-next-line: duplicate-set-field
+  vim.ui.select = function(items, opts, cb)
+    asked[#asked + 1] = opts.prompt
+    cb(items[1])
+  end
+  press("T")
+  vim.wait(500, function()
+    return #asked >= 2
+  end)
+  vim.wait(500, function()
+    return #checklist.entries(root, "_list-baum") == 0
+  end)
+  eq(asked[2], "1 entry below it", "the second question names the children")
+  eq(#checklist.entries(root, "_list-baum"), 0, "the entry and its child left the list")
   press("q")
 
   vim.ui.input, vim.ui.select, confirm.yesno = input_was, select_was, yesno_was

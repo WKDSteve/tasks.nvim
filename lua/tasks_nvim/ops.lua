@@ -218,6 +218,8 @@ M.OPS = {
   "entry_move",
   "entry_relist",
   "entry_promote",
+  "entry_from_item",
+  "entry_to_item",
   "task_delete",
 }
 
@@ -468,7 +470,15 @@ local FIELDS = {
   task_delete = { id = "string", if_match = "string" },
   entry_move = { id = "string", before = "string", after = "string", if_match = "string" },
   entry_relist = { id = "string", list = "string", fields = "object", if_match = "string" },
-  entry_promote = { id = "string", area = "string", if_match = "string", lang = "string" },
+  entry_promote = {
+    id = "string",
+    area = "string",
+    if_match = "string",
+    lang = "string",
+    children = "string",
+  },
+  entry_from_item = { id = "string", item = "integer", created = "string", if_match = "string" },
+  entry_to_item = { id = "string", at = "integer", if_match = "string" },
   promote = {
     container = "string",
     point = "string",
@@ -3987,9 +3997,11 @@ local function do_entry_relist(op, ctx)
   return entry
 end
 
----`entry_promote` { id, area, if_match?, lang? }: make an entry of a checklist a task of `area` (`checklist.promote`):
----the task gets its title, text, tags and attachments, the entry is gone. `id` of the answer is the new task; `from`
----the entry. No inverse.
+---`entry_promote` { id, area, if_match?, lang?, children? }: make an entry of a checklist a task of `area`
+---(`checklist.promote`): the task gets its title, text, tags and attachments, the entry is gone. An entry with entries
+---below it needs `children`: `take` puts them into the task as points and deletes them, `keep` leaves them in the list
+---one level up (capability `entry_children`). `id` of the answer is the new task; `from` the entry; `left` the entries
+---below it that could not be deleted or moved up. No inverse.
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -4000,12 +4012,16 @@ local function do_entry_promote(op, ctx)
   if op.lang ~= nil and op.lang ~= "de" and op.lang ~= "en" then
     return refuse("invalid_argument", "lang must be de or en")
   end
+  if op.children ~= nil and op.children ~= "take" and op.children ~= "keep" then
+    return refuse("invalid_argument", "children must be take or keep")
+  end
   local r, err, info = require("tasks_nvim.checklist").promote(op.id, op.area, {
     root = ctx.root,
     today = ctx.today,
     if_match = op.if_match,
     lang = op.lang,
     dry_run = ctx.dry,
+    children = op.children,
   })
   if not r then
     return meeting_failure(ctx, err, info)
@@ -4013,7 +4029,7 @@ local function do_entry_promote(op, ctx)
   if not ctx.dry then
     ctx.touched[r.area] = true
   end
-  return {
+  local entry = {
     ok = true,
     id = r.id,
     from = r.from,
@@ -4022,6 +4038,84 @@ local function do_entry_promote(op, ctx)
     etag_after = (not ctx.dry) and etag_of_file(r.path) or nil,
     changed_ids = ctx.dry and {} or { r.id, r.from },
   }
+  if r.left and #r.left > 0 then
+    entry.left = r.left
+  end
+  return entry
+end
+
+---`entry_from_item` { id, item, created?, if_match? }: make point `item` (1-based) of the text of entry `id` an entry of
+---its own nested under it (`checklist.from_item`; `created`, `YYYY-MM-DDTHH:MM:SSZ`, the time it is made at). `id` of the answer is the new entry, `from` the entry whose text it left.
+---Its inverse is `entry_to_item` of the new entry back to the same place. Capability `entry_children`.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_entry_from_item(op, ctx)
+  if op.id == nil or op.item == nil then
+    return refuse("invalid_argument", "entry_from_item needs id and item")
+  end
+  local r, err, info = require("tasks_nvim.checklist").from_item(op.id, op.item, {
+    root = ctx.root,
+    today = ctx.today,
+    created = op.created,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    return meeting_failure(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    from = r.from,
+    outcome = ctx.dry and "would_create" or "created",
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    etag_after = r.etag_after,
+    changed_ids = ctx.dry and {} or { r.id, r.from },
+  }
+  if not ctx.dry then
+    entry.inverse =
+      json.object({ op = "entry_to_item", id = r.id, at = r.item, if_match = r.child_etag })
+  end
+  return entry
+end
+
+---`entry_to_item` { id, at?, if_match? }: put entry `id` back into the text of the entry it stands under as a point
+---(`checklist.to_item`; `at`: its place among the points, default the last) and delete it. `id` of the answer is the
+---entry whose text took it, `from` the entry that is gone. Its inverse is `entry_from_item` of that point. Capability
+---`entry_children`.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_entry_to_item(op, ctx)
+  if op.id == nil then
+    return refuse("invalid_argument", "entry_to_item needs id")
+  end
+  local r, err, info = require("tasks_nvim.checklist").to_item(op.id, {
+    root = ctx.root,
+    at = op.at,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    return meeting_failure(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    from = r.from,
+    outcome = ctx.dry and "would_change" or "changed",
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    etag_after = r.etag_after,
+    changed_ids = ctx.dry and {} or { r.id, r.from },
+  }
+  if not ctx.dry then
+    entry.inverse =
+      json.object({ op = "entry_from_item", id = r.id, item = r.item, if_match = r.etag_after })
+  end
+  return entry
 end
 
 -- ── milestones ───────────────────────────────────────────────────────────────
@@ -4706,6 +4800,8 @@ local HANDLERS = {
   entry_move = do_entry_move,
   entry_relist = do_entry_relist,
   entry_promote = do_entry_promote,
+  entry_from_item = do_entry_from_item,
+  entry_to_item = do_entry_to_item,
   meeting_new = do_meeting_new,
   meeting_set = do_meeting_set,
   meeting_close = do_meeting_close,
