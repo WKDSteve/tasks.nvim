@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Entries in ui.nvim's context menu (`tasks_nvim.integrations.menu`, registered from `setup` when ui.nvim is there):
+  "Task from the selection" (`:'<,'>Tasks new`, outside visual mode the line of the cursor) and "Open task <id>" when
+  the word under the cursor is a task id (also a link to the task file). `integrations = { ui_menu = false }` leaves
+  them out. Spec `tasks_menu_spec`. Task `tasks.nvim/kontextmenue-beitraege-tasks-und-testing`.
+
 - `learn_next` says which point needs a result (`tasks-export/1`, additive, capability `learn_next_needs_result`): a
   learn point carries `needs_result: true` when it is an exercise whose note names a `Nachweis` and has no `Ergebnis`
   yet (`exercise.needs_result`, the rule `node_set` refuses a plain `learned` by) - a reader leads to where the result

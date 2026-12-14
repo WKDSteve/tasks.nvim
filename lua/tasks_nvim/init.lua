@@ -97,6 +97,14 @@ function M.setup(opts)
       integration.register(type(tree) == "table" and tree or nil)
     end
   end)
+  -- The entries in ui.nvim's context menu (`tasks_nvim.integrations.menu`): registered once per session when ui.nvim is
+  -- there; `integrations = { ui_menu = false }` is read when the menu opens, so a reload that switches it off needs no
+  -- unregister.
+  vim.schedule(function()
+    pcall(function()
+      require("tasks_nvim.integrations.menu").register()
+    end)
+  end)
   -- `:Tasks` is registered by `plugin/tasks_nvim.lua` (which a plugin manager sources when it loads the
   -- plugin); the engine facade does not reach into the front end.
 end

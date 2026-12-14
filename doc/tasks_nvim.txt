@@ -54,6 +54,7 @@ blockers, plan or estimate is valid and stays visible everywhere.
     quick_wins = { min_value = 4, max_effort = "S" },
     lists = {},
     tree = true,                        -- true, false or { keys = { done =, claim = } }
+    integrations = { ui_menu = true },  -- entries in ui.nvim's context menu
     ai = "auto",                        -- false, true or "auto"
     new = {                             -- after :'<,'>Tasks new: open_after "ask", "always" or "never" shows it in tasks-desktop;
       open_after = "ask",               -- the task holds a code-ref/1 block (repo, sha, file, lines, excerpt); in a private

@@ -81,6 +81,7 @@
 ---@field learning Tasks.LearningConfig
 ---@field gamification boolean  XP per learning point, the level reached and the open rewards in the learning tree view (`:Tasks learn`), and the one quiet line when a level is reached. `false` hides all of it; the tree and its progress stay. `:Tasks xp` and `:Tasks reward` still write when called.
 ---@field tree boolean|Tasks.Tree.Opts  The vault in a tree view that reads `lib.nvim.tree.registry` (the own tree of filetree.nvim): a count of open tasks on the area folders, a view `tasks`, and the actions "finish" and "claim" on a task. `true`: registered, the actions in the tree's menu; `{ keys = { done = "<key>", claim = "<key>" } }`: on those keys in the tree buffer as well; `false`: nothing is registered.
+---@field integrations { ui_menu: boolean }  `ui_menu`: the entries of `tasks_nvim.integrations.menu` in the context menu of ui.nvim ("task from the selection", "open the task under the cursor"); `false` leaves the menu without them.
 ---@field new Tasks.NewConfig
 ---@field open Tasks.OpenConfig
 ---@field reports Tasks.ReportsConfig
@@ -128,6 +129,7 @@ return {
   learning = { auto = false },
   gamification = true,
   tree = true,
+  integrations = { ui_menu = true },
   ai = "auto",
   new = { open_after = "ask", private_areas = {}, private_vaults = { "tricentis-vault" } },
   open = {},

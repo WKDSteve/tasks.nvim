@@ -45,6 +45,7 @@ local SCHEMA = {
   learning = { auto = "boolean" },
   gamification = "boolean",
   tree = "tree",
+  integrations = { ui_menu = "boolean" },
   ai = "ai",
   new = { open_after = "open_after", private_areas = "string_list", private_vaults = "string_list" },
   open = { web_dir = "string" },
