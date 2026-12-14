@@ -193,7 +193,8 @@ local M = {}
 ---@class Tasks.CheckResult
 ---@field findings Tasks.Finding[]
 ---@field errors integer
----@field warnings integer
+---@field warnings integer  # Findings that are not errors (the info ones among them).
+---@field infos integer     # The findings among `warnings` at severity `info` (not the `hints`).
 ---@field areas integer     # Areas checked.
 ---@field tasks integer     # Task files read (open and finished).
 ---@field ok boolean        # No `error` finding.
@@ -2571,18 +2572,24 @@ function M.run(opts)
 
   table.sort(findings, finding_less)
   table.sort(hints, finding_less)
-  local errors, warnings = 0, 0
+  -- `warnings` counts every finding that is not an error (the gates and the JSON contract read it so); `infos` is
+  -- the part of it at severity info, so the summary line can name them apart from the real warnings
+  local errors, warnings, infos = 0, 0, 0
   for _, f in ipairs(findings) do
     if f.severity == "error" then
       errors = errors + 1
     else
       warnings = warnings + 1
+      if f.severity == "info" then
+        infos = infos + 1
+      end
     end
   end
   return {
     findings = findings,
     errors = errors,
     warnings = warnings,
+    infos = infos,
     areas = #names,
     tasks = task_count,
     ok = errors == 0,

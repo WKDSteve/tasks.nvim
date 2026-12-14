@@ -5111,10 +5111,11 @@ function commands.check(ctx)
     ctx.say(empty_line)
   end
   ctx.say(
-    ("check: %d finding(s) (%d error, %d warning, %d hint) in %d area(s), %d task file(s) read"):format(
+    ("check: %d finding(s) (%d error, %d warning, %d info, %d hint) in %d area(s), %d task file(s) read"):format(
       #res.findings,
       res.errors,
-      res.warnings,
+      res.warnings - (res.infos or 0),
+      res.infos or 0,
       #(res.hints or {}),
       res.areas,
       res.tasks

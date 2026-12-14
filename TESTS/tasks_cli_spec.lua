@@ -265,7 +265,10 @@ return function(H)
     r.out:match("empty%-template%-body: [^\n]*"),
     "empty-template-body: 4 task(s) in 3 area(s): lib.nvim 2, ALL 1, cascade.nvim 1"
   )
-  has(r.out, "check: 6 finding(s) (0 error, 6 warning, 3 hint) in 5 area(s), 4 task file(s) read")
+  has(
+    r.out,
+    "check: 6 finding(s) (0 error, 6 warning, 0 info, 3 hint) in 5 area(s), 4 task file(s) read"
+  )
   F.task(H, root, "lib.nvim", "bad", F.meta("Bad", "wip"))
   r = run({ "check" })
   eq(r.code, 1)

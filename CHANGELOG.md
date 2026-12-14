@@ -318,6 +318,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks check` and the check of `:Tasks index`: the summary line names the findings at severity info apart
+  (`(0 error, 4 warning, 3 info, 102 hint)`); they were counted as warnings, so the count did not match the `warn`
+  lines above it (`project-no-paths-section` on 2026-12-13). `res.warnings` and the gates are unchanged; the new
+  `res.infos` is the info part of it. Task `tasks.nvim/check-textausgabe-zeigt-project-no-paths-section-nicht`.
+
 - `check --sources --fix` held a move to a BROADER page but still wrote a topic page replaced by an area page of the same
   depth (ETSI `/technologies/multi-access-edge-computing` -> `/technologies/ict-infrastructure-operations`). It is now
   `kept` (`--allow-broader` takes it) when the parent is the same, the old last segment has two words or more and the

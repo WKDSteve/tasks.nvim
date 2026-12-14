@@ -1320,10 +1320,11 @@ function M.index(ctx)
     for _, f in ipairs(res.hints or {}) do
       lines[#lines + 1] = check.format(f, root)
     end
-    local summary = ("tasks check: %d finding(s) (%d error, %d warning, %d hint) in %d area(s), %d task file(s) read"):format(
+    local summary = ("tasks check: %d finding(s) (%d error, %d warning, %d info, %d hint) in %d area(s), %d task file(s) read"):format(
       #res.findings,
       res.errors,
-      res.warnings,
+      res.warnings - (res.infos or 0),
+      res.infos or 0,
       #(res.hints or {}),
       res.areas,
       res.tasks

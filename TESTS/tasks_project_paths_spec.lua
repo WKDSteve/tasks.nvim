@@ -172,6 +172,40 @@ return function(H)
   end
   ok(hint_for(project.id), "paths name it, the file has no section")
   eq(hint_for(project.id).severity, "info")
+  -- the text output lists it, and the summary line counts it as an info, not as a warning: each finding of the
+  -- count has its line (2026-12-13 the vault showed "7 finding(s) (0 error, 7 warning" over 4 warn and 3 info lines)
+  do
+    local res = assert(require("tasks_nvim.check").run(o))
+    local check_code, text_out, text_err = run({ "check" })
+    ok(check_code == 0 or check_code == 1, text_err)
+    has(text_out, "info project-no-paths-section")
+    local infos, warns = 0, 0
+    for _, f in ipairs(res.findings) do
+      if f.severity == "info" then
+        infos = infos + 1
+      elseif f.severity ~= "error" then
+        warns = warns + 1
+      end
+    end
+    eq(res.infos, infos)
+    ok(infos >= 1, "the hint is a finding at severity info")
+    has(
+      text_out,
+      ("check: %d finding(s) (%d error, %d warning, %d info, "):format(
+        #res.findings,
+        res.errors,
+        warns,
+        infos
+      )
+    )
+    local listed = 0
+    for line in text_out:gmatch("[^\n]+") do
+      if line:find("  warn ", 1, true) then
+        listed = listed + 1
+      end
+    end
+    eq(listed, warns, "every warning the summary counts has its line")
+  end
   H.write(project.path, assert(H.read(project.path)) .. "\n## Lernpfade\n\ntext\n")
   eq(hint_for(project.id), nil)
 
