@@ -647,6 +647,32 @@ function G.write_checklist_favorite(root)
   write(root .. "/_list-ablage/list.md", "---\ntitle: Ablage\ncreated: 2026-01-02T07:00:00Z\n---\n")
 end
 
+---Write the list of the golden cases `checklist-nest` and `result-entry-nest` into `root` (made-up entries): the list of
+---`write_checklist_order` with "Auch neu" nested under "Zuerst" and "Neu" under "Auch neu" (two levels), and an entry
+---"Waise" whose parent is not in the list (it stands at the top).
+---@param root string
+function G.write_checklist_nest(root)
+  G.write_checklist_order(root)
+  local dir = root .. "/_list-reihenfolge"
+  local function write(name, text)
+    local fh = assert(io.open(dir .. "/" .. name, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  write(
+    "20260115-080000-auch-neu.md",
+    "---\ntitle: Auch neu\ncreated: 2026-01-15T08:00:00Z\nparent: 20260101-080000-zuerst\nupdated: 2026-01-15\n---\n"
+  )
+  write(
+    "20260120-080000-neu.md",
+    "---\ntitle: Neu\ncreated: 2026-01-20T08:00:00Z\nparent: 20260115-080000-auch-neu\nupdated: 2026-01-20\n---\n"
+  )
+  write(
+    "20260110-080000-waise.md",
+    "---\ntitle: Waise\ncreated: 2026-01-10T08:00:00Z\nparent: 20251201-080000-geloescht\nupdated: 2026-01-10\n---\n"
+  )
+end
+
 ---Write the calendar entries of the golden cases `time-entries` and `result-time-import` into `root`: a day with an
 ---imported entry, one changed by hand, a manual one with a note and a day-long absence, and a day with a broken line
 ---(still read, with its problem).
@@ -1509,6 +1535,17 @@ G.cases = {
     end,
   },
   {
+    -- a list as a tree (capability `entry_nest`): each child right below its parent with `parent` and `depth`, one
+    -- whose parent is gone at the top
+    name = "checklist-nest",
+    method = "checklist",
+    fresh = true,
+    request = function(root)
+      G.write_checklist_nest(root)
+      return '{"params":{"id":"_list-reihenfolge"}}'
+    end,
+  },
+  {
     -- the contacts of an area as one CSV text (capability `contacts_export`): the valid ones by id, a phone that starts
     -- with + guarded by a leading ' against a spreadsheet formula, the broken one left out
     name = "contacts-export",
@@ -2145,6 +2182,31 @@ G.cases = {
     -- favorites (capability `entry_favorite`) and moving an entry into another list (capability `entry_relist`): an
     -- entry pinned (the inverse unpins), a move across the favorites refused, the favorite unpinned (the inverse pins),
     -- an entry with a rank moved into the other list (the inverse moves it back with its rank), the same list refused
+    name = "result-entry-nest",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      G.write_checklist_nest(root)
+      return encode({
+        client_op_id = "golden-entry-nest",
+        ops = {
+          -- out to the top (by "" ), in under another entry (by its id), and a loop refused
+          { op = "entry_set", id = "_list-reihenfolge/20260115-080000-auch-neu", parent = "" },
+          {
+            op = "entry_set",
+            id = "_list-reihenfolge/20260110-080000-waise",
+            parent = "_list-reihenfolge/20260118-080000-danach",
+          },
+          {
+            op = "entry_set",
+            id = "_list-reihenfolge/20260115-080000-auch-neu",
+            parent = "_list-reihenfolge/20260120-080000-neu",
+          },
+        },
+      })
+    end,
+  },
+  {
     name = "result-entry-favorite",
     method = "ops",
     fresh = true,

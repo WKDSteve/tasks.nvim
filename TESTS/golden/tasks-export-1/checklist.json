@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:45ff71962be02ec3",
+  "digest": "sha256:405e1be00714ff55",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -13,6 +13,7 @@
         "assets/images/board.png"
       ],
       "created": "2026-01-11T10:00:00Z",
+      "depth": 0,
       "etag": "sha256:e89d9a2c9f0cac99",
       "file": "_list-einkauf/20260111-100000-skizze/20260111-100000-skizze.md",
       "folder": true,
@@ -24,6 +25,7 @@
     },
     {
       "created": "2026-01-10T09:00:00Z",
+      "depth": 0,
       "etag": "sha256:4053e0add073448d",
       "file": "_list-einkauf/20260110-090000-milch-kaufen.md",
       "id": "_list-einkauf/20260110-090000-milch-kaufen",
@@ -37,6 +39,7 @@
     },
     {
       "created": "2026-01-09T08:00:00Z",
+      "depth": 0,
       "done": "2026-01-09",
       "etag": "sha256:bd1b658fd0be425c",
       "file": "_list-einkauf/20260109-080000-anrufen.md",
@@ -50,6 +53,7 @@
     },
     {
       "created": "",
+      "depth": 0,
       "etag": "sha256:151e274fcaa59fa4",
       "file": "_list-einkauf/by-hand.md",
       "id": "_list-einkauf/by-hand",

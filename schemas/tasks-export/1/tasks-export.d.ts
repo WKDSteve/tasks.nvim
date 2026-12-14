@@ -3214,6 +3214,14 @@ export interface ChecklistEntry {
    * Pinned on top of its list (`entry_set` with `favorite`, capability `entry_favorite`): the favorites stand before the other entries, each part in the list's own order. Absent on the others.
    */
   favorite?: true;
+  /**
+   * `tasks.checklist`: the id of the entry it stands nested under (`entry_set` with `parent`, capability `entry_nest`); absent at the top, also when its parent is not on the list or is filtered out.
+   */
+  parent?: string;
+  /**
+   * `tasks.checklist`: how deep it stands in the tree of the list (0 at the top, 1 below one parent, ...; capability `entry_nest`).
+   */
+  depth?: number;
   tags: string[];
   /**
    * The Markdown after the frontmatter, trimmed and cut; untrusted text.
@@ -4205,7 +4213,7 @@ export interface Inverse {
   view?: {};
   patch?: {};
   /**
-   * `contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`), and the entry's `rank` as a number (capability `entry_order`) and `favorite` as true (capability `entry_favorite`); `entry_relist`: the `rank` the entry had in the list it came from, absent when it had none (capability `entry_relist`).
+   * `contact_new` as the inverse of `contact_delete`: the frontmatter fields the contact had; `checklist_new` and `entry_add` as the inverse of a delete: `created` (and `done`) of the list or entry (capability `checklists`), and the entry's `rank` as a number (capability `entry_order`), `favorite` as true (capability `entry_favorite`) and `parent`, the slug of the entry it stood under (capability `entry_nest`); `entry_relist`: the `rank` the entry had in the list it came from, absent when it had none (capability `entry_relist`).
    */
   fields?: {};
   /**
@@ -4220,6 +4228,10 @@ export interface Inverse {
    * `entry_set`: whether the entry was pinned on top of its list (capability `entry_favorite`).
    */
   favorite?: boolean;
+  /**
+   * `entry_set`: the id of the entry it stood nested under, empty when it stood at the top (capability `entry_nest`).
+   */
+  parent?: string;
   /**
    * `entry_relist`: the list the entry came from (capability `entry_relist`); `id` is the entry where it is now.
    */

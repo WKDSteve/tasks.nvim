@@ -142,8 +142,9 @@ end
 ---@field end_col integer
 ---@field group string
 
----The lines of a list's buffer: its title with the open count, the filter, then one line per entry shown
----(`[ ]`/`[x]`, the day it was made, the title, the tags, the day it was ticked).
+---The lines of a list's buffer: its title with the open count, the filter, then one line per entry shown, as a tree
+---(`checklist.tree`: a child right below its parent, two spaces in per level), each `[ ]`/`[x]`, the day it was made,
+---the title, the tags, the day it was ticked.
 ---@param list Tasks.Checklist
 ---@param all Tasks.ChecklistEntry[]   # every entry of the list
 ---@param shown Tasks.ChecklistEntry[] # the ones the filter lets through, in their order
@@ -151,6 +152,8 @@ end
 ---@return string[] lines
 ---@return table<integer, Tasks.ChecklistEntry> rows  # line (1-based) -> entry
 ---@return Tasks.ChecklistView.Mark[] marks
+---@return table<string, integer> depth  # id -> its level in the tree shown
+---@return table<string, string> parent  # id -> the id it stands under in the tree shown
 function M.render(list, all, shown, f)
   local open = 0
   for _, e in ipairs(all) do
@@ -172,11 +175,14 @@ function M.render(list, all, shown, f)
   end
   local marks = { { line = 0, col = 0, end_col = #title, group = "TasksChecklistTitle" } }
   local rows = {}
+  local depth, parent
+  shown, depth, parent = checklist.tree(shown)
   for _, e in ipairs(shown) do
+    local indent = string.rep("  ", depth[e.id] or 0)
     local box = e.done and "[x]" or "[ ]"
     local day = e.created:match("^(%d%d%d%d%-%d%d%-%d%d)") or "          "
     local text = one_line(e.title)
-    local line = ("%s %s  %s"):format(box, day, text)
+    local line = ("%s%s %s  %s"):format(indent, box, day, text)
     local tag_from = #line
     if #e.tags > 0 then
       line = line .. "  #" .. table.concat(e.tags, " #")
@@ -188,20 +194,22 @@ function M.render(list, all, shown, f)
     lines[#lines + 1] = line
     rows[#lines] = e
     local l0 = #lines - 1
-    marks[#marks + 1] = { line = l0, col = 4, end_col = 14, group = "TasksChecklistDay" }
+    marks[#marks + 1] =
+      { line = l0, col = #indent + 4, end_col = #indent + 14, group = "TasksChecklistDay" }
     if tag_to > tag_from then
       marks[#marks + 1] =
         { line = l0, col = tag_from + 2, end_col = tag_to, group = "TasksChecklistTag" }
     end
     if e.done then
-      marks[#marks + 1] = { line = l0, col = 0, end_col = #line, group = "TasksChecklistDone" }
+      marks[#marks + 1] =
+        { line = l0, col = #indent, end_col = #line, group = "TasksChecklistDone" }
     end
   end
   if #shown == 0 then
     lines[#lines + 1] = #all == 0 and "(no entries yet: a adds one)"
       or "(nothing matches the filter: F clears it)"
   end
-  return lines, rows, marks
+  return lines, rows, marks, depth, parent
 end
 
 ---One line of the picker of lists.
@@ -281,7 +289,8 @@ function M.refresh(buf, focus)
   end
   st.errors_seen = key
   local shown = checklist.filter(all, st.filter)
-  local lines, rows, marks = M.render(list, all, shown, st.filter)
+  local lines, rows, marks, depth, parent = M.render(list, all, shown, st.filter)
+  st.depth, st.parent = depth, parent
 
   -- the window the key was pressed in when it shows the list (a second window on the same list keeps its own cursor),
   -- else the first one that shows it
@@ -318,6 +327,31 @@ function M.refresh(buf, focus)
   end
 end
 
+---The entry that `e` goes under when it is indented: the nearest one above it in the buffer at its own level (the
+---same parent); nil when there is none (the first of its siblings).
+---@param st { rows: table<integer, Tasks.ChecklistEntry>, parent?: table<string, string> }
+---@param e Tasks.ChecklistEntry
+---@return string|nil id
+function M.indent_target(st, e)
+  local parent = st.parent or {}
+  local own_row
+  for line, r in pairs(st.rows) do
+    if r.id == e.id then
+      own_row = line
+    end
+  end
+  if not own_row then
+    return nil
+  end
+  for line = own_row - 1, 1, -1 do
+    local r = st.rows[line]
+    if r and parent[r.id] == parent[e.id] then
+      return r.id
+    end
+  end
+  return nil
+end
+
 ---@param buf integer
 ---@param f fun(e: Tasks.ChecklistEntry)
 local function with_entry(buf, f)
@@ -342,6 +376,8 @@ function M.help_lines(keys)
     { "open", "open the entry as a file" },
     { "delete", "delete it with its attachments (asks first)" },
     { "promote", "make it a task of an area" },
+    { "indent", "nest it under the entry above it (same level)" },
+    { "outdent", "take it one level out" },
     { "filter", "filter: #tag since:<day> until:<day> state:open|done words" },
     { "clear", "clear the filter" },
     { "state", "show all, the open or the done ones" },
@@ -416,6 +452,39 @@ local function actions(buf)
               M.refresh(buf)
             end
           end)
+        end)
+      end,
+    },
+    indent = {
+      desc = "nest under the entry above",
+      fn = function()
+        with_entry(buf, function(e)
+          local target = M.indent_target(st, e)
+          if not target then
+            notify.info("no entry above it at the same level")
+            return
+          end
+          run_op({ op = "entry_set", id = e.id, parent = target, if_match = e.etag })
+          M.refresh(buf, e.id)
+        end)
+      end,
+    },
+    outdent = {
+      desc = "one level out",
+      fn = function()
+        with_entry(buf, function(e)
+          local up = st.parent and st.parent[e.id]
+          if not up then
+            notify.info("it stands at the top already")
+            return
+          end
+          run_op({
+            op = "entry_set",
+            id = e.id,
+            parent = (st.parent and st.parent[up]) or "",
+            if_match = e.etag,
+          })
+          M.refresh(buf, e.id)
         end)
       end,
     },

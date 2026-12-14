@@ -1,6 +1,7 @@
 -- TESTS/tasks_checklist_view_spec.lua -- `:Tasks checklist ...` in the editor: the routes, the filter line, the lines
 -- of a list buffer, the commands `checklist`, `checklist new`, `checklist add` (by slug, through `:Tasks`) and the
--- buffer-local keys: add, tick and open again, the state and the filter, open as a file, make a task, delete, close.
+-- buffer-local keys: add, tick and open again, the state and the filter, open as a file, make a task, delete, close,
+-- nest under the entry above and take out again.
 -- @scans-data: the folders it lists are the fixture vault in the temp folder
 
 ---@diagnostic disable: need-check-nil
@@ -318,6 +319,33 @@ return function(H)
     return id:find(ids_list.id .. "/", 1, true) == 1
   end, checklist.entry_ids(root))
   eq(ids, { ids_list.id .. "/a" })
+
+  -- >> nests the entry under the one above it at its level, << takes it out again; the first has none above
+  cv.cmd_new({ rest = { "Baum" } })
+  answers[1] = "Eins"
+  press("a")
+  answers[1] = "Zwei"
+  press("a")
+  has(line(4), "Zwei")
+  has(line(5), "Eins")
+  vim.api.nvim_win_set_cursor(0, { 5, 0 })
+  press(">>")
+  eq(
+    line(5):match("^  %[ %] %d+%-%d+%-%d+  Eins$") ~= nil,
+    true,
+    "indented below Zwei: " .. line(5)
+  )
+  local eins = cursor_entry()
+  eq(eins.title, "Eins", "the cursor stays on the entry")
+  ok(fsio.read(eins.path):find("\nparent: ", 1, true), "the file names its parent")
+  vim.api.nvim_win_set_cursor(0, { 4, 0 })
+  press(">>")
+  eq(line(4):sub(1, 3), "[ ]", "the first entry has none above it: it stays at the top")
+  vim.api.nvim_win_set_cursor(0, { 5, 0 })
+  press("<<")
+  eq(line(5):sub(1, 3), "[ ]", "<< takes it out to the top")
+  ok(not fsio.read(eins.path):find("parent:", 1, true), "no parent in the file any more")
+  press("q")
 
   vim.ui.input, vim.ui.select, confirm.yesno = input_was, select_was, yesno_was
   vim.env.TASKS_VAULT = env_was

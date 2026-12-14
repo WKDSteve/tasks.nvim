@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:0938e19a598d4ffe",
+  "digest": "sha256:9081eeb5b2345fe8",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -10,6 +10,7 @@
   "items": [
     {
       "created": "2026-01-18T08:00:00Z",
+      "depth": 0,
       "etag": "sha256:fe5cb82defafe6df",
       "favorite": true,
       "file": "_list-reihenfolge/20260118-080000-danach.md",
@@ -22,6 +23,7 @@
     },
     {
       "created": "2026-01-20T08:00:00Z",
+      "depth": 0,
       "etag": "sha256:cdfc53e9a3fb22e9",
       "file": "_list-reihenfolge/20260120-080000-neu.md",
       "id": "_list-reihenfolge/20260120-080000-neu",
@@ -32,6 +34,7 @@
     },
     {
       "created": "2026-01-15T08:00:00Z",
+      "depth": 0,
       "etag": "sha256:d51f62f1fa90ebee",
       "file": "_list-reihenfolge/20260115-080000-auch-neu.md",
       "id": "_list-reihenfolge/20260115-080000-auch-neu",
@@ -42,6 +45,7 @@
     },
     {
       "created": "2026-01-01T08:00:00Z",
+      "depth": 0,
       "etag": "sha256:25a2dec2ec197db9",
       "file": "_list-reihenfolge/20260101-080000-zuerst.md",
       "id": "_list-reihenfolge/20260101-080000-zuerst",

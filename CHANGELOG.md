@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Entries of a checklist nest under others (`tasks-export/1`, additive, capability `entry_nest`): `entry_set` takes
+  `parent` (the id or slug of an entry of the same list, `""` for the top) and writes `parent: <slug>`; a loop, another
+  list and more than `checklist.MAX_DEPTH` (5) levels are refused. `tasks.checklist` gives its page as a tree
+  (`checklist.tree`) with `parent` and `depth` on each item; a child whose parent is gone or filtered out stands at the
+  top. The inverse of `entry_delete` keeps `fields.parent`, `entry_relist` leaves the parent behind. The checklist
+  buffer shows the tree and nests with `>>` / `<<` (`keys.checklist.indent`, `outdent`). Goldens `checklist-nest`,
+  `result-entry-nest`; specs `tasks_checklist_nest_spec`, `tasks_checklist_view_spec`. Task
+  `tasks.nvim/checklisten-unter-eintraege-child-je-eintrag`.
 - Entries in ui.nvim's context menu (`tasks_nvim.integrations.menu`, registered from `setup` when ui.nvim is there):
   "Task from the selection" (`:'<,'>Tasks new`, outside visual mode the line of the cursor) and "Open task <id>" when
   the word under the cursor is a task id (also a link to the task file). `integrations = { ui_menu = false }` leaves

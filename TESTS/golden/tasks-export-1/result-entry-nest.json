@@ -1,0 +1,70 @@
+{
+  "client_op_id": "golden-entry-nest",
+  "digest": "sha256:132a6190dc3e6b0c",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "_list-reihenfolge/20260115-080000-auch-neu"
+      ],
+      "etag_after": "sha256:03c86ddd4777a87c",
+      "etag_before": "sha256:194c335f0063cdc5",
+      "file": "_list-reihenfolge/20260115-080000-auch-neu.md",
+      "id": "_list-reihenfolge/20260115-080000-auch-neu",
+      "inverse": {
+        "id": "_list-reihenfolge/20260115-080000-auch-neu",
+        "if_match": "sha256:03c86ddd4777a87c",
+        "op": "entry_set",
+        "parent": "_list-reihenfolge/20260101-080000-zuerst"
+      },
+      "n": 1,
+      "ok": true,
+      "op": "entry_set",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [
+        "_list-reihenfolge/20260110-080000-waise"
+      ],
+      "etag_after": "sha256:f936608a7f9837ef",
+      "etag_before": "sha256:e45d72823a6fe601",
+      "file": "_list-reihenfolge/20260110-080000-waise.md",
+      "id": "_list-reihenfolge/20260110-080000-waise",
+      "inverse": {
+        "id": "_list-reihenfolge/20260110-080000-waise",
+        "if_match": "sha256:f936608a7f9837ef",
+        "op": "entry_set",
+        "parent": ""
+      },
+      "n": 2,
+      "ok": true,
+      "op": "entry_set",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "_list-reihenfolge/20260120-080000-neu stands below _list-reihenfolge/20260115-080000-auch-neu: an entry is not nested under its own child",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "entry_set",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

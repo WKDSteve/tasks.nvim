@@ -87,6 +87,7 @@ M.CAPABILITIES = {
   "done_preview_routines",
   "eff_prio",
   "entry_favorite",
+  "entry_nest",
   "entry_order",
   "entry_relist",
   "estimate",
@@ -4360,7 +4361,8 @@ function M.checklists(_, opts)
 end
 
 ---`tasks.checklist`: the entries of one checklist in the list's order (`checklist.in_order`: those without a rank
----newest first, then those with a rank, the lowest first) that the filter lets through (`checklist.filter`:
+---newest first, then those with a rank, the lowest first), as a tree (`checklist.tree`: a child right below its parent,
+---with `parent`, the id it stands under, and `depth`, 0 at the top), that the filter lets through (`checklist.filter`:
 ---`since`, `until`, `tag`, `q`, `state`), one page; `tags` are the tags of the whole list with how often each stands.
 ---Capability `checklists`.
 ---@param params { id: string, since?: string, until?: string, tag?: string, q?: string, state?: string, limit?: integer, offset?: integer }
@@ -4437,10 +4439,17 @@ function M.checklist(params, opts)
     doc.offset = offset
     doc.limit = limit
     doc.tags = tags
+    -- as a tree (`checklist.tree`) over the entries the filter lets through: a child whose parent is filtered out
+    -- stands at the top of the page
+    local depth, parent_of
+    matching, depth, parent_of = checklist.tree(matching)
     local items, lines = {}, { l.id .. "\t" .. l.etag }
     for i = offset + 1, math.min(#matching, offset + limit) do
       local e = matching[i]
-      items[#items + 1] = checklist_entry(root, e)
+      local item = checklist_entry(root, e)
+      item.parent = parent_of[e.id]
+      item.depth = depth[e.id]
+      items[#items + 1] = item
       lines[#lines + 1] = e.id .. "\t" .. e.etag
     end
     doc.items = items

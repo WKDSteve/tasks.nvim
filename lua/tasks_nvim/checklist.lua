@@ -11,9 +11,12 @@
 ---
 --- An entry has the frontmatter `title`, `created` (`YYYY-MM-DDTHH:MM:SSZ`), `rank` (a number: its place in the list's
 --- own order, set by `move`; absent on a new entry), `done` (the day it was ticked; absent while open), `tags` and
---- `updated`, and `favorite: true` on an entry pinned on top; its text is Markdown below. The order of a list
+--- `updated`, `favorite: true` on an entry pinned on top, and `parent` (the slug of an entry of the same list it is
+--- nested under, `set`); its text is Markdown below. The order of a list
 --- (`in_order`): the favorites first, then the others; in each part the entries without a rank first, newest first, so
---- a new entry comes on top; then those with a rank, the lowest first. An entry moves to another list with `relist`. Its id is
+--- a new entry comes on top; then those with a rank, the lowest first. Shown as a tree (`tree`), an entry with a
+--- `parent` stands right below its parent, among its siblings in that same order; one whose parent is not in the
+--- list (deleted, moved away) stands at the top again. An entry moves to another list with `relist`. Its id is
 --- `_list-<list>/<slug>`. It gets attachments the way a task does (`mutate.attach`, `board_save`: the plain file becomes
 --- the folder form), and it can become a task of an area (`promote`): the task gets its title, text, tags and
 --- attachments, and the entry is gone.
@@ -56,6 +59,9 @@ M.MAX_RANK = 1e15
 ---The gap `move` leaves between the ranks it gives.
 M.RANK_STEP = 1000
 
+---Deepest nesting of an entry under others (`parent`): an entry at the top has depth 0.
+M.MAX_DEPTH = 5
+
 ---Most tags of one entry, and the longest tag.
 M.MAX_TAGS = 20
 M.MAX_TAG = 40
@@ -78,6 +84,7 @@ M.MAX_TAG = 40
 ---@field rank? number         # its place in the list's own order (`move`); nil: among the new ones on top
 ---@field done? string         # `YYYY-MM-DD`: ticked on that day
 ---@field favorite? true       # pinned on top of its list
+---@field parent? string       # the slug of the entry of the same list it is nested under (`tree`)
 ---@field tags string[]
 ---@field body string          # the text after the frontmatter, trimmed
 ---@field path string
@@ -619,6 +626,107 @@ function M.in_order(a, b)
   return a.slug > b.slug
 end
 
+---The entries of a list (in the list's order, `in_order`) as a tree: each entry right below its parent, siblings in the
+---order they came in. An entry whose parent is not among `entries` (deleted, moved away, filtered out) stands at the
+---top; so does one in a loop of parents written by hand (the first of the loop to come, the rest below it).
+---@param entries Tasks.ChecklistEntry[]
+---@return Tasks.ChecklistEntry[] ordered
+---@return table<string, integer> depth   # id -> 0 at the top, 1 below one parent, ...
+---@return table<string, string> parent   # id -> the id of the parent it stands under (none at the top)
+function M.tree(entries)
+  -- an entry built by a caller may lack its slug: its id stands in
+  local function key(e)
+    return e.slug or e.id
+  end
+  local by_slug, children = {}, {}
+  for _, e in ipairs(entries) do
+    by_slug[key(e)] = e
+  end
+  local roots = {}
+  for _, e in ipairs(entries) do
+    local p = e.parent and by_slug[e.parent]
+    if p then
+      children[key(p)] = children[key(p)] or {}
+      table.insert(children[key(p)], e)
+    else
+      roots[#roots + 1] = e
+    end
+  end
+  local ordered, depth, parent_of, seen = {}, {}, {}, {}
+  local function walk(e, d, up)
+    if seen[key(e)] then
+      return
+    end
+    seen[key(e)] = true
+    ordered[#ordered + 1] = e
+    depth[e.id] = d
+    parent_of[e.id] = up
+    for _, c in ipairs(children[key(e)] or {}) do
+      walk(c, d + 1, e.id)
+    end
+  end
+  for _, e in ipairs(roots) do
+    walk(e, 0, nil)
+  end
+  -- what is left stands in a loop of parents: it comes up at the top, in the list's order
+  for _, e in ipairs(entries) do
+    walk(e, 0, nil)
+  end
+  return ordered, depth, parent_of
+end
+
+---The slugs of entry `slug` and of every entry below it (its children, theirs, ...) among `entries`, and how many
+---levels lie below it (0: no child).
+---@param entries Tasks.ChecklistEntry[]
+---@param slug string
+---@return table<string, true> below
+---@return integer height
+local function subtree(entries, slug)
+  local children = {}
+  for _, e in ipairs(entries) do
+    if e.parent then
+      children[e.parent] = children[e.parent] or {}
+      table.insert(children[e.parent], e.slug)
+    end
+  end
+  local below, height = { [slug] = true }, 0
+  local level = { slug }
+  while #level > 0 do
+    local next_level = {}
+    for _, s in ipairs(level) do
+      for _, c in ipairs(children[s] or {}) do
+        if not below[c] then
+          below[c] = true
+          next_level[#next_level + 1] = c
+        end
+      end
+    end
+    if #next_level > 0 then
+      height = height + 1
+    end
+    level = next_level
+  end
+  return below, height
+end
+
+---How deep entry `slug` stands among `entries` (0: at the top), following `parent` while it names an entry there.
+---@param entries Tasks.ChecklistEntry[]
+---@param slug string
+---@return integer
+local function depth_of(entries, slug)
+  local by_slug = {}
+  for _, e in ipairs(entries) do
+    by_slug[e.slug] = e
+  end
+  local d, cur, seen = 0, by_slug[slug], {}
+  while cur and cur.parent and by_slug[cur.parent] and not seen[cur.slug] do
+    seen[cur.slug] = true
+    d = d + 1
+    cur = by_slug[cur.parent]
+  end
+  return d
+end
+
 ---Read an entry from its text.
 ---@param text string
 ---@param ctx { list: string, slug: string, path: string, folder: boolean }
@@ -637,6 +745,7 @@ function M.parse(text, ctx)
     end
   end
   local done = meta.done
+  local parent = meta.parent
   return {
     id = ctx.list .. "/" .. ctx.slug,
     list = ctx.list,
@@ -646,6 +755,9 @@ function M.parse(text, ctx)
     rank = rank_of(meta.rank),
     done = (type(done) == "string" and model.is_date(done)) and done or nil,
     favorite = (meta.favorite == true or meta.favorite == "true") or nil,
+    parent = (type(parent) == "string" and parent ~= ctx.slug and vault.valid_slug(parent))
+        and parent
+      or nil,
     tags = tags_of(meta.tags),
     body = body,
     path = ctx.path,
@@ -846,11 +958,11 @@ end
 
 ---Make an entry of list `list`. `#words` in the title become tags (`split_tags`), with `opts.tags`. Its slug is the time
 ---and the title (`20261125-204107-sap-ticket`), a taken one gets `-2`, ...; `opts.slug` names it (then a taken slug is
----an error). `opts.created`, `opts.done`, `opts.rank` and `opts.favorite` carry an entry that is made again (the inverse
----of `delete`).
+---an error). `opts.created`, `opts.done`, `opts.rank`, `opts.favorite` and `opts.parent` (a slug) carry an entry that
+---is made again (the inverse of `delete`).
 ---@param list string
 ---@param title string
----@param opts { root?: string, today?: string, now?: integer, slug?: string, created?: string, done?: string, rank?: number, favorite?: boolean, tags?: string[], body?: string, dry_run?: boolean, wait_ms?: integer }
+---@param opts { root?: string, today?: string, now?: integer, slug?: string, created?: string, done?: string, rank?: number, favorite?: boolean, parent?: string, tags?: string[], body?: string, dry_run?: boolean, wait_ms?: integer }
 ---@return { id: string, slug: string, path: string, tags: string[] }|nil
 ---@return string|nil err
 ---@return table|nil info
@@ -903,6 +1015,12 @@ function M.add(list, title, opts)
   end
   if opts.favorite == true then
     pairs_list[#pairs_list + 1] = { "favorite", true }
+  end
+  if opts.parent ~= nil then
+    if type(opts.parent) ~= "string" or not vault.valid_slug(opts.parent) then
+      return nil, "parent must be the slug of an entry of the list", { code = "invalid_argument" }
+    end
+    pairs_list[#pairs_list + 1] = { "parent", opts.parent }
   end
   if #tags > 0 then
     pairs_list[#pairs_list + 1] = { "tags", tags }
@@ -1039,7 +1157,7 @@ end
 ---(the whole list), `patch.body` (its text) and `patch.favorite` (true pins it on top of its list, false takes it back
 ---among the others). The answer has the values before (`before`) for an undo.
 ---@param id string
----@param patch { title?: string, done?: boolean, done_on?: string, tags?: string[], body?: string, favorite?: boolean }
+---@param patch { title?: string, done?: boolean, done_on?: string, tags?: string[], body?: string, favorite?: boolean, parent?: string }
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
 ---@return { id: string, path: string, changed: boolean, etag_before: string, etag_after: string, before: table }|nil
 ---@return string|nil err
@@ -1061,9 +1179,10 @@ function M.set(id, patch, opts)
       and key ~= "tags"
       and key ~= "body"
       and key ~= "favorite"
+      and key ~= "parent"
     then
       return nil,
-        ("unknown field '%s' (an entry takes: title, done, tags, body, favorite)"):format(
+        ("unknown field '%s' (an entry takes: title, done, tags, body, favorite, parent)"):format(
           fsio.clean(tostring(key))
         ),
         { code = "invalid_argument" }
@@ -1082,6 +1201,34 @@ function M.set(id, patch, opts)
   end
   if patch.favorite ~= nil and type(patch.favorite) ~= "boolean" then
     return nil, "favorite must be true or false", { code = "invalid_argument" }
+  end
+  -- `parent`: the id (or the slug) of an entry of the same list, "" for the top
+  local parent
+  if patch.parent ~= nil then
+    if type(patch.parent) ~= "string" then
+      return nil,
+        "parent must be the id of an entry of the list, or empty",
+        { code = "invalid_argument" }
+    end
+    parent = patch.parent
+    if parent:find("/", 1, true) then
+      local plist, pslug = M.split_id(parent)
+      local own_list = M.split_id(id)
+      if not plist then
+        return nil, pslug, { code = "invalid_argument" }
+      end
+      if plist ~= own_list then
+        return nil,
+          ("%s is an entry of another list than %s"):format(
+            fsio.clean(parent),
+            fsio.clean(tostring(id))
+          ),
+          { code = "invalid_argument" }
+      end
+      parent = pslug
+    elseif parent ~= "" and not vault.valid_slug(parent) then
+      return nil, "invalid parent: " .. fsio.clean(parent), { code = "invalid_argument" }
+    end
   end
   local title, tags
   if patch.title ~= nil then
@@ -1124,6 +1271,45 @@ function M.set(id, patch, opts)
     if patch.favorite ~= nil and patch.favorite ~= (entry.favorite == true) then
       list[#list + 1] = { "favorite", patch.favorite and true or fm.REMOVE }
       before.favorite = entry.favorite == true
+    end
+    if parent ~= nil and parent ~= (entry.parent or "") then
+      local siblings = M.entries(root, entry.list)
+      local by_slug = {}
+      for _, e in ipairs(siblings) do
+        by_slug[e.slug] = e
+      end
+      if parent ~= "" then
+        if parent == entry.slug then
+          return nil, "an entry is not nested under itself", { code = "invalid_argument" }
+        end
+        local found = by_slug[parent]
+        if not found then
+          return nil, ("no entry %s/%s"):format(entry.list, parent), { code = "not_found" }
+        end
+        local below, height = subtree(siblings, entry.slug)
+        if below[parent] then
+          return nil,
+            ("%s stands below %s: an entry is not nested under its own child"):format(
+              found.id,
+              entry.id
+            ),
+            { code = "invalid_argument" }
+        end
+        if depth_of(siblings, parent) + 1 + height > M.MAX_DEPTH then
+          return nil,
+            ("nested under %s, %s would stand deeper than %d levels"):format(
+              found.id,
+              entry.id,
+              M.MAX_DEPTH
+            ),
+            { code = "invalid_argument" }
+        end
+      end
+      list[#list + 1] = { "parent", parent ~= "" and parent or fm.REMOVE }
+      -- the way back: a parent no longer in the list (it stood at the top) is the top
+      before.parent = (entry.parent and by_slug[entry.parent])
+          and (entry.list .. "/" .. entry.parent)
+        or ""
     end
     local text = cur
     if #list > 0 then
@@ -1807,12 +1993,16 @@ function M.relist(id, to, opts)
         return nil, ("the id %s/%s is taken"):format(to, slug), { code = "exists" }
       end
       local text = cur
+      local changes = {}
       if opts.rank ~= entry.rank then
-        local new_text, uerr = fm.update_text(
-          cur,
-          { { "rank", opts.rank == nil and fm.REMOVE or opts.rank } },
-          { create = true }
-        )
+        changes[#changes + 1] = { "rank", opts.rank == nil and fm.REMOVE or opts.rank }
+      end
+      -- its parent is an entry of the list it leaves: there it stands at the top
+      if entry.parent ~= nil then
+        changes[#changes + 1] = { "parent", fm.REMOVE }
+      end
+      if #changes > 0 then
+        local new_text, uerr = fm.update_text(cur, changes, { create = true })
         if not new_text then
           return nil, ("cannot change %s: %s"):format(id, tostring(uerr))
         end

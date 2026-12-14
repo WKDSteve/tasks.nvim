@@ -461,6 +461,7 @@ local FIELDS = {
     tags = "strings",
     body = "string",
     favorite = "boolean",
+    parent = "string",
     if_match = "string",
   },
   entry_delete = { id = "string", if_match = "string" },
@@ -3704,17 +3705,23 @@ local function do_entry_add(op, ctx)
   if favorite ~= nil and type(favorite) ~= "boolean" then
     return refuse("invalid_argument", "entry_add: fields.favorite must be true or false")
   end
+  -- `parent` the one slug: an entry made again that stood nested under another of the list
+  local parent = type(op.fields) == "table" and op.fields.parent or nil
+  if parent ~= nil and type(parent) ~= "string" then
+    return refuse("invalid_argument", "entry_add: fields.parent must be the slug of an entry")
+  end
   local text_fields = op.fields
-  if rank ~= nil or favorite ~= nil then
+  if rank ~= nil or favorite ~= nil or parent ~= nil then
     text_fields = vim.deepcopy(op.fields)
     text_fields.rank = nil
     text_fields.favorite = nil
+    text_fields.parent = nil
   end
   local fields, ferr = created_fields(text_fields, { created = true, done = true })
   if not fields then
     return refuse(
       "invalid_argument",
-      "entry_add: " .. ferr .. " (rank as a number, favorite as true or false)"
+      "entry_add: " .. ferr .. " (rank as a number, favorite as true or false, parent as a slug)"
     )
   end
   local r, err, info = checklist.add(list, op.title, {
@@ -3725,6 +3732,7 @@ local function do_entry_add(op, ctx)
     done = fields.done,
     rank = rank,
     favorite = favorite,
+    parent = parent,
     tags = op.tags,
     body = op.body,
     dry_run = ctx.dry,
@@ -3748,9 +3756,11 @@ local function do_entry_add(op, ctx)
   return entry
 end
 
----`entry_set` { id, title?, done?, tags?, body?, favorite?, if_match? }: change an entry of a checklist: its title,
+---`entry_set` { id, title?, done?, tags?, body?, favorite?, parent?, if_match? }: change an entry of a checklist: its title,
 ---tick it (`done: true`) or open it again (`done: false`), its tags (the whole list), its text, or pin it on top of its
----list (`favorite: true`) and take it back (`false`); the answer has an `inverse`.
+---list (`favorite: true`) and take it back (`false`), or nest it under another entry of its list (`parent`: its id;
+---"" puts it on top again; `checklist.set` refuses a loop and more than `checklist.MAX_DEPTH` levels); the answer has
+---an `inverse`.
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -3764,9 +3774,13 @@ local function do_entry_set(op, ctx)
       and op.tags == nil
       and op.body == nil
       and op.favorite == nil
+      and op.parent == nil
     )
   then
-    return refuse("invalid_argument", "entry_set needs id and title, done, tags, body or favorite")
+    return refuse(
+      "invalid_argument",
+      "entry_set needs id and title, done, tags, body, favorite or parent"
+    )
   end
   if has_control(op.title) or has_control(op.body) or any_control(op.tags) then
     return refuse("invalid_argument", "the change contains a control character")
@@ -3784,6 +3798,7 @@ local function do_entry_set(op, ctx)
     tags = op.tags,
     body = op.body,
     favorite = op.favorite,
+    parent = op.parent,
   }, { root = ctx.root, today = ctx.today, if_match = op.if_match, dry_run = ctx.dry })
   if not r then
     return meeting_failure(ctx, err, info)
@@ -3809,6 +3824,7 @@ local function do_entry_set(op, ctx)
     back.tags = r.before.tags
     back.body = r.before.body
     back.favorite = r.before.favorite
+    back.parent = r.before.parent
     entry.inverse = json.object(back)
   end
   return entry
@@ -3858,6 +3874,7 @@ local function do_entry_delete(op, ctx)
         done = e.done,
         rank = e.rank,
         favorite = e.favorite,
+        parent = e.parent,
       }),
     }
     if #e.tags > 0 then

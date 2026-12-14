@@ -200,6 +200,8 @@ return {
       open = "<CR>",
       delete = "D",
       promote = "T",
+      indent = ">>",
+      outdent = "<<",
       filter = "f",
       clear = "F",
       state = "s",

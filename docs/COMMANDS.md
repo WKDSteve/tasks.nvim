@@ -1295,14 +1295,16 @@ name is not `lists`: `:Tasks lists` is the picker of the named task lists of the
   list whose slug is `new` or `add` is named by its id (the word alone is the subcommand).
 - The list opens in a buffer of its own (`tasks-checklist://<id>`, one per list): its title with the open count, the
   filter in force, then one line per entry in the list's order (the entries without a `rank` newest first, then the
-  ranked ones as `entry_move` placed them): `[ ]`/`[x]`, the day it was made, the title, the tags and,
+  ranked ones as `entry_move` placed them), as a tree: an entry nested under another stands right below it, two
+  spaces in per level. Each line: `[ ]`/`[x]`, the day it was made, the title, the tags and,
   for a ticked one, the day it was ticked (dimmed). The buffer is drawn again from the files each time you enter it,
   so an entry edited as a file shows its new title.
 - Its keys (buffer-local, `g?` shows them, `keys.checklist` moves or switches them off, [BINDINGS.md](BINDINGS.md)):
   `a` adds an entry (a `#word` of the line becomes a tag: `SAP Ticket #sap` -> `SAP Ticket`, tag `sap`), `x` ticks the
   entry under the cursor or opens it again, `<CR>` opens it as a Markdown file (edit its text like any other),
   `D` deletes it with its attachments (asks first), `T` makes it a task of an area (picked; title, text, tags and
-  attachments go along, the entry is gone), `f` filters, `F` clears the filter, `s` shows all, the open or the done
+  attachments go along, the entry is gone), `>>` nests it under the entry above it at its level, `<<` takes it one
+  level out, `f` filters, `F` clears the filter, `s` shows all, the open or the done
   ones, `r` reads the files again, `gl` picks another list, `q` closes it.
 - The filter line (`f`, the filter in force is its default): `#tag`, `since:<day>`, `until:<day>` (a day is
   `YYYY-MM-DD`, `today`, `7d` for seven days ago or `2w`), `state:open|done|all`; every other word must be in the
