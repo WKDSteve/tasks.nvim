@@ -229,7 +229,77 @@ function M.set_root(path)
   override_root = path and fsio.norm(path) or nil
 end
 
----Resolve the vault root. Order: `opts.root`, `set_root`, `configure`, `$TASKS_VAULT`.
+---The folder of `dir` or the nearest one above it that holds `.git`, with the kind of that entry (`directory`: a
+---main checkout, `file`: a linked worktree).
+---@param dir string
+---@return string|nil top
+---@return string|nil kind
+local function git_top(dir)
+  local d = dir
+  for _ = 1, 64 do
+    local st = vim.uv.fs_stat(d .. "/.git")
+    if st then
+      return d, st.type
+    end
+    local parent = fsio.norm(vim.fs.dirname(d))
+    if parent == d or parent == "" then
+      return nil, nil
+    end
+    d = parent
+  end
+  return nil, nil
+end
+
+---@type table<string, string|false>
+local worktree_memo = {}
+
+---The vault folder in the linked worktree `cwd` stands in, when that worktree belongs to the clone `env_root` lies in
+---(its `.git` file points below `<main checkout>/.git/worktrees/`): the same folder of the repository there. `nil` in
+---the main checkout itself, in another repository or outside any. Read from the `.git` file, no git process; kept per
+---pair for the life of the process.
+---@param env_root string  # absolute, normalised
+---@param cwd string       # absolute, normalised
+---@return string|nil
+function M.worktree_vault(env_root, cwd)
+  local key = env_root .. "\0" .. cwd
+  local hit = worktree_memo[key]
+  if hit ~= nil then
+    return hit or nil
+  end
+  local found = false
+  local etop, ekind = git_top(env_root)
+  local ctop, ckind = git_top(cwd)
+  if etop and ekind == "directory" and ctop and ckind == "file" then
+    local text = fsio.read(ctop .. "/.git") or ""
+    local gitdir = vim.trim(text:match("^gitdir:%s*([^\r\n]+)") or "")
+    if gitdir ~= "" then
+      gitdir = fsio.norm(gitdir)
+      if not (gitdir:match("^/") or gitdir:match("^%a:/")) then
+        gitdir = fsio.norm(vim.fs.normalize(ctop .. "/" .. gitdir))
+      end
+      local want = etop .. "/.git/worktrees/"
+      -- Windows paths compare without case (`B:/repos` and `b:/repos` are one folder)
+      local windows = package.config:sub(1, 1) == "\\"
+      local function fold(x)
+        return windows and x:lower() or x
+      end
+      if fold(gitdir:sub(1, #want)) == fold(want) then
+        local prefix = env_root:sub(#etop + 2)
+        local candidate = prefix == "" and ctop or (ctop .. "/" .. prefix)
+        if fsio.is_dir(candidate) then
+          found = candidate
+        end
+      end
+    end
+  end
+  worktree_memo[key] = found
+  return found or nil
+end
+
+---Resolve the vault root. Order: `opts.root`, `set_root`, `configure`, `$TASKS_VAULT`. `$TASKS_VAULT` gives way to
+---the same folder of a linked worktree of its clone when the working directory lies in one (`worktree_vault`): a
+---session that works in a vault worktree of its own never writes into the shared main checkout by leaving out
+---`--vault`.
 ---
 ---A vault with a marker file `tasks-vault.json` that is refused (unknown key, newer version, not JSON) is no vault:
 ---the answer is `nil, "tasks-vault.json: <reason>"` (fail closed). `opts.unchecked` skips that, for the one caller
@@ -249,6 +319,12 @@ function M.root(opts)
     local env_root = vim.env.TASKS_VAULT
     if env_root and env_root ~= "" then
       candidate = env_root
+      -- (an absolute `$TASKS_VAULT` only: no `vim.fn` here, `root` may run in a luv callback)
+      local env_abs = (fsio.norm(env_root):gsub("/$", ""))
+      local cwd = vim.uv.cwd()
+      if cwd and (env_abs:match("^/") or env_abs:match("^%a:/")) then
+        candidate = M.worktree_vault(env_abs, fsio.norm(cwd)) or candidate
+      end
     end
   end
   if not candidate or candidate == "" then

@@ -355,6 +355,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The CLI without `--vault`, run from a linked worktree of the vault's clone while `$TASKS_VAULT` names the main
+  checkout, read and wrote the main checkout: a session working in a vault worktree of its own changed files other
+  sessions keep uncommitted there. `$TASKS_VAULT` now gives way to the same folder of that worktree
+  (`vault.worktree_vault`); in the main checkout, another repository or outside any it stays as it was. Spec
+  `tasks_vault_worktree_env_spec`. Task `tasks.nvim/tasks-ohne-vault-in-einem-vault-worktree-schreibt-in-den`.
 - `move_area` rewrites the `includes:` of the milestones that name the moved task (`tasks-export/1`, additive: the
   kind `milestone` in `references` of the dry run and in `rewritten`); before, `check` warned
   `milestone-include-unknown` and the milestone stayed open until the id was fixed by hand. Spec

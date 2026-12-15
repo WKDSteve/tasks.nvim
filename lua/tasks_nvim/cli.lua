@@ -509,7 +509,8 @@ commands:
                                           a new vault in <dir>: README, a first area (default Inbox) and an example
                                           task; nothing overwritten; a dry run unless --apply (try examples/vault first)
 
-global options: --vault=<dir> (default: $TASKS_VAULT; no built-in default path)
+global options: --vault=<dir> (default: $TASKS_VAULT, or the same folder of a linked
+  worktree of its clone when run from inside one; no built-in default path)
                 --today=YYYY-MM-DD (for reproducible runs); --no-index on new/set/done
 ]]
 -- The category words come from the model, so --help, `new --category`, `set` and `check` never disagree.
