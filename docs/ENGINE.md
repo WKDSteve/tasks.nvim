@@ -1339,7 +1339,9 @@ deletes) is not counted by the hook; the full gate of the pipeline finds it afte
 An expired claim (`claim-expired`) counts only for a push that changes the claimed task (its file, or anything in
 the folder of a folder task): time ran out on another session's claim, and a push that leaves the task alone cannot
 settle it. It is printed as `not counted (the push does not change the claimed task): ...`; `--strict` does not
-count it either. Without `--own-since` it counts as before.
+count it either. Without `--own-since` it counts as before. The same goes for a claim of a task that is not open
+(`claim-orphan`): it counts only for a push that changes that task (its open file or folder, or its file or folder in
+`Backlog/`); the claim file lies in the clone's git folder, so no push brings it or settles it.
 
 A pipeline for a vault repo runs `scripts/tasks-ci.lua` with `TASKS_VAULT` set (checkout this plugin and `lib.nvim` next to it).
 

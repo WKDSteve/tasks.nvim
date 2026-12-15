@@ -359,6 +359,12 @@ the version is not tagged yet (the repository is not published).
   U+0085, U+2028, U+2029) is `invalid_argument` "node_set: result must be one line", and `tasks point --result=`
   refuses it too (`exercise.breaks_line`). A second line `**Nachweis:** …` in a result added a second mark to the block.
   Spec `tasks_path_result_spec`, `tasks_exercise_spec`.
+- `tasks ci --own-since=<rev>` under `ci.strict`: a claim of a task that is not open any more (`claim-orphan`) failed
+  every push of its area, though the claim file lies in the clone's git folder and no push could settle it (on
+  2026-12-15, 70 of them held up every vault push of one machine). It now counts only for a push that changes that task
+  (its open file or folder, or its file in `Backlog/`) and is printed as `not counted` otherwise
+  (`ci.orphan_is_pushed`). Spec `tasks_ci_claim_orphan_spec`. Task
+  `tasks.nvim/pre-push-gate-verwaiste-claims-anderer-sitzungen-sperren`.
 - `tasks ci --own-since=<rev>` under `ci.strict`: another session's claim that ran out (`claim-expired`) failed every
   push of its area, though only that session could settle it. It now counts only for a push that changes the claimed
   task (its file, or the folder of a folder task) and is printed as `not counted` otherwise (`ci.claim_is_pushed`).

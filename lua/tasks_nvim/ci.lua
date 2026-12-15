@@ -22,7 +22,9 @@
 --- areas counts always, and so does everything when the push changes a file the gate reads for all areas
 --- (`tasks-vault.json`, `area-groups.json`, `commit-links.json`, `TOOLS/scripts/md_lint.lua`) or when the diff cannot be read.
 --- A `claim-expired` warning counts only when the push changes the claimed task (its file, or its folder): time ran
---- out on another session's claim, and a push that leaves the task alone cannot settle it (`not counted:`).
+--- out on another session's claim, and a push that leaves the task alone cannot settle it (`not counted:`). The same
+--- holds for `claim-orphan` (a claim file of a task that is not open): the file lies in the clone's git folder, never
+--- in a commit, so only a push that changes the task (its open file or folder, or its file in `Backlog/`) counts it.
 ---
 --- Key responsibilities:
 ---  - run the steps, collect the lines, print a short summary
@@ -260,6 +262,34 @@ function M.claim_is_pushed(root, path, pushed)
   return false
 end
 
+---Does the push change the task an orphaned claim is on? The claim names only the id (its finding's path is the claim
+---file in the git folder), so the paths come from the id: the open file `<area>/ROADMAP/tasks/<slug>.md`, the folder
+---`tasks/<slug>/` of a folder task, and a finished file or folder `<area>/Backlog/<bucket>/[<date>_]<slug>[.md]`.
+---@param id string|nil
+---@param pushed table<string, boolean>  # vault-relative paths the push changes
+---@return boolean
+function M.orphan_is_pushed(id, pushed)
+  local area, slug = vault.parse_id(id or "")
+  if not area or not slug then
+    return true
+  end
+  local file = area .. "/ROADMAP/tasks/" .. slug .. ".md"
+  local folder = area .. "/ROADMAP/tasks/" .. slug .. "/"
+  local backlog = area .. "/Backlog/"
+  for p in pairs(pushed) do
+    if p == file or p:sub(1, #folder) == folder then
+      return true
+    end
+    if p:sub(1, #backlog) == backlog then
+      local entry = p:sub(#backlog + 1):match("^[^/]+/([^/]+)")
+      if entry and entry:gsub("%.md$", ""):gsub("^%d%d%d%d%-%d%d%-%d%d_", "") == slug then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 ---Run the gate (the body of `M.run`, outside the read scope).
 ---@param opts? Tasks.CiOpts
 ---@param say? fun(line: string)  # Default: collect only.
@@ -380,8 +410,15 @@ local function run_gate(opts, say)
   else
     local errors, warnings = res.errors, res.warnings
     for _, f in ipairs(res.findings) do
-      if f.code == "claim-expired" and pushed and not M.claim_is_pushed(root, f.path, pushed) then
-        -- time ran out on another session's claim: only that session (or a push of the task itself) settles it
+      if
+        pushed
+        and (
+          (f.code == "claim-expired" and not M.claim_is_pushed(root, f.path, pushed))
+          or (f.code == "claim-orphan" and not M.orphan_is_pushed(f.id, pushed))
+        )
+      then
+        -- time ran out on another session's claim, or its task is no longer open: the claim lies in this clone's git
+        -- folder, so only that session (or a push of the task itself) settles it
         out("not counted (the push does not change the claimed task): " .. check.format(f, root))
         if f.severity == "warn" then
           warnings = warnings - 1
