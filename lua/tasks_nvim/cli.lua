@@ -327,8 +327,9 @@ commands:
                                           that cannot be picked is skipped and named, the others still go out; a
                                           stale TASKS.md the pre-commit hook refuses is rendered anew), so the pre-push hook
                                           sees only what goes out; a conflict in a generated file (TASKS.md,
-                                          Backlog/README.md, history jsonl) is solved by rendering/union, any other
-                                          conflict names the file; a rejected push starts again (default 5 times);
+                                          Backlog/README.md, history jsonl) is solved by rendering/union, one in a
+                                          task file field by field (updated: the later date), any other conflict
+                                          names the file and the fields both sides changed; a rejected push starts again (default 5 times);
                                           then the shared checkout is rebased onto origin/main (--no-sync leaves it);
                                           never --no-verify. Prints `pushed <sha>`, `synced` and notes
   merge-driver install|status             git's merge driver for the generated TASKS.md (merge.tasks-index.driver, plus

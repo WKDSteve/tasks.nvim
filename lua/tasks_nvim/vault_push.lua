@@ -11,7 +11,9 @@
 ---     trusts: it refuses one in the temp folder; also when the caller is a linked worktree in a scratch folder)
 ---  2. cherry-pick the commits; a conflict in a generated file is solved, never merged by hand: `TASKS.md` is
 ---     rendered anew (`tasks index`), `Backlog/README.md` and the `_Telemetry/history/*.jsonl` series keep the
----     lines of both sides; a conflict in any other file ends the push and names the file
+---     lines of both sides; a task file (Markdown with a frontmatter) whose sides changed different fields is merged
+---     field by field (`merge_task`: `updated` takes the later date); any other conflict ends the push and names the
+---     file (and, for a task file, the fields both sides changed)
 ---  3. render the index of every area the commits touch; a changed `TASKS.md` is committed (`tasks: refresh index`)
 ---  4. `git push origin HEAD:main`; when the remote moved (rejected), fetch and start again, up to
 ---     `ATTEMPTS` times; any other refusal (the hook) ends it with git's words
@@ -131,6 +133,147 @@ local function vault_in(top, prefix)
   return top .. "/" .. prefix:gsub("/$", "")
 end
 
+---A task file split into its frontmatter fields (in order; a line that starts with a blank or `- ` belongs to the
+---field above it) and its body. `nil` when it has no frontmatter, or a line in it that belongs to no field.
+---@param s string
+---@return { keys: string[], val: table<string, string> }|nil fm
+---@return string|nil body
+local function split_task(s)
+  local fm, body = s:match("^%-%-%-\n(.-\n)%-%-%-\n(.*)$")
+  if not fm then
+    return nil
+  end
+  local keys, val, cur = {}, {}, nil
+  for line in fm:gmatch("([^\n]*)\n") do
+    local key = line:match("^([%w_%-]+):")
+    if key and val[key] == nil then
+      cur = key
+      keys[#keys + 1] = key
+      val[key] = line
+    elseif cur and not key and (line:match("^%s") or line:match("^%- ")) then
+      val[cur] = val[cur] .. "\n" .. line
+    else
+      return nil
+    end
+  end
+  return { keys = keys, val = val }, body
+end
+
+---A three-way merge of the body texts with `git merge-file` (no union): `nil` when both sides changed the same lines.
+---@param base string
+---@param ours string
+---@param theirs string
+---@return string|nil
+local function merge_body(base, ours, theirs)
+  if ours == theirs or base == theirs then
+    return ours
+  end
+  if base == ours then
+    return theirs
+  end
+  local b, o, t = vim.fn.tempname(), vim.fn.tempname(), vim.fn.tempname()
+  local merged
+  if fsio.write_atomic(b, base) and fsio.write_atomic(o, ours) and fsio.write_atomic(t, theirs) then
+    local res = vim.system({ "git", "merge-file", "-p", o, b, t }, { text = true }):wait()
+    merged = res.code == 0 and res.stdout or nil
+  end
+  os.remove(b)
+  os.remove(o)
+  os.remove(t)
+  return merged
+end
+
+---Merge the three sides of a task file (any Markdown file with a frontmatter) field by field: a field only one side
+---changed (or added, or removed) takes that side; `updated`, changed on both sides, takes the later date; the body is
+---merged by lines. Two sides that changed another field differently, or the same lines of the body, stay a conflict:
+---`nil` and the names of what both changed (`body` for the text).
+---@param base string
+---@param ours string
+---@param theirs string
+---@return string|nil merged
+---@return string[] both  what both sides changed differently
+function M.merge_task(base, ours, theirs)
+  local fb, bb = split_task(base)
+  local fo, bo = split_task(ours)
+  local ft, bt = split_task(theirs)
+  if not (fb and fo and ft) then
+    return nil, {}
+  end
+  ---@cast bb string
+  ---@cast bo string
+  ---@cast bt string
+  local order, seen = {}, {}
+  for _, fm in ipairs({ fo, ft }) do
+    for _, k in ipairs(fm.keys) do
+      if not seen[k] then
+        seen[k] = true
+        order[#order + 1] = k
+      end
+    end
+  end
+  local lines, both = {}, {}
+  for _, k in ipairs(order) do
+    local b, o, t = fb.val[k], fo.val[k], ft.val[k]
+    local v
+    if o == t or b == t then
+      v = o
+    elseif b == o then
+      v = t
+    elseif k == "updated" and o and t and not o:find("\n") and not t:find("\n") then
+      v = o >= t and o or t
+    else
+      both[#both + 1] = k
+    end
+    if v then
+      lines[#lines + 1] = v
+    end
+  end
+  local body = merge_body(bb, bo, bt)
+  if not body then
+    both[#both + 1] = "body"
+  end
+  if #both > 0 then
+    return nil, both
+  end
+  return "---\n" .. table.concat(lines, "\n") .. "\n---\n" .. body, both
+end
+
+---The raw content of stage `n` of `f` in the index of `wt` (`nil` when that side has no such file).
+---@param wt string
+---@param n integer
+---@param f string
+---@return string|nil
+local function stage_text(wt, n, f)
+  local res = vim
+    .system({ "git", "-C", wt, "show", (":%d:%s"):format(n, f) }, { text = true })
+    :wait()
+  return res.code == 0 and res.stdout or nil
+end
+
+---Solve an unmerged task file (`merge_task`) and stage it.
+---@param wt string
+---@param f string
+---@return boolean solved
+---@return string|nil detail  what both sides changed (for the message of a conflict that stays)
+local function solve_task_file(wt, f)
+  if not f:match("%.md$") then
+    return false
+  end
+  local b, o, t = stage_text(wt, 1, f), stage_text(wt, 2, f), stage_text(wt, 3, f)
+  if not (b and o and t) then
+    return false
+  end
+  local merged, both = M.merge_task(b, o, t)
+  if not merged then
+    return false, #both > 0 and ("both sides changed " .. table.concat(both, ", ")) or nil
+  end
+  if not fsio.write_atomic(wt .. "/" .. f, merged) then
+    return false
+  end
+  local _, _, code = run(wt, { "add", "--", f })
+  return code == 0
+end
+
 ---Solve the unmerged generated files of a pick in `wt`.
 ---@param wt string
 ---@param prefix string
@@ -138,15 +281,19 @@ end
 ---@param side "ours"|"theirs"  whose rendered index stays until it is rendered anew: the commit's (`theirs`, a
 ---  cherry-pick) or the branch's it is replayed on (`ours`, a rebase: the replayed commit may end up empty)
 ---@return string|nil bad  the first file that is no generated file or could not be solved
+---@return string|nil detail  for a task file: what both sides changed
 local function solve_conflicts(wt, prefix, areas, side)
   local out = git(wt, { "diff", "--name-only", "--diff-filter=U" }) or ""
   for _, f in ipairs(lines_of(out)) do
     local rel = rel_of(prefix, f)
     local kind = generated_kind(rel)
     if not kind then
-      return f
-    end
-    if kind == "index" then
+      -- a task file whose two sides changed different fields (`updated` on both) is no conflict
+      local solved, detail = solve_task_file(wt, f)
+      if not solved then
+        return f, detail
+      end
+    elseif kind == "index" then
       areas[rel:match("^([^/]+)/")] = true
       local _, _, code = run(wt, { "checkout", "--" .. side, "--", f })
       if code ~= 0 then
@@ -277,10 +424,14 @@ local function pick(wt, prefix, sha, areas, notes)
     if unmerged == "" then
       return finish_pick(wt, prefix, sha, areas, notes)
     end
-    local bad = solve_conflicts(wt, prefix, areas, "theirs")
+    local bad, detail = solve_conflicts(wt, prefix, areas, "theirs")
     if bad then
       run(wt, { "cherry-pick", "--abort" })
-      return false, ("conflict in %s (not a generated file; solve it and push again)"):format(bad)
+      return false,
+        ("conflict in %s (%snot a generated file; solve it and push again)"):format(
+          bad,
+          detail and (detail .. "; ") or ""
+        )
     end
     local _, _, c = run(wt, { "cherry-pick", "--continue" })
     if c == 0 then

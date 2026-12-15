@@ -350,6 +350,13 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks push`: a conflict that lies only in the frontmatter of a task file (`done` moved the task and set `updated`
+  while another session set `updated` and added fields) ended the push with `not a generated file`. A task file is now
+  merged field by field (`vault_push.merge_task`): one side's change wins, `updated` changed on both takes the later
+  date, the body is merged by lines; two different values of another field (or the same lines of the body) stay a
+  conflict whose message names them (`both sides changed status`). Specs `tasks_vault_push_frontmatter_spec`,
+  `tasks_vault_push_frontmatter_conflict_spec`. Task
+  `tasks.nvim/tasks-push-konflikt-nur-in-updated-zeile-bei-done-und-fremder-aenderung`.
 - `entry_to_item` (`tasks-export/1`) wrote the real date into `updated:` of the entry that took the point:
   `do_entry_to_item` did not hand `today` to `checklist.to_item`, so the golden `result-entry-children` failed on any
   other day than the one it was written. Task `tasks.nvim/golden-result-entry-children-haengt-am-echten-datum`.
