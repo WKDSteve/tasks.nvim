@@ -350,6 +350,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `entry_to_item` (`tasks-export/1`) wrote the real date into `updated:` of the entry that took the point:
+  `do_entry_to_item` did not hand `today` to `checklist.to_item`, so the golden `result-entry-children` failed on any
+  other day than the one it was written. Task `tasks.nvim/golden-result-entry-children-haengt-am-echten-datum`.
 - `tasks push <sha>` of a commit that builds on local commits `origin/main` does not have (`tasks push HEAD` after two
   commits) picked the named one alone: a conflict that sent you to solve a file (`not a generated file`), or worse,
   without overlap a push of the head without its predecessor, reported as `pushed`. It now refuses with the missing

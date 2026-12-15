@@ -4094,6 +4094,7 @@ local function do_entry_to_item(op, ctx)
   end
   local r, err, info = require("tasks_nvim.checklist").to_item(op.id, {
     root = ctx.root,
+    today = ctx.today,
     at = op.at,
     if_match = op.if_match,
     dry_run = ctx.dry,

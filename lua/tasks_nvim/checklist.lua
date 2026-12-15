@@ -2078,7 +2078,7 @@ end
 ---it. `opts.at` is the place it gets among the points (1-based; default: after the last). Not for an entry at the top,
 ---one with children or one with attachments. The text is written first; if the delete fails, it comes back.
 ---@param id string
----@param opts { root?: string, at?: integer, if_match?: string, dry_run?: boolean }
+---@param opts { root?: string, today?: string, at?: integer, if_match?: string, dry_run?: boolean }
 ---@return { id: string, from: string, item: integer, path: string, etag_before: string, etag_after: string }|nil
 ---@return string|nil err
 ---@return table|nil info
@@ -2161,14 +2161,18 @@ function M.to_item(id, opts)
   local set, serr, sinfo = M.set(
     parent.id,
     { body = body },
-    { root = root, if_match = parent.etag }
+    { root = root, if_match = parent.etag, today = opts.today }
   )
   if not set then
     return nil, serr, sinfo
   end
   local gone, derr, dinfo = M.delete(child.id, { root = root, if_match = child.etag })
   if not gone then
-    M.set(parent.id, { body = parent.body }, { root = root, if_match = set.etag_after })
+    M.set(
+      parent.id,
+      { body = parent.body },
+      { root = root, if_match = set.etag_after, today = opts.today }
+    )
     return nil, derr, dinfo
   end
   result.etag_after = set.etag_after
