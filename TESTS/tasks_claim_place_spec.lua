@@ -122,6 +122,9 @@ return function(H)
     { session = { title = "no id" } },
     { where = {} },
     { where = { repo = "x\ny" } },
+    { where = { text = "E:/repos/tasks.nvim" } },
+    { where = { text = "/home/x/repo" } },
+    { where = { text = "\\\\server\\share" } },
   }) do
     local r, err =
       claims.acquire(bad, with(vim.tbl_extend("force", { by = "chat-3", now = T0 }, case)))

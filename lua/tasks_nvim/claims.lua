@@ -220,7 +220,8 @@ local function clean_field(key, v)
     end
     local out, any = {}, false
     for _, k in ipairs({ "repo", "worktree", "branch", "text" }) do
-      if valid_text(v[k]) then
+      -- names, never a path of this machine (a document carries the place): an absolute path is refused
+      if valid_text(v[k]) and not is_absolute(v[k]) and not v[k]:find("^[/\\]") then
         out[k] = v[k]
         any = true
       end
