@@ -7,8 +7,8 @@
 ---
 --- This puts the commits on a worktree of its own that sits on `origin/main`, so the hook (and `git push`) sees
 --- only what goes out, never the files of another session:
----  1. `git worktree add --detach <next to the repository> origin/main` (a folder the pre-push gate trusts: it
----     refuses one in the temp folder)
+---  1. `git worktree add --detach <next to the clone's main checkout> origin/main` (a folder the pre-push gate
+---     trusts: it refuses one in the temp folder; also when the caller is a linked worktree in a scratch folder)
 ---  2. cherry-pick the commits; a conflict in a generated file is solved, never merged by hand: `TASKS.md` is
 ---     rendered anew (`tasks index`), `Backlog/README.md` and the `_Telemetry/history/*.jsonl` series keep the
 ---     lines of both sides; a conflict in any other file ends the push and names the file
@@ -467,6 +467,19 @@ function M.own_commits(top, remote_ref)
   return shas, left_out
 end
 
+---The main checkout of the clone `top` belongs to: the folder that holds the common git directory (`.git`), also
+---when `top` is a linked worktree somewhere else (a scratch folder the pre-push gate does not trust). A clone whose
+---git directory is not called `.git` (bare, `--separate-git-dir`) keeps `top`.
+---@param top string
+---@return string
+function M.main_checkout(top)
+  local common = git(top, { "rev-parse", "--path-format=absolute", "--git-common-dir" })
+  if common and vim.fs.basename(common) == ".git" then
+    return fsio.norm(vim.fs.dirname(fsio.norm(common)))
+  end
+  return top
+end
+
 ---Push local commits of the vault's repository to `origin/main` from a throwaway worktree.
 ---@param o? { root?: string, shas?: string[], attempts?: integer, remote?: string, branch?: string, sync?: boolean, pause_ms?: integer, dry_run?: boolean }
 ---@return Tasks.PushResult|nil
@@ -525,9 +538,11 @@ function M.push(o)
 
   -- next to the repository, not in the temp folder: the pre-push gate runs the project's own specs and only does
   -- that in a folder it trusts (`TESTING_TRUST_ROOTS` lists the folder that holds the checkouts)
+  -- (next to the clone's main checkout, not next to a linked worktree that may sit in a scratch folder)
+  local home = M.main_checkout(top)
   local wt = ("%s/.tasks-push-%s-%x"):format(
-    vim.fs.dirname(top),
-    vim.fs.basename(top),
+    vim.fs.dirname(home),
+    vim.fs.basename(home),
     vim.uv.hrtime() % 0xffffff
   )
   local _, werr = git(top, { "worktree", "add", "-q", "--detach", wt, remote_ref })
