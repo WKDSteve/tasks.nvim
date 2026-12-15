@@ -20,6 +20,7 @@ return function(H)
   R.configure(root)
   F.task(H, root, "lib.nvim", "shared", F.meta("Shared", "open"))
   F.task(H, root, "lib.nvim", "more", F.meta("More", "open"))
+  F.task(H, root, "lib.nvim", "finish", F.meta("Finish", "open"))
   ok(index.write_all({ root = root }), "indexes")
   git(root, { "add", "." })
   eq(select(2, git(root, { "commit", "-q", "-m", "seed" })), 0, "seed commit")
@@ -176,6 +177,13 @@ return function(H)
   ok(not H.exists(old_file), "moved now")
   eq((claims.read(root, id) or {}).by, "X", "whole")
   ok(claims.release(id, { root = root, by = "X" }), "released")
+
+  -- `done` in the worktree gives back the claim taken in the main checkout: nothing is left in the shared folder
+  ok(claims.acquire("lib.nvim/finish", { root = root, by = "three" }), "claim in the main checkout")
+  local dcode, dsaid = R.run(wt, { "done", "lib.nvim/finish", "--by=three" })
+  eq(dcode, 0, dsaid)
+  eq(claims.read(root, "lib.nvim/finish"), nil, "done in the worktree released the claim")
+  ok(not H.exists(common .. "/.claims/lib.nvim/finish.json"), "no file left in the shared folder")
 
   -- a vault without git: the root, as before
   local plain = F.vault(H)
