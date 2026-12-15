@@ -467,6 +467,69 @@ function M.own_commits(top, remote_ref)
   return shas, left_out
 end
 
+---The commits a push of the named `shas` takes, oldest first: the named ones in the order of history, plus, with
+---`with_parents`, every commit they build on that `remote_ref` has neither as an ancestor nor by patch (`git
+---cherry`: the local original of a commit an earlier push cherry-picked). Without `with_parents` such a predecessor
+---is an error that names it: a pick of the named commit alone would miss its changes (a conflict, or worse, a push
+---without them), and taking it along unasked could send another session's commit.
+---@param top string
+---@param remote_ref string
+---@param shas string[]  full SHAs
+---@param with_parents boolean
+---@return string[]|nil list
+---@return string|nil err
+---@return string[]|nil taken  the predecessors taken along (`<sha> <author>: <subject>`)
+function M.chain(top, remote_ref, shas, with_parents)
+  local named, landed = {}, {}
+  for _, s in ipairs(shas) do
+    named[s] = true
+    for line in (run(top, { "cherry", remote_ref, s }) .. "\n"):gmatch("([^\n]*)\n") do
+      local sha = line:match("^%- (%x+)")
+      if sha then
+        landed[sha] = true
+      end
+    end
+  end
+  local args = { "rev-list", "--reverse", "--topo-order", "^" .. remote_ref }
+  vim.list_extend(args, shas)
+  local out, err = git(top, args)
+  if not out then
+    return nil, err
+  end
+  local list, missing, all = {}, {}, {}
+  for _, sha in ipairs(lines_of(out)) do
+    if named[sha] or not landed[sha] then
+      all[#all + 1] = sha:sub(1, 9)
+    end
+    if named[sha] then
+      list[#list + 1] = sha
+    elseif not landed[sha] then
+      missing[#missing + 1] = sha
+      if with_parents then
+        list[#list + 1] = sha
+      end
+    end
+  end
+  local lines = {}
+  for _, sha in ipairs(missing) do
+    lines[#lines + 1] = run(top, { "log", "-1", "--format=%h %an: %s", sha })
+  end
+  if #missing == 0 or with_parents then
+    -- a named commit that is on the remote already is not in rev-list: it stays out (nothing to push)
+    return list, nil, lines
+  end
+  for i, l in ipairs(lines) do
+    lines[i] = "  " .. l
+  end
+  return nil,
+    ("the named commit(s) build on %d commit(s) that %s does not have:\n%s\npush them together (oldest first): tasks push %s\nor take them along: --with-parents"):format(
+      #missing,
+      remote_ref,
+      table.concat(lines, "\n"),
+      table.concat(all, " ")
+    )
+end
+
 ---The main checkout of the clone `top` belongs to: the folder that holds the common git directory (`.git`), also
 ---when `top` is a linked worktree somewhere else (a scratch folder the pre-push gate does not trust). A clone whose
 ---git directory is not called `.git` (bare, `--separate-git-dir`) keeps `top`.
@@ -481,7 +544,7 @@ function M.main_checkout(top)
 end
 
 ---Push local commits of the vault's repository to `origin/main` from a throwaway worktree.
----@param o? { root?: string, shas?: string[], attempts?: integer, remote?: string, branch?: string, sync?: boolean, pause_ms?: integer, dry_run?: boolean }
+---@param o? { root?: string, shas?: string[], attempts?: integer, remote?: string, branch?: string, sync?: boolean, pause_ms?: integer, dry_run?: boolean, with_parents?: boolean }
 ---@return Tasks.PushResult|nil
 ---@return string|nil err
 function M.push(o)
@@ -502,7 +565,7 @@ function M.push(o)
   if ferr then
     return nil, ferr
   end
-  local list, left_out = {}, {}
+  local list, left_out, along = {}, {}, {}
   local named = o.shas ~= nil and #o.shas > 0
   if named then
     for _, s in ipairs(o.shas) do
@@ -511,6 +574,14 @@ function M.push(o)
         return nil, e
       end
       list[#list + 1] = full
+    end
+    local chain, cerr, taken = M.chain(top, remote_ref, list, o.with_parents == true)
+    if not chain then
+      return nil, cerr
+    end
+    list = chain
+    for _, t in ipairs(taken or {}) do
+      along[#along + 1] = "took along (--with-parents): " .. t
     end
   else
     list, left_out = M.own_commits(top, remote_ref)
@@ -527,7 +598,7 @@ function M.push(o)
     pushed = {},
     picked = todo,
     attempt = 0,
-    notes = {},
+    notes = vim.deepcopy(along),
     sync = "skipped",
     left_out = left_out,
     skipped = {},
@@ -585,7 +656,7 @@ function M.push(o)
       fail = "no commit could be picked: " .. table.concat(whys, "; ")
       break
     end
-    res.notes = notes
+    res.notes = vim.list_extend(vim.deepcopy(along), notes)
     local ierr = refresh_index(wt, prefix, remote_ref, areas)
     if ierr then
       fail = ierr

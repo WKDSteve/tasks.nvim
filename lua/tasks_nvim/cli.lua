@@ -318,9 +318,11 @@ commands:
                                           they touch, generated from that commit, from a staging area of its own:
                                           another session's staged files stay staged and out; signed when
                                           commit.gpgsign is set; runs no hooks; does not push
-  push [<sha>...] [--attempts=n] [--dry-run] [--no-sync]
+  push [<sha>...] [--attempts=n] [--dry-run] [--no-sync] [--with-parents]
                                           push your own commits from a throwaway worktree on origin/main: the given
-                                          ones (together or not at all), else every local commit by your user.email
+                                          ones (together or not at all; one that builds on a commit origin/main does
+                                          not have is refused with the missing ones and the command that names them,
+                                          --with-parents takes them along and names them), else every local commit by your user.email
                                           whose patch origin/main does not have (left-out names the rest; a commit
                                           that cannot be picked is skipped and named, the others still go out; a
                                           stale TASKS.md the pre-commit hook refuses is rendered anew), so the pre-push hook
@@ -780,7 +782,7 @@ local SPECS = {
   rule = { value = { "format" }, flag = {} },
   index = { value = {}, flag = { "check", "all", "staged", "no-history" } },
   hook = { value = {}, flag = {} },
-  push = { value = { "attempts" }, flag = { "dry-run", "no-sync" } },
+  push = { value = { "attempts" }, flag = { "dry-run", "no-sync", "with-parents" } },
   ["merge-driver"] = { value = {}, flag = {} },
   commit = { value = { "message" }, flag = { "dry-run" } },
   new = {
@@ -2299,6 +2301,7 @@ commands.push = function(ctx)
     attempts = attempts,
     dry_run = args.opt["dry-run"] == true,
     sync = args.opt["no-sync"] ~= true,
+    with_parents = args.opt["with-parents"] == true,
   })
   if not res then
     ctx.warn("error: " .. tostring(err))
@@ -2314,6 +2317,9 @@ commands.push = function(ctx)
   if args.opt["dry-run"] == true then
     for _, s in ipairs(res.picked) do
       ctx.say("would-push	" .. s:sub(1, 9))
+    end
+    for _, n in ipairs(res.notes) do
+      ctx.warn("note: " .. n)
     end
     return 0
   end

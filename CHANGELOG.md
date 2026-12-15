@@ -350,6 +350,16 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks push <sha>` of a commit that builds on local commits `origin/main` does not have (`tasks push HEAD` after two
+  commits) picked the named one alone: a conflict that sent you to solve a file (`not a generated file`), or worse,
+  without overlap a push of the head without its predecessor, reported as `pushed`. It now refuses with the missing
+  commits and the `tasks push <a> <b>` line; `--with-parents` takes them along (a note names each). A predecessor an
+  earlier push landed by patch is none; named commits go out in the order of history (`vault_push.chain`). Spec
+  `tasks_vault_push_chain_spec`. Task `tasks.nvim/tasks-push-head-mit-mehreren-eigenen-commits-meldet-einen`.
+- `tasks push` from a linked worktree in a scratch folder put its throwaway worktree next to the caller, outside the
+  trusted roots, and the vault's pre-push gate refused it (exit 2); it now sits next to the clone's main checkout
+  (`vault_push.main_checkout`). Spec `tasks_vault_push_place_spec`. Task
+  `tasks.nvim/tasks-push-hilfs-worktree-ausserhalb-von-testing-trust-roots`.
 - `tasks check` and the check of `:Tasks index`: the summary line names the findings at severity info apart
   (`(0 error, 4 warning, 3 info, 102 hint)`); they were counted as warnings, so the count did not match the `warn`
   lines above it (`project-no-paths-section` on 2026-12-13). `res.warnings` and the gates are unchanged; the new
