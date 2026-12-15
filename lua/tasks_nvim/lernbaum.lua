@@ -428,6 +428,11 @@ function M.split(text)
   local out = {}
   -- the key, the XP, the hours and the optional mark at the end, in any order, each once
   for _ = 1, 8 do
+    -- every mark ends the text with `}`: without one none of the patterns below can match (most entries have no
+    -- mark, and each of the 8 anchored `^(.-)` patterns walks the whole entry; the gate parses every path 4 times)
+    if rest:sub(-1) ~= "}" then
+      break
+    end
     local before, key = rest:match("^(.-)%s*{#([^{}%s]+)}$")
     local b8, fr = rest:match("^(.-)%s*{for=([^{}]*)}$")
     local b6, mach = rest:match("^(.-)%s*{machine=([^{}]*)}$")

@@ -552,6 +552,29 @@ function M.backlog_reminders(opts)
   return linked(out, root, opts), nil, errors
 end
 
+---The entries of a Backlog bucket `dir` whose slug is `slug`, in path order. In a read scope the folder is listed once
+---and indexed by slug (the gate resolves hundreds of finished ids, each listing the whole Backlog again otherwise).
+---@param dir string
+---@param slug string
+---@param opts Tasks.ScanOpts
+---@param root string
+---@return { path: string, folder: boolean, nested: boolean }[]
+local function backlog_entries_of(dir, slug, opts, root)
+  local function by_slug()
+    local index = {}
+    for _, entry in ipairs(classify(dir, markdown_files(dir, opts, root))) do
+      local s = model.slug_of(entry.path, "backlog")
+      index[s] = index[s] or {}
+      table.insert(index[s], entry)
+    end
+    return index
+  end
+  if opts.ttl_seconds or not fsio.in_scope() then
+    return by_slug()[slug] or {}
+  end
+  return fsio.scope_memo("backlog-slugs:" .. dir, by_slug)[slug] or {}
+end
+
 ---The finished task `<area>/<slug>` from `Backlog/`, whatever its date prefix.
 ---@param id string
 ---@param opts? Tasks.ScanOpts
@@ -567,15 +590,14 @@ function M.find_done(id, opts)
   end
   for _, bucket in ipairs({ "FEATURES", "TASKS" }) do
     local dir = vault.backlog_dir(root, area, bucket)
-    for _, entry in ipairs(classify(dir, markdown_files(dir, opts or {}, root))) do
-      if model.slug_of(entry.path, "backlog") == slug then
-        local task = model.from_file(entry.path, {
-          area = area,
-          location = "backlog",
-          folder = entry.folder,
-        })
-        return linked({ task }, root, opts)[1]
-      end
+    local entry = backlog_entries_of(dir, slug, opts or {}, root)[1]
+    if entry then
+      local task = model.from_file(entry.path, {
+        area = area,
+        location = "backlog",
+        folder = entry.folder,
+      })
+      return linked({ task }, root, opts)[1]
     end
   end
   return nil
@@ -598,14 +620,12 @@ function M.find_done_all(id, opts)
   local found = {}
   for _, bucket in ipairs({ "FEATURES", "TASKS" }) do
     local dir = vault.backlog_dir(root, area, bucket)
-    for _, entry in ipairs(classify(dir, markdown_files(dir, opts or {}, root))) do
-      if model.slug_of(entry.path, "backlog") == slug then
-        found[#found + 1] = model.from_file(entry.path, {
-          area = area,
-          location = "backlog",
-          folder = entry.folder,
-        })
-      end
+    for _, entry in ipairs(backlog_entries_of(dir, slug, opts or {}, root)) do
+      found[#found + 1] = model.from_file(entry.path, {
+        area = area,
+        location = "backlog",
+        folder = entry.folder,
+      })
     end
   end
   -- The day it was finished: the date the name of the file starts with, or that of its folder (a folder task whose

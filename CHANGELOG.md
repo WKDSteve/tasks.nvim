@@ -96,6 +96,16 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- The vault gate (`tasks ci`) is faster: with `--own-since` (the pre-push hook of a shared vault) it checks and indexes
+  only the areas the push changes, instead of reading the whole vault and then not counting the rest (another area's
+  findings are no longer printed as `foreign:`; the full gate without the option still sees them); `check.run` takes
+  `areas` for that, and skips the vault-wide `requires` index when no path or project of those areas needs it.
+  `check.run` and `ci.run` read in one `fsio.read_scope` (the marker file was read 4000 times, the vault root listed
+  2000 times per gate), `check` reads the Backlog once through `backlog_cache`, `scan.find_done` indexes a Backlog
+  bucket once per scope, `model.from_file` reads without a second stat, and `lernbaum.split` skips its mark patterns
+  for an entry without `}`. A gate prints `tasks-ci: time: check … s, index … s, md_lint … s`. In the author's vault
+  (7150 task files, a fully loaded machine): the full gate 30 s / 21 s CPU -> 15 s / 10 s, the push gate 25-30 s ->
+  2.5 s. Spec `tasks_read_scope_gate_spec`. Task `vault-tools/vault-gate-ci-fast-tasks-vault-median-19-s-statt-unter-3-s`.
 - `time_import` no longer takes an iCalendar text (`tasks-ops/1`): another program's calendar is laid over the views at
   run time and never written to the vault (decision of 2026-12-07, `tasks-desktop/entscheidung-fremde-kalender-nur-als-ueberlagerung-oder-auch`).
   `ics` (and `tz`, `type`, `reason`, `source`) is `invalid_argument` with `details.problem` `ics_overlay_only`;

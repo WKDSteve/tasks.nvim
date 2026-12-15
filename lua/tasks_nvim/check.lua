@@ -186,6 +186,7 @@ local M = {}
 ---@class Tasks.CheckOpts
 ---@field root? string
 ---@field area? string      # Check one area (blockers are still resolved vault-wide).
+---@field areas? string[]   # Check only these areas (the push gate); unlike `area`, the vault-wide checks of the marker, `area-groups.json` and `commit-links.json` still run.
 ---@field today? string     # `YYYY-MM-DD`: the day `overdue` is judged against (default: today).
 ---@field ui_words? boolean # `false`: no `ui-word-without-ux` hints (default: on).
 ---@field repo_bases? string[]  # Folders that hold the repos by name, for `code-place-stale` (default: as `--stale=refs`).
@@ -1667,6 +1668,28 @@ local function requires_findings(findings, names, scan_opts)
     checked[n] = true
   end
   local req = require("tasks_nvim.requires")
+  -- A check of some areas only (the push gate): the index needs every finished item of the vault (its whole Backlog),
+  -- and only a path or project of the checked areas that requires something, or a path of a project, can have a
+  -- finding here. Without one there is nothing to resolve.
+  if #names < #vault.areas(scan_opts.root) then
+    local relevant = false
+    for _, n in ipairs(names) do
+      local opts = { root = scan_opts.root, link_resolver = scan_opts.link_resolver }
+      for _, list in ipairs({
+        require("tasks_nvim.paths").area(n, opts) or {},
+        require("tasks_nvim.projects").area(n, opts) or {},
+      }) do
+        for _, f in ipairs(list) do
+          if #(f.requires or {}) > 0 or #(f.requires_entries or {}) > 0 or f.project then
+            relevant = true
+          end
+        end
+      end
+    end
+    if not relevant then
+      return
+    end
+  end
   local idx = req.index({ root = scan_opts.root })
   local ids = vim.tbl_keys(idx.items)
   table.sort(ids)
@@ -2218,11 +2241,11 @@ local function repeat_after_findings(findings, root, t, today)
   end
 end
 
----Run the checks.
+---Run the checks (the body of `M.run`, outside the read scope).
 ---@param opts? Tasks.CheckOpts
 ---@return Tasks.CheckResult|nil result
 ---@return string|nil err
-function M.run(opts)
+local function run_checks(opts)
   opts = opts or {}
   local root, rerr = vault.root(opts)
   if not root then
@@ -2241,6 +2264,14 @@ function M.run(opts)
       return nil, "unknown area: " .. tostring(opts.area)
     end
     names[1] = opts.area
+  elseif opts.areas then
+    for _, name in ipairs(opts.areas) do
+      if not vault.has_area(root, name) then
+        return nil, "unknown area: " .. tostring(name)
+      end
+      names[#names + 1] = name
+    end
+    table.sort(names)
   else
     for _, a in ipairs(vault.areas(root)) do
       names[#names + 1] = a.name
@@ -2275,7 +2306,9 @@ function M.run(opts)
     for _, e in ipairs(type(walk_errors) == "table" and walk_errors or {}) do
       add(findings, "error", "unreadable", { area = name, path = vault.tasks_dir(root, name) }, e)
     end
-    local finished, backlog_errors = scan.backlog(name, scan_opts)
+    -- through the cache the later checks read too (`requires`, `projects`): the Backlog is the bulk of the vault (6000
+    -- of 7000 files), read once instead of twice. Its tasks are shared: read only.
+    local finished, backlog_errors = require("tasks_nvim.backlog_cache").tasks(root, name)
     finished = finished or {}
     finished_by_area[name] = finished
     -- A Backlog that could not be read is reported: without it `duplicate-id` stays silent and a blocker that
@@ -2646,6 +2679,18 @@ function M.format(finding, root)
   -- The message and the path carry text from the files (a status, a ref, a file
   -- name): a control character in them must not reach the terminal.
   return fsio.clean(("%s  %s%s  %s"):format(rel, tag, finding.code, finding.message))
+end
+
+---Run the checks. They only read, so they run in one read scope (`fsio.read_scope`): the many questions to the same
+---folder, the marker file and the vault root are answered once (the vault gate read `tasks-vault.json` 4000 times
+---and listed the vault root 2000 times without it).
+---@param opts? Tasks.CheckOpts
+---@return Tasks.CheckResult|nil result
+---@return string|nil err
+function M.run(opts)
+  return fsio.read_scope(function()
+    return run_checks(opts)
+  end)
 end
 
 return M

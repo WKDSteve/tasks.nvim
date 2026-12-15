@@ -905,6 +905,25 @@ end
 ---@param name string
 ---@return boolean
 function M.dir_listed(root, name)
+  -- in a read scope the listing is made once (the gate asks it for every id it resolves: thousands of scans of the
+  -- vault root); outside one the disk answers every time
+  if fsio.in_scope() then
+    local listed = fsio.scope_memo("listed:" .. root, function()
+      local h = uv.fs_scandir(root)
+      if not h then
+        return false
+      end
+      local names = {}
+      while true do
+        local entry = uv.fs_scandir_next(h)
+        if not entry then
+          return names
+        end
+        names[entry] = true
+      end
+    end)
+    return listed ~= false and listed[name] == true
+  end
   local handle = uv.fs_scandir(root)
   if not handle then
     return false

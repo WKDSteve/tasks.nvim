@@ -230,11 +230,11 @@ local function area_of(root, path)
   return nil
 end
 
----Run the gate.
+---Run the gate (the body of `M.run`, outside the read scope).
 ---@param opts? Tasks.CiOpts
 ---@param say? fun(line: string)  # Default: collect only.
 ---@return Tasks.CiResult
-function M.run(opts, say)
+local function run_gate(opts, say)
   opts = opts or {}
   local result = { ok = true, code = 0, failed = {}, lines = {} }
   ---@param line string
@@ -295,7 +295,7 @@ function M.run(opts, say)
         own = nil
       else
         out(
-          ("tasks-ci: own-since %s: %d changed path(s), own area(s): %s"):format(
+          ("tasks-ci: own-since %s: %d changed path(s), own area(s): %s -- only these are checked"):format(
             opts.own_since,
             #paths,
             #names > 0 and table.concat(names, ", ") or "none"
@@ -315,9 +315,28 @@ function M.run(opts, say)
     return area ~= nil and not own.areas[area]
   end
   local foreign_count = 0
+  -- what each step cost (`tasks-ci: time:`), so a slow gate says which step it was
+  local times = {} ---@type string[]
+  local clock = vim.uv.hrtime()
+  ---@param name string
+  local function took(name)
+    local now = vim.uv.hrtime()
+    times[#times + 1] = ("%s %.1f s"):format(name, (now - clock) / 1e9)
+    clock = now
+  end
+
+  -- the areas a push owns are the only ones checked and indexed: a finding elsewhere would be `foreign:` and never
+  -- count, and reading the whole vault for it cost the push gate 15 to 30 s (7000 task files, 2026-12-15). Blockers
+  -- are still resolved against every open task, and the vault-wide checks still run.
+  ---@type string[]|nil
+  local only
+  if own then
+    only = vim.tbl_keys(own.areas)
+    table.sort(only)
+  end
 
   -- 1. rule check
-  local res, cerr = check.run({ root = root })
+  local res, cerr = check.run({ root = root, areas = only })
   if not res then
     fail("check", tostring(cerr))
   else
@@ -363,8 +382,10 @@ function M.run(opts, say)
     end
   end
 
+  took("check")
+
   -- 2. index freshness, and the list of indexes md_lint gets
-  local results, errors = index.write_all({ root = root, check = true })
+  local results, errors = index.write_all({ root = root, check = true, areas = only })
   local indexes = {}
   if not results then
     fail("index", tostring(errors and errors[1]))
@@ -441,6 +462,8 @@ function M.run(opts, say)
     end
   end
 
+  took("index")
+
   -- 3. md_lint over the generated indexes
   if opts.lint == false then
     out("tasks-ci: md_lint skipped (lint=false)")
@@ -511,6 +534,11 @@ function M.run(opts, say)
     end
   end
 
+  if opts.lint ~= false and #indexes > 0 then
+    took("md_lint")
+  end
+  out("tasks-ci: time: " .. table.concat(times, ", "))
+
   if foreign_count > 0 then
     out(
       ("tasks-ci: %d finding(s) in areas this push does not touch (foreign:): not counted"):format(
@@ -527,6 +555,17 @@ function M.run(opts, say)
     out("tasks-ci: FAILED (" .. table.concat(result.failed, ", ") .. ")")
   end
   return result
+end
+
+---Run the gate. Every step only reads the vault (`index --check` writes nothing), so all of them share one read scope:
+---`check` and `index` ask the same folders and the marker file, which the disk then answers once.
+---@param opts? Tasks.CiOpts
+---@param say? fun(line: string)  # Default: collect only.
+---@return Tasks.CiResult
+function M.run(opts, say)
+  return fsio.read_scope(function()
+    return run_gate(opts, say)
+  end)
 end
 
 return M

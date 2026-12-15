@@ -381,6 +381,12 @@ return function(H)
   )
   local found = codes_of(assert(check.run({ root = root, area = A })))
   eq(found["requires-unknown"], { x.id })
+  -- the push gate's form (`areas`): a path of a checked area that requires something is still resolved
+  eq(
+    codes_of(assert(check.run({ root = root, areas = { A } })))["requires-unknown"],
+    { x.id },
+    "areas"
+  )
   eq(#(found["requires-cycle"] or {}), 1, vim.inspect(found["requires-cycle"]))
   eq(call("paths", { area = A }).requires_cycles, { { x.id, y.id } }, "the same circle")
 

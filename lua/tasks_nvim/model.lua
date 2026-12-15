@@ -2115,7 +2115,8 @@ function M.from_file(path, ctx)
     end
   end
   local full = vim.tbl_extend("force", { path = path }, ctx)
-  local text, err = fsio.read(path)
+  -- the `lstat` above already tells a regular file (a link returned before): no second stat for the read
+  local text, err = fsio.read(path, st and st.type == "file" and st or nil)
   if not text then
     local task = M.parse_text("", full)
     task.errors = { "cannot read file: " .. tostring(err) }

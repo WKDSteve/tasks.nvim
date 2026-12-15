@@ -1,5 +1,6 @@
 -- TESTS/tasks_ci_own_spec.lua -- `tasks ci --own-since=<rev>`: in a shared vault only the findings of the areas a push
--- changes block it; another session's stale index or broken task is printed as foreign: and not counted.
+-- changes block it, and only those areas are checked: another session's stale index or broken task is not even read
+-- (the full gate without --own-since still sees it).
 
 ---@diagnostic disable: need-check-nil, param-type-mismatch
 -- Why: a value is bound with assert()/ok() in the same body, so a nil fails the spec at that line.
@@ -51,10 +52,10 @@ return function(H)
   H.write(root .. "/cascade.nvim/ROADMAP/TASKS.md", STALE)
   local res, text = gate(root, MINE)
   eq(res.code, 0, text)
-  has(text, "own area(s): lib.nvim")
-  has(text, "foreign: index: cascade.nvim is outdated")
-  has(text, "2 finding(s) in areas this push does not touch", "check and index step each name it")
-  has(text, "4 area(s) up to date, 1 foreign stale not counted")
+  has(text, "own area(s): lib.nvim -- only these are checked")
+  lacks(text, "cascade.nvim", "another session's area is not read")
+  has(text, "check: 0 error(s), 0 warning(s) in 1 area(s)")
+  has(text, "index --check: 1 area(s) up to date -- ok")
   lacks(text, "index cascade.nvim --staged", "no fix line for another session's area")
 
   -- without --own-since every finding counts, as before (the runner's full gate)
@@ -77,7 +78,7 @@ return function(H)
   assert(index.write_all({ root = root }))
   res, text = gate(root, MINE)
   eq(res.code, 0, text)
-  has(text, "foreign: cascade.nvim/ROADMAP/tasks/broken.md")
+  lacks(text, "broken.md", "another session's broken task is not read")
   has(text, "check: 0 error(s)")
   res = gate(root, { "cascade.nvim/ROADMAP/tasks/broken.md" })
   eq(res.code, 1, "the push that brings the broken file is blocked by it")
@@ -116,7 +117,7 @@ return function(H)
   eq(res.code, 0, text)
   eq(#linted, 1, "one index linted")
   ok(linted[1]:match("lib%.nvim/ROADMAP/TASKS%.md$"), linted[1])
-  has(text, "md_lint leaves out 1 index(es)")
+  has(text, "md_lint: 1 index file(s) clean")
 
   -- ── the real diff: <rev>...HEAD of the vault's repository ─────────────────
   root = vault()
@@ -155,7 +156,7 @@ return function(H)
     { out = put, err = put }
   )
   eq(code, 0, table.concat(said, "\n"))
-  has(table.concat(said, "\n"), "foreign: index: cascade.nvim")
+  lacks(table.concat(said, "\n"), "cascade.nvim", "the stale index of another area is not read")
   said = {}
   code = cli.run({ "ci", "--no-lint", "--vault=" .. root }, { out = put, err = put })
   eq(code, 1, "the full gate still sees the stale index")

@@ -98,6 +98,12 @@ function M.scope_memo(key, compute)
   return hit
 end
 
+---Whether a read scope is open for the code that asks (its answers are remembered).
+---@return boolean
+function M.in_scope()
+  return active() ~= nil
+end
+
 ---Whether the error code of a failed `stat` is a final answer ("it is not there"), and not a hiccup (a busy file, no
 ---handles left, a denied folder) that the next question may not have.
 ---@param code string|nil
@@ -243,10 +249,11 @@ M.MAX_READ_BYTES = 2 * 1024 * 1024
 
 ---Read a regular file of at most `MAX_READ_BYTES`; anything else is `nil, err`.
 ---@param path string
+---@param known? table  # a stat of `path` the caller just made (`model.from_file`): saves the second one
 ---@return string|nil content
 ---@return string|nil err
-function M.read(path)
-  local st = uv.fs_stat(path)
+function M.read(path, known)
+  local st = known or uv.fs_stat(path)
   if st and st.type ~= "file" then
     return nil, ("not a regular file (%s): %s"):format(st.type, path)
   end
