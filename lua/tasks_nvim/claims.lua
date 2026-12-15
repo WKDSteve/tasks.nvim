@@ -659,8 +659,15 @@ function M.release(id, opts)
     end
   end
   -- a claim of a finished task with no open file left reserves nothing: anybody may clear it (`check` names it as
-  -- `claim-orphan`); a claim of a task this checkout does not know (open in another worktree) keeps the guard
-  if claim and not (finished and not task) then
+  -- `claim-orphan`); a claim of a task this checkout does not know (open in another worktree) keeps the guard, and so
+  -- does a claim taken after the day the task was finished: a new task reusing the slug, open in another worktree
+  local orphan = finished and not task
+  if orphan then
+    local done_day = vim.fs.basename(finished.path or ""):match("^(%d%d%d%d%-%d%d%-%d%d)_")
+    local since_day = claim and claim.since:sub(1, 10)
+    orphan = done_day ~= nil and since_day ~= nil and since_day <= done_day
+  end
+  if claim and not orphan then
     local ok, gerr, ginfo =
       M.guard(root, id, { by = by, force = opts.force, note = opts.note, now = now })
     if not ok then

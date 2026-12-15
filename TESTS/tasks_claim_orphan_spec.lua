@@ -61,6 +61,18 @@ return function(H)
   eq(code, 0, "--force --note: " .. said)
   ok(not vim.uv.fs_stat(root .. "/.claims/lib.nvim/elsewhere.json"), "then it goes")
 
+  -- a slug reused: finished long ago here, a new task of that name claimed later (open in another worktree)
+  H.write(
+    root .. "/lib.nvim/Backlog/TASKS/2025-06-01_reused.md",
+    F.text(F.meta("Reused", "done", { { "created", "2025-05-01" } }))
+  )
+  H.write(root .. "/.claims/lib.nvim/reused.json", VALID:format("chat-busy"))
+  code, said = run({ "unclaim", "lib.nvim/reused" })
+  eq(code, 1, "a claim taken after the task was finished keeps its guard: " .. said)
+  ok(vim.uv.fs_stat(root .. "/.claims/lib.nvim/reused.json"), "the claim stays")
+  code, said = run({ "unclaim", "lib.nvim/reused", "--force", "--note=checked, it ended" })
+  eq(code, 0, "--force --note: " .. said)
+
   local left = {}
   for _, f in ipairs(assert(check.run({ root = root, today = "2026-01-08" })).findings) do
     if f.code == "claim-orphan" then
