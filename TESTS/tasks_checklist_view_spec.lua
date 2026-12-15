@@ -365,20 +365,20 @@ return function(H)
 
   -- T on an entry with children asks what becomes of them: taken, they are points of the task
   vim.api.nvim_win_set_cursor(0, { 4, 0 })
-  local asked = {}
+  local prompts = {}
   ---@diagnostic disable-next-line: duplicate-set-field
   vim.ui.select = function(items, opts, cb)
-    asked[#asked + 1] = opts.prompt
+    prompts[#prompts + 1] = opts.prompt
     cb(items[1])
   end
   press("T")
   vim.wait(500, function()
-    return #asked >= 2
+    return #prompts >= 2
   end)
   vim.wait(500, function()
     return #checklist.entries(root, "_list-baum") == 0
   end)
-  eq(asked[2], "1 entry below it", "the second question names the children")
+  eq(prompts[2], "1 entry below it", "the second question names the children")
   eq(#checklist.entries(root, "_list-baum"), 0, "the entry and its child left the list")
   press("q")
 
