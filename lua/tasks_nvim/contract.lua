@@ -74,6 +74,7 @@ M.CAPABILITIES = {
   "checklist",
   "checklists",
   "ci",
+  "claim_place",
   "claims",
   "code_places",
   "competences",
@@ -392,11 +393,19 @@ function M.claim_entry(root, id)
   if not claim then
     return nil
   end
+  -- where, on which machine, from which chat (capability `claim_place`): each only when the claim says it; `ip` only
+  -- when it was asked for. Names, never a path of this machine.
   return json.object({
     by = claim.by,
     since = claim.since,
     ["until"] = claim.until_,
     expired = claim.until_ <= claims.now(),
+    host = claim.host,
+    role = claim.role,
+    where = claim.where and json.object(vim.deepcopy(claim.where)) or nil,
+    session = claim.session and json.object(vim.deepcopy(claim.session)) or nil,
+    on = claim.on,
+    ip = claim.ip,
   })
 end
 
@@ -1011,6 +1020,11 @@ local function rev_of(view, entries)
   for _, id in ipairs(claim_ids) do
     local c = claim_map[id]
     lines[#lines + 1] = ("claim:%s\t%s|%s|%s"):format(id, c.by, c.since, c.until_)
+    -- the fields of where and from which chat: a claim that changes only them is a new revision too
+    local at = require("tasks_nvim.claims").summary(c)
+    if at then
+      lines[#lines] = lines[#lines] .. "|" .. at
+    end
   end
   return builder.rev_of(lines)
 end

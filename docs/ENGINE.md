@@ -303,7 +303,8 @@ Not built: the editor form filled in from an intent (`:Tasks new`), the other mo
 ### Claims
 
 A claim reserves an open task for the time somebody works on it, so two agents (two Claude chats, an agent and the editor)
-do not take the same task. `claim <id> --by=<name> [--for=4h]` writes who, since when and until when into
+do not take the same task. `claim <id> --by=<name> [--for=4h]` writes who, since when and until when (and where,
+on which machine and from which chat, see below) into
 `.claims/<area>/<slug>.json` in the git folder every worktree of the clone shares (`git rev-parse --git-common-dir`,
 usually `<vault>/.git/.claims/`), so a claim made in one checkout holds in every worktree of the same clone; a vault
 without git (or one below the top of its repository) keeps them in `<vault>/.claims/` (UTC, seconds; a `.gitignore` of
@@ -337,6 +338,20 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   `cdx:<8 characters of $CLAUDE_CODE_SESSION_ID>` inside a Claude Code session, else `<user>@<host>`; an agent should name
   itself. The same name claiming again renews (the start stays); `--renew` insists on that and refuses a name that holds no
   claim.
+- **Where, on which machine, from which chat.** A claim made with the CLI also says, each only when there is a value
+  (since 2026-12-15, `tasks.nvim/claim-nennt-maschine-rolle-arbeitsort-chat-und-ausfuehrende`): `host` (the name of
+  this machine), `role` (`workstation`, or `private` when `$NVIM_MACHINE_ROLE` is empty or `default`; another value
+  says nothing), `where` (the repository, the linked worktree and the branch of the working folder, read from `.git`:
+  names, never a path; outside git the folder's name; `--where=<text>` says it by hand) and `session` (the Claude chat:
+  `$CLAUDE_CODE_SESSION_ID`, with `--session-title=<text>` its title; none: a person). `--on=<host>` names the machine
+  that runs the work when it is not this one (a pool machine); `--ip` adds the address of this machine (the tailnet's
+  first, else another IPv4, else IPv6). The address is never written without `--ip`. A renewal keeps what it does not
+  say again (a title, `on`, an `ip`); a claim taken over keeps nothing of the one before. `show` prints them in a line
+  `claim_at:` (`STEVESPC (private) · tasks.nvim, worktree x, branch y · session 1a2b3c4d "Title" · on OHANA`), the
+  `list` cell ends with `(STEVESPC, tasks.nvim)`, a refusal names them after the owner, and the entries of
+  `tasks-export/1` carry them in `claim` (capability `claim_place`). A claim file of an older tasks.nvim (`by`, `since`,
+  `until`, `note`) reads as before; a field that is not well formed is dropped, the claim stays. The ops door writes
+  none of them yet.
 - **Expiry.** A claim whose `until` has passed counts as free: `claim` takes it over (and says whose it was), every write
   is allowed, `check` warns `claim-expired`. A chat that died blocks nothing for longer than its duration. Time is UTC
   and always passed in (`opts.now`), so the specs need no waiting.

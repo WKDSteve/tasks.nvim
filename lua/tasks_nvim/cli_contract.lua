@@ -226,6 +226,8 @@ local function run_show(ctx)
         t.claim.expired and " (expired)" or ""
       )
     )
+    -- where, on which machine, from which chat (a claim of an older tasks.nvim says none of it)
+    field("claim_at", require("tasks_nvim.claims").summary(t.claim))
   end
   field("kind", t.kind)
   field("prio", t.prio)

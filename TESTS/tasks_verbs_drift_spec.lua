@@ -323,8 +323,12 @@ return function(H)
     -- `--commit` as in `done`: only the CLI guards a shared checkout
     ["reopen"] = { composer = { "yes" }, cli = { "commit", "commit-message", "status" } },
     -- the editor names itself (`cdx:<session>` or user@host), the CLI takes `--by`; `for` and `note` are key=value
-    -- words in the editor, so they count with the options of the CLI that the editor's flags do not name
-    ["claim"] = { composer = {}, cli = { "by", "for", "note" } },
+    -- words in the editor, so they count with the options of the CLI that the editor's flags do not name;
+    -- where/on/ip/session-title name the place of an agent's claim, the editor does not write them yet
+    ["claim"] = {
+      composer = {},
+      cli = { "by", "for", "ip", "note", "on", "session-title", "where" },
+    },
     ["set"] = { composer = {}, cli = { "by", "force", "no-index", "note" } },
     -- the editor takes testing.nvim's path from setup({ sheet_run = { testing_cli } })
     ["sheet-run"] = { composer = {}, cli = { "testing-cli" } },

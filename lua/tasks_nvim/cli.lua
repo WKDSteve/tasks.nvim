@@ -417,8 +417,13 @@ commands:
   intent <file|-> [--yes] [--lang=de|en]   take an intent `wkd-intent/1` (tasks.new, tasks.show): checked as untrusted input,
                                           prints what it would do (would_create, exists, shown), --yes creates the task
   claim <area>/<slug> [--by=<name>] [--for=4h] [--renew] [--force --note=<why>]
+        [--where=<text>] [--session-title=<text>] [--on=<host>] [--ip]
                                           reserve a task while you work on it (only .claims/ is written; list shows
-                                          it as doing with the claim); the same name renews,
+                                          it as doing with the claim); the claim names by itself the machine (host,
+                                          role from $NVIM_MACHINE_ROLE), the chat ($CLAUDE_CODE_SESSION_ID) and the
+                                          repository, worktree and branch of the working folder (--where= says it
+                                          by hand); --on=<host> the machine that runs the work when it is not this
+                                          one, --ip the address of this machine (never without it); the same name renews,
                                           an expired claim is taken over, one of somebody else is refused;
                                           set, done, attach and folderize of a claimed task need the claim's name
                                           as --by=<name> (else: refused, as if somebody else held it)
@@ -832,7 +837,10 @@ local SPECS = {
     flag = { "no-index", "folder", "commit" },
   },
   set = { value = { "by", "note" }, flag = { "no-index", "force" } },
-  claim = { value = { "by", "for", "note" }, flag = { "renew", "force" } },
+  claim = {
+    value = { "by", "for", "note", "where", "session-title", "on" },
+    flag = { "renew", "force", "ip" },
+  },
   busy = { value = { "since", "format", "base" }, flag = { "fetch" } },
   unclaim = { value = { "by", "note", "status" }, flag = { "force" } },
   intent = { value = { "lang" }, flag = { "yes" } },
@@ -4689,15 +4697,36 @@ function commands.intent(ctx)
   return 0
 end
 
----`claim <id> [--by=] [--for=] [--renew] [--force --note=]`: reserve a task while somebody works on it.
+---`claim <id> [--by=] [--for=] [--renew] [--force --note=] [--where=] [--session-title=] [--on=] [--ip]`: reserve a
+---task while somebody works on it; the machine, the chat and the place of the work come by themselves (`claims.context`).
 function commands.claim(ctx)
   local args, eo = ctx.args, ctx.eo
   local id = args.pos[1]
   if not id or #args.pos > 1 then
     ctx.warn(
-      "error: usage: claim <area>/<slug> [--by=<name>] [--for=4h] [--renew] [--force --note=<why>]"
+      "error: usage: claim <area>/<slug> [--by=<name>] [--for=4h] [--renew] [--force --note=<why>] [--where=<text>] [--session-title=<text>] [--on=<host>] [--ip]"
     )
     return 2
+  end
+  -- what the claim says by itself (machine, chat, place of the work), then what the call says
+  local here = claims.context()
+  local where = args.opt.where --[[@as string|nil]]
+  local title = args.opt["session-title"] --[[@as string|nil]]
+  local session = here.session
+  if title ~= nil then
+    if not session then
+      ctx.warn("error: --session-title needs a chat ($CLAUDE_CODE_SESSION_ID is not set)")
+      return 2
+    end
+    session = { id = session.id, title = title }
+  end
+  local ip
+  if args.opt.ip == true then
+    ip = claims.local_ip()
+    if not ip then
+      ctx.warn("error: --ip: this machine has no address to name")
+      return 1
+    end
   end
   local res, err = claims.acquire(id, {
     root = eo.root,
@@ -4707,6 +4736,12 @@ function commands.claim(ctx)
     renew = args.opt.renew == true,
     force = args.opt.force == true,
     note = args.opt.note --[[@as string|nil]],
+    host = here.host,
+    role = here.role,
+    where = where ~= nil and { text = where } or here.where,
+    session = session,
+    on = args.opt.on --[[@as string|nil]],
+    ip = ip,
   })
   if not res then
     ctx.warn("error: " .. tostring(err))

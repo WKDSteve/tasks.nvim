@@ -103,6 +103,11 @@ mutate("a ladder of 13 intervals", "task-ladder", (d) => (d.task.repeat = Array(
 mutate("a ladder with a space", "task-ladder", (d) => (d.task.repeat = "1w, 4w"));
 mutate("a round 0 of a ladder", "task-ladder", (d) => (d.task.repeat_step = 0));
 mutate("a last round that is not true", "donepreview-ladder-last", (d) => (d.ends_routine = false));
+mutate("a claim role nobody defined", "claim-place", (d) => (d.task.claim.role = "server"));
+mutate("a claim place with a field nobody defined", "claim-place", (d) => (d.task.claim.where.path = "x"));
+mutate("an empty claim place", "claim-place", (d) => (d.task.claim.where = {}));
+mutate("a claim session without id", "claim-place", (d) => delete d.task.claim.session.id);
+mutate("a claim host with a blank", "claim-place", (d) => (d.task.claim.host = "two words"));
 mutate("a sheet state nobody defined", "task-alpha", (d) => (d.task.sheets.state = "purple"));
 mutate("sheet counts without a state", "task-alpha", (d) => delete d.task.sheets.counts.inbox);
 mutate(

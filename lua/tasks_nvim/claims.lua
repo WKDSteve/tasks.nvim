@@ -34,11 +34,30 @@ M.DIR = ".claims"
 M.DEFAULT_SECONDS = 4 * 3600
 M.MAX_SECONDS = 24 * 3600
 
+---@class Tasks.ClaimWhere
+---@field repo? string      # The repository (the folder's name when there is no git).
+---@field worktree? string  # The linked worktree's folder name, when the work is in one.
+---@field branch? string
+---@field text? string      # Said by hand (`--where=`), instead of the three above.
+
+---@class Tasks.ClaimSession
+---@field id string         # `$CLAUDE_CODE_SESSION_ID`
+---@field title? string
+
 ---@class Tasks.Claim
 ---@field by string      # Who: free text, 1 to 64 characters of letters, digits and `. _ : - @`.
 ---@field since string   # `YYYY-MM-DDTHH:MM:SSZ`
 ---@field until_ string  # `YYYY-MM-DDTHH:MM:SSZ` (in the file: `until`)
 ---@field note? string
+---@field host? string               # The machine the claim was made on.
+---@field role? "workstation"|"private"  # Of that machine (`$NVIM_MACHINE_ROLE`).
+---@field where? Tasks.ClaimWhere    # Where the work happens: repository, worktree, branch (names, never paths).
+---@field session? Tasks.ClaimSession  # The Claude chat that works on it (none: a person).
+---@field on? string                 # The machine that runs the work, when it is not `host` (a pool machine).
+---@field ip? string                 # The address of `host`: only when it was asked for (`--ip`), never by itself.
+
+---The optional fields of a claim, in the order the file writes them (with `by`, `note`, `since`, `until`).
+M.EXTRA_FIELDS = { "host", "ip", "on", "role", "session", "where" }
 
 -- ── time ─────────────────────────────────────────────────────────────────────
 
@@ -142,13 +161,209 @@ function M.default_name()
   return name:sub(1, 64)
 end
 
--- ── the store: one JSON file per claim ───────────────────────────────────────
+-- ── where, on which machine, from which chat ─────────────────────────────────
 
 ---@param path string
 ---@return boolean
 local function is_absolute(path)
   return path:match("^/") ~= nil or path:match("^%a:[/\\]") ~= nil
 end
+
+---A machine's name (`STEVESPC`, `ohana.tail1234.ts.net`): 1 to 253 of letters, digits and `. _ -`.
+---@param v any
+---@return boolean
+function M.valid_host(v)
+  return type(v) == "string" and #v >= 1 and #v <= 253 and v:match("^[%w._-]+$") ~= nil
+end
+
+---A short text of a claim (a title, a place): 1 to 200 characters, no control characters.
+---@param v any
+---@return boolean
+local function valid_text(v)
+  return type(v) == "string" and #v >= 1 and #v <= 200 and not v:find("%c")
+end
+
+---An address: IPv4 or IPv6 (digits, hex, `.` and `:`).
+---@param v any
+---@return boolean
+function M.valid_ip(v)
+  return type(v) == "string"
+    and #v >= 2
+    and #v <= 45
+    and v:match("^[%x:.]+$") ~= nil
+    and v:find("[.:]") ~= nil
+end
+
+---The value of one optional field when it is well formed, else `nil` (a field that is not is dropped, the claim
+---stays).
+---@param key string
+---@param v any
+---@return any
+local function clean_field(key, v)
+  if key == "host" or key == "on" then
+    return M.valid_host(v) and v or nil
+  elseif key == "role" then
+    return (v == "workstation" or v == "private") and v or nil
+  elseif key == "ip" then
+    return M.valid_ip(v) and v or nil
+  elseif key == "session" then
+    if type(v) ~= "table" or type(v.id) ~= "string" then
+      return nil
+    end
+    if not (#v.id >= 1 and #v.id <= 128 and v.id:match("^[%w._:-]+$")) then
+      return nil
+    end
+    return { id = v.id, title = valid_text(v.title) and v.title or nil }
+  elseif key == "where" then
+    if type(v) ~= "table" then
+      return nil
+    end
+    local out, any = {}, false
+    for _, k in ipairs({ "repo", "worktree", "branch", "text" }) do
+      if valid_text(v[k]) then
+        out[k] = v[k]
+        any = true
+      end
+    end
+    return any and out or nil
+  end
+  return nil
+end
+
+---The role of this machine from `$NVIM_MACHINE_ROLE` (`MASCHINE-01`): `workstation`, or `private` when it is empty or
+---`default`; any other value says nothing (`nil`).
+---@param value any
+---@return "workstation"|"private"|nil
+function M.role_of(value)
+  local v = type(value) == "string" and vim.trim(value):lower() or ""
+  if v == "workstation" then
+    return "workstation"
+  elseif v == "" or v == "default" then
+    return "private"
+  end
+  return nil
+end
+
+---This machine's name (a seam for the specs).
+---@return string|nil
+function M.hostname()
+  local uv = vim.uv or vim.loop
+  local name = uv.os_gethostname and uv.os_gethostname()
+  return M.valid_host(name) and name or nil
+end
+
+---An address of this machine for `--ip`: one of the tailnet (100.64.0.0/10) first, then another IPv4 that is not the
+---loopback, then a global IPv6. `nil` when there is none.
+---@return string|nil
+function M.local_ip()
+  local uv = vim.uv or vim.loop
+  local ok, ifaces = pcall(uv.interface_addresses)
+  if not ok or type(ifaces) ~= "table" then
+    return nil
+  end
+  local names = vim.tbl_keys(ifaces)
+  table.sort(names)
+  local tail, v4, v6
+  for _, name in ipairs(names) do
+    for _, a in ipairs(ifaces[name]) do
+      local ip = a.ip
+      if not a.internal and M.valid_ip(ip) then
+        if a.family == "inet" or a.family == "inet4" then
+          local first, second = ip:match("^(%d+)%.(%d+)%.")
+          if tonumber(first) == 100 and tonumber(second) >= 64 and tonumber(second) <= 127 then
+            tail = tail or ip
+          elseif not ip:match("^169%.254%.") then
+            v4 = v4 or ip
+          end
+        elseif not ip:lower():match("^fe80") then
+          v6 = v6 or ip
+        end
+      end
+    end
+  end
+  return tail or v4 or v6
+end
+
+---Where in a folder the work is: the repository, the linked worktree and the branch, read from `.git` without starting
+---git; names only, never a path of this machine. A folder outside git gives its own name as `repo`. `ceiling`: a
+---folder above which no `.git` is looked for (as `GIT_CEILING_DIRECTORIES`).
+---@param dir string|nil
+---@param ceiling? string
+---@return Tasks.ClaimWhere|nil
+function M.place(dir, ceiling)
+  if type(dir) ~= "string" or dir == "" then
+    return nil
+  end
+  dir = fsio.norm(dir)
+  ceiling = ceiling and fsio.norm(ceiling) or nil
+  local top = dir
+  for _ = 1, 64 do
+    if fsio.stat(top .. "/.git") then
+      break
+    end
+    local up = fsio.dirname(top)
+    if not up or up == top or top == ceiling then
+      top = nil
+      break
+    end
+    top = up
+  end
+  if not top or not fsio.stat(top .. "/.git") then
+    local name = vim.fs.basename(dir)
+    return valid_text(name) and { repo = name } or nil
+  end
+  local where = {}
+  local dotgit = top .. "/.git"
+  local gitdir
+  if fsio.stat(dotgit).type == "directory" then
+    gitdir = dotgit
+    where.repo = vim.fs.basename(top)
+  else
+    local text = fsio.read(dotgit)
+    gitdir = text and text:match("^gitdir:%s*(.-)%s*$")
+    if gitdir and not is_absolute(gitdir) then
+      gitdir = top .. "/" .. gitdir
+    end
+    local common = gitdir and fsio.read(gitdir .. "/commondir")
+    if common then
+      common = vim.trim(common)
+      if not is_absolute(common) then
+        common = gitdir .. "/" .. common
+      end
+      common = fsio.norm(fsio.realpath(common) or common)
+      -- `<repo>/.git` of a normal clone, `<repo>.git` of a bare one
+      local base = vim.fs.basename(common)
+      where.repo = base == ".git" and vim.fs.basename(fsio.dirname(common))
+        or (base:gsub("%.git$", ""))
+      where.worktree = vim.fs.basename(top)
+    else
+      where.repo = vim.fs.basename(top)
+    end
+  end
+  local head = gitdir and fsio.read(gitdir .. "/HEAD")
+  where.branch = head and head:match("^ref:%s*refs/heads/(.-)%s*$") or nil
+  return clean_field("where", where)
+end
+
+---What a claim made here and now can say by itself: the machine (`host`, `role`), the chat (`session`, from
+---`$CLAUDE_CODE_SESSION_ID`) and the place of the work (`where`, from `opts.cwd`, default the working folder). Never
+---`ip` (only on request) nor `on`.
+---@param opts? { cwd?: string, env?: table }
+---@return { host?: string, role?: string, session?: Tasks.ClaimSession, where?: Tasks.ClaimWhere }
+function M.context(opts)
+  opts = opts or {}
+  local env = opts.env or vim.env
+  local uv = vim.uv or vim.loop
+  local session = env.CLAUDE_CODE_SESSION_ID
+  return {
+    host = M.hostname(),
+    role = M.role_of(env.NVIM_MACHINE_ROLE),
+    session = clean_field("session", { id = session }),
+    where = M.place(opts.cwd or uv.cwd()),
+  }
+end
+
+-- ── the store: one JSON file per claim ───────────────────────────────────────
 
 ---The git folder all checkouts of the repository share (`git rev-parse --git-common-dir`), when `root` is the top of a
 ---checkout (its `.git` is there): read from `.git` and `commondir` without starting git, as `list` runs on every read.
@@ -237,12 +452,17 @@ local function decode(text)
   if not (M.valid_name(doc.by) and M.parse_time(doc.since) and M.parse_time(doc["until"])) then
     return nil
   end
-  return {
+  local claim = {
     by = doc.by,
     since = doc.since,
     until_ = doc["until"],
     note = type(doc.note) == "string" and doc.note or nil,
   }
+  -- the optional fields of a newer tasks.nvim: one that is not well formed is dropped, the claim stays
+  for _, key in ipairs(M.EXTRA_FIELDS) do
+    claim[key] = clean_field(key, doc[key])
+  end
+  return claim
 end
 
 ---Of two claims of one task (the shared folder's first, then one an older tasks.nvim left in the checkout), the one that
@@ -387,6 +607,44 @@ function M.ensure_dir(root)
   return true, nil
 end
 
+---A value as JSON with its keys in order (`vim.json.encode` keeps no order: a claim file reads the same every time).
+---@param v any
+---@return string
+local function json_sorted(v)
+  if type(v) ~= "table" then
+    return vim.json.encode(v)
+  end
+  local keys = vim.tbl_keys(v)
+  table.sort(keys)
+  local parts = {}
+  for _, k in ipairs(keys) do
+    parts[#parts + 1] = vim.json.encode(k) .. ": " .. json_sorted(v[k])
+  end
+  return "{ " .. table.concat(parts, ", ") .. " }"
+end
+
+---The text of a claim file: one key a line, in order; a field without a value is not written.
+---@param claim Tasks.Claim
+---@return string
+local function encode(claim)
+  local fields = {
+    by = claim.by,
+    note = claim.note,
+    since = claim.since,
+    ["until"] = claim.until_,
+  }
+  for _, key in ipairs(M.EXTRA_FIELDS) do
+    fields[key] = claim[key]
+  end
+  local keys = vim.tbl_keys(fields)
+  table.sort(keys)
+  local lines = {}
+  for _, k in ipairs(keys) do
+    lines[#lines + 1] = "  " .. vim.json.encode(k) .. ": " .. json_sorted(fields[k])
+  end
+  return "{\n" .. table.concat(lines, ",\n") .. "\n}\n"
+end
+
 ---Write the claim of a task (the folder and its `.gitignore` are made on the first claim; the claims an older
 ---tasks.nvim left in the checkout move into the shared folder first).
 ---@param root string
@@ -404,15 +662,7 @@ local function write(root, id, claim)
     return nil, merr
   end
   migrate(root)
-  local doc = ('{\n  "by": %s,\n  "note": %s,\n  "since": %s,\n  "until": %s\n}\n'):format(
-    vim.json.encode(claim.by),
-    vim.json.encode(claim.note or vim.NIL),
-    vim.json.encode(claim.since),
-    vim.json.encode(claim.until_)
-  )
-  if not claim.note then
-    doc = doc:gsub('  "note": null,\n', "")
-  end
+  local doc = encode(claim)
   local ok, err = fsio.write_atomic(path, doc)
   if not ok then
     return nil, "cannot write " .. path .. ": " .. tostring(err)
@@ -457,9 +707,11 @@ end
 ---@return string
 local function held_message(id, claim)
   -- the own claim first: a missing --by is the common case, --force there would record a wrong override
-  return ("%s is claimed by %s since %s until %s: your own claim? pass --by=%s; else ask them, wait for the claim to run out, or --force --note=<why>"):format(
+  local at = M.summary(claim)
+  return ("%s is claimed by %s%s since %s until %s: your own claim? pass --by=%s; else ask them, wait for the claim to run out, or --force --note=<why>"):format(
     id,
     claim.by,
+    at and (" (" .. at .. ")") or "",
     claim.since,
     claim.until_,
     claim.by
@@ -543,6 +795,12 @@ end
 ---@field note? string
 ---@field now? string
 ---@field status? string        # `release`: the status a `doing` task gets back (default `open`).
+---@field host? string          # `acquire`: the optional fields of the claim (`Tasks.Claim`); `context` gives the
+---@field role? string          # ones a claim can say by itself. A value that is not well formed is an error.
+---@field where? Tasks.ClaimWhere
+---@field session? Tasks.ClaimSession
+---@field on? string
+---@field ip? string
 
 ---Reserve a task. Only the claim file is written, never the task file: the claim is what shows the task as being
 ---worked on (`shown_status`). The same name again renews; an expired claim is taken over; a valid claim of somebody
@@ -567,6 +825,15 @@ function M.acquire(id, opts)
   if not M.valid_name(by) then
     return nil,
       ("by '%s' is not a name (1 to 64 of letters, digits and . _ : - @)"):format(tostring(by))
+  end
+  local extra = {}
+  for _, key in ipairs(M.EXTRA_FIELDS) do
+    if opts[key] ~= nil then
+      extra[key] = clean_field(key, opts[key])
+      if extra[key] == nil then
+        return nil, ("%s '%s' is not well formed"):format(key, vim.inspect(opts[key]))
+      end
+    end
   end
   local seconds = M.DEFAULT_SECONDS
   if opts.for_ ~= nil then
@@ -593,6 +860,20 @@ function M.acquire(id, opts)
     end
     local since = (state == "own" and existing) and existing.since or now
     local claim = { by = by, since = since, until_ = M.add_seconds(now, seconds), note = opts.note }
+    for _, key in ipairs(M.EXTRA_FIELDS) do
+      -- a renewal keeps what it does not say again (the title, `on`, an `ip` once asked for); a claim taken over
+      -- keeps nothing of the one before
+      if extra[key] ~= nil then
+        claim[key] = extra[key]
+      elseif state == "own" and existing then
+        claim[key] = existing[key]
+      end
+    end
+    -- the same chat renewing without a title keeps the title it gave
+    local had = state == "own" and existing and existing.session
+    if claim.session and not claim.session.title and had and had.id == claim.session.id then
+      claim.session = { id = claim.session.id, title = had.title }
+    end
     if not claim.until_ then
       return nil, "the clock gave no time"
     end
@@ -834,11 +1115,68 @@ function M.shown_status(status, claim)
   return status
 end
 
----The cell a line of `list` or `next` carries for a claimed task: `claim: <by> until <end>`.
+---The place of a claim in one line: `tasks.nvim, worktree x, branch y` (or the text said by hand).
+---@param where Tasks.ClaimWhere|nil
+---@return string|nil
+function M.where_text(where)
+  if not where then
+    return nil
+  end
+  if where.text then
+    return where.text
+  end
+  local parts = { where.repo }
+  if where.worktree then
+    parts[#parts + 1] = "worktree " .. where.worktree
+  end
+  if where.branch then
+    parts[#parts + 1] = "branch " .. where.branch
+  end
+  return #parts > 0 and table.concat(parts, ", ") or nil
+end
+
+---Where, on which machine and from which chat a claim works, in one line (`nil` for a claim that says none of it):
+---`STEVESPC (private) · tasks.nvim, worktree x, branch y · session 1a2b3c4d "Title" · on OHANA · ip 100.64.0.7`.
+---@param claim Tasks.Claim
+---@return string|nil
+function M.summary(claim)
+  local parts = {}
+  if claim.host then
+    parts[#parts + 1] = claim.role and ("%s (%s)"):format(claim.host, claim.role) or claim.host
+  elseif claim.role then
+    parts[#parts + 1] = claim.role
+  end
+  parts[#parts + 1] = M.where_text(claim.where)
+  if claim.session then
+    local s = "session " .. claim.session.id:sub(1, 8)
+    parts[#parts + 1] = claim.session.title and ('%s "%s"'):format(s, claim.session.title) or s
+  end
+  if claim.on then
+    parts[#parts + 1] = "on " .. claim.on
+  end
+  if claim.ip then
+    parts[#parts + 1] = "ip " .. claim.ip
+  end
+  return #parts > 0 and table.concat(parts, " · ") or nil
+end
+
+---The cell a line of `list` or `next` carries for a claimed task: `claim: <by> until <end>`, then the machine and the
+---repository when the claim names them (`(STEVESPC, tasks.nvim)`; `on` when the work runs elsewhere).
 ---@param claim Tasks.Claim
 ---@return string
 function M.cell(claim)
-  return ("claim: %s until %s"):format(claim.by, claim.until_)
+  local cell = ("claim: %s until %s"):format(claim.by, claim.until_)
+  local at = {}
+  if claim.host then
+    at[#at + 1] = claim.host
+  end
+  if claim.where then
+    at[#at + 1] = claim.where.repo or claim.where.text
+  end
+  if claim.on then
+    at[#at + 1] = "on " .. claim.on
+  end
+  return #at > 0 and ("%s (%s)"):format(cell, table.concat(at, ", ")) or cell
 end
 
 ---The values of the filter `claimed` (`own`, `foreign`, `none`: free or expired).

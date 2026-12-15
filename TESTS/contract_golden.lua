@@ -961,6 +961,36 @@ G.cases = {
   { name = "views", method = "views" },
   { name = "task-alpha", method = "task", request = '{"params":{"id":"lib.nvim/alpha"}}' },
   {
+    -- a claim that says where, on which machine and from which chat (capability `claim_place`); it runs until 2099,
+    -- so `expired` stays false whatever the clock of the run
+    name = "claim-place",
+    method = "task",
+    fresh = true,
+    request = function(root)
+      local claims = require("tasks_nvim.claims")
+      local path = claims.path(root, "lib.nvim/alpha") --[[@as string]]
+      assert(claims.ensure_dir(root))
+      vim.fn.mkdir(vim.fs.dirname(path), "p")
+      local fh = assert(io.open(path, "wb"))
+      fh:write(table.concat({
+        "{",
+        '  "by": "tn-claim",',
+        '  "host": "STEVESPC",',
+        '  "ip": "100.64.0.7",',
+        '  "on": "OHANA",',
+        '  "role": "private",',
+        '  "session": { "id": "1a2b3c4d-5e6f", "title": "tasks.nvim claim fields" },',
+        '  "since": "2026-01-01T00:00:00Z",',
+        '  "until": "2099-01-01T00:00:00Z",',
+        '  "where": { "branch": "claude/x", "repo": "tasks.nvim", "worktree": "tn-claim" }',
+        "}",
+        "",
+      }, "\n"))
+      fh:close()
+      return '{"params":{"id":"lib.nvim/alpha"}}'
+    end,
+  },
+  {
     -- a task whose hard blocker is due after it starts and whose soft one is not (capability `late_blockers`)
     name = "task-late-blocker",
     method = "task",

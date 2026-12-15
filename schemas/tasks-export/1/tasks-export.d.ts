@@ -2283,13 +2283,45 @@ export interface TaskEntry {
    */
   started?: string;
   /**
-   * Somebody works on the task (optional; capability `claims`): who, since when, until when (UTC). `expired` is the engine's judgement when the document was made; a reader that keeps it compares `until` with its own clock. An expired claim counts as free.
+   * Somebody works on the task (optional; capability `claims`): who, since when, until when (UTC). `expired` is the engine's judgement when the document was made; a reader that keeps it compares `until` with its own clock. An expired claim counts as free. With capability `claim_place` also where, on which machine and from which chat, each only when the claim says it.
    */
   claim?: {
     by: string;
     since: string;
     until: string;
     expired: boolean;
+    /**
+     * The machine the claim was made on (optional; capability `claim_place`).
+     */
+    host?: string;
+    /**
+     * The role of that machine, from `NVIM_MACHINE_ROLE` (optional; capability `claim_place`).
+     */
+    role?: "workstation" | "private";
+    /**
+     * Where the work happens (optional; capability `claim_place`): the repository, the linked worktree and the branch, names only, never a path; or `text`, said by hand.
+     */
+    where?: {
+      repo?: string;
+      worktree?: string;
+      branch?: string;
+      text?: string;
+    };
+    /**
+     * The Claude chat that works on the task (optional; capability `claim_place`); absent: a person, or a claim that does not say.
+     */
+    session?: {
+      id: string;
+      title?: string;
+    };
+    /**
+     * The machine that runs the work when it is not `host` (optional; capability `claim_place`).
+     */
+    on?: string;
+    /**
+     * The address of `host`, only when the claim asked for it (optional; capability `claim_place`).
+     */
+    ip?: string;
   };
   /**
    * A routine (optional): every N days, weeks, months or years (`8w`). Finishing the task starts the next round. Capability `repeat`. With capability `repeat_steps` also a ladder of 2 to 12 intervals (`1w,4w,12w`): each round takes the next interval, the last round ends the routine.

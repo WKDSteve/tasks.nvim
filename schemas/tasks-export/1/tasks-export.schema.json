@@ -2678,10 +2678,36 @@
             "by": { "type": "string" },
             "since": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
             "until": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$" },
-            "expired": { "type": "boolean" }
+            "expired": { "type": "boolean" },
+            "host": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,253}$", "description": "The machine the claim was made on (optional; capability `claim_place`)." },
+            "role": { "enum": ["workstation", "private"], "description": "The role of that machine, from `NVIM_MACHINE_ROLE` (optional; capability `claim_place`)." },
+            "where": {
+              "type": "object",
+              "properties": {
+                "repo": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "worktree": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "branch": { "type": "string", "minLength": 1, "maxLength": 200 },
+                "text": { "type": "string", "minLength": 1, "maxLength": 200 }
+              },
+              "minProperties": 1,
+              "additionalProperties": false,
+              "description": "Where the work happens (optional; capability `claim_place`): the repository, the linked worktree and the branch, names only, never a path; or `text`, said by hand."
+            },
+            "session": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": { "type": "string", "pattern": "^[A-Za-z0-9._:-]{1,128}$" },
+                "title": { "type": "string", "minLength": 1, "maxLength": 200 }
+              },
+              "additionalProperties": false,
+              "description": "The Claude chat that works on the task (optional; capability `claim_place`); absent: a person, or a claim that does not say."
+            },
+            "on": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,253}$", "description": "The machine that runs the work when it is not `host` (optional; capability `claim_place`)." },
+            "ip": { "type": "string", "pattern": "^[0-9A-Fa-f:.]{2,45}$", "description": "The address of `host`, only when the claim asked for it (optional; capability `claim_place`)." }
           },
           "additionalProperties": false,
-          "description": "Somebody works on the task (optional; capability `claims`): who, since when, until when (UTC). `expired` is the engine's judgement when the document was made; a reader that keeps it compares `until` with its own clock. An expired claim counts as free."
+          "description": "Somebody works on the task (optional; capability `claims`): who, since when, until when (UTC). `expired` is the engine's judgement when the document was made; a reader that keeps it compares `until` with its own clock. An expired claim counts as free. With capability `claim_place` also where, on which machine and from which chat, each only when the claim says it."
         },
         "repeat": {
           "type": "string",

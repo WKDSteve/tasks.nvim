@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A claim says where, on which machine and from which chat a task is worked on (`tasks-export/1`, additive,
+  capability `claim_place`): `tasks claim` writes `host`, `role` (from `$NVIM_MACHINE_ROLE`), `where` (repository,
+  worktree and branch of the working folder, names only; `--where=<text>` by hand) and `session`
+  (`$CLAUDE_CODE_SESSION_ID`, `--session-title=<text>`) by itself, `--on=<host>` the machine that runs the work and
+  `--ip` the address of this machine (never without it). `show` prints them as `claim_at:`, the `list` cell ends with
+  `(<host>, <repo>)`, a refusal names them, the `claim` of a task entry carries them, the revision covers them. Old
+  claim files read as before (`claims.context`, `place`, `summary`, `local_ip`). Golden `claim-place`; spec
+  `tasks_claim_place_spec`. Task `tasks.nvim/claim-nennt-maschine-rolle-arbeitsort-chat-und-ausfuehrende`.
 - `tasks check` warns `ref-unknown` for a `refs:` entry that names an id of the vault (`<area>/<name>` of a known area,
   no file extension) that is nothing there (no task, open or finished, plan, project, path, milestone, meeting or
   report): a typo or a deleted task. `--stale=refs` no longer looks for such an id as a file and counted it as
