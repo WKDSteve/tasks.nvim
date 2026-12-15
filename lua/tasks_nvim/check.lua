@@ -2112,6 +2112,37 @@ end
 ---of a moment ago.
 M.DOING_UNCLAIMED_DAYS = 7
 
+---A `refs:` entry that names an id of the vault (`staleness.is_vault_id`: `<area>/<name>` of a known area, no file
+---extension) and that names nothing there (no task, open or finished, plan, project, path, milestone, meeting or
+---report): `ref-unknown` (warning), a typo or a deleted task. A real path of that shape (`docs/x.md`, `lua/x`) is no
+---id: its area is unknown or it has an extension.
+---@param findings Tasks.Finding[]
+---@param root string
+---@param t Tasks.Task
+---@param areas table<string, boolean>
+---@param cache Tasks.MilestoneCache
+local function ref_findings(findings, root, t, areas, cache)
+  for _, ref in ipairs(t.refs or {}) do
+    local kind, id = staleness.classify(ref, areas)
+    if
+      kind == "id"
+      and id
+      and require("tasks_nvim.milestones").member(id, cache).kind == "unknown"
+      and not require("tasks_nvim.reports").find(root, id)
+    then
+      add(
+        findings,
+        "warn",
+        "ref-unknown",
+        t,
+        ("refs names %s, which is nothing in this vault (no task, plan, project, path, milestone, meeting or report): a typo or a deleted task?"):format(
+          id
+        )
+      )
+    end
+  end
+end
+
 ---The claims (`tasks_nvim.claims`): one that ran out (`claim-expired`), one for a task that is not open any more
 ---(`claim-orphan`: the file lives outside the vault's data, so nothing else would notice) and a `doing` task that
 ---nobody claimed for days (`doing-unclaimed`). All warnings.
@@ -2505,6 +2536,12 @@ local function run_checks(opts)
   plan_findings(findings, open_ids, names, scan_opts, is_finished)
   -- an open task past its due date: a warning, never an error (a parked task waits on purpose)
   local today = opts.today or model.today()
+  -- `ref-unknown`: the areas of the vault say what an id is, one cache resolves each id once
+  local ref_areas = {}
+  for _, a in ipairs(vault.areas(root)) do
+    ref_areas[a.name] = true
+  end
+  local ref_cache = require("tasks_nvim.milestones").cache(root)
   local words = opts.ui_words
   if words == nil then
     words = M.ui_words_on(root)
@@ -2570,6 +2607,9 @@ local function run_checks(opts)
         }
       end
       repeat_after_findings(findings, root, t, today)
+      if t.status ~= "done" then
+        ref_findings(findings, root, t, ref_areas, ref_cache)
+      end
       if t.status ~= "parked" and model.is_date(t.due) and t.due < today then
         add(findings, "warn", "overdue", t, ("due %s is before today (%s)"):format(t.due, today))
       end

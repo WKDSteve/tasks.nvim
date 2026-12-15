@@ -79,11 +79,13 @@ end
 ---@field budget_ms? integer          # Time all git calls may take together (default `staleness.budget_ms` of `setup()`).
 ---@field git_dates? Tasks.GitDater   # Replaces the git lookup (specs).
 
----How a ref is read.
+---How a ref is read. With `areas` (the vault's), a ref that names an id of the vault (`is_vault_id`) is `id`, not a
+---path to look for.
 ---@param ref any
----@return "path"|"skip" kind
----@return string|nil rel  # The normalized path for `path`.
-function M.classify(ref)
+---@param areas? table<string, boolean>
+---@return "path"|"id"|"skip" kind
+---@return string|nil rel  # The normalized path for `path`, the id for `id`.
+function M.classify(ref, areas)
   if type(ref) ~= "string" then
     return "skip", nil
   end
@@ -124,7 +126,21 @@ function M.classify(ref)
   if s == "" then
     return "skip", nil
   end
+  if areas and M.is_vault_id(s, areas) then
+    return "id", s
+  end
   return "path", s
+end
+
+---Whether a ref names an id of the vault: exactly `<area>/<name>` of an area in `areas`, the name without a dot (no
+---file extension: `tasks.nvim/README.md` and `lua/x.lua` stay paths). A task, plan, project, path, meeting, milestone
+---or report.
+---@param s string
+---@param areas table<string, boolean>
+---@return boolean
+function M.is_vault_id(s, areas)
+  local area, name = s:match("^([^/]+)/([^/]+)$")
+  return area ~= nil and areas[area] == true and not name:find("[%.\\]") and name:match("%w") ~= nil
 end
 
 ---@param path string
@@ -769,9 +785,14 @@ local function resolve_refs(tasks, ctx, cap, report)
   ---@type Tasks.RefHits
   local found = { by_base = {}, base_order = {}, hits = {}, tasks = 0, files = 0 }
   local distinct, over_cap, with_refs = {}, {}, {}
+  -- a ref that names an id of the vault is no file to look for (`check` judges it: `ref-unknown`)
+  local areas = {}
+  for _, a in ipairs(vault.areas(ctx.root)) do
+    areas[a.name] = true
+  end
   for _, t in ipairs(tasks) do
     for _, ref in ipairs(t.refs or {}) do
-      local kind, rel = M.classify(ref)
+      local kind, rel = M.classify(ref, areas)
       if kind ~= "path" or not rel then
         report.skipped = report.skipped + 1
       else

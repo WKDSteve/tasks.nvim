@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks check` warns `ref-unknown` for a `refs:` entry that names an id of the vault (`<area>/<name>` of a known area,
+  no file extension) that is nothing there (no task, open or finished, plan, project, path, milestone, meeting or
+  report): a typo or a deleted task. `--stale=refs` no longer looks for such an id as a file and counted it as
+  unresolved (`staleness.classify(ref, areas)`, `staleness.is_vault_id`). Spec `tasks_refs_vault_id_spec`. Task
+  `tasks.nvim/refs-die-eine-vault-id-nennen-pruefen-statt-als-dateipfad-zu`.
 - What an entry of a checklist does with the entries below it (`tasks-export/1`, additive, capability
   `entry_children`): `tasks.checklist` counts them on each item (`children`, `children_open`, every level, over the
   whole list); `entry_promote` of an entry with children needs `children` (`take`: they go into the task's text as
