@@ -75,7 +75,24 @@ return function(H)
   local empty = run({ { op = "node_set", id = ID, point = "u1" } })
   has(empty.error.message, "a state, a note, a result or xp")
   local ctl = run({ { op = "node_set", id = ID, point = "u1", result = "a\rb" } })
-  eq(ctl.ok, false, "a carriage return is a control character")
+  eq(ctl.ok, false, "a carriage return breaks the line")
+  -- the result is one line: a second line `**Nachweis:** …` would add a second mark to the block
+  local before = H.read(file)
+  for _, br in ipairs({ "\n", "\r\n", "\226\128\168", "\226\128\169", "\194\133" }) do
+    local multi = run({
+      {
+        op = "node_set",
+        id = ID,
+        point = "u1",
+        state = "learned",
+        result = "ok" .. br .. "**Nachweis:** zweite",
+      },
+    })
+    eq(multi.ok, false, "refused: " .. vim.inspect(br))
+    eq(multi.error.code, "invalid_argument")
+    eq(multi.error.message, "node_set: result must be one line")
+  end
+  eq(H.read(file), before, "a refused result writes nothing")
 
   local done = run({
     { op = "node_set", id = ID, point = "u1", state = "learned", result = "ls -lh: ok" },
@@ -110,6 +127,11 @@ return function(H)
   code, _, err = cli_run({ "point", ID, "u1" })
   eq(code, 2)
   has(err, "usage: point")
+  code, _, err =
+    cli_run({ "point", ID, "u1", "--state=learned", "--result=zwei\n**Nachweis:** Zeilen" })
+  eq(code, 2, "the command refuses a result of several lines too")
+  has(err, "one line")
+  lacks(H.read(file), "zwei")
   code, _, err = cli_run({ "point", ID, "u1", "--state=learned", "--result=erledigt per CLI" })
   eq(code, 0, err)
   has(H.read(file), "  > **Ergebnis:** erledigt per CLI")

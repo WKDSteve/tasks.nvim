@@ -74,8 +74,15 @@ return function(H)
     "**Aufgabe:** a\n**Nachweis:** n\n**Ergebnis:** fertig",
     "a block without the line gets it"
   )
-  local multi = assert(ex.with_result(note, "zwei\nZeilen"))
-  eq(ex.parse(multi).ergebnis, "zwei Zeilen")
+  -- the result is one line: a second one could add a label of its own to the block
+  local multi, merr = ex.with_result(note, "zwei\n**Nachweis:** zweite Marke")
+  eq(multi, nil, "a result of several lines is refused")
+  has(merr, "one line")
+  for _, br in ipairs({ "\r", "\n", "\11", "\12", "\194\133", "\226\128\168", "\226\128\169" }) do
+    ok(ex.breaks_line("a" .. br .. "b"), "breaks a line: " .. vim.inspect(br))
+  end
+  ok(not ex.breaks_line("eine Zeile\tmit Tab"), "a tab is no line break")
+  ok(not ex.breaks_line(nil))
   local none, nerr = ex.with_result("Notiz: Fließtext", "x")
   eq(none, nil)
   has(nerr, "no exercise block")

@@ -893,7 +893,8 @@ behind it is its note, four labelled parts of the `> ` lines (`tasks_nvim.exerci
 
 A part runs over several `> ` lines up to the next label. A point whose block names a `Nachweis` is learned only with
 a non-empty `Ergebnis` (`LP-04`): `lernbaum.set_state(…, "learned")` refuses it, `lernbaum.set_result` writes the line
-(the other parts stay byte for byte), and `paths.point(id, ref, "learned", nil, { result = "…" })` writes the result and
+(the other parts stay byte for byte; the result is one line, a text that breaks a line is refused, so it can never add
+a label of its own such as a second `Nachweis`), and `paths.point(id, ref, "learned", nil, { result = "…" })` writes the result and
 ticks the point in one call. `seen`, `dropped`, `blocked` and a point without a block behave as before. `check` hints
 `path-exercise-vague` (one line per path) for exercise points without a task text; it is a hint because paths converted
 from old plans have hundreds. It hints `sources-checked-column-missing` (with the line) when the first table under

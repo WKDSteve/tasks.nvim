@@ -2405,6 +2405,10 @@ local function do_node_set(op, ctx)
   if has_control(op.note) then
     return refuse("invalid_argument", "note contains a control character")
   end
+  -- the `Ergebnis` is one line: a second one could add a label (`**Nachweis:**`) to the exercise block
+  if require("tasks_nvim.exercise").breaks_line(op.result) then
+    return refuse("invalid_argument", "node_set: result must be one line")
+  end
   if has_control(op.result) then
     return refuse("invalid_argument", "result contains a control character")
   end

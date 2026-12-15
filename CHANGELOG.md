@@ -355,6 +355,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The `Ergebnis` of an exercise block is one line: `node_set` with a `result` that breaks a line (CR, LF, VT, FF,
+  U+0085, U+2028, U+2029) is `invalid_argument` "node_set: result must be one line", and `tasks point --result=`
+  refuses it too (`exercise.breaks_line`). A second line `**Nachweis:** …` in a result added a second mark to the block.
+  Spec `tasks_path_result_spec`, `tasks_exercise_spec`.
 - `tasks ci --own-since=<rev>` under `ci.strict`: another session's claim that ran out (`claim-expired`) failed every
   push of its area, though only that session could settle it. It now counts only for a push that changes the claimed
   task (its file, or the folder of a folder task) and is printed as `not counted` otherwise (`ci.claim_is_pushed`).

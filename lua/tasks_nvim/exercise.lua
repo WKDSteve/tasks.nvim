@@ -129,8 +129,23 @@ function M.needs_result(note)
   return nachweis ~= nil and nachweis ~= "" and (parts.ergebnis == nil or parts.ergebnis == "")
 end
 
----The note with the `Ergebnis` part set to `text` (one line or several): the part is replaced where it stands, or
----added after the last line when the block has none. Every other line is kept. An empty text leaves the label alone.
+---Whether `text` breaks a line: CR, LF, VT, FF, NEL (U+0085), LINE SEPARATOR (U+2028) or PARAGRAPH SEPARATOR
+---(U+2029). The `Ergebnis` is one line: a second line could hold a label of its own (`**Nachweis:** …`) and become a
+---part of the block.
+---@param text? string
+---@return boolean
+function M.breaks_line(text)
+  if type(text) ~= "string" then
+    return false
+  end
+  return text:find("[\r\n\11\12]") ~= nil
+    or text:find("\194\133") ~= nil
+    or text:find("\226\128[\168\169]") ~= nil
+end
+
+---The note with the `Ergebnis` part set to `text` (one line): the part is replaced where it stands, or added after
+---the last line when the block has none. Every other line is kept. An empty text leaves the label alone; a text that
+---breaks a line (`M.breaks_line`) is refused.
 ---@param note string
 ---@param text? string
 ---@return string|nil note
@@ -140,6 +155,9 @@ function M.with_result(note, text)
     return nil, "the point has no exercise block (a note with **Aufgabe:**)"
   end
   text = trim(text or "")
+  if M.breaks_line(text) then
+    return nil, "the result must be one line"
+  end
   if text:find("[%z\1-\8\11\12\14-\31\127]") then
     return nil, "the result must be text without control characters"
   end
