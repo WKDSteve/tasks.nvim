@@ -350,6 +350,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks check`: `claim-orphan` and `claim-expired` told you to run `release <id>`, the verb that wakes the tasks
+  parked with `waits_for`; they now name `unclaim <id>`. `unclaim` clears the claim of a finished task with no open
+  file left whoever holds it (it reserves nothing); the claim of a task this checkout does not know (open in another
+  worktree) keeps its guard (`--force --note=`). Spec `tasks_claim_orphan_spec`. Task
+  `tasks.nvim/check-claim-orphan-empfiehlt-release-statt-unclaim`.
 - `tasks push`: a conflict that lies only in the frontmatter of a task file (`done` moved the task and set `updated`
   while another session set `updated` and added fields) ended the push with `not a generated file`. A task file is now
   merged field by field (`vault_push.merge_task`): one side's change wins, `updated` changed on both takes the later

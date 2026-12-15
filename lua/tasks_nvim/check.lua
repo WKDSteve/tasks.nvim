@@ -2139,7 +2139,7 @@ local function claim_findings(findings, root, open_ids, names, today)
           "warn",
           "claim-orphan",
           { area = area, path = path, id = id },
-          ("claim of %s for a task that is not open (a finished or moved task keeps no claim): `release %s` or delete %s"):format(
+          ("claim of %s for a task that is not open (a finished or moved task keeps no claim): `unclaim %s` removes %s (a task this checkout does not know may be open in another worktree: past a valid claim of somebody else that takes --force --note=<why>)"):format(
             claim.by,
             id,
             path
@@ -2151,9 +2151,10 @@ local function claim_findings(findings, root, open_ids, names, today)
           "warn",
           "claim-expired",
           open_ids[id],
-          ("the claim of %s ran out at %s: it counts as free, `claim` takes it over, `release` clears it"):format(
+          ("the claim of %s ran out at %s: it counts as free, `claim` takes it over, `unclaim %s` clears it"):format(
             claim.by,
-            claim.until_
+            claim.until_,
+            id
           )
         )
       end

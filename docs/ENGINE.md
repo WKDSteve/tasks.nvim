@@ -349,7 +349,7 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   two processes that claim at once have exactly one winner.
 - **`next`** and **`list --ready`** (also the ready filter of the dashboard and the contract) leave out the ready tasks of other names and says how many (`claimed: 2 task(s) left out ...`); the owner
   sees his own (`--by`), and `doing` of an unclaimed task ranks as before.
-- **`check`**: `claim-expired`, `claim-orphan` (a claim file of a task that is not open: delete it) and `doing-unclaimed`
+- **`check`**: `claim-expired`, `claim-orphan` (a claim file of a task that is not open: `unclaim <id>` removes it; the claim of a finished task with no open file left anybody may clear, one of a task this checkout does not know keeps its guard) and `doing-unclaimed`
   (`doing` for seven days or more since `updated`, nobody claimed it), all warnings.
 - **Not built / limits.** The store is a file per claim on one machine: a vault synced by something that is no git
   (OneDrive, Obsidian Sync) does not carry `.claims/` between machines on purpose, and two clones of the vault on one

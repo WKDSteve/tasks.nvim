@@ -623,7 +623,8 @@ function M.acquire(id, opts)
   return result, nil
 end
 
----Give a task back. Only the owner may (or `force` with a `note`); a task that is `doing` (from an older claim, or by
+---Give a task back. Only the owner may (or `force` with a `note`), except for the claim of a task that is finished and
+---has no open file left: that reserves nothing, anybody clears it; a task that is `doing` (from an older claim, or by
 ---hand) goes to `open`, as nothing says "somebody works on it" any more; `opts.status` is written whatever the status
 ---was. Else the task file is not written. A task already finished (its file in `Backlog/`,
 ---done in another checkout of the vault) is never written: only the claim goes, `already_done` names the finished
@@ -647,13 +648,6 @@ function M.release(id, opts)
   end
   local by = opts.by or M.default_name()
   local now = opts.now or M.now()
-  if claim then
-    local ok, gerr, ginfo =
-      M.guard(root, id, { by = by, force = opts.force, note = opts.note, now = now })
-    if not ok then
-      return nil, gerr, ginfo
-    end
-  end
   -- finished in another checkout of the vault (a worktree) and pulled in: an open file left beside it (a failed
   -- autostash keeps the `doing` copy) is no task to give back; only the claim goes, no file is written
   -- the SAME task only (its `created`): a new task may reuse the slug of one finished long ago
@@ -662,6 +656,15 @@ function M.release(id, opts)
     if not task or (f.meta or {}).created == (task.meta or {}).created then
       finished = f
       break
+    end
+  end
+  -- a claim of a finished task with no open file left reserves nothing: anybody may clear it (`check` names it as
+  -- `claim-orphan`); a claim of a task this checkout does not know (open in another worktree) keeps the guard
+  if claim and not (finished and not task) then
+    local ok, gerr, ginfo =
+      M.guard(root, id, { by = by, force = opts.force, note = opts.note, now = now })
+    if not ok then
+      return nil, gerr, ginfo
     end
   end
   if finished then
