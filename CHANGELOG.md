@@ -355,6 +355,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks ci --own-since=<rev>` under `ci.strict`: another session's claim that ran out (`claim-expired`) failed every
+  push of its area, though only that session could settle it. It now counts only for a push that changes the claimed
+  task (its file, or the folder of a folder task) and is printed as `not counted` otherwise (`ci.claim_is_pushed`).
+  Spec `tasks_ci_claim_expired_spec`. Task `tasks.nvim/tasks-ci-unter-ci-strict-ein-abgelaufener-claim-einer`.
 - The CLI without `--vault`, run from a linked worktree of the vault's clone while `$TASKS_VAULT` names the main
   checkout, read and wrote the main checkout: a session working in a vault worktree of its own changed files other
   sessions keep uncommitted there. `$TASKS_VAULT` now gives way to the same folder of that worktree

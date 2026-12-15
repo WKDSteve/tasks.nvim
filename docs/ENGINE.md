@@ -1335,6 +1335,10 @@ sets it as `TASKS_CI_OWN_SINCE=origin/main` in its environment rather than as an
 unknown option (every push of the vault would fail) but ignores the variable and runs the whole gate. The line is
 drawn by area, not by cause: a finding the push brings into an area it does not touch (a link there to a task it
 deletes) is not counted by the hook; the full gate of the pipeline finds it after the push.
+An expired claim (`claim-expired`) counts only for a push that changes the claimed task (its file, or anything in
+the folder of a folder task): time ran out on another session's claim, and a push that leaves the task alone cannot
+settle it. It is printed as `not counted (the push does not change the claimed task): ...`; `--strict` does not
+count it either. Without `--own-since` it counts as before.
 
 A pipeline for a vault repo runs `scripts/tasks-ci.lua` with `TASKS_VAULT` set (checkout this plugin and `lib.nvim` next to it).
 

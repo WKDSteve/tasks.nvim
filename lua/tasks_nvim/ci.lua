@@ -21,6 +21,8 @@
 --- left on `origin`, an index another engine wrote) and is printed as `foreign:`, never counted. A finding outside the
 --- areas counts always, and so does everything when the push changes a file the gate reads for all areas
 --- (`tasks-vault.json`, `area-groups.json`, `commit-links.json`, `TOOLS/scripts/md_lint.lua`) or when the diff cannot be read.
+--- A `claim-expired` warning counts only when the push changes the claimed task (its file, or its folder): time ran
+--- out on another session's claim, and a push that leaves the task alone cannot settle it (`not counted:`).
 ---
 --- Key responsibilities:
 ---  - run the steps, collect the lines, print a short summary
@@ -230,6 +232,34 @@ local function area_of(root, path)
   return nil
 end
 
+---Does the push change the task an expired claim is on? Its file, or for a folder task anything in its folder.
+---@param root string
+---@param path string|nil  # the task file (absolute or vault-relative)
+---@param pushed table<string, boolean>  # vault-relative paths the push changes
+---@return boolean
+function M.claim_is_pushed(root, path, pushed)
+  if not path then
+    return true
+  end
+  local rel = fsio.norm(path)
+  if rel:sub(1, #root + 1) == root .. "/" then
+    rel = rel:sub(#root + 2)
+  end
+  if pushed[rel] then
+    return true
+  end
+  -- a folder task: `tasks/<slug>/<slug>.md`, its attachments beside it
+  local dir, base = rel:match("^(.*/tasks/([^/]+))/[^/]+%.md$")
+  if dir and rel:sub(-(#base + 3)) == base .. ".md" then
+    for p in pairs(pushed) do
+      if p:sub(1, #dir + 1) == dir .. "/" then
+        return true
+      end
+    end
+  end
+  return false
+end
+
 ---Run the gate (the body of `M.run`, outside the read scope).
 ---@param opts? Tasks.CiOpts
 ---@param say? fun(line: string)  # Default: collect only.
@@ -271,6 +301,10 @@ local function run_gate(opts, say)
   -- 0. which findings are this push's (`own_since`): nil = all of them
   ---@type Tasks.CiOwnership|nil
   local own
+  -- the paths the push changes (vault-relative), whenever the diff could be read: an expired claim counts only for a
+  -- push that changes its task (`M.claim_is_pushed`)
+  ---@type table<string, boolean>|nil
+  local pushed
   if opts.own_since then
     local paths, perr = (opts.changed_paths or M.changed_paths)(root, opts.own_since)
     if not paths then
@@ -283,6 +317,10 @@ local function run_gate(opts, say)
       )
     else
       own = M.ownership(root, paths)
+      pushed = {}
+      for _, p in ipairs(paths) do
+        pushed[fsio.norm(p)] = true
+      end
       local names = vim.tbl_keys(own.areas)
       table.sort(names)
       if own.all then
@@ -342,7 +380,15 @@ local function run_gate(opts, say)
   else
     local errors, warnings = res.errors, res.warnings
     for _, f in ipairs(res.findings) do
-      if foreign(f.path) then
+      if f.code == "claim-expired" and pushed and not M.claim_is_pushed(root, f.path, pushed) then
+        -- time ran out on another session's claim: only that session (or a push of the task itself) settles it
+        out("not counted (the push does not change the claimed task): " .. check.format(f, root))
+        if f.severity == "warn" then
+          warnings = warnings - 1
+        else
+          errors = errors - 1
+        end
+      elseif foreign(f.path) then
         foreign_count = foreign_count + 1
         out("foreign: " .. check.format(f, root))
         if f.severity == "warn" then
