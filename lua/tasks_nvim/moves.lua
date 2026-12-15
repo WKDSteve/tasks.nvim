@@ -3,11 +3,11 @@
 ---@description
 --- A task id is `<area>/<slug>`, so moving a task changes its id, and every place that names the old id would point
 --- nowhere afterwards: the `blocked_by` and `after` of other tasks, the `target` of a plan file, a `refs:` entry that
---- is the id, a generated block in a document. `preview` answers the question a front end has to ask first: can it
+--- is the id, the `includes:` of a milestone, a generated block in a document. `preview` answers the question a front end has to ask first: can it
 --- be done at all (the area exists, the slug is free there) and what would dangle (nothing is written).
 ---
 --- `move` (stage 2) moves the file, or the folder of a folder task, rewrites the `blocked_by`, `after` and `refs` of
---- the tasks and the `target` of the plans that name the old id, regenerates the index of both areas and puts every
+--- the tasks, the `target` of the plans and the `includes:` of the milestones that name the old id, regenerates the index of both areas and puts every
 --- file back when a step fails (`rollback incomplete: <path>` names what could not be). A document that names the id
 --- is not rewritten: its generated blocks are refreshed, a hand-written mention is told in `notes`.
 ---
@@ -161,6 +161,12 @@ function M.preview(id, to_area, opts)
       out.references[#out.references + 1] = { kind = "meeting", id = m.id }
     end
   end
+  -- a milestone names its members by id in `includes:`
+  for _, ms in ipairs(require("tasks_nvim.milestones").all({ root = root }) or {}) do
+    if vim.tbl_contains(ms.includes, id) then
+      out.references[#out.references + 1] = { kind = "milestone", id = ms.id }
+    end
+  end
   for _, doc in ipairs(done_flow.marker_docs({ root = root })) do
     local text = fsio.read(doc)
     if text and text:find(id, 1, true) then
@@ -292,7 +298,7 @@ function M.move(id, to_area, opts)
 
   -- what has to be rewritten: one patch per task, the plans, and the files the snapshot holds
   local patches, order = {}, {}
-  local plan_files = {}
+  local plan_files, milestone_files = {}, {}
   local rewritten = {}
   local tracked = {
     vault.index_path(root, task.area),
@@ -316,6 +322,13 @@ function M.move(id, to_area, opts)
       if file then
         plan_files[#plan_files + 1] = file
         tracked[#tracked + 1] = file.path
+        rewritten[#rewritten + 1] = { kind = ref.kind, id = ref.id }
+      end
+    elseif ref.kind == "milestone" then
+      local ms = require("tasks_nvim.milestones").find(ref.id, { root = root })
+      if ms then
+        milestone_files[#milestone_files + 1] = ms
+        tracked[#tracked + 1] = ms.path
         rewritten[#rewritten + 1] = { kind = ref.kind, id = ref.id }
       end
     elseif ref.kind == "document" then
@@ -413,6 +426,20 @@ function M.move(id, to_area, opts)
       end)
       if not wrote then
         return nil, "cannot rewrite " .. file.path .. ": " .. tostring(werr)
+      end
+    end
+    -- `includes:` of a milestone: the new id in the old one's place (judged like a `set`: the moved task exists)
+    for _, ms in ipairs(milestone_files) do
+      local list = replaced(ms.includes, id, report.new_id)
+      if list then
+        local r, serr, sinfo = require("tasks_nvim.milestones").set(
+          ms.id,
+          { includes = list },
+          { root = root, today = today }
+        )
+        if not r then
+          return nil, "cannot rewrite " .. ms.id .. ": " .. tostring(serr), sinfo
+        end
       end
     end
     for _, mr in ipairs(meeting_renames) do

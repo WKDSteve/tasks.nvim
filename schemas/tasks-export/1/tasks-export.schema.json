@@ -6071,7 +6071,8 @@
                   "plan_target",
                   "refs",
                   "document",
-                  "meeting"
+                  "meeting",
+                  "milestone"
                 ]
               },
               "id": {
@@ -6412,7 +6413,7 @@
             "required": ["kind", "id"],
             "properties": {
               "kind": {
-                "enum": ["blocked_by", "after", "refs", "plan_target", "meeting"]
+                "enum": ["blocked_by", "after", "refs", "plan_target", "meeting", "milestone"]
               },
               "id": {
                 "type": "string"

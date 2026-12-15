@@ -350,6 +350,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `move_area` rewrites the `includes:` of the milestones that name the moved task (`tasks-export/1`, additive: the
+  kind `milestone` in `references` of the dry run and in `rewritten`); before, `check` warned
+  `milestone-include-unknown` and the milestone stayed open until the id was fixed by hand. Spec
+  `tasks_moves_milestone_spec`. Task `tasks.nvim/move-area-zieht-includes-der-meilensteine-mit`.
 - `tasks check`: `claim-orphan` and `claim-expired` told you to run `release <id>`, the verb that wakes the tasks
   parked with `waits_for`; they now name `unclaim <id>`. `unclaim` clears the claim of a finished task with no open
   file left whoever holds it (it reserves nothing); the claim of a task this checkout does not know (open in another

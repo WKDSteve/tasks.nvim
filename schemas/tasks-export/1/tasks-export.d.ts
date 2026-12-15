@@ -4013,7 +4013,7 @@ export interface ResultEntry {
    * `move_area`: the places that named the old id and now name the new one.
    */
   rewritten?: {
-    kind: "blocked_by" | "after" | "refs" | "plan_target" | "meeting";
+    kind: "blocked_by" | "after" | "refs" | "plan_target" | "meeting" | "milestone";
     id: string;
   }[];
 }
@@ -4354,7 +4354,7 @@ export interface MovePlan {
    * Places that name the old id and would dangle.
    */
   references: {
-    kind: "blocked_by" | "after" | "plan_target" | "refs" | "document" | "meeting";
+    kind: "blocked_by" | "after" | "plan_target" | "refs" | "document" | "meeting" | "milestone";
     id?: string;
     path?: string;
   }[];
