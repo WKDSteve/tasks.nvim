@@ -186,6 +186,8 @@ mutate(
 mutate("a list page without its total", "list-page", (d) => delete d.total);
 mutate("a project link that is no web address", "snapshot", (d) => (d.projects[0].links = ["ftp://example.org/x"]));
 mutate("a plan folder that is false", "snapshot", (d) => (d.projects[0].folder = false));
+mutate("task assets that are no list", "task-folder-assets", (d) => (d.assets = "assets/boards/sketch.svg"));
+mutate("task assets truncated that is false", "task-folder-assets", (d) => (d.assets_truncated = false));
 mutate("an icon of a kind nobody defined", "snapshot", (d) => (d.projects[0].icon.kind = "sticker"));
 mutate("an icon without its value", "snapshot", (d) => delete d.projects[0].icon.value);
 mutate("an icon as plain text", "meeting", (d) => (d.meeting.icon = "handshake"));

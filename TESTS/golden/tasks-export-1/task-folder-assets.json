@@ -1,0 +1,53 @@
+{
+  "assets": [
+    "assets/boards/sketch.ink.json",
+    "assets/boards/sketch.svg",
+    "assets/screenshots/shot.png"
+  ],
+  "body": "\nDrawn.\n",
+  "body_truncated": false,
+  "digest": "sha256:19b73c44caa2230a",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.task",
+  "plugin": "tasks.nvim",
+  "questions": [],
+  "rev": "rev:d78024",
+  "schema": 1,
+  "steps": [],
+  "task": {
+    "after": [],
+    "area": "lib.nvim",
+    "blocked_by": [],
+    "category": [],
+    "created": "2026-01-01",
+    "etag": "sha256:d97a04a2b74fbeb8",
+    "file": "lib.nvim/ROADMAP/tasks/boarded/boarded.md",
+    "folder": true,
+    "group": "open|-",
+    "id": "lib.nvim/boarded",
+    "problems": [],
+    "readiness": {
+      "leverage": 0,
+      "open_blockers": [],
+      "rank": 6,
+      "stage": 0,
+      "state": "ready"
+    },
+    "refs": [],
+    "slug": "boarded",
+    "status": "open",
+    "summary": "Drawn.",
+    "tags": [],
+    "title": "Boarded",
+    "updated": "2026-01-01",
+    "valid": true
+  },
+  "vault": {
+    "id": "vault"
+  }
+}

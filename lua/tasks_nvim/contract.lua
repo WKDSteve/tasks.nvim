@@ -179,6 +179,7 @@ M.CAPABILITIES = {
   "snapshot",
   "started",
   "task",
+  "task_assets",
   "task_delete",
   "task_finished",
   "task_tree",
@@ -1627,6 +1628,12 @@ function M.task(id, opts)
   end
   doc.body = body
   doc.body_truncated = truncated
+  -- a task in its folder form: the other files of its folder (capability `task_assets`), as for a plan or project
+  if found.folder and not fsio.is_link(found.path) then
+    local assets, assets_truncated = require("tasks_nvim.plans").assets(found, M.LIMITS.list_items)
+    doc.assets = assets
+    doc.assets_truncated = assets_truncated or nil
+  end
   doc.steps = vim.tbl_map(function(s)
     return { n = s.n, text = s.text, ticked = s.done == true, dropped = s.dropped == true }
   end, found.plan_steps and found.plan_steps.items or {})

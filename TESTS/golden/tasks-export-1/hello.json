@@ -117,6 +117,7 @@
     "snapshot",
     "started",
     "task",
+    "task_assets",
     "task_delete",
     "task_finished",
     "task_tree",

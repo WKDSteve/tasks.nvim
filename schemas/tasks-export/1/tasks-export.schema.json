@@ -4572,6 +4572,15 @@
         "rounds_truncated": {
           "description": "Present (true) when the routine has more finished rounds than `rounds` holds.",
           "const": true
+        },
+        "assets": {
+          "description": "Capability `task_assets`: the task file is in its folder form (`<slug>/<slug>.md`) and these are the other files of that folder, relative to it (`assets/boards/sketch.ink.json`), sorted; at most 100. Absent for a plain file.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "assets_truncated": {
+          "description": "Present (true) when the folder holds more than the 100 `assets` listed.",
+          "const": true
         }
       },
       "unevaluatedProperties": false

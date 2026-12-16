@@ -1018,6 +1018,30 @@ G.cases = {
     end,
   },
   {
+    -- a task in its folder form with a board and a screenshot (capability `task_assets`): the other files of its
+    -- folder, relative to it, sorted; the task file itself is none of them
+    name = "task-folder-assets",
+    method = "task",
+    fresh = true,
+    request = function(root)
+      local dir = root .. "/lib.nvim/ROADMAP/tasks/boarded"
+      local function write(path, text)
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        local fh = assert(io.open(path, "wb"))
+        fh:write(text)
+        fh:close()
+      end
+      write(
+        dir .. "/boarded.md",
+        "---\ntitle: Boarded\nstatus: open\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nDrawn.\n"
+      )
+      write(dir .. "/assets/boards/sketch.ink.json", '{"schema":"tasks-ink/1","pages":[]}\n')
+      write(dir .. "/assets/boards/sketch.svg", "<svg/>\n")
+      write(dir .. "/assets/screenshots/shot.png", "png")
+      return '{"params":{"id":"lib.nvim/boarded"}}'
+    end,
+  },
+  {
     -- a routine with its finished rounds (capability `rounds`): two earlier rounds of the same stem, newest first; a
     -- finished task of that stem without `repeat` and a routine of another stem are no rounds of it
     name = "task-routine",

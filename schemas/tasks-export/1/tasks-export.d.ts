@@ -718,6 +718,14 @@ export type TaskDocument = Head & {
    * Present (true) when the routine has more finished rounds than `rounds` holds.
    */
   rounds_truncated?: true;
+  /**
+   * Capability `task_assets`: the task file is in its folder form (`<slug>/<slug>.md`) and these are the other files of that folder, relative to it (`assets/boards/sketch.ink.json`), sorted; at most 100. Absent for a plain file.
+   */
+  assets?: string[];
+  /**
+   * Present (true) when the folder holds more than the 100 `assets` listed.
+   */
+  assets_truncated?: true;
 };
 /**
  * tasks.agent_answer (capability agent_answer): the answer of an agent's job (kind review-done or prepare-decision) taken apart for one task by the rules of :Tasks agent, as the sections a caller writes with set_section after a yes. Nothing is written. The texts are untrusted.

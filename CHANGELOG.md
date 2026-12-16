@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The document of a task names the files of its folder (`tasks-export/1`, additive, capability `task_assets`): a task
+  in its folder form has `assets` (the other files of the folder, relative to it, sorted, at most 100;
+  `assets_truncated` beyond), as plan and project entries have; a client lists the boards of a task from them
+  instead of guessing paths. Spec `tasks_task_assets_spec`, golden `task-folder-assets`.
 - A claim says where, on which machine and from which chat a task is worked on (`tasks-export/1`, additive,
   capability `claim_place`): `tasks claim` writes `host`, `role` (from `$NVIM_MACHINE_ROLE`), `where` (repository,
   worktree and branch of the working folder, names only; `--where=<text>` by hand) and `session`

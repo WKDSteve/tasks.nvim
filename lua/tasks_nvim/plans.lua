@@ -450,10 +450,10 @@ function M.find(id, opts)
     nil
 end
 
----The assets of a plan or project file in its folder form (`<slug>/<slug>.md`): every other file below that folder, as a
----path relative to it (`assets/shot.png`), sorted; at most `limit` (default 100), `truncated` beyond. A plain file has
----none.
----@param file Tasks.PlanFile
+---The assets of a plan, project or task file in its folder form (`<slug>/<slug>.md`): every other file below that folder,
+---as a path relative to it (`assets/shot.png`), sorted; at most `limit` (default 100), `truncated` beyond. A plain file
+---has none.
+---@param file { folder?: boolean, path: string }
 ---@param limit? integer
 ---@return string[] assets
 ---@return boolean truncated
