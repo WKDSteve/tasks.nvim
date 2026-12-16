@@ -986,8 +986,12 @@ of the hand-kept table of the section. A path without hours has no schedule and 
 its subtree optional: those points count for nothing that says how far the path is: not for the progress, not for a
 level in percent, not for `Pfad fertig`. Their XP still count for a level in XP once earned, so reading a book is
 worth something without being a duty; nobody has to drop an unread book with a reason. `tree.progress` and
-`tree.xp` hold the other points, `tree.optional` the optional ones; a node shows the progress of its whole subtree,
-and a parent is closed when its points that are not optional are. `tasks path` prints them in a line `optional`
+`tree.xp` hold the other points, `tree.optional` the optional ones. A node keeps the progress of its whole subtree
+(`progress`) and, apart, what its state is made of (`counted`): a parent with points that are not optional is closed
+(and learned) when those are, and `counted` leaves the optional ones out; a leaf, an optional node and a group of
+optional points only count all they hold. The figures beside a parent are `counted`, in `:Tasks learn` and in the
+documents (`progress` of a node, the optional part apart as `optional_progress`, capability `optional_node_progress`),
+so "Kapitel 3" with two learned points and an open optional one reads learned, 2 of 2, not "1 offen". `tasks path` prints them in a line `optional`
 and marks a stage that is optional as a whole; `:Tasks learn` adds `optional n/m gelernt` to the heading.
 
 ```markdown

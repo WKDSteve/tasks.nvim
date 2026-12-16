@@ -139,6 +139,7 @@ M.CAPABILITIES = {
   "node_result",
   "node_set",
   "ops",
+  "optional_node_progress",
   "optional_points",
   "order",
   "outcome",
@@ -5286,7 +5287,12 @@ local function node_entries(tree, lernbaum)
       link = n.link,
       image = n.image,
       note = n.note,
-      progress = progress_entry(n.progress),
+      -- capability `optional_node_progress`: what the point's state is made of, its optional points left out (they
+      -- stand apart in `optional_progress`, only when there are some below a point that has others too)
+      progress = progress_entry(n.counted or n.progress),
+      optional_progress = (n.counted and n.counted ~= n.progress) and progress_entry(
+        n.opt_progress
+      ) or nil,
       -- capability `optional_points`: the point is `{optional}`, or below one
       optional = n.in_optional or nil,
       -- capability `path_marks`: the machines the point is for (its own or its parent's), and `{safety}` on it or

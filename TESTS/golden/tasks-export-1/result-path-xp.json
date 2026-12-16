@@ -1,6 +1,6 @@
 {
   "client_op_id": "golden-path-xp",
-  "digest": "sha256:80cc54710309e502",
+  "digest": "sha256:ae332597bf0a2d53",
   "dry_run": false,
   "engine": {
     "git": "0000000",
@@ -16,13 +16,13 @@
       "changed_ids": [
         "lib.nvim/rust-lernen"
       ],
-      "etag_after": "sha256:57e8bc09dc0c19dc",
-      "etag_before": "sha256:9009eb9f84efe8bf",
+      "etag_after": "sha256:fde3ce7eaf1ae167",
+      "etag_before": "sha256:5baf37391e1dec3f",
       "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
       "id": "lib.nvim/rust-lernen",
       "inverse": {
         "id": "lib.nvim/rust-lernen",
-        "if_match": "sha256:57e8bc09dc0c19dc",
+        "if_match": "sha256:fde3ce7eaf1ae167",
         "op": "node_set",
         "point": "plain",
         "xp_clear": true
@@ -50,13 +50,13 @@
       "changed_ids": [
         "lib.nvim/rust-lernen"
       ],
-      "etag_after": "sha256:725a14421c48d083",
-      "etag_before": "sha256:57e8bc09dc0c19dc",
+      "etag_after": "sha256:3ef9f24b5efbfb47",
+      "etag_before": "sha256:fde3ce7eaf1ae167",
       "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
       "id": "lib.nvim/rust-lernen",
       "inverse": {
         "id": "lib.nvim/rust-lernen",
-        "if_match": "sha256:725a14421c48d083",
+        "if_match": "sha256:3ef9f24b5efbfb47",
         "op": "node_set",
         "point": "book",
         "xp": 30
@@ -83,20 +83,20 @@
       "changed_ids": [
         "lib.nvim/rust-lernen"
       ],
-      "etag_after": "sha256:1b5df28a63080e91",
-      "etag_before": "sha256:725a14421c48d083",
+      "etag_after": "sha256:ae969d11f6e83a93",
+      "etag_before": "sha256:3ef9f24b5efbfb47",
       "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
       "id": "lib.nvim/rust-lernen",
       "inverse": {
         "given": false,
         "id": "lib.nvim/rust-lernen",
-        "if_match": "sha256:1b5df28a63080e91",
+        "if_match": "sha256:ae969d11f6e83a93",
         "level": "2",
         "op": "path_reward"
       },
       "level": {
         "given": true,
-        "line": 17,
+        "line": 20,
         "ref": "2"
       },
       "n": 3,
@@ -132,8 +132,8 @@
       "changed_ids": [
         "lib.nvim/rust-lernen"
       ],
-      "etag_after": "sha256:4b3ed1abdd9d9499",
-      "etag_before": "sha256:1b5df28a63080e91",
+      "etag_after": "sha256:764cb21f628fad31",
+      "etag_before": "sha256:ae969d11f6e83a93",
       "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
       "id": "lib.nvim/rust-lernen",
       "n": 6,
@@ -157,13 +157,13 @@
       "changed_ids": [
         "lib.nvim/rust-lernen"
       ],
-      "etag_after": "sha256:dbdc2ae0f1062b15",
-      "etag_before": "sha256:4b3ed1abdd9d9499",
+      "etag_after": "sha256:a1845164d4427230",
+      "etag_before": "sha256:764cb21f628fad31",
       "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
       "id": "lib.nvim/rust-lernen",
       "inverse": {
         "id": "lib.nvim/rust-lernen",
-        "if_match": "sha256:dbdc2ae0f1062b15",
+        "if_match": "sha256:a1845164d4427230",
         "levels": {
           "done": {
             "reward": "Kino"

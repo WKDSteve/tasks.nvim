@@ -54,6 +54,33 @@ return function(H)
   eq(syntax.children[3].image, "assets/images/lua-syntax.svg")
   eq(syntax.children[3].link, nil, "an image is no link")
 
+  -- a target with parentheses balanced one level deep stays whole (CommonMark; the same rule as the links inside a
+  -- label in tasks-desktop, ui/src/lib/paths.ts)
+  local function first(label)
+    local p = lb.parse("## Lernpunkte\n- [ ] " .. label .. "\n")
+    return p.nodes[1].link, p.nodes[1].image
+  end
+  local wiki = "https://de.wikipedia.org/wiki/Prozess_(Informatik)"
+  eq(first("[Prozess](" .. wiki .. ")"), wiki)
+  eq(first("Lesen: [Prozess](" .. wiki .. ' "Titel") und mehr'), wiki, "a title after a blank")
+  eq({ first("![Plan](assets/plan_(v2).png)") }, { nil, "assets/plan_(v2).png" })
+  eq(
+    { first("[![Logo](assets/logo.png)](https://example.org/a_(b))") },
+    { "https://example.org/a_(b)", "assets/logo.png" }
+  )
+  eq(first("[a](https://example.org/Prozess_(Informatik)"), nil, "no closing parenthesis: no link")
+  eq(first("[a](x((y)))"), nil, "two levels deep: no link")
+  eq(first("[a]() [b](y.md)"), "y.md", "an empty target is none")
+  -- the same rule as tasks-desktop: a link needs a text, an image may have none; a title in quotes after a blank,
+  -- anything else after the target is no link
+  eq(first("[](x.md) [b](y.md)"), "y.md", "a link without a text is none")
+  eq({ first("![](assets/a.png)") }, { nil, "assets/a.png" }, "an image without a text is one")
+  eq(first('[a](https://example.org/a "Titel")'), "https://example.org/a")
+  eq(first("[a](https://example.org/a 'Titel' )"), "https://example.org/a")
+  eq(first("[a](https://example.org/a Titel)"), nil, "a title not in quotes")
+  eq(first('[a](https://example.org/a "Titel)'), nil, "a title not closed")
+  eq(first("[a [b]](x.md)"), nil, "brackets in the text")
+
   local cc = t.by_key.cc
   eq(cc.promoted, "learning/c-compiler")
   eq(cc.label, "C-Compiler erlernen")

@@ -1,7 +1,7 @@
 {
-  "body": "\n## Lernpunkte\n\n- [ ] Rust lernen {#rust}\n  - [x] Das Buch {xp=30} {#book}\n  - [~] Rustlings – Grund: nur die Hälfte {xp=20}\n  - [ ] C-Compiler → lib.nvim/c-compiler {xp=40} {#cc}\n  - [-] Embedded – Grund: nicht nötig {xp=50}\n  - [ ] Ohne XP {machine=wsl} {#plain}\n- [ ] Literatur {optional} {#lit}\n  - [x] Ein Buch {xp=10} {#lit-a}\n  - [ ] Noch ein Buch {xp=10} {safety}\n\n## Level\n\n- [x] 30 XP · Einsteiger · Badge assets/badges/stern.png · Belohnung: großes Eis\n- [ ] 50 % · Badge assets/badges/mond.svg · Belohnung: Kino\n- [ ] 100 XP · Belohnung: ein Buch\n- [ ] 20 XP\n- [ ] Pfad fertig · Belohnung: Wochenende am See\n",
+  "body": "\n## Lernpunkte\n\n- [ ] Rust lernen {#rust}\n  - [x] Das Buch {xp=30} {#book}\n  - [~] Rustlings – Grund: nur die Hälfte {xp=20}\n  - [ ] C-Compiler → lib.nvim/c-compiler {xp=40} {#cc}\n  - [-] Embedded – Grund: nicht nötig {xp=50}\n  - [ ] Ohne XP {machine=wsl} {#plain}\n  - [ ] Vertiefung {optional} {#deep}\n    - [x] Nomicon (Kap. 1) {xp=5}\n    - [ ] [Rust Reference](https://doc.rust-lang.org/reference/) {xp=5}\n- [ ] Literatur {optional} {#lit}\n  - [x] Ein Buch {xp=10} {#lit-a}\n  - [ ] Noch ein Buch {xp=10} {safety}\n\n## Level\n\n- [x] 30 XP · Einsteiger · Badge assets/badges/stern.png · Belohnung: großes Eis\n- [ ] 50 % · Badge assets/badges/mond.svg · Belohnung: Kino\n- [ ] 100 XP · Belohnung: ein Buch\n- [ ] 20 XP\n- [ ] Pfad fertig · Belohnung: Wochenende am See\n",
   "body_truncated": false,
-  "digest": "sha256:9e4f3418262b48c4",
+  "digest": "sha256:96c6b61da894f231",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -12,8 +12,8 @@
   "level_problems": [
     {
       "code": "level-order",
-      "line": 19,
-      "message": "the thresholds must rise: 20 XP after 100 on line 18"
+      "line": 22,
+      "message": "the thresholds must rise: 20 XP after 100 on line 21"
     }
   ],
   "levels": [
@@ -21,7 +21,7 @@
       "badge": "assets/badges/stern.png",
       "given": true,
       "kind": "xp",
-      "line": 16,
+      "line": 19,
       "name": "Einsteiger",
       "number": 1,
       "reached": true,
@@ -33,7 +33,7 @@
       "badge": "assets/badges/mond.svg",
       "given": false,
       "kind": "percent",
-      "line": 17,
+      "line": 20,
       "number": 2,
       "reached": false,
       "ref": "2",
@@ -43,7 +43,7 @@
     {
       "given": false,
       "kind": "xp",
-      "line": 18,
+      "line": 21,
       "number": 3,
       "reached": false,
       "ref": "3",
@@ -53,7 +53,7 @@
     {
       "given": false,
       "kind": "xp",
-      "line": 19,
+      "line": 22,
       "number": 4,
       "reached": true,
       "ref": "4",
@@ -62,7 +62,7 @@
     {
       "given": false,
       "kind": "done",
-      "line": 20,
+      "line": 23,
       "reached": false,
       "ref": "done",
       "reward": "Wochenende am See"
@@ -70,7 +70,7 @@
   ],
   "nodes": [
     {
-      "children": 5,
+      "children": 6,
       "closed": false,
       "depth": 0,
       "derived": "partial",
@@ -79,6 +79,14 @@
       "label": "Rust lernen",
       "line": 4,
       "mark": " ",
+      "optional_progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 1,
+        "open": 1,
+        "seen": 0,
+        "total": 2
+      },
       "progress": {
         "blocked": 0,
         "dropped": 1,
@@ -89,11 +97,11 @@
       },
       "state": "open",
       "xp_progress": {
-        "earned": 40,
+        "earned": 45,
         "missing": 1,
-        "open": 60,
-        "points": 3,
-        "possible": 110
+        "open": 65,
+        "points": 5,
+        "possible": 120
       }
     },
     {
@@ -252,12 +260,102 @@
     {
       "children": 2,
       "closed": false,
-      "depth": 0,
+      "depth": 1,
       "derived": "partial",
       "index": 7,
+      "key": "deep",
+      "label": "Vertiefung",
+      "line": 10,
+      "mark": " ",
+      "optional": true,
+      "parent": 1,
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 1,
+        "open": 1,
+        "seen": 0,
+        "total": 2
+      },
+      "state": "open",
+      "xp_progress": {
+        "earned": 5,
+        "missing": 0,
+        "open": 5,
+        "points": 2,
+        "possible": 10
+      }
+    },
+    {
+      "children": 0,
+      "closed": true,
+      "depth": 2,
+      "derived": "learned",
+      "index": 8,
+      "label": "Nomicon (Kap. 1)",
+      "line": 11,
+      "mark": "x",
+      "optional": true,
+      "parent": 7,
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 1,
+        "open": 0,
+        "seen": 0,
+        "total": 1
+      },
+      "state": "learned",
+      "xp": 5,
+      "xp_from": "point",
+      "xp_progress": {
+        "earned": 5,
+        "missing": 0,
+        "open": 0,
+        "points": 1,
+        "possible": 5
+      }
+    },
+    {
+      "children": 0,
+      "closed": false,
+      "depth": 2,
+      "derived": "open",
+      "index": 9,
+      "label": "[Rust Reference](https://doc.rust-lang.org/reference/)",
+      "line": 12,
+      "link": "https://doc.rust-lang.org/reference/",
+      "mark": " ",
+      "optional": true,
+      "parent": 7,
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 1,
+        "seen": 0,
+        "total": 1
+      },
+      "state": "open",
+      "xp": 5,
+      "xp_from": "point",
+      "xp_progress": {
+        "earned": 0,
+        "missing": 0,
+        "open": 5,
+        "points": 1,
+        "possible": 5
+      }
+    },
+    {
+      "children": 2,
+      "closed": false,
+      "depth": 0,
+      "derived": "partial",
+      "index": 10,
       "key": "lit",
       "label": "Literatur",
-      "line": 10,
+      "line": 13,
       "mark": " ",
       "optional": true,
       "progress": {
@@ -282,13 +380,13 @@
       "closed": true,
       "depth": 1,
       "derived": "learned",
-      "index": 8,
+      "index": 11,
       "key": "lit-a",
       "label": "Ein Buch",
-      "line": 11,
+      "line": 14,
       "mark": "x",
       "optional": true,
-      "parent": 7,
+      "parent": 10,
       "progress": {
         "blocked": 0,
         "dropped": 0,
@@ -313,12 +411,12 @@
       "closed": false,
       "depth": 1,
       "derived": "open",
-      "index": 9,
+      "index": 12,
       "label": "Noch ein Buch",
-      "line": 12,
+      "line": 15,
       "mark": " ",
       "optional": true,
-      "parent": 7,
+      "parent": 10,
       "progress": {
         "blocked": 0,
         "dropped": 0,
@@ -344,7 +442,7 @@
     "area": "lib.nvim",
     "areas": [],
     "created": "2026-01-01",
-    "etag": "sha256:9009eb9f84efe8bf",
+    "etag": "sha256:5baf37391e1dec3f",
     "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
     "has_tree": true,
     "id": "lib.nvim/rust-lernen",
@@ -367,20 +465,20 @@
       "progress": {
         "blocked": 0,
         "dropped": 0,
-        "learned": 1,
-        "open": 1,
+        "learned": 2,
+        "open": 2,
         "seen": 0,
-        "total": 2
+        "total": 4
       },
       "xp": {
-        "earned": 10,
+        "earned": 15,
         "missing": 0,
-        "open": 10,
-        "points": 2,
-        "possible": 20
+        "open": 15,
+        "points": 4,
+        "possible": 30
       }
     },
-    "points": 9,
+    "points": 12,
     "problems": [],
     "progress": {
       "blocked": 0,
@@ -419,7 +517,7 @@
     "seen": 1,
     "total": 5
   },
-  "rev": "rev:83dc6d",
+  "rev": "rev:e21cfb",
   "schema": 1,
   "tree_problems": [],
   "vault": {

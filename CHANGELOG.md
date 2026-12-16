@@ -132,6 +132,15 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- **The `progress` of a node of a learning tree leaves its optional points out** (`tasks-export/1`, capability
+  `optional_node_progress`, in `tasks.path` and `tasks.task_tree`): a parent with points that are not optional counts
+  those, as its `derived` and `closed` and the progress of the path already did, and carries the optional ones below it
+  apart as `optional_progress` (only when there are some). Before, "Kapitel 3" with two learned points and an open
+  `{optional}` one was `learned` with a progress that said "1 open". A leaf, an optional point and a group of optional
+  points only count every leaf below them, as before. `:Tasks learn` shows the same beside a parent. A reader that
+  summed `progress` of the nodes itself (none known: tasks-desktop and tasks-mobile show it) must add
+  `optional_progress` for the old figure. Internally `node.progress` keeps the whole subtree; the new `node.counted`
+  is what the state is made of. Spec `tasks_lernbaum_optional_spec`, golden `path-xp`.
 - The vault gate (`tasks ci`) is faster: with `--own-since` (the pre-push hook of a shared vault) it checks and indexes
   only the areas the push changes, instead of reading the whole vault and then not counting the rest (another area's
   findings are no longer printed as `foreign:`; the full gate without the option still sees them); `check.run` takes
@@ -386,6 +395,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The `link` and `image` of a learning point keep a target with parentheses balanced one level deep, as CommonMark
+  allows it (`[Prozess](https://de.wikipedia.org/wiki/Prozess_(Informatik))`): they ended at the first `)` and named
+  the wrong page. A target without its closing `)`, or nested deeper, is no link; a linked image gives both. A link
+  needs a text (`[](x)` is none, an image may have an empty one), and after the target only a title in `"…"` or `'…'`
+  may stand: before, anything up to the next `)` was taken. The same rule as the links inside a label in
+  tasks-desktop. Spec `tasks_lernbaum_spec`.
 - The `Ergebnis` of an exercise block is one line: `node_set` with a `result` that breaks a line (CR, LF, VT, FF,
   U+0085, U+2028, U+2029) is `invalid_argument` "node_set: result must be one line", and `tasks point --result=`
   refuses it too (`exercise.breaks_line`). A second line `**Nachweis:** …` in a result added a second mark to the block.

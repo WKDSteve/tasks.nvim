@@ -815,7 +815,7 @@ function M.refresh(buf)
         virt_text = {
           {
             "  "
-              .. lernbaum.progress_text(node.progress)
+              .. lernbaum.progress_text(node.counted or node.progress)
               .. (node.optional and " (optional)" or ""),
             "Comment",
           },

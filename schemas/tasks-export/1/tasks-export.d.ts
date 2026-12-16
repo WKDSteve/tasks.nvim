@@ -3571,6 +3571,7 @@ export interface PathNode {
   image?: string;
   note?: string;
   progress: PathProgress1;
+  optional_progress?: PathProgress2;
   /**
    * The point is `{optional}` or below one: it counts for nothing that says how far the path is. Capability `optional_points`.
    */
@@ -3607,6 +3608,17 @@ export interface PathNode {
  * Progress over leaves, counted apart: learned, seen, dropped, open (blocked ones counted as open and once more as blocked).
  */
 export interface PathProgress1 {
+  learned: number;
+  seen: number;
+  dropped: number;
+  open: number;
+  blocked: number;
+  total: number;
+}
+/**
+ * Progress over leaves, counted apart: learned, seen, dropped, open (blocked ones counted as open and once more as blocked).
+ */
+export interface PathProgress2 {
   learned: number;
   seen: number;
   dropped: number;
@@ -3954,7 +3966,7 @@ export interface ResultEntry {
      */
     xp?: number;
   };
-  progress?: PathProgress2;
+  progress?: PathProgress3;
   /**
    * `path_reward`: the level as it is now (capability `path_reward`).
    */
@@ -4167,7 +4179,7 @@ export interface TimeImportReport {
 /**
  * Progress over leaves, counted apart: learned, seen, dropped, open (blocked ones counted as open and once more as blocked).
  */
-export interface PathProgress2 {
+export interface PathProgress3 {
   learned: number;
   seen: number;
   dropped: number;

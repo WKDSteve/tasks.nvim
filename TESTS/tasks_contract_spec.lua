@@ -122,6 +122,7 @@ return function(H)
     "node_note",
     "node_result",
     "node_set",
+    "optional_node_progress",
     "optional_points",
     "outcome",
     "path_close",

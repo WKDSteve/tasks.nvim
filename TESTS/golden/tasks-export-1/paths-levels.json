@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:a7ed14c2b2b66bee",
+  "digest": "sha256:09dcb7986ce4e4e6",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -111,7 +111,7 @@
       "area": "lib.nvim",
       "areas": [],
       "created": "2026-01-01",
-      "etag": "sha256:9009eb9f84efe8bf",
+      "etag": "sha256:5baf37391e1dec3f",
       "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
       "has_tree": true,
       "id": "lib.nvim/rust-lernen",
@@ -133,7 +133,7 @@
           "given": true,
           "given_on": "2026-01-04",
           "kind": "xp",
-          "line": 16,
+          "line": 19,
           "name": "Einsteiger",
           "number": 1,
           "reached": true,
@@ -146,7 +146,7 @@
           "badge": "assets/badges/mond.svg",
           "given": false,
           "kind": "percent",
-          "line": 17,
+          "line": 20,
           "missing_xp": 15,
           "number": 2,
           "reached": false,
@@ -157,8 +157,8 @@
         {
           "given": false,
           "kind": "xp",
-          "line": 18,
-          "missing_xp": 50,
+          "line": 21,
+          "missing_xp": 45,
           "number": 3,
           "reached": false,
           "ref": "3",
@@ -168,7 +168,7 @@
         {
           "given": false,
           "kind": "xp",
-          "line": 19,
+          "line": 22,
           "number": 4,
           "reached": true,
           "reached_on": "2026-01-04",
@@ -178,7 +178,7 @@
         {
           "given": false,
           "kind": "done",
-          "line": 20,
+          "line": 23,
           "missing_percent": 64,
           "reached": false,
           "ref": "done",
@@ -192,20 +192,20 @@
         "progress": {
           "blocked": 0,
           "dropped": 0,
-          "learned": 1,
-          "open": 1,
+          "learned": 2,
+          "open": 2,
           "seen": 0,
-          "total": 2
+          "total": 4
         },
         "xp": {
-          "earned": 10,
+          "earned": 15,
           "missing": 0,
-          "open": 10,
-          "points": 2,
-          "possible": 20
+          "open": 15,
+          "points": 4,
+          "possible": 30
         }
       },
-      "points": 9,
+      "points": 12,
       "problems": [],
       "progress": {
         "blocked": 0,
@@ -291,7 +291,7 @@
   ],
   "kind": "tasks.paths",
   "plugin": "tasks.nvim",
-  "rev": "rev:62ca86",
+  "rev": "rev:f6907f",
   "schema": 1,
   "vault": {
     "id": "vault"

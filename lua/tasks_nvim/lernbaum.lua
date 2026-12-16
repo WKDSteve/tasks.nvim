@@ -44,8 +44,9 @@
 --- Optional (`{optional}` on a node, mostly a group such as the books of a path): the node and its subtree count for
 --- nothing that says how far the path is: `tree.progress` and `tree.xp` hold the other points only (progress, percent
 --- levels and the path being finished), `tree.optional` holds the optional ones. Their XP still count once earned (an
---- XP level adds `tree.optional.xp.earned`, `lernlevel.evaluate`). A node keeps the progress of its whole subtree for
---- showing it; a parent is closed (and learned) when its points that are not optional are.
+--- XP level adds `tree.optional.xp.earned`, `lernlevel.evaluate`). A node keeps the progress of its whole subtree
+--- (`progress`) and, apart, what its state is made of (`counted`): a parent is closed (and learned) when its points
+--- that are not optional are, and what it shows beside it counts those (the documents and `:Tasks learn`).
 ---
 --- Pure Lua, no I/O. Not its job: whether an arrow names a task that exists, cycles over files, images on disk
 --- (`check`); the path file itself (`tasks_nvim.paths`); levels and rewards (`tasks_nvim.lernlevel`).
@@ -244,6 +245,9 @@ end
 ---@field safety_eff? Tasks.LernNode  # The node whose `{safety}` holds for it (itself or the nearest parent); nil: none.
 ---@field in_optional boolean     # It, or a node above it, is optional.
 ---@field opt_progress Tasks.LernProgress  # The part of `progress` that is optional.
+---@field counted Tasks.LernProgress       # What its state is made of: `progress` less the optional part, for a node
+---                                         # with points that are not optional; else (a leaf, an optional node, a
+---                                         # group of optional points only) `progress` itself.
 ---@field opt_xp Tasks.LernXp              # The part of `xp_progress` that is optional.
 ---@field dirty? boolean         # Changed by `set_state`: `render` writes the line anew.
 ---@field prefix string          # The text before the mark: indent and bullet, as written.
@@ -496,15 +500,106 @@ function M.split(text)
   return out
 end
 
----The first link (not an image) and the first image of a text.
+---The target of a Markdown link whose `(` stands at `open`: no blanks, parentheses inside balanced one level deep, as
+---CommonMark allows a target without `<…>` (`https://de.wikipedia.org/wiki/Prozess_(Informatik)`), then the `)` that
+---closes the link, or blanks, a title in `"…"` or `'…'` and that `)`. Anything else after the target is no link. The
+---same rule as the links inside a label in tasks-desktop (`ui/src/lib/paths.ts`).
+---@param text string
+---@param open integer
+---@return string|nil target  # nil: no link (empty, a second level of parentheses, or no closing `)`).
+---@return integer|nil close  # Where the `)` that ends the link stands.
+local function target_at(text, open)
+  local depth, i, n = 0, open + 1, #text
+  while i <= n do
+    local c = text:sub(i, i)
+    if c == "(" then
+      if depth == 1 then
+        return nil
+      end
+      depth = 1
+    elseif c == ")" then
+      if depth == 0 then
+        break
+      end
+      depth = 0
+    elseif c:match("%s") then
+      if depth == 1 then
+        return nil
+      end
+      break
+    end
+    i = i + 1
+  end
+  if i > n or i == open + 1 then
+    return nil
+  end
+  local target = text:sub(open + 1, i - 1)
+  if text:sub(i, i) == ")" then
+    return target, i
+  end
+  -- blanks, an optional title, blanks, `)`
+  local j = text:find("[^%s]", i) or n + 1
+  local q = text:sub(j, j)
+  if q == '"' or q == "'" then
+    local shut = text:find(q, j + 1, true)
+    if not shut then
+      return nil
+    end
+    j = text:find("[^%s]", shut + 1) or n + 1
+  end
+  if text:sub(j, j) ~= ")" then
+    return nil
+  end
+  return target, j
+end
+
+---The links of a text in order, each `{ from, to, target, image }` (`from` the `[` or the `!` of an image, `to` its
+---closing `)`).
+---@param text string
+---@return { from: integer, to: integer, target: string, image: boolean }[]
+local function scan_links(text)
+  local out, init = {}, 1
+  while true do
+    -- the text of a link holds no `[` or `]` (the `[` of a linked image belongs to the link around it); a link needs
+    -- one, an image may have an empty one
+    local s, e, label = text:find("%[([^%[%]]*)%]%(", init)
+    if not s then
+      return out
+    end
+    local image = s > 1 and text:sub(s - 1, s - 1) == "!"
+    local target, close = target_at(text, e)
+    if target and (image or label ~= "") then
+      out[#out + 1] = { from = image and s - 1 or s, to = close, target = target, image = image }
+      init = close + 1
+    else
+      init = e + 1
+    end
+  end
+end
+
+---The first link (not an image) and the first image of a text. A link is looked for with the images taken out, so
+---a linked image (`[![x](a.png)](https://…)`) gives both.
 ---@param text string
 ---@return string|nil link
 ---@return string|nil image
 local function links_of(text)
-  local image = text:match("!%[[^%]]*%]%(([^%)%s]+)[^%)]*%)")
-  local stripped = text:gsub("!%[[^%]]*%]%([^%)]*%)", "")
-  local link = stripped:match("%[[^%]]*%]%(([^%)%s]+)[^%)]*%)")
-  return link, image
+  local image
+  local parts, at = {}, 1
+  for _, l in ipairs(scan_links(text)) do
+    if l.image then
+      image = image or l.target
+      -- the image leaves a mark of its own, so a link around it keeps a text (`[![x](a.png)](https://…)`)
+      parts[#parts + 1] = text:sub(at, l.from - 1) .. "\1"
+      at = l.to + 1
+    end
+  end
+  parts[#parts + 1] = text:sub(at)
+  for _, l in ipairs(scan_links(table.concat(parts))) do
+    if not l.image then
+      return l.target, image
+    end
+  end
+  return nil, image
 end
 
 ---@return Tasks.LernProgress
@@ -565,6 +660,7 @@ local function derive(node, in_optional)
     end
     node.derived = node.state or "open"
     node.closed = CLOSED[s] == true
+    node.counted = p
     if node.in_optional then
       add_progress(op, p)
       add_progress(ox, x)
@@ -579,10 +675,11 @@ local function derive(node, in_optional)
     end
     -- closed and learned by the points that are not optional; a subtree of optional points only by its own
     local r = p
-    if op.total < p.total then
+    if op.total > 0 and op.total < p.total then
       r = zero()
       add_difference(r, p, op)
     end
+    node.counted = r
     node.closed = r.open == 0
     if r.learned == r.total then
       node.derived = "learned"

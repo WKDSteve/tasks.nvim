@@ -55,6 +55,29 @@ return function(H)
   eq(t.by_key.s1.derived, "partial")
   eq(lit.progress.total, 3)
   eq(lit.closed, false, "an optional group by its own points")
+  -- what a parent's state is made of, and what is shown beside it, leaves its optional points out: "Stufe 1" counts
+  -- A and B, not the group Extra below it (review of tasks-desktop@8683e4ed: "2 learned · 1 open" beside a learned
+  -- stage); an optional group, a leaf and a group of optional points only count all they hold
+  eq(t.by_key.s1.counted, { learned = 1, seen = 0, dropped = 0, open = 1, blocked = 0, total = 2 })
+  eq(
+    t.by_key.s1.opt_progress,
+    { learned = 1, seen = 0, dropped = 0, open = 1, blocked = 0, total = 2 }
+  )
+  eq(lit.counted, lit.progress)
+  eq(extra.counted, extra.progress)
+  eq(t.by_key.a.counted, t.by_key.a.progress)
+  local only_books =
+    lb.parse("## Lernpunkte\n- [ ] Lesen {#r}\n  - [ ] Buch {optional}\n  - [x] Heft {optional}\n")
+  eq(
+    only_books.by_key.r.counted,
+    only_books.by_key.r.progress,
+    "a group of optional points only, by its own"
+  )
+  local plain = lb.parse("## Lernpunkte\n- [ ] Teil {#p}\n  - [x] A\n  - [ ] B\n")
+  ok(
+    plain.by_key.p.counted == plain.by_key.p.progress,
+    "a parent without optional points counts all it holds"
+  )
 
   -- ── levels: percent and the path's line without them, XP with the ones earned ──
   local lv = lernlevel.parse(TEXT)
@@ -129,10 +152,65 @@ return function(H)
   has(text, "level\tdone\tpath done")
   has(text, "at point 2/2")
 
+  -- ── tasks.path: a node's progress is what its state is made of, the optional part apart ──
+  local doc =
+    assert(require("tasks_nvim.contract").path("lib.nvim/opt", { root = root, today = F.TODAY }))
+  local nodes = {}
+  for _, n in ipairs(doc.nodes) do
+    nodes[n.key or ("#" .. n.index)] = n
+  end
+  eq(nodes.s1.derived, "partial")
+  eq(
+    { nodes.s1.progress.learned, nodes.s1.progress.open, nodes.s1.progress.total },
+    { 1, 1, 2 },
+    "Stufe 1 counts A and B"
+  )
+  eq({
+    nodes.s1.optional_progress.learned,
+    nodes.s1.optional_progress.open,
+    nodes.s1.optional_progress.total,
+  }, { 1, 1, 2 }, "the group Extra below it stands apart")
+  eq(nodes.lit.progress.total, 3, "an optional group counts all it holds")
+  eq(nodes.lit.optional_progress, nil)
+  eq(nodes.extra.optional_progress, nil)
+  eq(nodes.a.optional_progress, nil)
+  eq(nodes.b1.optional_progress, nil)
+  -- a learned stage says so beside it, though its optional group is open
+  local learned = lb.parse((TEXT:gsub("%- %[ %] B ", "- [x] B ")))
+  eq(learned.by_key.s1.derived, "learned")
+  eq(
+    lb.progress_text(learned.by_key.s1.counted),
+    lb.progress_text({ learned = 2, seen = 0, dropped = 0, open = 0, blocked = 0, total = 2 })
+  )
+
   -- ── :Tasks learn: the heading names them ───────────────────────────────────
   local learn = require("tasks_nvim.ui.learn")
   eq(learn.optional_text(t), "optional 2/5 gelernt (12 XP)")
   eq(learn.optional_text(lb.parse("## Lernpunkte\n- [ ] A\n")), "")
+  -- beside a parent the view counts what its state is made of, as the documents do
+  vim.cmd("silent edit! " .. vim.fn.fnameescape(root .. "/lib.nvim/ROADMAP/paths/opt.md"))
+  local buf = vim.api.nvim_get_current_buf()
+  learn.attach(buf)
+  local row
+  for i, l in ipairs(vim.api.nvim_buf_get_lines(buf, 0, -1, false)) do
+    if l:find("Stufe 1", 1, true) then
+      row = i - 1
+    end
+  end
+  local beside = {}
+  for _, m in
+    ipairs(
+      vim.api.nvim_buf_get_extmarks(buf, learn.ns, { row, 0 }, { row, -1 }, { details = true })
+    )
+  do
+    for _, chunk in ipairs(m[4].virt_text or {}) do
+      beside[#beside + 1] = chunk[1]
+    end
+  end
+  eq(table.concat(beside), "  " .. lb.progress_text(t.by_key.s1.counted))
+  has(table.concat(beside), "1 gelernt")
+  learn.detach(buf)
+  vim.cmd("silent bwipeout! " .. buf)
 
   -- ── the learning template marks the literature group ───────────────────────
   local made = assert(
