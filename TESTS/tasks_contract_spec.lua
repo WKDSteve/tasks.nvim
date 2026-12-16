@@ -128,6 +128,7 @@ return function(H)
     "paths_levels",
     "path_levels",
     "path_marks",
+    "path_needs_result",
     "path_new",
     "path_reward",
     "path_set",

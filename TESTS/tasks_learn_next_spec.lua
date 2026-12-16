@@ -286,6 +286,20 @@ return function(H)
     { mit = true, ohne = false, einfach = false },
     "only the exercise with a Nachweis needs a result"
   )
+  -- the tree of the path says the same of its leaves (capability `path_needs_result`), so a reader of the tree needs
+  -- no copy of the rule
+  ok(vim.tbl_contains(hello.capabilities, "path_needs_result"))
+  local function tree_flags()
+    local pdoc = vim.json.decode(
+      (api.call("path", { params = { id = "lib.nvim/uebungen" } }, { root = root }))
+    )
+    local seen = {}
+    for _, n in ipairs(pdoc.nodes) do
+      seen[n.key] = n.needs_result == true
+    end
+    return seen
+  end
+  eq(tree_flags(), flags(ex_doc), "the tree flags the points learn_next flags")
   local refused = vim.json.decode((api.call(
     "ops",
     vim.json.encode({
@@ -310,4 +324,5 @@ return function(H)
     false,
     "with a result written it is a plain point"
   )
+  eq(tree_flags().mit, false, "and the tree says so too")
 end

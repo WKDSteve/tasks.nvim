@@ -29,6 +29,7 @@ local check = require("tasks_nvim.check")
 local done_flow = require("tasks_nvim.done_flow")
 local error_codes = require("lib.nvim.contract.errors")
 local estimate = require("tasks_nvim.estimate")
+local exercise = require("tasks_nvim.exercise")
 local fsio = require("tasks_nvim.fsio")
 local history = require("tasks_nvim.history")
 local json = require("lib.nvim.json.canonical")
@@ -146,6 +147,7 @@ M.CAPABILITIES = {
   "path_hours",
   "path_levels",
   "path_marks",
+  "path_needs_result",
   "path_new",
   "path_reward",
   "path_set",
@@ -5244,6 +5246,9 @@ local function node_entries(tree, lernbaum)
       -- above it
       machine = n.machine_eff and vim.list_slice(n.machine_eff, 1) or nil,
       safety = n.safety_eff and true or nil,
+      -- capability `path_needs_result`: a leaf that is an exercise with a `Nachweis` and no `Ergebnis` is learned with
+      -- a result (the rule `node_set` refuses a plain `learned` by, as `needs_result` of `learn_next`)
+      needs_result = (leaf and exercise.needs_result(n.note)) or nil,
     })
   end, tree.nodes)
 end

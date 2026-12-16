@@ -3548,6 +3548,10 @@ export interface PathNode {
    */
   safety?: true;
   /**
+   * The leaf is an exercise whose note names a `Nachweis` and has no `Ergebnis` yet: it is learned with a result (`node_result`), a `node_set` to `learned` without one is refused (as `needs_result` of a learn point). A reader offers no plain tick for it but leads to where the result is written. Capability `path_needs_result`; only when true.
+   */
+  needs_result?: true;
+  /**
    * The XP the leaf counts: its task's when it was promoted and the task has `xp`, else its own `{xp=N}`. Capability `xp`.
    */
   xp?: number;

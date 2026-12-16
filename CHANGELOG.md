@@ -46,6 +46,11 @@ the version is not tagged yet (the repository is not published).
   the word under the cursor is a task id (also a link to the task file). `integrations = { ui_menu = false }` leaves
   them out. Spec `tasks_menu_spec`. Task `tasks.nvim/kontextmenue-beitraege-tasks-und-testing`.
 
+- The tree of a path says which point needs a result (`tasks-export/1`, additive, capability `path_needs_result`): a
+  leaf of `tasks.path` and `tasks.task_tree` carries `needs_result: true` when it is an exercise whose note names a
+  `Nachweis` and has no `Ergebnis` yet, the same rule (`exercise.needs_result`) as the learn points of `learn_next` -
+  a reader of the tree (the phone's path page) no longer decides it from the note. Golden `path-exercises`, spec
+  `tasks_learn_next_spec`. Task `tasks-desktop/handy-seite-pfad-ob-ein-uebungspunkt-ein-ergebnis-braucht`.
 - `learn_next` says which point needs a result (`tasks-export/1`, additive, capability `learn_next_needs_result`): a
   learn point carries `needs_result: true` when it is an exercise whose note names a `Nachweis` and has no `Ergebnis`
   yet (`exercise.needs_result`, the rule `node_set` refuses a plain `learned` by) - a reader leads to where the result

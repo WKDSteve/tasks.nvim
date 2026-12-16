@@ -1,0 +1,100 @@
+{
+  "body": "\n## Lernpunkte\n\n- [ ] Übung: Dateien anlegen {#dateien}\n  > **Aufgabe:** Lege drei Dateien an.\n  > **Nachweis:** Ausgabe von `ls -l` einfügen.\n  > **Ergebnis:**\n- [ ] Übung: Rechte setzen {#rechte}\n  > **Aufgabe:** Setze die Rechte.\n  > **Nachweis:** Ausgabe von `ls -l` einfügen.\n  > **Ergebnis:** -rw-r--r-- a.txt\n",
+  "body_truncated": false,
+  "digest": "sha256:29d3004079a1b184",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.path",
+  "nodes": [
+    {
+      "children": 0,
+      "closed": false,
+      "depth": 0,
+      "derived": "open",
+      "index": 1,
+      "key": "dateien",
+      "label": "Übung: Dateien anlegen",
+      "line": 4,
+      "mark": " ",
+      "needs_result": true,
+      "note": "**Aufgabe:** Lege drei Dateien an.\n**Nachweis:** Ausgabe von `ls -l` einfügen.\n**Ergebnis:**",
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 1,
+        "seen": 0,
+        "total": 1
+      },
+      "state": "open",
+      "xp_suggest": 20
+    },
+    {
+      "children": 0,
+      "closed": false,
+      "depth": 0,
+      "derived": "open",
+      "index": 2,
+      "key": "rechte",
+      "label": "Übung: Rechte setzen",
+      "line": 8,
+      "mark": " ",
+      "note": "**Aufgabe:** Setze die Rechte.\n**Nachweis:** Ausgabe von `ls -l` einfügen.\n**Ergebnis:** -rw-r--r-- a.txt",
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 1,
+        "seen": 0,
+        "total": 1
+      },
+      "state": "open",
+      "xp_suggest": 20
+    }
+  ],
+  "path": {
+    "area": "lib.nvim",
+    "areas": [],
+    "created": "2026-01-01",
+    "etag": "sha256:deec3c57246cca37",
+    "file": "lib.nvim/ROADMAP/paths/uebungen.md",
+    "has_tree": true,
+    "id": "lib.nvim/uebungen",
+    "points": 2,
+    "problems": [],
+    "progress": {
+      "blocked": 0,
+      "dropped": 0,
+      "learned": 0,
+      "open": 2,
+      "seen": 0,
+      "total": 2
+    },
+    "slug": "uebungen",
+    "stage": "doing",
+    "status": "doing",
+    "summary": "",
+    "title": "Übungen",
+    "updated": "2026-01-02",
+    "valid": true
+  },
+  "plugin": "tasks.nvim",
+  "progress": {
+    "blocked": 0,
+    "dropped": 0,
+    "learned": 0,
+    "open": 2,
+    "seen": 0,
+    "total": 2
+  },
+  "rev": "rev:de7c79",
+  "schema": 1,
+  "tree_problems": [],
+  "vault": {
+    "id": "vault"
+  }
+}
