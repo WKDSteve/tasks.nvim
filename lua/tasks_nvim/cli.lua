@@ -2344,6 +2344,9 @@ commands.push = function(ctx)
   for _, n in ipairs(res.notes) do
     ctx.warn("note: " .. n)
   end
+  for _, w in ipairs(res.swept or {}) do
+    ctx.say("swept\t" .. w)
+  end
   if res.leftover then
     ctx.warn("warn: the worktree could not be removed (remove it by hand): " .. res.leftover)
   end

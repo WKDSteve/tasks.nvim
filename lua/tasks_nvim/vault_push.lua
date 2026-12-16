@@ -20,7 +20,9 @@
 ---  5. bring the shared checkout to `origin/main` (`git rebase --autostash`): the pushed commits drop out, the
 ---     uncommitted files of other sessions stay; a generated file that conflicts with the stash is rendered anew
 ---     and the stash is dropped once everything else in it is in the tree
----  6. remove the worktree with `git worktree remove`; when that fails the path is reported, never `rm -rf`
+---  6. remove the worktree with `git worktree remove` (tried a few times: on Windows a file another program holds
+---     open is often free a moment later); when that fails the path is reported, never `rm -rf`; then take away
+---     what earlier pushes left behind, as far as it is safe (`M.sweep`)
 ---
 --- Which commits: the ones named (`tasks push <sha>...`), which go out together or not at all; without a name every
 --- local commit by the repository's `user.email` that the remote does not have by patch (`own_commits`), and one that
@@ -51,6 +53,7 @@ M.PAUSE_MS = 700
 ---@field head string|nil  the commit the remote has now
 ---@field notes string[]
 ---@field leftover string|nil  the worktree that could not be removed
+---@field swept string[]|nil  throwaway worktrees of earlier pushes taken away (`M.sweep`)
 ---@field sync string  `synced`, `skipped (...)` or `failed: <why>`
 ---@field left_out { sha: string, why: string }[]  without a sha: local commits not taken (another author, landed)
 ---@field skipped { sha: string, why: string }[]   without a sha: commits that could not be picked and stay local
@@ -694,6 +697,146 @@ function M.main_checkout(top)
   return top
 end
 
+---How often removing the throwaway worktree is tried (a file another program holds open on Windows is often free
+---again a moment later).
+M.REMOVE_TRIES = 4
+
+---Milliseconds between two tries.
+M.REMOVE_PAUSE_MS = 400
+
+---Seconds a throwaway worktree of an earlier push must have been left alone before `sweep` takes it away: a push
+---that is still running resets its worktree on every attempt, so an older one belongs to no running push.
+M.SWEEP_MIN_AGE_S = 1800
+
+---One try at removing a worktree (kept apart so a spec can make it fail).
+---@param top string
+---@param wt string
+---@param force boolean
+---@return boolean ok
+function M._remove_once(top, wt, force)
+  local args = { "worktree", "remove" }
+  if force then
+    args[#args + 1] = "--force"
+  end
+  args[#args + 1] = wt
+  local _, _, rc = run(top, args)
+  return rc == 0
+end
+
+---Remove a worktree, trying again a few times.
+---@param top string
+---@param wt string
+---@param force boolean
+---@param tries? integer
+---@param pause_ms? integer
+---@return boolean ok
+local function remove_worktree(top, wt, force, tries, pause_ms)
+  for t = 1, tries or M.REMOVE_TRIES do
+    if M._remove_once(top, wt, force) then
+      return true
+    end
+    if not vim.uv.fs_stat(wt) then
+      return true
+    end
+    if t < (tries or M.REMOVE_TRIES) then
+      vim.uv.sleep(pause_ms or M.REMOVE_PAUSE_MS)
+    end
+  end
+  return false
+end
+
+---The newest modification time (seconds) of the paths that exist.
+---@param paths string[]
+---@return integer
+local function newest_mtime(paths)
+  local t = 0
+  for _, p in ipairs(paths) do
+    local st = vim.uv.fs_stat(p)
+    if st and st.mtime.sec > t then
+      t = st.mtime.sec
+    end
+  end
+  return t
+end
+
+---Take away throwaway worktrees an earlier push left behind next to the main checkout `home`
+---(`.tasks-push-<name of home>-<hex>`), but only those that are safe to lose: no changes in the tree, no lock, no
+---cherry-pick or rebase going on, left alone for `min_age_s` seconds, and every commit on them already on
+---`remote_ref` (by patch, `git cherry`). Each removal is a plain `git worktree remove`, never `--force`.
+---@param top string
+---@param home string
+---@param remote_ref string
+---@param o? { min_age_s?: integer, keep?: string, now?: integer, tries?: integer, pause_ms?: integer }
+---@return string[] removed
+---@return { path: string, why: string }[] kept
+function M.sweep(top, home, remote_ref, o)
+  o = o or {}
+  local removed, kept = {}, {}
+  local listing = git(top, { "worktree", "list", "--porcelain" })
+  if not listing then
+    return removed, kept
+  end
+  local parent = vim.fs.dirname(home):lower()
+  local want = ".tasks-push-" .. vim.fs.basename(home):lower() .. "-"
+  local keep = o.keep and fsio.norm(o.keep):lower()
+  local now = o.now or os.time()
+  local min_age = o.min_age_s or M.SWEEP_MIN_AGE_S
+  for line in (listing .. "\n"):gmatch("([^\n]*)\n") do
+    local path = line:match("^worktree (.+)$")
+    if path then
+      path = fsio.norm(path)
+      local low = path:lower()
+      local base = vim.fs.basename(low)
+      local why
+      if
+        vim.fs.dirname(low) == parent
+        and base:sub(1, #want) == want
+        and base:sub(#want + 1):match("^%x+$")
+        and low ~= keep
+      then
+        if not vim.uv.fs_stat(path) then
+          why = nil -- gone already: `worktree prune` drops its entry
+        else
+          local gd = git(path, { "rev-parse", "--path-format=absolute", "--git-dir" })
+          gd = gd and fsio.norm(gd)
+          -- the age is read before `git status`, which may write the index anew
+          local touched = gd and newest_mtime({ path, gd, gd .. "/HEAD", gd .. "/index" }) or now
+          if not gd then
+            why = "no git directory"
+          elseif now - touched < min_age then
+            why = "too young (a push may still be running)"
+          elseif
+            vim.uv.fs_stat(gd .. "/index.lock")
+            or vim.uv.fs_stat(gd .. "/CHERRY_PICK_HEAD")
+            or vim.uv.fs_stat(gd .. "/rebase-merge")
+            or vim.uv.fs_stat(gd .. "/rebase-apply")
+          then
+            why = "a lock, cherry-pick or rebase is going on"
+          elseif git(path, { "status", "--porcelain" }) ~= "" then
+            why = "has changes"
+          else
+            local cherry = git(path, { "cherry", remote_ref, "HEAD" })
+            if cherry == nil then
+              why = "cannot compare with " .. remote_ref
+            elseif cherry:find("^%+") or cherry:find("\n%+") then
+              why = "has commits that are not on " .. remote_ref
+            elseif remove_worktree(top, path, false, o.tries, o.pause_ms) then
+              removed[#removed + 1] = path
+            else
+              why = "could not be removed"
+            end
+          end
+        end
+        if why then
+          kept[#kept + 1] = { path = path, why = why }
+        end
+      end
+    end
+  end
+  run(top, { "worktree", "prune" })
+  return removed, kept
+end
+
 ---Push local commits of the vault's repository to `origin/main` from a throwaway worktree.
 ---@param o? { root?: string, shas?: string[], attempts?: integer, remote?: string, branch?: string, sync?: boolean, pause_ms?: integer, dry_run?: boolean, with_parents?: boolean }
 ---@return Tasks.PushResult|nil
@@ -844,11 +987,19 @@ function M.push(o)
     vim.uv.sleep(o.pause_ms or M.PAUSE_MS)
   end
 
-  local _, _, rc = run(top, { "worktree", "remove", "--force", wt })
-  if rc ~= 0 then
+  if not remove_worktree(top, wt, true) then
     res.leftover = wt
   end
   run(top, { "worktree", "prune" })
+  -- what earlier pushes could not remove is taken away now, as far as it is safe (`M.sweep`)
+  local swept, kept = M.sweep(top, home, remote_ref, { keep = wt })
+  res.swept = swept
+  for _, k in ipairs(kept) do
+    -- a young one belongs to a push that is running right now: nothing to say about it
+    if not k.why:find("^too young") then
+      res.notes[#res.notes + 1] = ("left in place: %s (%s)"):format(k.path, k.why)
+    end
+  end
   if fail then
     return nil, fail .. (res.leftover and (" (worktree left at " .. wt .. ")") or "")
   end
