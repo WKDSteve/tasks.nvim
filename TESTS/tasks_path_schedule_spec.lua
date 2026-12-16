@@ -57,6 +57,25 @@ return function(H)
   eq(lb.render(t3), "## Lernpunkte\n- [x] Woche {h=2-4} {done_h=3} {#w}\n")
 
   -- ── the rows and the table ─────────────────────────────────────────────────
+  -- a row is made of its points that count: the optional ones below it neither close it nor count in its figures
+  local opt = sched.rows(lb.parse(table.concat({
+    "## Lernpunkte",
+    "- [ ] Offen {h=2} {#o}",
+    "  - [ ] A",
+    "  - [ ] B",
+    "  - [x] X {optional}",
+    "- [ ] Fertig {h=2} {#f}",
+    "  - [x] A",
+    "  - [x] B",
+    "  - [ ] X {optional}",
+    "",
+  }, "\n")))
+  eq(
+    { opt[1].state, opt[1].closed, opt[1].total, opt[2].state, opt[2].closed, opt[2].total },
+    { "open", 0, 2, "done", 2, 2 }
+  )
+  eq(sched.render(opt)[3], "| Offen | 2 h | \226\128\147 | offen |")
+
   local rows = sched.rows(t)
   eq(#rows, 4, "the points with hours, one level below a stage, and a root")
   eq({ rows[1].key, rows[1].state, rows[1].result }, { "w1", "done", "`fork` | Experimente" })

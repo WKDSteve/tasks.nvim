@@ -237,6 +237,10 @@ return function(H)
       "- [ ] Stufe 0 {#s0}",
       "  - [ ] Bundle lesen {#bundle}",
       "  - [ ] Hub lesen {#hub}",
+      "- [ ] Stufe 1 {#s1}",
+      "  - [ ] Pflicht {#pflicht}",
+      "  - [ ] Extras {optional} {#extras}",
+      "    - [ ] Extra {#extra}",
       "- [ ] Selbstcheck {#selbstcheck}",
       "- [ ] Altes {#alt}",
       "",
@@ -251,6 +255,7 @@ return function(H)
   local on_point = routine("Nach dem Selbstcheck", P .. "#selbstcheck")
   local on_stage = routine("Nach Stufe 0", P .. "#s0")
   local on_dropped = routine("Nach dem Alten", P .. "#alt")
+  local on_s1 = routine("Nach Stufe 1", P .. "#s1")
   local on_path = routine("Nach dem Pfad", P)
   local on_nothing = routine("Nach nichts", P .. "#gibtsnicht")
   eq(codes_of(on_nothing.id), { "repeat-after-unknown" })
@@ -272,6 +277,12 @@ return function(H)
   res = assert(paths.point(P, "alt", "dropped", "nicht nötig", po))
   eq(res.routines_started, {})
   eq(assert(scan.find(on_dropped.id, { root = root })).due, nil)
+  -- a stage whose required points are all dropped is not finished by an optional point learned below it
+  res = assert(paths.point(P, "extra", "learned", nil, po))
+  eq(res.routines_started, {})
+  res = assert(paths.point(P, "pflicht", "dropped", "nicht nötig", po))
+  eq(res.routines_started, {}, "the optional point does not count")
+  eq(assert(scan.find(on_s1.id, { root = root })).due, nil)
   -- a dry run writes nothing
   eq(
     paths.point(P, "alt", "learned", nil, vim.tbl_extend("force", po, { dry_run = true })).routines_started,

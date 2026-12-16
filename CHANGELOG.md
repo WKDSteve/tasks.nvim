@@ -140,7 +140,15 @@ the version is not tagged yet (the repository is not published).
   points only count every leaf below them, as before. `:Tasks learn` shows the same beside a parent. A reader that
   summed `progress` of the nodes itself (none known: tasks-desktop and tasks-mobile show it) must add
   `optional_progress` for the old figure. Internally `node.progress` keeps the whole subtree; the new `node.counted`
-  is what the state is made of. Spec `tasks_lernbaum_optional_spec`, golden `path-xp`.
+  is what the state is made of. Spec `tasks_lernbaum_optional_spec`, golden `path-xp`. The XP stay as they were:
+  `xp_progress` of a node still counts its whole subtree, optional XP too.
+- **What else is made of a point's state goes by the same count** (no new field): the rows of `## Zeitplan` and
+  `schedule[]` of `tasks.path` (`state`, `closed`, `total`), the start of a routine after a point (`repeat_after`) and
+  the planned hours of a point dropped in full leave the optional points below it out. Before, a session `{h=2}` with
+  two open points and a learned optional one read "teilweise 1/3", one with both points learned and an open optional
+  one "erledigt" with 2/3; a stage whose required points were all dropped started its routine once an optional point
+  below was learned, and kept its planned hours while one was open. Specs `tasks_path_schedule_spec`,
+  `tasks_repeat_ladder_spec`, `tasks_path_hours_spec`.
 - The vault gate (`tasks ci`) is faster: with `--own-since` (the pre-push hook of a shared vault) it checks and indexes
   only the areas the push changes, instead of reading the whole vault and then not counting the rest (another area's
   findings are no longer printed as `foreign:`; the full gate without the option still sees them); `check.run` takes

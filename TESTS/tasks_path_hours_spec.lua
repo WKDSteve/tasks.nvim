@@ -58,6 +58,11 @@ return function(H)
     }),
     { planned_min = 4, planned_max = 4, done = 0, open_min = 4, open_max = 4 }
   )
+  -- dropped in full are the points that count: an optional point below does not keep the plan
+  eq(
+    hours({ "- [ ] Stufe {h=4}", "  - [-] Weg – Grund: x", "  - [ ] Extra {optional}" }),
+    { planned_min = 0, planned_max = 0, done = 0, open_min = 0, open_max = 0 }
+  )
   -- optional points count for nothing, but their hours say the path has hours
   eq(
     hours({ "- [ ] Extras {optional}", "  - [ ] Buch {h=9}" }),

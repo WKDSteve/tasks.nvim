@@ -47,11 +47,12 @@ local function above_has(node, field)
   return false
 end
 
----Whether every leaf below a node (the node itself for a leaf) is dropped: its hours are no plan any more.
+---Whether every leaf below a node that counts (the node itself for a leaf) is dropped: its hours are no plan any more.
+---The optional points below it do not keep the plan (`counted`).
 ---@param node Tasks.LernNode
 ---@return boolean
 local function all_dropped(node)
-  local p = node.progress
+  local p = node.counted or node.progress
   return p ~= nil and p.total > 0 and p.dropped == p.total
 end
 

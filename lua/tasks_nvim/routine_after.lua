@@ -46,7 +46,9 @@ local function point_finished(tree, key)
   if not node then
     return nil
   end
-  return node.closed and (node.progress.learned + node.progress.seen) > 0
+  -- by the points that count (`counted`): an optional point learned does not finish what its required ones dropped
+  local p = node.counted or node.progress
+  return node.closed and (p.learned + p.seen) > 0
 end
 
 ---What a `repeat_after` reference stands at now.

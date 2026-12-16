@@ -991,7 +991,10 @@ worth something without being a duty; nobody has to drop an unread book with a r
 (and learned) when those are, and `counted` leaves the optional ones out; a leaf, an optional node and a group of
 optional points only count all they hold. The figures beside a parent are `counted`, in `:Tasks learn` and in the
 documents (`progress` of a node, the optional part apart as `optional_progress`, capability `optional_node_progress`),
-so "Kapitel 3" with two learned points and an open optional one reads learned, 2 of 2, not "1 offen". `tasks path` prints them in a line `optional`
+so "Kapitel 3" with two learned points and an open optional one reads learned, 2 of 2, not "1 offen". The rows
+of `## Zeitplan`, the start of a routine after a point (`repeat_after`) and the planned hours of a point dropped in full
+go by `counted` too. Not so the XP: `xp_progress` of a node still holds its whole subtree, optional XP too (the path's
+`xp` and `optional.xp` keep them apart). `tasks path` prints them in a line `optional`
 and marks a stage that is optional as a whole; `:Tasks learn` adds `optional n/m gelernt` to the heading.
 
 ```markdown

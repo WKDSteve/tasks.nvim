@@ -75,7 +75,8 @@ function M.rows(tree)
   local out = {}
   for _, node in ipairs(tree.nodes) do
     if node.h_min and node.depth <= 1 then
-      local p = node.progress
+      -- what the state is made of (`counted`): the optional points below it neither close it nor count in its figures
+      local p = node.counted or node.progress
       local closed = p.learned + p.seen + p.dropped
       local state = "open"
       if node.closed then
