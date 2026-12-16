@@ -241,6 +241,8 @@ function M.fields_of(e)
   local out = { type = e.type, title = e.title, tags = vim.list_slice(e.tags, 1) }
   if e.all_day then
     out.all_day = true
+  elseif e.open then
+    out.start, out.open = e.start, true
   else
     out.start, out["end"] = e.start, e["end"]
   end
@@ -251,7 +253,8 @@ function M.fields_of(e)
 end
 
 ---Change entry `n` of a day: `patch` maps fields to their new value (`vim.NIL` removes `reason`, `note`, `title`,
----`tags`). Where the entry came from stays; an imported entry changed this way counts as changed by hand.
+---`tags`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
+---closes an open entry; `open = true` opens a closed one again (its end goes).
 ---@param id string  # `<area>/<date>#<n>`
 ---@param patch table
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
@@ -273,6 +276,11 @@ function M.set(id, patch, opts)
         { code = "invalid_argument" }
     end
   end
+  if patch.open == true and patch["end"] ~= nil and patch["end"] ~= vim.NIL then
+    return nil,
+      "an open entry has no end (give the end alone to close it)",
+      { code = "invalid_argument" }
+  end
   local before
   ---@cast area string
   ---@cast date string
@@ -291,9 +299,18 @@ function M.set(id, patch, opts)
       end
     end
     if patch.all_day == true then
-      merged.start, merged["end"] = nil, nil
-    elseif patch.start ~= nil or patch["end"] ~= nil then
+      merged.start, merged["end"], merged.open = nil, nil, nil
+    elseif patch.start ~= nil or patch["end"] ~= nil or patch.open ~= nil then
       merged.all_day = nil
+    end
+    -- an end closes the entry; open again, it has none
+    if patch.open == true then
+      merged["end"] = nil
+    elseif patch["end"] ~= nil and patch["end"] ~= vim.NIL and patch.open == nil then
+      merged.open = nil
+    end
+    if merged.open == false then
+      merged.open = nil
     end
     if merged.type ~= "absence" and patch.type ~= nil then
       merged.reason = nil

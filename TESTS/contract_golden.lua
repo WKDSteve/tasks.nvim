@@ -744,6 +744,37 @@ function G.write_time(root)
   )
 end
 
+---Write the open calendar entries of the golden cases `time-open-entries` and `time-open-stats` into `root`: one begun
+---today (`G.today`) that counts up to `G.time`, a closed one before it, and one of the day before that was never ended
+---(it counts nothing).
+---@param root string
+function G.write_time_open(root)
+  local dir = root .. "/lib.nvim/TIME"
+  vim.fn.mkdir(dir, "p")
+  local function write(path, text)
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  write(
+    dir .. "/2026-01-01.md",
+    table.concat({ "---", "date: 2026-01-01", "---", "", "- 16:00- work: Forgotten", "" }, "\n")
+  )
+  write(
+    dir .. "/2026-01-02.md",
+    table.concat({
+      "---",
+      "date: 2026-01-02",
+      "---",
+      "",
+      "- 07:30-08:00 travel: Train",
+      "- 08:00- work: Review #sap-100001",
+      "  still running",
+      "",
+    }, "\n")
+  )
+end
+
 ---Write the contacts of the golden cases `contacts` and `contact` into `root`: one with every field and a folder, one
 ---plain, one with a zone that is none (still listed, with its problem).
 ---@param root string
@@ -1550,6 +1581,28 @@ G.cases = {
     request = function(root)
       G.write_time(root)
       return '{"params":{"since":"2026-01-04","until":"2026-01-07"}}'
+    end,
+  },
+  {
+    -- open calendar entries (capability `time_open_entries`): the one begun today counts up to now (`G.time`), the sums
+    -- that hold it say `open`; the one of a day gone by counts nothing and keeps `open`
+    name = "time-open-entries",
+    method = "time_entries",
+    fresh = true,
+    request = function(root)
+      G.write_time_open(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-02"}}'
+    end,
+  },
+  {
+    -- the figures with an open entry of today (capability `time_open_entries`): its minutes up to now count, the
+    -- document, its day, week, month, year and type rows say `open`, and its quarter hours run up to now
+    name = "time-open-stats",
+    method = "time_stats",
+    fresh = true,
+    request = function(root)
+      G.write_time_open(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-02"}}'
     end,
   },
   {

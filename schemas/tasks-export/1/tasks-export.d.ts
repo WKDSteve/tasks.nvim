@@ -1320,6 +1320,10 @@ export type TimeStats = Head & {
   types: string[];
   reasons: string[];
   zones: string[];
+  /**
+   * An open entry of today counts in the figures, with its minutes up to now: they grow until it has its end (capability `time_open_entries`).
+   */
+  open?: true;
   totals: TimeStatsSum[];
   days: TimeStatsPeriod[];
   weeks: TimeStatsPeriod[];
@@ -3048,9 +3052,16 @@ export interface TimeEntryItem {
    * Absent for a day-long entry. The wall time of the day's `tz`, else of the reader's zone.
    */
   start?: string;
+  /**
+   * Absent for a day-long entry and for an open one.
+   */
   end?: string;
   /**
-   * Length; 0 for a day-long entry.
+   * An entry begun and not yet ended (`- HH:MM- type: title`; capability `time_open_entries`): it has a `start` and no `end`. On its own day it counts up to now (`minutes`); on any other day it counts nothing, and check names it when its day is gone.
+   */
+  open?: true;
+  /**
+   * Length; 0 for a day-long entry; for an open entry the minutes up to now on its own day, else 0.
    */
   minutes: number;
   type: TimeType;
@@ -3095,6 +3106,10 @@ export interface TimeSum {
    */
   days: number;
   count: number;
+  /**
+   * An open entry of today counts in here, with its minutes up to now: they grow until it has its end.
+   */
+  open?: true;
 }
 /**
  * The entries of one type in a row of `tasks.time_stats` (an absence per `reason`): the minutes of the timed entries and the day-long ones as days. In `quarters` the minutes are the ones the entries cover in that quarter hour.
@@ -3108,6 +3123,10 @@ export interface TimeStatsSum {
    */
   days: number;
   count: number;
+  /**
+   * An open entry of today counts in here, with its minutes up to now: they grow until it has its end.
+   */
+  open?: true;
 }
 /**
  * A day, ISO week (`YYYY-Www`, Monday to Sunday), month (`YYYY-MM`) or year (`YYYY`) of `tasks.time_stats`, cut to the window: `from` and `to` are its days inside the window, `dates` how many, `partial` when the period reaches beyond it. Every period of the window is a row, also without entries.
@@ -3118,6 +3137,10 @@ export interface TimeStatsPeriod {
   to: Date;
   dates: number;
   partial?: true;
+  /**
+   * An open entry of today counts in the figures of the period, with its minutes up to now.
+   */
+  open?: true;
   /**
    * The minutes of the type `work`.
    */

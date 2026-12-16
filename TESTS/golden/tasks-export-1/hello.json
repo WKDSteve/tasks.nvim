@@ -125,6 +125,7 @@
     "task_tree",
     "tick_step",
     "time_entries",
+    "time_open_entries",
     "time_ops",
     "time_stats",
     "touches",

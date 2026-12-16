@@ -1,0 +1,123 @@
+{
+  "digest": "sha256:bcb5b0d77de2d15d",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "date": "2026-01-01",
+      "day": "lib.nvim/2026-01-01",
+      "edited": false,
+      "etag": "sha256:5da2ee6b5ba49b28",
+      "id": "lib.nvim/2026-01-01#1",
+      "minutes": 0,
+      "open": true,
+      "start": "16:00",
+      "tags": [],
+      "title": "Forgotten",
+      "type": "work"
+    },
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "date": "2026-01-02",
+      "day": "lib.nvim/2026-01-02",
+      "edited": false,
+      "end": "08:00",
+      "etag": "sha256:387281b85a625dfc",
+      "id": "lib.nvim/2026-01-02#1",
+      "minutes": 30,
+      "start": "07:30",
+      "tags": [],
+      "title": "Train",
+      "type": "travel"
+    },
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "date": "2026-01-02",
+      "day": "lib.nvim/2026-01-02",
+      "edited": false,
+      "etag": "sha256:387281b85a625dfc",
+      "id": "lib.nvim/2026-01-02#2",
+      "minutes": 90,
+      "note": "still running",
+      "open": true,
+      "start": "08:00",
+      "tags": [
+        "sap-100001"
+      ],
+      "title": "Review",
+      "type": "work"
+    }
+  ],
+  "kind": "tasks.time_entries",
+  "plugin": "tasks.nvim",
+  "problems": [],
+  "reasons": [
+    "vacation",
+    "sick",
+    "holiday",
+    "comp_time"
+  ],
+  "rev": "rev:07c77e",
+  "schema": 1,
+  "since": "2026-01-01",
+  "sums": [
+    {
+      "count": 1,
+      "date": "2026-01-01",
+      "days": 0,
+      "minutes": 0,
+      "type": "work"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-02",
+      "days": 0,
+      "minutes": 30,
+      "type": "travel"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-02",
+      "days": 0,
+      "minutes": 90,
+      "open": true,
+      "type": "work"
+    }
+  ],
+  "totals": [
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 30,
+      "type": "travel"
+    },
+    {
+      "count": 2,
+      "days": 0,
+      "minutes": 90,
+      "open": true,
+      "type": "work"
+    }
+  ],
+  "types": [
+    "work",
+    "break",
+    "away",
+    "absence",
+    "travel",
+    "note"
+  ],
+  "until": "2026-01-02",
+  "vault": {
+    "id": "vault"
+  }
+}

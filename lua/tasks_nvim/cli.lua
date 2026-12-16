@@ -247,7 +247,7 @@ commands:
   time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]
                                           the figures of a window (default: this month to today, by week): work and
                                           minutes per type per period, then per tag (tasks.time_stats)
-  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
+  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md; types: work, break, away, absence
                                           (vacation, sick, holiday, comp_time), travel, note
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
@@ -3239,7 +3239,7 @@ TIME_SUBS.list = function(ctx, rest)
     return 0
   end
   for _, e in ipairs(doc.items) do
-    local time = e.all_day and "all-day" or (e.start .. "-" .. e["end"])
+    local time = e.all_day and "all-day" or (e.start .. "-" .. (e["end"] or ""))
     local kind = e.type .. (e.reason and ("/" .. e.reason) or "")
     ctx.say(("%s\t%s\t%s\t%s\t%s"):format(e.id, time, kind, e.title, table.concat(e.tags, ",")))
   end
@@ -3318,19 +3318,22 @@ TIME_SUBS.stats = function(ctx, rest)
   return 0
 end
 
----`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`
+---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`:
+---`HH:MM-` begins an open entry (it ends when `time_set` gives it its end).
 TIME_SUBS.add = function(ctx, rest)
   local opt = ctx.args.opt
   local area, date, time, kind, title = rest[1], rest[2], rest[3], rest[4], rest[5]
   if not area or not date or not time or not kind or #rest > 5 then
     ctx.warn(
-      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]'
+      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]'
     )
     return 2
   end
   local entry = { title = title, note = opt.note }
   if time == "all-day" then
     entry.all_day = true
+  elseif time:match("^[^-]+%-$") then
+    entry.start, entry.open = time:sub(1, -2), true
   else
     entry.start, entry["end"] = time:match("^([^-]+)%-(.+)$")
   end

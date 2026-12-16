@@ -730,11 +730,13 @@ Free text stays above the list.
   a note: the lines indented under an entry
 - 09:00-10:15 work: Case 100001 #sap-100001 {source=demo key=pc1:2026-12-01:1 certainty=likely sum=6f1d1f0c0c11}
 - 12:00-12:30 break
+- 13:00- work: Review, still running
 ```
 
 A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
 
-- **the time**: `HH:MM-HH:MM` (the end after the beginning; `24:00` as an end) or `all-day`.
+- **the time**: `HH:MM-HH:MM` (the end after the beginning; `24:00` as an end), `HH:MM-` (an **open** entry: begun,
+  not ended yet) or `all-day`.
 - **the type**: `work` (proof of work time), `break`, `away` (away from the work at hand), `absence`, `travel`,
   `note`. The words are English like every value of the engine; a client shows them in its language. Only an
   `absence` has a reason: `vacation`, `sick`, `holiday`, `comp_time`. A new type is one more word in
@@ -751,6 +753,16 @@ entry. A day file with a line the engine cannot read is not written by the engin
 is mended; `check` names the line (`time-bad-line`, `time-bad-time`, `time-bad-type`, `time-bad-attr`,
 `time-date-mismatch`, `time-bad-tz`, `time-file-name`, `time-too-long`, `time-too-many`). A day whose last entry goes
 loses its file when no free text is left in it.
+
+**An open entry** (`- 13:00- work: Review`, capability `time_open_entries`) is the work that is running now. On its own
+day it counts from its beginning up to now (the wall time of the machine, or the `time` a caller gives) in
+`tasks.time_entries` and `tasks.time_stats`, as `minutes` and in the quarter hours; a sum, a period row and the
+document that hold one of today say `open`, and their `rev` takes in the minute of now, so the figures grow with the
+clock. On any other day it counts nothing: a day gone by that still holds one is named by `check`
+(`time-open-past`: it needs its end). `time_add` makes one with `{ start, open: true }` and no `end` (a missing end
+alone is refused: open is asked for); `time_set` with an `end` closes it (its inverse opens it again), with
+`open: true` opens a closed one (its end goes), and `end` with `open: true` at once is `invalid_argument`. An import
+never brings one (`time-blocks/1` and iCalendar entries have their end), and a day-long entry is never open.
 
 **The exchange document `time-blocks/1`.** Another program (casedesk's work log, a calendar export) hands entries
 over as one JSON document, `time_import` takes it and `tasks time import <file>` reads it from a file:

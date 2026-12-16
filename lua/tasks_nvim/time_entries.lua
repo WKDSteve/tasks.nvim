@@ -16,13 +16,19 @@
 ---       a note, indented under its entry
 ---     - all-day absence/vacation: Holiday
 ---     - 12:00-12:30 break
+---     - 13:00- work: Review, still running
 ---
 --- A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`: the time is `HH:MM-HH:MM` (the end
---- after the beginning, `24:00` as an end) or `all-day`; the type one of `M.TYPES`, the reason one of `M.REASONS` (only
+--- after the beginning, `24:00` as an end), `HH:MM-` (an open entry: begun, not yet ended) or `all-day`; the type one
+--- of `M.TYPES`, the reason one of `M.REASONS` (only
 --- for `absence`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
 --- from (`source`, `key`, `certainty`) and the check sum of what it said when it came (`sum`). An entry whose text no
 --- longer has that sum was changed by hand: an import leaves it as it is (`M.merge`). Lines indented under an entry are
 --- its note. Every other line (prose, headings) is kept as it is, above the list, when the file is written.
+---
+--- An open entry (`open = true`, no `end`) counts on its own day from its beginning up to now (`M.resolve_open`, the
+--- wall time of the machine or the caller's), on any other day nothing: a day gone by that still holds one is a finding
+--- of `check` (`time-open-past`). It is closed by giving it an end (`time_set`); an import never brings one.
 ---
 --- The id of a day is `<area>/<date>`, of an entry `<area>/<date>#<n>` (`n` its place in the file, from 1): an entry is
 --- changed on the version of the file the caller read (`if_match`), so a place that moved is a conflict, never a wrong
@@ -145,8 +151,11 @@ end
 ---@field n integer               # Place in the file, from 1.
 ---@field all_day boolean
 ---@field start? string           # `HH:MM`; absent for a day-long entry.
----@field ["end"]? string         # `HH:MM` or `24:00`.
----@field minutes integer         # Length; 0 for a day-long entry.
+---@field ["end"]? string         # `HH:MM` or `24:00`; absent for a day-long or an open entry.
+---@field open? boolean           # Begun and not yet ended (`HH:MM-`).
+---@field live? boolean          # An open entry of today (`M.resolve_open`): its minutes grow with the clock.
+---@field upto? string            # An open entry: where it ends for now (`M.resolve_open`), nil when it counts nothing.
+---@field minutes integer         # Length; 0 for a day-long entry, up to now for an open one (`M.resolve_open`).
 ---@field type string
 ---@field reason? string
 ---@field title string
@@ -179,7 +188,7 @@ end
 ---@param e table
 ---@return string
 function M.entry_line(e)
-  local time = e.all_day and M.ALL_DAY or (e.start .. "-" .. e["end"])
+  local time = e.all_day and M.ALL_DAY or (e.start .. "-" .. (e["end"] or ""))
   local line = "- " .. time .. " " .. e.type .. (e.reason and ("/" .. e.reason) or "")
   if e.title and e.title ~= "" then
     line = line .. ": " .. e.title
@@ -231,11 +240,17 @@ function M.parse_line(line)
   if time == M.ALL_DAY then
     e.all_day = true
     e.minutes = 0
+  elseif time:match("^%d%d:%d%d%-$") then
+    local s = time:sub(1, 5)
+    if not M.minutes_of(s) then
+      return nil, "the time is not HH:MM-HH:MM, HH:MM- or all-day", "time-bad-time"
+    end
+    e.all_day, e.start, e.open, e.minutes = false, s, true, 0
   else
     local s, en = time:match("^(%d%d:%d%d)%-(%d%d:%d%d)$")
     local from, to = M.minutes_of(s), M.minutes_of(en, true)
     if not from or not to then
-      return nil, "the time is not HH:MM-HH:MM or all-day", "time-bad-time"
+      return nil, "the time is not HH:MM-HH:MM, HH:MM- or all-day", "time-bad-time"
     end
     if to <= from then
       return nil, "the end is not after the beginning", "time-bad-time"
@@ -438,7 +453,11 @@ function M.less(a, b)
   if not a.all_day and a.start ~= b.start then
     return a.start < b.start
   end
+  -- an open entry after a closed one of the same beginning
   if not a.all_day and a["end"] ~= b["end"] then
+    if a["end"] == nil or b["end"] == nil then
+      return b["end"] == nil
+    end
     return M.minutes_of(a["end"], true) < M.minutes_of(b["end"], true)
   end
   return (a.n or 0) < (b.n or 0)
@@ -503,6 +522,7 @@ function M.validate(raw, opts)
     key = true,
     certainty = true,
     sum = true,
+    open = true,
   }
   for k in pairs(raw) do
     if not known[k] then
@@ -510,11 +530,28 @@ function M.validate(raw, opts)
     end
   end
   local e = { tags = {}, note = "", title = "" }
+  if raw.open ~= nil and raw.open ~= true and raw.open ~= false then
+    return nil, "open must be true or false"
+  end
   if raw.all_day == true then
-    if raw.start ~= nil or raw["end"] ~= nil then
-      return nil, "a day-long entry has no start or end"
+    if raw.start ~= nil or raw["end"] ~= nil or raw.open == true then
+      return nil, "a day-long entry has no start or end and is never open"
     end
     e.all_day, e.minutes = true, 0
+  elseif raw.open == true then
+    if opts.import then
+      return nil, "an imported entry has an end (open is for an entry begun by hand)"
+    end
+    if raw.all_day ~= nil and raw.all_day ~= false then
+      return nil, "all_day must be true or false"
+    end
+    if raw["end"] ~= nil then
+      return nil, "an open entry has no end (give the end to close it)"
+    end
+    if not M.minutes_of(raw.start) then
+      return nil, "start must be HH:MM"
+    end
+    e.all_day, e.start, e.open, e.minutes = false, raw.start, true, 0
   else
     if raw.all_day ~= nil and raw.all_day ~= false then
       return nil, "all_day must be true or false"
@@ -619,6 +656,30 @@ function M.validate(raw, opts)
   end
   e.edited = e.sum ~= nil and e.sum ~= M.sum_of(e)
   return e, nil
+end
+
+---Give the open entries of `days` their minutes and where they end for now: on `today` from the beginning up to
+---`now` (`HH:MM`, nothing while `now` is not past the beginning), on any other day nothing (a day gone by that holds
+---one is a finding of `check`; a day to come has not begun). An open entry of `today` is `live`: its minutes grow
+---with the clock, also while it has not begun. Changes the entries in place; a closed entry stays as it is.
+---@param days Tasks.TimeDay[]
+---@param today string  `YYYY-MM-DD`
+---@param now string    `HH:MM`
+function M.resolve_open(days, today, now)
+  local at = M.minutes_of(now)
+  for _, day in ipairs(days) do
+    for _, e in ipairs(day.entries) do
+      if e.open then
+        local from = M.minutes_of(e.start)
+        e.live = day.date == today or nil
+        if day.date == today and at and from and at > from then
+          e.minutes, e.upto = at - from, now
+        else
+          e.minutes, e.upto = 0, nil
+        end
+      end
+    end
+  end
 end
 
 ---Check a `time-blocks/1` document and sort its entries by day. `days` are the days it covers: its `days` list, else

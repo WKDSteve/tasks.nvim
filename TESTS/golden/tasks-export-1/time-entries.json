@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:6781b0c496ba581e",
+  "digest": "sha256:6ccc915f3afbeaaa",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -86,7 +86,7 @@
       "code": "time-bad-time",
       "file": "lib.nvim/TIME/2026-01-06.md",
       "id": "lib.nvim/2026-01-06",
-      "msg": "line 6: the time is not HH:MM-HH:MM or all-day"
+      "msg": "line 6: the time is not HH:MM-HH:MM, HH:MM- or all-day"
     }
   ],
   "reasons": [

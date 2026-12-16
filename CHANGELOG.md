@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Open calendar entries (`tasks-export/1`, additive, capability `time_open_entries`): a line `- HH:MM- type: title` is
+  an entry begun and not ended. On its own day it counts up to now in `tasks.time_entries` and `tasks.time_stats`
+  (`open` on the item, and on the sums, period rows and the figures that hold one of today; their `rev` moves with the
+  minute), on any other day nothing; `check` names one of a day gone by (`time-open-past`). `time_add` takes
+  `{ start, open: true }`, `time_set` closes it with an `end` (the inverse opens it again) and opens a closed one with
+  `open: true`; `tasks time add` takes `HH:MM-`. An import never brings one. A reader that took `end` as always there
+  for a timed entry must look at `open` now. Spec `tasks_time_open_spec`, goldens `time-open-entries`,
+  `time-open-stats`.
 - The files of a call of a meeting (`tasks-export/1`, additive, capability `meeting_call_files`): `recording` takes a
   file of the meeting folder below `assets/videos/` or `assets/audio/` besides an http(s) address, the new field
   `transcript` an address or a file below `assets/transcripts/` (`vtt`, `srt`, `txt`, `docx`, `md`); the meeting entry

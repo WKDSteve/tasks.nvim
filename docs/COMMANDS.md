@@ -1377,8 +1377,9 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
   `tasks.time_stats`): one line per period (`period`, `from..to`, `work H:MM`, the minutes per type, a day-long entry
   as `<n>d`, an absence per reason), then one `tag` line per tag with its minutes (`(none)` for the entries without a
   tag). `--format=json` prints the whole document (also the weekdays and the quarter hours of the day).
-- `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
-  [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`.
+- `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
+  [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
+  begins an open entry (it counts up to now until it has its end).
 - `tasks time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]` removes one (`time_remove`; the place `n` as `time list`
   names it).
 - `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file

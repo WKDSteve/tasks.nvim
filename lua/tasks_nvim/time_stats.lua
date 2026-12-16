@@ -11,6 +11,8 @@
 ---   - the times are the wall times of the day file as written (`tz` is not converted): an entry `09:00-10:00` counts
 ---     09:00 to 10:00 whatever zone its day names; the zones the window holds are listed (`zones`);
 ---   - an end `24:00` closes the day: an entry never spills into the next day (an entry over midnight is two entries);
+---   - an open entry (`HH:MM-`) counts as far as `time_entries.resolve_open` gave it (up to now on its day, else
+---     nothing); every row and sum that holds one of today (its minutes grow with the clock) says `open`;
 ---   - every day, week (ISO, Monday to Sunday), month and year of the window is a row, also without entries, cut to the
 ---     window (`from`, `to`, `dates`; `partial` when the period reaches beyond it);
 ---   - `work` is the minutes of the type `work`, `first`/`last` the beginning of the first and the end of the last
@@ -111,6 +113,9 @@ local function sums(types)
       end)
     end
     s.count = s.count + 1
+    if e.live then
+      s.open = true
+    end
     if e.all_day then
       s.days = s.days + 1
     else
@@ -145,6 +150,9 @@ local function period(key, first, last, since, until_, types)
   return row,
     function(e)
       add(e)
+      if e.live then
+        row.open = true
+      end
       if e.type == "work" and not e.all_day then
         row.work = row.work + e.minutes
       end
@@ -153,6 +161,7 @@ end
 
 ---@class Tasks.TimeStats
 ---@field zones string[]
+---@field open? boolean           # An open entry of today is counted (its minutes grow, `time_entries.resolve_open`).
 ---@field totals table[]
 ---@field days table[]
 ---@field weeks table[]
@@ -269,6 +278,9 @@ function M.build(days, since, until_, types)
         zones[day.tz] = true
       end
       for _, e in ipairs(day.entries) do
+        if e.live then
+          out.open = true
+        end
         add_total(e)
         d.add(e)
         week_add[week_of[day.date]](e)
@@ -292,7 +304,8 @@ function M.build(days, since, until_, types)
           }
         else
           local from = te.minutes_of(e.start)
-          local to = te.minutes_of(e["end"], true)
+          -- an open entry covers its day up to now (`upto`), or nothing yet
+          local to = te.minutes_of(e.open and e.upto or e["end"], true) or from
           ---@cast from integer
           ---@cast to integer
           for s = math.floor(from / 15), math.ceil(to / 15) - 1 do
@@ -301,7 +314,7 @@ function M.build(days, since, until_, types)
               slot_add[s](e, hi - lo)
             end
           end
-          if e.type == "work" then
+          if e.type == "work" and to > from then
             if not first_of[day.date] or from < first_of[day.date] then
               first_of[day.date] = from
             end

@@ -214,6 +214,9 @@ mutate("a quarter hour past the day", "time-stats", (d) => (d.quarters[0].slot =
 mutate("a weekday 0", "time-stats", (d) => (d.weekdays[0].weekday = 0));
 mutate("a day-long entry without its id", "time-stats", (d) => delete d.days[2].all_day[0].id);
 mutate("time figures without quarters", "time-stats", (d) => delete d.quarters);
+mutate("an open entry that says it is not open", "time-open-entries", (d) => (d.items[2].open = false));
+mutate("a sum that is open in words", "time-open-entries", (d) => (d.totals[1].open = "yes"));
+mutate("time figures open in words", "time-open-stats", (d) => (d.open = 1));
 mutate("a quick proposal without a day", "meeting-parse", (d) => delete d.fields.date);
 mutate("a quick proposal with a field meeting_new does not take", "meeting-parse", (d) => (d.fields.status = "done"));
 mutate("a quick proposal with a time that is none", "meeting-parse", (d) => (d.fields.time = "25:00"));

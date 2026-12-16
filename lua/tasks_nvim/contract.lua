@@ -188,6 +188,7 @@ M.CAPABILITIES = {
   "task_tree",
   "tick_step",
   "time_entries",
+  "time_open_entries",
   "time_ops",
   "time_stats",
   "touches",
@@ -4038,11 +4039,34 @@ end
 
 -- ── calendar entries that are no meetings ───────────────────────────────────
 
+---Count the open entries of `days` up to now (`time_entries.resolve_open`): today and now are the caller's
+---(`opts.today`, `opts.time`) or this machine's. The line a revision takes in while an open entry of today is in the
+---window (its minutes change with the clock, not with a file), else nil.
+---@param days Tasks.TimeDay[]
+---@param opts? { today?: string, time?: string }
+---@return string|nil
+local function open_now(days, opts)
+  local today = opts and opts.today or model.today()
+  local now = opts and opts.time or tostring(os.date("%H:%M"))
+  require("tasks_nvim.time_entries").resolve_open(days, today, now)
+  for _, day in ipairs(days) do
+    for _, e in ipairs(day.entries) do
+      if e.live then
+        return "open\t" .. today .. "T" .. now
+      end
+    end
+  end
+  return nil
+end
+
 ---`tasks.time_entries`: the calendar entries of a window of days (`since` to `until`, both given, at most
 ---`time_entries.MAX_DAYS` days), by day, then day-long first, then by beginning, then area. `area` (an area or a group),
 ---`type`, `tag` and `source` narrow it. `sums` has the minutes per day and type of the entries listed (a day-long entry
 ---counts as a day in `days`, not in `minutes`); `totals` the same per type over the window. A day file with a broken
----line is listed with its `problems` (the entries that could be read stay). The revision is over the day files read.
+---line is listed with its `problems` (the entries that could be read stay). The revision is over the day files read
+---(and the minute of now while an open entry of today is in it). An open entry (`open`, capability
+---`time_open_entries`) has no `end` and counts up to now on its day, nothing on another (`time_entries.resolve_open`);
+---a sum that holds one of today (its minutes grow with the clock) says `open`.
 ---Capability `time_entries`.
 ---@param params table
 ---@param opts? { root?: string }
@@ -4085,6 +4109,10 @@ function M.time_entries(params, opts)
     local days, errors =
       te.all({ root = root, since = params.since, ["until"] = params["until"], areas = area_set })
     local rows, lines, problems = {}, {}, {}
+    local now_line = open_now(days or {}, opts)
+    if now_line then
+      lines[#lines + 1] = now_line
+    end
     for _, day in ipairs(days or {}) do
       lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
       for i, msg in ipairs(day.errors) do
@@ -4138,6 +4166,7 @@ function M.time_entries(params, opts)
           all_day = e.all_day,
           start = e.start,
           ["end"] = e["end"],
+          open = e.open or nil,
           minutes = e.minutes,
           type = e.type,
           reason = e.reason,
@@ -4163,6 +4192,9 @@ function M.time_entries(params, opts)
       end
       for _, s in ipairs({ sum_at[k], total_at[e.type] }) do
         s.count = s.count + 1
+        if e.live then
+          s.open = true
+        end
         if e.all_day then
           s.days = s.days + 1
         else
@@ -4200,6 +4232,7 @@ local function time_sum(s)
     minutes = s.minutes,
     days = s.days,
     count = s.count,
+    open = s.open,
   })
 end
 
@@ -4213,6 +4246,7 @@ local function time_period(r)
     to = r.to,
     dates = r.dates,
     partial = r.partial,
+    open = r.open,
     work = r.work,
     first = r.first,
     ["last"] = r["last"],
@@ -4226,7 +4260,9 @@ end
 ---absence by reason; a day-long entry counts as a day, never as minutes, and is named on its day), per tag (the
 ---entries without a tag in one row without `tag`), and the patterns over the weekdays and the quarter hours of the day.
 ---Every period of the window is a row, also without entries. A day file with a broken line counts with the entries it
----could read and is named in `problems`. The rules: `tasks_nvim.time_stats`. Capability `time_stats`.
+---could read and is named in `problems`. An open entry counts up to now on its day (`time_entries.resolve_open`); the
+---document, a period and a sum that hold one of today say `open` (capability `time_open_entries`). The rules:
+---`tasks_nvim.time_stats`. Capability `time_stats`.
 ---@param params table
 ---@param opts? { root?: string }
 ---@return table|nil doc
@@ -4266,6 +4302,10 @@ function M.time_stats(params, opts)
     local days, errors =
       te.all({ root = root, since = params.since, ["until"] = params["until"], areas = area_set })
     local lines, problems = {}, {}
+    local now_line = open_now(days or {}, opts)
+    if now_line then
+      lines[#lines + 1] = now_line
+    end
     for _, day in ipairs(days or {}) do
       lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
       for i, msg in ipairs(day.errors) do
@@ -4283,6 +4323,7 @@ function M.time_stats(params, opts)
     doc.types = vim.list_slice(te.TYPES, 1)
     doc.reasons = vim.list_slice(te.REASONS, 1)
     doc.zones = s.zones
+    doc.open = s.open
     doc.totals = vim.tbl_map(time_sum, s.totals)
     doc.days = vim.tbl_map(time_period, s.days)
     doc.weeks = vim.tbl_map(time_period, s.weeks)

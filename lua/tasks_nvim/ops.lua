@@ -4586,7 +4586,8 @@ local function do_time_add(op, ctx)
 end
 
 ---The fields of an entry that a change sets: what a request gives, without where it came from.
-local TIME_PATCH_KEYS = { "all_day", "start", "end", "type", "reason", "title", "tags", "note" }
+local TIME_PATCH_KEYS =
+  { "all_day", "start", "end", "open", "type", "reason", "title", "tags", "note" }
 
 ---`time_set` { id, patch, if_match? }: change a calendar entry (`time_write.set`); an imported entry changed this way
 ---counts as changed by hand. The answer has an `inverse`.
@@ -4613,8 +4614,8 @@ local function do_time_set(op, ctx)
     for k in pairs(op.patch) do
       wanted[k] = true
     end
-    if wanted.all_day or wanted.start or wanted["end"] then
-      wanted.all_day, wanted.start, wanted["end"] = true, true, true
+    if wanted.all_day or wanted.start or wanted["end"] or wanted.open then
+      wanted.all_day, wanted.start, wanted["end"], wanted.open = true, true, true, true
     end
     if wanted.type then
       wanted.reason = true
@@ -4634,7 +4635,11 @@ local function do_time_set(op, ctx)
       back.all_day = nil
     end
     if back.all_day == true then
-      back.start, back["end"] = nil, nil
+      back.start, back["end"], back.open = nil, nil, nil
+    end
+    -- an entry that was closed is closed again by its end; one that was open opens again
+    if back.open == vim.NIL then
+      back.open = nil
     end
     entry.inverse = json.object({
       op = "time_set",

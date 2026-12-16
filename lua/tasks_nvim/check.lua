@@ -121,7 +121,8 @@
 ---  - calendar entries (`<area>/TIME/<YYYY-MM-DD>.md`, `tasks_nvim.time_entries`), all errors: `time-file-name` (the
 ---    name is no day), `time-date-mismatch`, `time-bad-tz`, `time-bad-line`, `time-bad-time`, `time-bad-type`,
 ---    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. A broken day is not
----    written by the engine until it is mended (a line it cannot read would be lost).
+---    written by the engine until it is mended (a line it cannot read would be lost). `time-open-past` (warning): an
+---    open entry (`HH:MM-`) on a day before today, which counts nothing until it is given its end.
 ---  - learning paths (`<area>/ROADMAP/paths/`, `tasks_nvim.paths`): a broken path file with the codes of a plan file
 ---    as `path-...` (and `path-no-stages`); `path-id-taken` (error); `path-reason-missing`, `path-duplicate-key`,
 ---    `path-bad-key`, `path-bad-mark`, `path-image-outside`, `path-arrow-dangling`, `path-image-missing`, `path-cycle`,
@@ -1126,11 +1127,12 @@ local function contact_findings(findings, open_ids, names, scan_opts, is_finishe
 end
 
 ---The findings of the day files of calendar entries (`<area>/TIME/`): a broken file with its own codes, every day of
----the areas checked (a window does not apply).
+---the areas checked (a window does not apply); an open entry of a day before `today` (`time-open-past`).
 ---@param findings Tasks.Finding[]
 ---@param names string[]
 ---@param scan_opts table
-local function time_findings(findings, names, scan_opts)
+---@param today string
+local function time_findings(findings, names, scan_opts, today)
   local te = require("tasks_nvim.time_entries")
   local root = scan_opts.root
   for _, name in ipairs(names) do
@@ -1141,6 +1143,22 @@ local function time_findings(findings, names, scan_opts)
     for _, day in ipairs(list or {}) do
       for i, msg in ipairs(day.errors) do
         add(findings, "error", day.error_codes[i] or "frontmatter-invalid", day, msg)
+      end
+      if model.is_date(day.date) and day.date < today then
+        for _, e in ipairs(day.entries) do
+          if e.open then
+            add(
+              findings,
+              "warning",
+              "time-open-past",
+              day,
+              ("line %d: the entry begun at %s is still open on a day gone by: it counts nothing until it has its end"):format(
+                e.line,
+                e.start
+              )
+            )
+          end
+        end
       end
     end
   end
@@ -2630,7 +2648,7 @@ local function run_checks(opts)
   project_findings(findings, open_ids, names, scan_opts, is_finished, repos)
   meeting_findings(findings, hints, open_ids, names, scan_opts, is_finished, today, repos)
   contact_findings(findings, open_ids, names, scan_opts, is_finished)
-  time_findings(findings, names, scan_opts)
+  time_findings(findings, names, scan_opts, today)
   path_findings(findings, open_ids, names, scan_opts, is_finished, hints, repos)
   requires_findings(findings, names, scan_opts)
   competence_findings(findings, names, scan_opts)
