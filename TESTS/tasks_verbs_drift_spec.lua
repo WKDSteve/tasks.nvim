@@ -306,6 +306,7 @@ return function(H)
         "tasks",
         "time",
         "title",
+        "transcript",
         "tz",
       },
     },

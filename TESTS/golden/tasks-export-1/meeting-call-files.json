@@ -1,0 +1,71 @@
+{
+  "agenda": [],
+  "agenda_proposals": [],
+  "body": "\n## Zusammenfassung\n\u003c!-- from the recap of the call -->\nAlpha ships in March.\nRick writes the notes.\n\n## Protokoll\n- 10:05 Start\n",
+  "body_truncated": false,
+  "digest": "sha256:dacd9276aa62fe6f",
+  "documents": [],
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "followups": [],
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.meeting",
+  "meeting": {
+    "agenda": {
+      "ticked": 0,
+      "total": 0
+    },
+    "all_day": false,
+    "area": "lib.nvim",
+    "assets": [
+      "assets/transcripts/call.vtt",
+      "assets/videos/call.mp4"
+    ],
+    "created": "2026-01-02",
+    "date": "2026-01-14",
+    "duration_min": 30,
+    "ends_at": "2026-01-14T10:30",
+    "etag": "sha256:00b9ed7432377833",
+    "file": "lib.nvim/MEETINGS/call/call.md",
+    "folder": true,
+    "followups": {
+      "ticked": 0,
+      "total": 0
+    },
+    "has_decisions": false,
+    "has_protocol": true,
+    "has_recap": true,
+    "has_result": false,
+    "id": "lib.nvim/call",
+    "notify": [],
+    "online": "https://zoom.us/j/123",
+    "online_service": "zoom",
+    "participants": {
+      "present": 0,
+      "total": 0
+    },
+    "problems": [],
+    "recording": "assets/videos/call.mp4",
+    "slug": "call",
+    "starts_at": "2026-01-14T10:00",
+    "status": "done",
+    "summary": "Alpha ships in March. Rick writes the notes.",
+    "tags": [],
+    "tasks": [],
+    "time": "10:00",
+    "title": "Call with Rick",
+    "transcript": "assets/transcripts/call.vtt",
+    "valid": true
+  },
+  "participants": [],
+  "plugin": "tasks.nvim",
+  "recap": "Alpha ships in March.\nRick writes the notes.",
+  "rev": "rev:f35627",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

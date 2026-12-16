@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:f34c162d7534b73b",
+  "digest": "sha256:ceb5365cea7dbac7",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -27,6 +27,7 @@
       },
       "has_decisions": false,
       "has_protocol": false,
+      "has_recap": false,
       "has_result": false,
       "id": "lib.nvim/one-on-one-2026-01-05",
       "notify": [],
@@ -69,6 +70,7 @@
       },
       "has_decisions": false,
       "has_protocol": false,
+      "has_recap": false,
       "has_result": true,
       "id": "lib.nvim/one-on-one-2026-01-12",
       "notify": [],
@@ -110,6 +112,7 @@
       },
       "has_decisions": false,
       "has_protocol": false,
+      "has_recap": false,
       "has_result": false,
       "id": "lib.nvim/one-on-one-2026-01-26",
       "notify": [],
@@ -152,6 +155,7 @@
       },
       "has_decisions": false,
       "has_protocol": false,
+      "has_recap": false,
       "has_result": false,
       "id": "lib.nvim/one-on-one-2026-02-02",
       "notify": [],

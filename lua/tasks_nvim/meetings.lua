@@ -13,7 +13,8 @@
 --- Frontmatter (flat YAML): `title`, `status` (`planned`, `done`, `cancelled`), `date`, `time` (the beginning, `HH:MM`;
 --- none: all day), `end` (`HH:MM`) or `duration` (`45m`, `2h`, `1h30m`), `tz` (an IANA zone, only checked for its
 --- form: the clients convert), `location`, `online` (an http(s) address; the service is told from its host),
---- `tasks`, `notify` (`-15m`, `-2h`, `-1d@18:00`), `notify_to`, `image`, `icon`, `tags`, `recording`, `summary`,
+--- `tasks`, `notify` (`-15m`, `-2h`, `-1d@18:00`), `notify_to`, `image`, `icon`, `tags`, `recording` and `transcript`
+--- (an http(s) address, or a file of the meeting folder, `CALL_FILES`), `summary`,
 --- `overlap` (`ok`: the meeting may share its time with another one, no `meeting-overlap`), `created`, `updated`; a
 --- series `repeat`, `repeat_until`, `except`, an occurrence of one `series`.
 ---
@@ -24,7 +25,8 @@
 --- The body is prose with a few sections the engine reads: `## Agenda` (checkboxes), `## Teilnehmer` /
 --- `## Participants` (`- [ ] Name <mail> (role)`, ticked = present), `## Unterlagen` / `## Documents` (links, paths),
 --- `## Protokoll` / `## Minutes`, `## Beschlüsse` / `## Decisions`, `## Folgeaufgaben` / `## Follow-ups` (checkboxes,
---- `-> <id>` names the task made of the line) and `## Ergebnis` / `## Result`.
+--- `-> <id>` names the task made of the line), `## Ergebnis` / `## Result` and `## Zusammenfassung` / `## Recap` (the
+--- summary of the call, pasted or taken from a file).
 ---
 --- Not its job: writing (`ops`), the rule check across files (`check`), the documents (`contract`).
 
@@ -108,8 +110,52 @@ local HEADINGS = {
   decisions = { "## Beschlüsse", "## Decisions" },
   followups = { "## Folgeaufgaben", "## Follow-ups" },
   result = { "## Ergebnis", "## Result" },
+  recap = { "## Zusammenfassung", "## Recap" },
 }
 M.HEADINGS = HEADINGS
+
+---The folders below the meeting folder a file of the call may lie in, and the endings it may have: `recording` (a video
+---or the sound of the call) and `transcript`. Anything else of the field is an http(s) address.
+---@type table<string, { dirs: string[], endings: table<string, true> }>
+M.CALL_FILES = {
+  recording = {
+    dirs = { "assets/videos/", "assets/audio/" },
+    endings = {
+      mp4 = true,
+      webm = true,
+      mov = true,
+      mkv = true,
+      m4a = true,
+      mp3 = true,
+      wav = true,
+      ogg = true,
+    },
+  },
+  transcript = {
+    dirs = { "assets/transcripts/" },
+    endings = { vtt = true, srt = true, txt = true, docx = true, md = true },
+  },
+}
+
+---Whether `value` names a file of the call as `field` takes it: a path below one of its folders (`CALL_FILES`), of
+---one of its endings, without `..`, a backslash or a folder below.
+---@param field "recording"|"transcript"
+---@param value string
+---@return boolean
+function M.is_call_file(field, value)
+  local spec = M.CALL_FILES[field]
+  if not spec or value:find("\\", 1, true) then
+    return false
+  end
+  for _, dir in ipairs(spec.dirs) do
+    if value:sub(1, #dir) == dir then
+      local name = value:sub(#dir + 1)
+      local ending = name:match("^[^/]+%.([%w]+)$")
+      return ending ~= nil and not name:match("^%.") and spec.endings[ending:lower()] == true
+    end
+  end
+  return false
+end
 
 ---Hosts of the services (exact host, or a suffix after a dot).
 local SERVICE_HOSTS = {
@@ -452,7 +498,9 @@ end
 ---@field image_alias? boolean      # The file writes `image:` (the old name of `cover:`).
 ---@field icon? Tasks.Icon           # `icon:` (`model.icon_of`): an emoji, an asset or a word of `ICONS`.
 ---@field tags string[]
----@field recording? string
+---@field recording? string       # An http(s) address, or a file below `assets/videos/` or `assets/audio/`.
+---@field transcript? string      # An http(s) address, or a file below `assets/transcripts/`.
+---@field recap? string           # The text of `## Zusammenfassung` / `## Recap`, without comments; nil when empty.
 ---@field overlap_ok? boolean       # `overlap: ok`: the meeting may share its time with another one.
 ---@field created? string
 ---@field updated? string
@@ -704,11 +752,21 @@ function M.parse(text, ctx)
   elseif online then
     m.online, m.online_service = online, M.online_service(online)
   end
-  local recording = model.field_text(meta.recording, "recording", bad)
-  if recording and not model.is_web_link(recording) then
-    bad("meeting-bad-recording", "recording is no http(s) address: " .. recording)
-  else
-    m.recording = recording
+  -- the files of the call: an address, or a file of the meeting folder (`CALL_FILES`)
+  for _, field in ipairs({ "recording", "transcript" }) do
+    local value = model.field_text(meta[field], field, bad)
+    if value and not model.is_web_link(value) and not M.is_call_file(field, value) then
+      bad(
+        "meeting-bad-" .. field,
+        ("%s is no http(s) address and no file below %s: %s"):format(
+          field,
+          table.concat(M.CALL_FILES[field].dirs, " or "),
+          value
+        )
+      )
+    else
+      m[field] = value
+    end
   end
   local overlap = model.field_text(meta.overlap, "overlap", bad)
   if overlap == "ok" then
@@ -803,6 +861,8 @@ function M.parse(text, ctx)
   m.has_result = visible(section_lines(lines, HEADINGS.result)) ~= ""
   m.has_decisions = visible(section_lines(lines, HEADINGS.decisions)) ~= ""
   m.has_protocol = visible(section_lines(lines, HEADINGS.protocol)) ~= ""
+  local recap = visible(section_lines(lines, HEADINGS.recap))
+  m.recap = recap ~= "" and recap or nil
 
   m.valid = #errors == 0
   return m

@@ -301,7 +301,17 @@
         },
         "recording": {
           "type": "string",
-          "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
+          "pattern": "^([Hh][Tt][Tt][Pp][Ss]?://|assets/(videos|audio)/[^/\\\\]+$)",
+          "description": "The recording of the meeting: an http(s) address, or (capability `meeting_call_files`) a file below `assets/videos/` or `assets/audio/` of the meeting folder (`mp4`, `webm`, `mov`, `mkv`, `m4a`, `mp3`, `wav`, `ogg`)."
+        },
+        "transcript": {
+          "type": "string",
+          "pattern": "^([Hh][Tt][Tt][Pp][Ss]?://|assets/transcripts/[^/\\\\]+$)",
+          "description": "The transcript of the call (capability `meeting_call_files`): an http(s) address, or a file below `assets/transcripts/` of the meeting folder (`vtt`, `srt`, `txt`, `docx`, `md`)."
+        },
+        "has_recap": {
+          "type": "boolean",
+          "description": "The body has a section `## Zusammenfassung` / `## Recap` with text (capability `meeting_call_files`)."
         },
         "overlap": {
           "const": "ok",
@@ -2242,6 +2252,10 @@
             },
             "additionalProperties": false
           }
+        },
+        "recap": {
+          "type": "string",
+          "description": "The text of `## Zusammenfassung` / `## Recap` without comments (capability `meeting_call_files`): the summary of the call, pasted or taken from a file; absent when the section is empty or missing. Written with `set_section` (heading `## Zusammenfassung` or `## Recap`)."
         },
         "agenda_proposals": {
           "type": "array",

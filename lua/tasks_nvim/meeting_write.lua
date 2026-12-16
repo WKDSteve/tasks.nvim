@@ -43,6 +43,7 @@ M.KEYS = {
   "icon",
   "tags",
   "recording",
+  "transcript",
   "summary",
   "overlap",
   "repeat",

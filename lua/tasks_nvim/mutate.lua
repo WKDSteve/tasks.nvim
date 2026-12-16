@@ -3737,10 +3737,11 @@ M.ASSET_KIND_DIRS = {
   screenshot = "screenshots",
   audio = "audio",
   board = "boards",
+  transcript = "transcripts",
 }
 
 ---What `kind` may be, for a message.
-M.ASSET_KINDS_TEXT = "'video', 'image', 'screenshot', 'audio' or 'board'"
+M.ASSET_KINDS_TEXT = "'video', 'image', 'screenshot', 'audio', 'board' or 'transcript'"
 
 ---The folder of an asset below the task folder: `assets`, or `assets/<folder of the kind>`.
 ---@param kind any  # nil: no kind

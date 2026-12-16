@@ -3,7 +3,7 @@
   "agenda_proposals": [],
   "body": "\nDaily.\n\n## Teilnehmer\n- [x] [Rick](lib.nvim/rick-beispiel) (Lead)\n- [ ] Anna \u003cANNA@example.org>\n- [ ] Stranger \u003cstranger@example.org>\n",
   "body_truncated": false,
-  "digest": "sha256:e3076d783a38a668",
+  "digest": "sha256:8003999ea1f126d1",
   "documents": [],
   "engine": {
     "git": "0000000",
@@ -30,6 +30,7 @@
     },
     "has_decisions": false,
     "has_protocol": false,
+    "has_recap": false,
     "has_result": false,
     "id": "lib.nvim/standup",
     "notify": [],

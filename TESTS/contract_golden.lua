@@ -1736,6 +1736,50 @@ G.cases = {
     end,
   },
   {
+    -- a meeting of a call with its files (capability `meeting_call_files`): the recording a file below
+    -- `assets/videos/`, the transcript one below `assets/transcripts/`, and the recap as text without its comment
+    name = "meeting-call-files",
+    method = "meeting",
+    fresh = true,
+    request = function(root)
+      local dir = root .. "/lib.nvim/MEETINGS/call"
+      local function write(path, text)
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        local fh = assert(io.open(path, "wb"))
+        fh:write(text)
+        fh:close()
+      end
+      write(
+        dir .. "/call.md",
+        table.concat({
+          "---",
+          'title: "Call with Rick"',
+          "status: done",
+          "date: 2026-01-14",
+          'time: "10:00"',
+          "duration: 30m",
+          "online: https://zoom.us/j/123",
+          "recording: assets/videos/call.mp4",
+          "transcript: assets/transcripts/call.vtt",
+          "created: 2026-01-02",
+          "---",
+          "",
+          "## Zusammenfassung",
+          "<!-- from the recap of the call -->",
+          "Alpha ships in March.",
+          "Rick writes the notes.",
+          "",
+          "## Protokoll",
+          "- 10:05 Start",
+          "",
+        }, "\n")
+      )
+      write(dir .. "/assets/videos/call.mp4", "mp4")
+      write(dir .. "/assets/transcripts/call.vtt", "WEBVTT\n\n00:00.000 --> 00:02.000\nHello\n")
+      return '{"params":{"id":"lib.nvim/call"}}'
+    end,
+  },
+  {
     -- a series in a window (capability `meeting_series`): its occurrences computed (`virtual`), one with a file in place
     -- of its day (moved a day), the excepted day and the days after `repeat_until` left out
     name = "meetings-series",

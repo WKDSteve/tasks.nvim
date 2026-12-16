@@ -120,6 +120,7 @@ M.CAPABILITIES = {
   "lists",
   "meeting",
   "meeting_agenda_proposals",
+  "meeting_call_files",
   "meeting_ops",
   "meeting_overlap_ok",
   "meeting_parse",
@@ -3555,6 +3556,9 @@ local function meeting_entry(root, m)
     icon = M.icon_entry(m.icon),
     tags = vim.list_slice(m.tags, 1),
     recording = m.recording,
+    -- the files of the call: an address or a file of the meeting folder (capability `meeting_call_files`)
+    transcript = m.transcript,
+    has_recap = m.recap ~= nil,
     -- `overlap: ok` as the file writes it (capability `meeting_overlap_ok`)
     overlap = m.overlap_ok and "ok" or nil,
     created = m.created,
@@ -3815,6 +3819,8 @@ function M.meeting(id, opts)
     doc.followups = vim.tbl_map(function(f)
       return json.object({ n = f.n, text = f.text, ticked = f.ticked, task = f.task })
     end, m.followups)
+    -- `## Zusammenfassung` / `## Recap` as text (capability `meeting_call_files`); the body carries it too
+    doc.recap = m.recap and clip(m.recap, M.LIMITS.body_bytes) or nil
     -- read from the task files: their etags are part of the revision, an answered question changes the document
     local open, lines = {}, { m.id .. "\t" .. (m.etag or "") }
     for _, task_id in ipairs(m.tasks or {}) do

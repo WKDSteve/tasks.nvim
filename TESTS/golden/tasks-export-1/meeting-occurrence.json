@@ -21,7 +21,7 @@
   ],
   "body": "\n## Agenda\n- [ ] Blockers\n\n## Protokoll\n",
   "body_truncated": false,
-  "digest": "sha256:26621ee0ab85653d",
+  "digest": "sha256:027c57795fb26dd0",
   "documents": [],
   "engine": {
     "git": "0000000",
@@ -50,6 +50,7 @@
     },
     "has_decisions": false,
     "has_protocol": false,
+    "has_recap": false,
     "has_result": false,
     "id": "lib.nvim/one-on-one-2026-01-26",
     "notify": [],

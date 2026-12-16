@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The files of a call of a meeting (`tasks-export/1`, additive, capability `meeting_call_files`): `recording` takes a
+  file of the meeting folder below `assets/videos/` or `assets/audio/` besides an http(s) address, the new field
+  `transcript` an address or a file below `assets/transcripts/` (`vtt`, `srt`, `txt`, `docx`, `md`); the meeting entry
+  has `transcript` and `has_recap`, `tasks.meeting` the text of the section `## Zusammenfassung` / `## Recap` as `recap`
+  (without comments). `attach` takes the kind `transcript`. A reader of `recording` that took it for an address must
+  look at its form now. Spec `tasks_meeting_call_files_spec`, golden `meeting-call-files`.
 - The document of a task names the files of its folder (`tasks-export/1`, additive, capability `task_assets`): a task
   in its folder form has `assets` (the other files of the folder, relative to it, sorted, at most 100;
   `assets_truncated` beyond), as plan and project entries have; a client lists the boards of a task from them

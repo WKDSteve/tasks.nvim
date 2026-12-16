@@ -510,7 +510,8 @@ notify: [-15m, -1d@18:00]  # before the beginning, or a day before at a time; at
 notify_to: [me@example.org]
 image: assets/images/cover.png   # a file below the meeting folder; or icon: handshake
 tags: [sync]
-recording: https://...
+recording: https://...    # or a file of the folder: assets/videos/call.mp4 (also assets/audio/)
+transcript: assets/transcripts/call.vtt   # or https://...; vtt, srt, txt, docx, md
 overlap: ok                # optional: this meeting may share its time with another one (no meeting-overlap)
 ---
 
@@ -532,13 +533,23 @@ Sync on the install.
 - [ ] Clarify the licence -> lib.nvim/licence
 
 ## Ergebnis
+
+## Zusammenfassung
+The recap of the call, pasted or taken from a file (optional section).
 ```
 
 The sections the engine reads (German or English headings: `Participants`, `Documents`, `Minutes`, `Decisions`,
 `Follow-ups`, `Result`): the agenda and the follow-ups are checkboxes (`-> <area>/<slug>` at the end of a follow-up names
 the task made of it); a participant is `Name <mail> (role)`, mail and role optional, ticked = present; a document is a
 list line with a link, an address or a path (a path of a machine is never handed on). `has_result`, `has_decisions` and
-`has_protocol` say whether those sections hold text (an HTML comment of a template does not count).
+`has_protocol` say whether those sections hold text (an HTML comment of a template does not count). `## Zusammenfassung`
+/ `## Recap` holds the summary of the call (Teams calls it recap): `tasks.meeting` hands it on as `recap`, its text
+without comments, and the entry says `has_recap`; a new meeting gets no such section, `set_section` writes it.
+
+`recording` and `transcript` are an http(s) address or a file of the meeting folder: `recording` below `assets/videos/`
+or `assets/audio/` (`mp4`, `webm`, `mov`, `mkv`, `m4a`, `mp3`, `wav`, `ogg`), `transcript` below `assets/transcripts/`
+(`vtt`, `srt`, `txt`, `docx`, `md`); the file lies directly in that folder, with no `..` and no backslash. `attach`
+with kind `transcript` puts a file below `assets/transcripts/`.
 
 `starts_at` and `ends_at` (`YYYY-MM-DDTHH:MM`, or the day of an all-day meeting) are derived, in the wall time of the
 file. Nothing about a meeting changes with the day: whether one is past, which notification is due, is for the reader
@@ -547,7 +558,7 @@ to say. The services of `online`: `teams` (`teams.microsoft.com`, `teams.live.co
 
 The codes of `check`: a broken file with its own codes (`meeting-bad-status`, `meeting-bad-date`, `meeting-bad-time`,
 `meeting-end-and-duration`, `meeting-end-before-start`, `meeting-end-without-time`, `meeting-bad-duration`,
-`meeting-bad-tz`, `meeting-bad-online`, `meeting-bad-recording`, `meeting-bad-overlap`, `meeting-bad-task`,
+`meeting-bad-tz`, `meeting-bad-online`, `meeting-bad-recording`, `meeting-bad-transcript`, `meeting-bad-overlap`, `meeting-bad-task`,
 `meeting-bad-notify`, `meeting-bad-notify-to`, `meeting-bad-image`, `meeting-bad-icon`), `meeting-id-taken` (error),
 `meeting-task-dangling`, `meeting-image-missing`, `meeting-done-in-future` (warnings), and the hints
 `meeting-done-without-result` (allowed) and `meeting-overlap` (two planned meetings of an area at the same time; not

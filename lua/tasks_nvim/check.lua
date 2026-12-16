@@ -101,7 +101,8 @@
 ---  - meetings (`<area>/MEETINGS/`, `tasks_nvim.meetings`): a broken meeting file is reported with its own codes
 ---    (`meeting-bad-status`, `meeting-bad-date`, `meeting-bad-time`, `meeting-end-and-duration`,
 ---    `meeting-end-before-start`, `meeting-end-without-time`, `meeting-bad-duration`, `meeting-bad-tz`,
----    `meeting-bad-online`, `meeting-bad-recording`, `meeting-bad-overlap`, `meeting-bad-task`, `meeting-bad-notify`, `meeting-bad-notify-to`,
+---    `meeting-bad-online`, `meeting-bad-recording`, `meeting-bad-transcript`,
+---    `meeting-bad-overlap`, `meeting-bad-task`, `meeting-bad-notify`, `meeting-bad-notify-to`,
 ---    `meeting-bad-image`, `meeting-bad-cover`, `meeting-bad-icon`, ...); `meeting-id-taken` (error): an open task, plan or project of the
 ---    area has the same slug; `meeting-task-dangling`, `meeting-image-missing`, `meeting-icon-missing`,
 ---    `meeting-done-in-future` (warnings): `tasks:` names a task that exists nowhere, `cover:` (or `image:`) or an icon

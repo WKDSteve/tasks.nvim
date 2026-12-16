@@ -109,6 +109,7 @@ return function(H)
     "icon",
     "if_match",
     "meeting_agenda_proposals",
+    "meeting_call_files",
     "meeting_ops",
     "meeting_overlap_ok",
     "meeting_prep",

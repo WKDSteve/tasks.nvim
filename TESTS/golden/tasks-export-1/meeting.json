@@ -31,7 +31,7 @@
   ],
   "body": "\nWhere alpha stands.\n\n## Agenda\n- [x] State\n- [ ] Next steps\n\n## Teilnehmer\n- [x] Rick \u003crick@example.org> (Organisator)\n- [ ] Stefan (Ich)\n\n## Unterlagen\n- [Slides](assets/slides.pdf)\n- https://example.org/wiki\n\n## Folgeaufgaben\n- [ ] Write it down -> lib.nvim/gamma\n- [x] Ask Rick\n",
   "body_truncated": false,
-  "digest": "sha256:83930fee47485129",
+  "digest": "sha256:7af897c928c4d14a",
   "documents": [
     {
       "href": "assets/slides.pdf",
@@ -91,6 +91,7 @@
     },
     "has_decisions": false,
     "has_protocol": false,
+    "has_recap": false,
     "has_result": false,
     "icon": {
       "kind": "word",

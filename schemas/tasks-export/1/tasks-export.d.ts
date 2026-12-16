@@ -1115,6 +1115,10 @@ export type MeetingDocument = Head & {
     task?: string;
   }[];
   /**
+   * The text of `## Zusammenfassung` / `## Recap` without comments (capability `meeting_call_files`): the summary of the call, pasted or taken from a file; absent when the section is empty or missing. Written with `set_section` (heading `## Zusammenfassung` or `## Recap`).
+   */
+  recap?: string;
+  /**
    * What the agenda could take from the tasks of the meeting (capability `meeting_agenda_proposals`): each open task it names (its title), then each open question of that task (`<question> (<task title>)`), in the order of `tasks:`; a finished task proposes nothing, a text the agenda already has is left out. Nothing is written: the front end lets the person choose and writes the chosen texts with `add_steps` (section `agenda`).
    *
    * @maxItems 50
@@ -2928,7 +2932,18 @@ export interface MeetingEntry {
   cover?: Cover;
   icon?: Icon;
   tags: string[];
+  /**
+   * The recording of the meeting: an http(s) address, or (capability `meeting_call_files`) a file below `assets/videos/` or `assets/audio/` of the meeting folder (`mp4`, `webm`, `mov`, `mkv`, `m4a`, `mp3`, `wav`, `ogg`).
+   */
   recording?: string;
+  /**
+   * The transcript of the call (capability `meeting_call_files`): an http(s) address, or a file below `assets/transcripts/` of the meeting folder (`vtt`, `srt`, `txt`, `docx`, `md`).
+   */
+  transcript?: string;
+  /**
+   * The body has a section `## Zusammenfassung` / `## Recap` with text (capability `meeting_call_files`).
+   */
+  has_recap?: boolean;
   /**
    * `overlap: ok`: the meeting may share its time with another one; `check` gives no `meeting-overlap` for it and a front end draws no conflict (capability `meeting_overlap_ok`). Absent: a meeting at the same time as another one of its area is a conflict.
    */
