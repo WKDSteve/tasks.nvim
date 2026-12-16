@@ -760,8 +760,8 @@ local function newest_mtime(paths)
 end
 
 ---Take away throwaway worktrees an earlier push left behind next to the main checkout `home`
----(`.tasks-push-<name of home>-<hex>`), but only those that are safe to lose: no changes in the tree, no lock, no
----cherry-pick or rebase going on, left alone for `min_age_s` seconds, and every commit on them already on
+---(`.tasks-push-<name of home>-<hex>`), but only those that are safe to lose: no changes in the tree, no lock (also
+---no `git worktree lock`), no cherry-pick or rebase going on, left alone for `min_age_s` seconds, and every commit on them already on
 ---`remote_ref` (by patch, `git cherry`). Each removal is a plain `git worktree remove`, never `--force`.
 ---@param top string
 ---@param home string
@@ -807,6 +807,7 @@ function M.sweep(top, home, remote_ref, o)
             why = "too young (a push may still be running)"
           elseif
             vim.uv.fs_stat(gd .. "/index.lock")
+            or vim.uv.fs_stat(gd .. "/locked")
             or vim.uv.fs_stat(gd .. "/CHERRY_PICK_HEAD")
             or vim.uv.fs_stat(gd .. "/rebase-merge")
             or vim.uv.fs_stat(gd .. "/rebase-apply")

@@ -54,6 +54,9 @@ return function(H)
     local local_path, local_gd = leftover(root, "d4")
     add_task(local_path, "lib.nvim", "never-pushed")
     age(local_path, local_gd)
+    local locked_path, locked_gd = leftover(root, "a7")
+    git(root, { "worktree", "lock", locked_path })
+    age(locked_path, locked_gd)
     -- a folder of the same shape for another clone is none of this vault's business
     local foreign = ("%s/.tasks-push-%s-e5"):format(vim.fs.dirname(root), "elsewhere")
     vim.fn.mkdir(foreign, "p")
@@ -67,6 +70,7 @@ return function(H)
       why[vim.fs.basename(k.path):sub(-2)] = k.why
     end
     eq(why.b2, "has changes", "the dirty one stays")
+    ok(why.a7 and why.a7:find("lock"), "the locked one stays: " .. tostring(why.a7))
     ok(why.c3 and why.c3:find("^too young"), "the young one stays: " .. tostring(why.c3))
     ok(
       why.d4 and why.d4:find("not on origin/main"),
