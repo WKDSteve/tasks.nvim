@@ -4,7 +4,7 @@
       {
         "date": "2026-01-05",
         "end": "09:15",
-        "key": "standup:2026-01-05",
+        "key": "h-c0fbdc38b1762851a9221b77:2026-01-05",
         "start": "09:00",
         "tags": [
           "team"
@@ -15,7 +15,7 @@
       {
         "date": "2026-01-19",
         "end": "09:15",
-        "key": "standup:2026-01-19",
+        "key": "h-c0fbdc38b1762851a9221b77:2026-01-19",
         "start": "09:00",
         "tags": [
           "team"
@@ -26,7 +26,7 @@
       {
         "date": "2026-01-26",
         "end": "09:15",
-        "key": "standup:2026-01-26",
+        "key": "h-c0fbdc38b1762851a9221b77:2026-01-26",
         "start": "09:00",
         "tags": [
           "team"
@@ -37,7 +37,7 @@
       {
         "date": "2026-01-07",
         "end": "24:00",
-        "key": "night:2026-01-07",
+        "key": "h-176473d7313395b6e209bc6b:2026-01-07",
         "start": "23:00",
         "title": "Night shift",
         "type": "note"
@@ -45,7 +45,7 @@
       {
         "date": "2026-01-08",
         "end": "00:30",
-        "key": "night:2026-01-08",
+        "key": "h-176473d7313395b6e209bc6b:2026-01-08",
         "start": "00:00",
         "title": "Night shift",
         "type": "note"
@@ -54,7 +54,7 @@
     "schema": "time-blocks/1",
     "source": "ics"
   },
-  "digest": "sha256:342a38780cd179f4",
+  "digest": "sha256:3649d25612463547",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",

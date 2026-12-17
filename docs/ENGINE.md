@@ -807,13 +807,14 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
 - `DTSTART`/`DTEND` or `DURATION` give day, start and end in the zone of the document; an event over midnight is one
   entry per day (`24:00`, `00:00` at the seam), a day-long event (`VALUE=DATE`, the end not included) one `all-day`
   entry per day.
-- The key is `<UID>:<day>` (an `@` written `/`; a UID the key cannot hold is replaced by a hash of it), so a second
-  read of the same file gives the same keys; `source` is `ics` unless `opts.source` names another.
+- The key is `h-<hash of the UID>:<day>` (a UID may carry an address, so it is never written), so a second read of the
+  same file gives the same keys; `source` is `ics` unless `opts.source` names another.
 - The type is `opts.type`, else a category that is a type word (`work`, `absence`, ...; with `absence` a reason word gives
   the reason, so the absences casedesk writes come back as such), else `note`.
 - Times with `Z` are UTC, with `TZID` in that zone (the file's `VTIMEZONE`, else the current rules of the EU, the US
   and some zones without summer time the engine knows, under their IANA and their Windows names), without either they
-  are the reader's wall time as they are. The zone of the document is `opts.tz`, else `X-WR-TIMEZONE`, else the zone of
+  are the reader's wall time as they are. A wall time the clock skips is read forward, one that happens twice is the
+  first. The zone of the document is `opts.tz`, else `X-WR-TIMEZONE`, else the zone of
   the first event that has one; a file of day-long or floating events has none.
 - Never taken: participants (`ATTENDEE`, `ORGANIZER`), the place, the text, alarms: a calendar entry is no meeting.
 - A window (`from` to `to`, both or neither, at most 400 days) keeps the days of the window and reads a repeating
@@ -821,7 +822,9 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
   `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`, `WKST`), `RDATE`, `EXDATE` and the events that stand in for one occurrence
   (`RECURRENCE-ID`; a cancelled one takes it away). The time of day is that of the zone of the event, so a series keeps
   its wall time over a change of summer time. A rule of another kind is read once and named. Without a window a repeat
-  is read once, its first occurrence, and named.
+  is read once, its first occurrence, and named. `EXDATE` and `RDATE` without a zone are in the zone of the start.
+- One series has a budget of work of its own, and all of them together one too; a series that would need more is read
+  as far as it got and named. More than 5000 entries are cut and named.
 - A `CANCELLED` event, one without a start or an end, one in a zone that is not known is left out and named by its
   number (never its title).
 
@@ -832,12 +835,16 @@ write the entries of a window as one `VCALENDAR` (`tasks_nvim.ics_io.from_entrie
 for a program such as Outlook to subscribe to. Nothing is written into the vault; `--out` replaces the file atomically.
 
 - One `VEVENT` per entry: `DTSTART`, `DTEND` in UTC (from the zone of the day file, else `--tz`, else this machine's
-  wall time; a zone the engine cannot compute gives a time without one), a day-long entry as `VALUE=DATE`. An entry over
-  midnight is two entries in the vault and two events here. An open entry (no end) is left out and named by count.
-- `SUMMARY` is the title (the type word for an entry without one), `CATEGORIES` type, reason and tags, so the reader
-  gives the entry back. `--titles=busy` writes `Beschäftigt` as every title and no category: no name leaves.
-- The UID comes from area, day and the key of the entry (else its beginning and type), never its title, so a renamed
-  entry stays the same event. No clock is read: the same entries give the same text.
+  wall time, counted in `local_zone`; a zone the engine cannot compute gives a time without one), a day-long entry as
+  `VALUE=DATE`. An entry over midnight is two entries in the vault and two events here. An open entry (no end) is left
+  out and named by count. A time the clock skips is read forward (the entry keeps its length), one that happens twice is
+  the first. At most 5000 events, the rest is cut (`truncated`); a year of that many can be longer than what
+  `time_read_ics` reads.
+- `SUMMARY` is the title (the type word for an entry without one): times and titles only, no category, reason, tag or
+  note, so the reader gives the entry back as a `note`. `--titles=busy` writes `Beschäftigt` as every title.
+- The UID comes from area, day, the key of the entry (else its beginning and type) and source, never its title, mixed
+  with a secret kept in the git folder of the clone (without git: in the state folder), so a renamed entry stays the
+  same event and a UID tells nothing about the entry. No clock is read: the same entries give the same text.
 
 #### Figures over a window (`time_stats`)
 

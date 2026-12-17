@@ -1770,6 +1770,8 @@
         "count",
         "open",
         "floating",
+        "local_zone",
+        "truncated",
         "text",
         "problems",
         "incomplete"
@@ -1811,6 +1813,15 @@
         "floating": {
           "type": "integer",
           "minimum": 0
+        },
+        "local_zone": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Timed events of no named zone, written as the wall time of the machine of the engine."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "More than 5000 entries: only the first are written."
         },
         "text": {
           "type": "string",

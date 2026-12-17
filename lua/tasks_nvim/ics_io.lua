@@ -51,10 +51,14 @@ M.MAX_SPAN_DAYS = 366
 
 ---Most periods (days, weeks, months, years) of all series together that one read walks through; beyond that the
 ---series are cut and said so.
-M.MAX_STEPS = 200000
+M.MAX_STEPS = 1000000
 
 ---Largest `INTERVAL` of a rule that is computed.
 M.MAX_INTERVAL = 10000
+
+-- Most steps one series may take (a step is a period, or a day a rule names in it): one series cannot use up the
+-- budget of the file, so that a later one is still read
+M.MAX_SERIES_STEPS = 50000
 
 ---The source of the document when `opts.source` does not name one.
 M.DEFAULT_SOURCE = "ics"
@@ -678,8 +682,20 @@ end
 ---@param wall integer  # seconds since 1970 as if the wall time were UTC
 ---@return integer
 local function to_utc(obs, wall)
-  local u = wall - offset_at(obs, wall)
-  return wall - offset_at(obs, u)
+  -- the offsets before and after a change near this time
+  local before, after = offset_at(obs, wall - 86400), offset_at(obs, wall + 86400)
+  local a, b = wall - before, wall - after
+  local a_ok, b_ok = offset_at(obs, a) == before, offset_at(obs, b) == after
+  if a_ok and b_ok then
+    -- a time that happens twice is the first of the two (RFC 5545 3.3.5)
+    return math.min(a, b)
+  elseif a_ok then
+    return a
+  elseif b_ok then
+    return b
+  end
+  -- a time the clock skips is read with the offset before the gap
+  return a
 end
 
 -- ── series ──────────────────────────────────────────────────────────────────
@@ -724,19 +740,24 @@ local function read_series(value)
       return nil
     end
   end
+  -- a list names each value once: a repeated one would only cost time
   local function numbers(s, max)
-    local out = {}
+    local out, have = {}, {}
     for part in s:gmatch("[^,]+") do
       local n = tonumber(part:match("^[%+%-]?%d+$"))
       if not n or n == 0 or math.abs(n) > max then
         return nil
       end
-      out[#out + 1] = n
+      if not have[n] then
+        have[n] = true
+        out[#out + 1] = n
+      end
     end
     return #out > 0 and out or nil
   end
   if p.BYDAY then
     rule.byday = {}
+    local have = {}
     for part in p.BYDAY:gmatch("[^,]+") do
       local nth, wd = part:match("^([%+%-]?%d*)(%u%u)$")
       if not wd or not WEEKDAYS[wd] then
@@ -749,7 +770,11 @@ local function read_series(value)
       if n and freq ~= "MONTHLY" and freq ~= "YEARLY" then
         return nil
       end
-      rule.byday[#rule.byday + 1] = { wd = WEEKDAYS[wd], nth = n }
+      local id = wd .. tostring(n)
+      if not have[id] then
+        have[id] = true
+        rule.byday[#rule.byday + 1] = { wd = WEEKDAYS[wd], nth = n }
+      end
     end
   end
   if p.BYMONTHDAY then
@@ -881,7 +906,11 @@ local function period(rule, start, k)
     local y = y0 + step
     first = M.day_number(y, 1, 1)
     for m = 1, 12 do
-      if (rule.bymonth and rule.bymonth[m]) or (not rule.bymonth and m == m0) then
+      -- without BYMONTH a BYMONTHDAY names that day of every month (RFC 5545 3.3.10)
+      if
+        (rule.bymonth and rule.bymonth[m])
+        or (not rule.bymonth and (rule.bymonthday ~= nil or m == m0))
+      then
         month_candidates(rule, y, m, d0, out)
       end
     end
@@ -907,26 +936,51 @@ local function period(rule, start, k)
   return first, uniq
 end
 
+---How many days each period of a rule holds, when that is the same for every period (no `BY` part narrows or widens
+---it, and the day of the month exists in every month); else nil.
+---@param rule table
+---@param start integer
+---@return integer|nil
+local function per_period(rule, start)
+  if rule.bymonth or rule.bymonthday or rule.bysetpos then
+    return nil
+  end
+  if rule.freq == "WEEKLY" then
+    return rule.byday and #rule.byday or 1
+  end
+  if rule.byday then
+    return nil
+  end
+  local _, m, d = M.civil(start)
+  if rule.freq == "MONTHLY" and d > 28 then
+    return nil
+  end
+  if rule.freq == "YEARLY" and m == 2 and d == 29 then
+    return nil
+  end
+  return 1
+end
+
 ---The days from `lo` to `hi` a series falls on (the first occurrence counts as one even when the rule does not name
 ---its day). `past(day)` says whether an occurrence of that day is after the `UNTIL` of the rule. `budget.left` bounds
----the periods walked through; `budget.cut` is set when it ran out.
+---the steps of the whole file, `M.MAX_SERIES_STEPS` those of this series.
 ---@param rule table
 ---@param start integer
 ---@param lo integer
 ---@param hi integer
 ---@param past fun(day: integer): boolean
----@param budget { left: integer, cut: boolean }
----@return integer[]
+---@param budget { left: integer }
+---@return integer[] days
+---@return boolean cut  # The steps ran out: days are missing.
 local function series_days(rule, start, lo, hi, past, budget)
   local out = {}
-  if rule.count == 0 then
-    return out
+  local count = rule.count
+  if count == 0 then
+    return out, false
   end
-  local k = 0
-  -- without a count the periods before the window need not be walked
-  if not rule.count and lo > start then
-    local longest = { DAILY = 1, WEEKLY = 7, MONTHLY = 31, YEARLY = 366 }
-    k = math.max(0, math.floor((lo - start) / (longest[rule.freq] * rule.interval)) - 1)
+  -- a series has one occurrence a day at most: a count it cannot reach within the window is none
+  if count and count > hi - start + 1 then
+    count = nil
   end
   local seen = 0
   local function take(day)
@@ -936,27 +990,48 @@ local function series_days(rule, start, lo, hi, past, budget)
     end
   end
   take(start)
-  while not (rule.count and seen >= rule.count) do
-    if budget.left <= 0 then
-      budget.cut = true
-      break
+  -- it ended before the window began
+  if rule["until"] and rule["until"].day + 1 < lo then
+    return out, false
+  end
+  local k = 0
+  -- the periods before the window need not be walked, unless their days must be counted and differ in number
+  local per = count and per_period(rule, start) or nil
+  if (not count or per) and lo > start then
+    local longest = { DAILY = 1, WEEKLY = 7, MONTHLY = 31, YEARLY = 366 }
+    k = math.max(0, math.floor((lo - start) / (longest[rule.freq] * rule.interval)) - 1)
+    if per and k > 0 then
+      local _, days = period(rule, start, 0)
+      for _, d in ipairs(days) do
+        if d > start then
+          seen = seen + 1
+        end
+      end
+      seen = seen + (k - 1) * per
     end
-    budget.left = budget.left - 1
+  end
+  local left = M.MAX_SERIES_STEPS
+  while not (count and seen >= count) do
+    if left <= 0 or budget.left <= 0 then
+      return out, true
+    end
     local first, days = period(rule, start, k)
+    local cost = math.max(1, #days)
+    left, budget.left = left - cost, budget.left - cost
     if first > hi then
       break
     end
     for _, d in ipairs(days) do
       if d > start then
-        if d > hi or past(d) or (rule.count and seen >= rule.count) then
-          return out
+        if d > hi or past(d) or (count and seen >= count) then
+          return out, false
         end
         take(d)
       end
     end
     k = k + 1
   end
-  return out
+  return out, false
 end
 
 -- ── the entries ─────────────────────────────────────────────────────────────
@@ -990,7 +1065,7 @@ local function title_of(s)
   return t
 end
 
----The key of an event on a day: its UID when the key allows it (an `@` read as `/`), else a hash of it.
+---The key of an event on a day: a hash of its UID, never the UID itself (a UID may hold an address).
 ---@param uid string|nil
 ---@param fallback string  # What names the event when it has no UID.
 ---@param date string
@@ -998,16 +1073,9 @@ end
 local function key_of(uid, fallback, date)
   local base = uid and vim.trim(unescape(uid)) or ""
   if base == "" then
-    base = "h-" .. vim.fn.sha256(fallback):sub(1, 24)
-  else
-    local clean = base:gsub("@", "/")
-    if #clean + 1 + #date <= time_entries.MAX_KEY and clean:match("^[%w_.:/%-]+$") then
-      base = clean
-    else
-      base = "h-" .. vim.fn.sha256(base):sub(1, 24)
-    end
+    base = fallback
   end
-  return base .. ":" .. date
+  return "h-" .. vim.fn.sha256(base):sub(1, 24) .. ":" .. date
 end
 
 ---`HH:MM` of minutes since midnight.
@@ -1040,9 +1108,6 @@ function M.to_blocks(text, opts)
   opts = opts or {}
   if type(text) ~= "string" then
     return nil, "the calendar must be a text"
-  end
-  if not contacts_io.is_utf8(text) then
-    return nil, "the calendar is no UTF-8 text"
   end
   local source = opts.source or M.DEFAULT_SOURCE
   if not time_entries.is_source(source) then
@@ -1089,9 +1154,11 @@ function M.to_blocks(text, opts)
   local lines = unfold(text)
   local found = false
   for _, l in ipairs(lines) do
+    if not contacts_io.is_utf8(l) then
+      return nil, "the calendar is no UTF-8 text"
+    end
     if l:upper():match("^BEGIN:VCALENDAR%s*$") then
       found = true
-      break
     end
   end
   if not found then
@@ -1200,12 +1267,16 @@ function M.to_blocks(text, opts)
   end
 
   -- the values of the lines of a list property (`EXDATE`, `RDATE`; a period gives its start)
-  local function times_of(lines_of)
+  local function times_of(lines_of, start)
     local out = {}
     for _, cl in ipairs(lines_of) do
       for part in cl.value:gmatch("[^,]+") do
         local t = read_time({ params = cl.params, value = part:match("^[^/]*") })
         if t then
+          -- a time without a zone is one of the zone of the start of its event
+          if not t.date and not t.utc and not t.tzid then
+            t.utc, t.tzid = start.utc, start.tzid
+          end
           out[#out + 1] = t
         end
       end
@@ -1213,14 +1284,14 @@ function M.to_blocks(text, opts)
     return out
   end
 
-  local budget = { left = M.MAX_STEPS, cut = false }
+  local budget = { left = M.MAX_STEPS }
 
   ---The starts of the occurrences of a series in the window, the first occurrence being `start`; `span` is how many
   ---days one occurrence reaches. Nil when the rule is one that is not computed.
   local function occurrences(ev, start, span)
     local p = ev.props
     local lo, hi = win_from - span - 2, win_to + 2
-    local days = { start.day }
+    local days, cut_short = { start.day }, false
     if p.RRULE then
       local rule = read_series(p.RRULE.value)
       if not rule then
@@ -1241,12 +1312,12 @@ function M.to_blocks(text, opts)
         end
         return u ~= nil and u > lim.day * 86400 + lim.secs
       end
-      days = series_days(rule, start.day, lo, hi, past, budget)
+      days, cut_short = series_days(rule, start.day, lo, hi, past, budget)
     end
     local out, seen = {}, {}
     local uid = p.UID and p.UID.value
     local gone = not p["RECURRENCE-ID"] and uid and replaced[uid] or {}
-    for _, t in ipairs(times_of(ev.exdates)) do
+    for _, t in ipairs(times_of(ev.exdates, start)) do
       local m = mark(t)
       if m then
         seen[m] = true
@@ -1270,15 +1341,15 @@ function M.to_blocks(text, opts)
     for _, d in ipairs(days) do
       add({ date = start.date, day = d, secs = start.secs, utc = start.utc, tzid = start.tzid })
     end
-    for _, t in ipairs(times_of(ev.rdates)) do
+    for _, t in ipairs(times_of(ev.rdates, start)) do
       if (t.date or false) == (start.date or false) then
         add(t)
       end
     end
-    return out
+    return out, cut_short
   end
 
-  local entries, keys, timed = {}, {}, false
+  local entries, keys, timed, full = {}, {}, false, false
   for n, ev in ipairs(comp.events) do
     local p = ev.props
     local function skip(fmt, ...)
@@ -1425,9 +1496,15 @@ function M.to_blocks(text, opts)
         if win_from then
           local span = start.date and length or math.ceil(length / 86400) + 1
           if series then
-            local list = occurrences(ev, start, span)
+            local list, short = occurrences(ev, start, span)
             if list then
               starts = list
+              if short then
+                say(
+                  "event %d: the series is too long to read all of it: some occurrences are missing",
+                  n
+                )
+              end
             else
               say(
                 "event %d: a repeat of a kind that is not computed; only its first occurrence is read",
@@ -1481,7 +1558,9 @@ function M.to_blocks(text, opts)
                 end
                 key = key .. ":" .. i
               end
-              if keys[key] then
+              if #entries >= time_entries.MAX_IMPORT then
+                full = true
+              elseif keys[key] then
                 say("event %d: the day %s has an event of the same UID already, left out", n, date)
               else
                 local raw = {
@@ -1507,7 +1586,7 @@ function M.to_blocks(text, opts)
               end
             end
           end
-          if #entries > time_entries.MAX_IMPORT then
+          if full then
             break
           end
         end
@@ -1516,15 +1595,10 @@ function M.to_blocks(text, opts)
         end
       end
     end
-    if #entries > time_entries.MAX_IMPORT then
+    if full then
+      say("more than %d entries: the rest is left out", time_entries.MAX_IMPORT)
       break
     end
-  end
-  if budget.cut then
-    say("the series are too long to read them all: some occurrences are missing")
-  end
-  if #entries > time_entries.MAX_IMPORT then
-    return nil, ("the calendar makes more than %d entries"):format(time_entries.MAX_IMPORT)
   end
   report.entries = #entries
   local doc = { schema = time_entries.SCHEMA, source = source, entries = entries }
@@ -1550,8 +1624,13 @@ M.BUSY_TITLE = "Beschäftigt"
 ---@param s string
 ---@return string
 local function escape(s)
+  -- a title that is no UTF-8 would make a file no program reads
+  if not contacts_io.is_utf8(s) then
+    s = s:gsub("[\128-\255]", "?")
+  end
   return (
     s:gsub("\r\n?", "\n")
+      :gsub("\194[\128-\159]", " ")
       :gsub("[%z\1-\9\11-\31\127]", " ")
       :gsub("\\", "\\\\")
       :gsub(";", "\\;")
@@ -1588,15 +1667,18 @@ end
 ---@field tags? string[]
 ---@field key? string
 ---@field tz? string        # The zone of the day.
+---@field source? string
 
 ---@class Tasks.IcsWriteOpts
 ---@field titles? "full"|"busy"  # Default `full`.
 ---@field tz? string             # The zone of the items that name none.
+---@field salt? string           # Mixed into every UID, so that nobody can guess what an entry is from its UID.
 
 ---@class Tasks.IcsWriteReport
 ---@field events integer    # Events written.
 ---@field open integer      # Open entries (no end) left out.
 ---@field floating integer  # Timed events written without a zone (the zone of the day is not known to the engine).
+---@field local_zone integer  # Timed events of no named zone, written as the wall time of this machine.
 
 ---Write entries as a `VCALENDAR`. Deterministic: the same entries give the same text (no clock is read). An open
 ---entry (no end) is left out. Times are written in UTC: from the zone of the entry, else `opts.tz`, else the wall time
@@ -1609,7 +1691,7 @@ function M.from_entries(items, opts)
   opts = opts or {}
   local busy = opts.titles == "busy"
   local zone = resolver({})
-  local report = { events = 0, open = 0, floating = 0 }
+  local report = { events = 0, open = 0, floating = 0, local_zone = 0 }
   local lines = {
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -1631,9 +1713,10 @@ function M.from_entries(items, opts)
         e.area,
         e.date,
         e.key or (e.all_day and ("all-day|" .. e.type) or (e.start .. "|" .. e.type)),
+        e.source or "",
       }, "|")
       used[seed] = (used[seed] or 0) + 1
-      local uid = vim.fn.sha256(seed):sub(1, 32)
+      local uid = vim.fn.sha256((opts.salt or "") .. "\n" .. seed):sub(1, 32)
       if used[seed] > 1 then
         uid = uid .. "-" .. used[seed]
       end
@@ -1649,33 +1732,38 @@ function M.from_entries(items, opts)
         local obs = name and zone(name)
         if name and not obs then
           report.floating = report.floating + 1
+        elseif not name then
+          report.local_zone = report.local_zone + 1
         end
-        for _, side in ipairs({ { "DTSTART", e.start }, { "DTEND", e["end"] } }) do
-          local h, mi = side[2]:match("^(%d%d):(%d%d)$")
+        local walls, instants = {}, {}
+        for i, hhmm in ipairs({ e.start, e["end"] }) do
+          local h, mi = hhmm:match("^(%d%d):(%d%d)$")
           h, mi = tonumber(h), tonumber(mi)
-          local wall = day * 86400 + h * 3600 + mi * 60
+          walls[i] = day * 86400 + h * 3600 + mi * 60
           if obs then
-            lines[#lines + 1] = side[1] .. ":" .. basic_time(to_utc(obs, wall)) .. "Z"
+            instants[i] = to_utc(obs, walls[i])
           elseif name then
-            lines[#lines + 1] = side[1] .. ":" .. basic_time(wall)
+            instants[i] = walls[i]
           else
             -- no zone named: the wall time of this machine, as the calendar shows it
             local cy, cm, cd = M.civil(day)
             local u = os.time({ year = cy, month = cm, day = cd, hour = h, min = mi, sec = 0 })
-            lines[#lines + 1] = side[1] .. ":" .. os.date("!%Y%m%dT%H%M%S", u) .. "Z"
+            local back = os.date("!*t", u)
+            instants[i] = M.day_number(back.year, back.month, back.day) * 86400
+              + back.hour * 3600
+              + back.min * 60
           end
         end
+        -- an entry in the hour the clock skips keeps its length, never ending before it begins
+        if instants[2] <= instants[1] then
+          instants[2] = instants[1] + math.max(60, walls[2] - walls[1])
+        end
+        local utc = (obs or not name) and "Z" or ""
+        lines[#lines + 1] = "DTSTART:" .. basic_time(instants[1]) .. utc
+        lines[#lines + 1] = "DTEND:" .. basic_time(instants[2]) .. utc
       end
       local title = e.title ~= "" and e.title or e.type
       lines[#lines + 1] = "SUMMARY:" .. escape(busy and M.BUSY_TITLE or title)
-      if not busy then
-        local cats = { e.type }
-        if e.reason then
-          cats[#cats + 1] = e.reason
-        end
-        vim.list_extend(cats, e.tags or {})
-        lines[#lines + 1] = "CATEGORIES:" .. table.concat(vim.tbl_map(escape, cats), ",")
-      end
       lines[#lines + 1] = "END:VEVENT"
       report.events = report.events + 1
     end

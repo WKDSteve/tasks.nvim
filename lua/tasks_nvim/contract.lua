@@ -4752,10 +4752,51 @@ function M.time_read_ics(params, opts)
   return seal(doc, nil), nil
 end
 
+---The secret mixed into the UIDs of an export: 32 hex digits, made once. It lies in the git folder of the clone (never
+---committed, shared by its worktrees), for a vault without git in the state folder of this device. It leaves the
+---machine in no answer.
+---@param root string
+---@return string|nil salt
+---@return string|nil err
+local function ics_salt(root)
+  local git = require("tasks_nvim.claims").common_git_dir(root)
+  local path = git and (git .. "/tasks-ics-salt")
+    or (vim.fn.stdpath("state") .. "/tasks.nvim/ics-salt-" .. vim.fn.sha256(root):sub(1, 16))
+  local function read()
+    local fh = io.open(path, "rb")
+    if not fh then
+      return nil
+    end
+    local s = fh:read("*a")
+    fh:close()
+    return s and #s == 32 and s:match("^%x+$") or nil
+  end
+  local have = read()
+  if have then
+    return have
+  end
+  vim.fn.mkdir(fsio.dirname(path), "p")
+  local hex = (vim.uv or vim.loop).random(16):gsub(".", function(c)
+    return ("%02x"):format(c:byte())
+  end)
+  -- under the lock, so that of two calls at once one makes it; an empty or broken file is made anew
+  fsio.with_lock(path, function()
+    if not read() then
+      return fsio.write_atomic(path, hex)
+    end
+    return true
+  end)
+  local made = read()
+  if made then
+    return made
+  end
+  return nil, "the secret of the calendar export cannot be written"
+end
+
 ---`tasks.time_export_ics`: the calendar entries of a window of days (`from` to `to`, at most `time_entries.MAX_DAYS`
 ---days) as one iCalendar text (`ics_io.from_entries`, capability `time_export_ics`), for another program to subscribe
----to. Only times and titles leave: no note, no person, no place. With `titles = "busy"` every title is replaced by
----`ics_io.BUSY_TITLE` and no category is written. An open entry (no end) is left out and counted (`open`). The same
+---to. Only times and titles leave: no type, no reason, no tag, no note, no person, no place. With `titles = "busy"` every title is replaced by
+---`ics_io.BUSY_TITLE`. An open entry (no end) is left out and counted (`open`). The same
 ---entries give the same `text`; the revision is over the day files read. `area` is an area or a group.
 ---@param params { from?: string, to?: string, area?: string, titles?: string, tz?: string }
 ---@param opts? { root?: string }
@@ -4801,7 +4842,7 @@ function M.time_export_ics(params, opts)
     end
     local days, errors =
       te.all({ root = root, since = params.from, ["until"] = params.to, areas = area_set })
-    local items, lines, problems = {}, {}, {}
+    local items, lines, problems, truncated = {}, {}, {}, false
     for _, day in ipairs(days or {}) do
       lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
       for i, msg in ipairs(day.errors) do
@@ -4813,8 +4854,10 @@ function M.time_export_ics(params, opts)
         })
       end
       if model.is_date(day.date) then
-        for _, e in ipairs(day.entries) do
+        for n, e in ipairs(day.entries) do
           items[#items + 1] = {
+            n = n,
+            source = e.source,
             area = day.area,
             date = day.date,
             tz = day.tz,
@@ -4837,11 +4880,34 @@ function M.time_export_ics(params, opts)
       if (a.start or "") ~= (b.start or "") then
         return (a.start or "") < (b.start or "")
       end
-      return a.area < b.area
+      if a.area ~= b.area then
+        return a.area < b.area
+      end
+      -- every further field, so that two calls give the same order and with it the same UIDs
+      for _, k in ipairs({ "end", "type", "title", "source", "key" }) do
+        local x, y = a[k] or "", b[k] or ""
+        if x ~= y then
+          return x < y
+        end
+      end
+      return a.n < b.n
     end)
+    while #items > te.MAX_ITEMS do
+      items[#items] = nil
+      truncated = true
+    end
+    local salt = opts and opts.ics_salt
+    if not salt then
+      local serr
+      salt, serr = ics_salt(root)
+      if not salt then
+        return nil, { code = "io_error", message = serr, retryable = false }
+      end
+    end
     local text, report = require("tasks_nvim.ics_io").from_entries(items, {
       titles = titles,
       tz = params.tz,
+      salt = salt,
     })
     local doc = M.head("tasks.time_export_ics", root)
     doc.from = params.from
@@ -4851,11 +4917,15 @@ function M.time_export_ics(params, opts)
     doc.count = report.events
     doc.open = report.open
     doc.floating = report.floating
+    doc.local_zone = report.local_zone
+    doc.truncated = truncated
     doc.text = text
     doc.problems = json.array(problems)
     doc.incomplete = json.array(vim.tbl_map(function(e)
       return redact(root, tostring(e))
     end, type(errors) == "table" and errors or {}))
+    -- the revision tells the texts apart, also those of the same days (titles, zone)
+    lines[#lines + 1] = vim.fn.sha256(text)
     return seal(doc, builder.rev_of(lines)), nil
   end)
 end

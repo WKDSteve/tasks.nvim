@@ -1594,6 +1594,9 @@ G.cases = {
     fresh = true,
     request = function(root)
       G.write_time(root)
+      -- the secret mixed into the UIDs, fixed here so that the answer is the same on every run
+      vim.fn.mkdir(root .. "/.git", "p")
+      vim.fn.writefile({ "0123456789abcdef0123456789abcdef" }, root .. "/.git/tasks-ics-salt", "b")
       return '{"params":{"from":"2026-01-04","to":"2026-01-07"}}'
     end,
   },

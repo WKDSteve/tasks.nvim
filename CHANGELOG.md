@@ -5,6 +5,18 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Fixed
+
+- Reading an iCalendar text (`time_read_ics`): a repeating rule with long or repeated `BY` lists, an `UNTIL` before the
+  window or a large `COUNT` no longer keeps the engine busy; one series has a budget of its own and is named when it is
+  cut. A UID no longer appears in a `key` (it is hashed). A fold inside a UTF-8 character, `BYMONTHDAY` of a yearly
+  rule without `BYMONTH`, `EXDATE`/`RDATE` without a zone, a skipped or doubled wall time and more than 5000 entries
+  (cut and named) are read right. `tasks time list` and `stats` refuse the options of the other subcommands.
+- Writing one (`time_export_ics`): an entry in the hour the clock skips keeps a length, the UID is mixed with a secret
+  of the clone (a busy export tells nothing about an entry) and stays the same for equal entries, `CATEGORIES` are no
+  longer written (only times and titles), C1 control characters and broken UTF-8 are taken out of titles, the answer
+  names `local_zone` and `truncated`, and `rev` is over the text too. `--out` with `--format=json` is refused.
+
 ### Added
 
 - Calendar entries out as an iCalendar file (`tasks-export/1`, additive, capability `time_export_ics`): the method

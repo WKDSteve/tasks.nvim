@@ -401,6 +401,8 @@ local function common_git_dir(root)
   return fsio.norm(fsio.realpath(common) or common)
 end
 
+M.common_git_dir = common_git_dir
+
 ---The folder of the claims of a vault: `.claims` in the git folder all worktrees of the clone share, so a claim made in
 ---one checkout holds in every other one; without git (or for a vault below the top of its repository) `<root>/.claims`.
 ---@param root string

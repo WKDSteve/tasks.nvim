@@ -3246,10 +3246,25 @@ end
 ---@type table<string, fun(ctx: Tasks.CliCtx, rest: string[]): integer>
 local TIME_SUBS = {}
 
+---The options of other `time` subcommands a read of the entries would silently ignore.
+---@return boolean refused
+local function foreign_opts(ctx, sub)
+  for _, k in ipairs({ "from", "to", "tz", "reason", "titles", "out" }) do
+    if ctx.args.opt[k] ~= nil then
+      ctx.warn(("error: time %s does not take --%s"):format(sub, k))
+      return true
+    end
+  end
+  return false
+end
+
 ---`time list [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--format=json]`: the entries of a window
 ---(default: today), one line each, then the minutes per type.
 TIME_SUBS.list = function(ctx, rest)
   local opt = ctx.args.opt
+  if foreign_opts(ctx, "list") then
+    return 2
+  end
   local since = opt.since or ctx.eo.today
   local doc, err = contract.time_entries({
     since = since,
@@ -3293,6 +3308,9 @@ end
 ---of `--until`; a `--since` after today without `--until` is that one day; `tasks.time_stats`): a line per period
 ---with the work and the minutes per type, then the tags.
 TIME_SUBS.stats = function(ctx, rest)
+  if foreign_opts(ctx, "stats") then
+    return 2
+  end
   local opt = ctx.args.opt
   local by = opt.by or "week"
   local key = ({ day = "days", week = "weeks", month = "months", year = "years" })[by]
@@ -3463,6 +3481,10 @@ end
 ---of a window as an iCalendar file (`tasks.time_export_ics`); stdout has the bytes `--out` writes.
 TIME_SUBS.export = function(ctx, rest)
   local opt = ctx.args.opt
+  if opt.format == "json" and opt.out then
+    ctx.warn("error: time export writes --out or prints --format=json, not both")
+    return 2
+  end
   if #rest > 1 or not opt.from or not opt.to then
     ctx.warn(
       "error: usage: time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]"

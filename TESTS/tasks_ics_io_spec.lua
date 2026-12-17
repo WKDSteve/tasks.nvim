@@ -44,12 +44,22 @@ return function(H)
     out[#out + 1] = "END:VEVENT"
     return out
   end
+  -- the key of the event `uid` on `date`: a hash, never the UID itself
+  local function k(uid, date)
+    return "h-" .. vim.fn.sha256(uid):sub(1, 24) .. ":" .. date
+  end
   local function by_key(doc)
     local m = {}
     for _, e in ipairs(doc.entries) do
       m[e.key] = e
     end
-    return m
+    -- asked as "<uid with / for @>:<day>"
+    return setmetatable({}, {
+      __index = function(_, name)
+        local uid, date = name:match("^(.*):(%d%d%d%d%-%d%d%-%d%d)$")
+        return m[k((uid:gsub("/([%w.]+)$", "@%1")), date)]
+      end,
+    })
   end
   local function slot(e)
     if e.all_day then
@@ -90,8 +100,8 @@ return function(H)
   -- a UID too long for a key is a hash of it, the same every time
   ok(first.key:match("^h%-%x+:2026%-12%-03$"), first.key)
   eq(ics.to_blocks(outlook).entries[1].key, first.key)
-  eq(doc.entries[2].key, "outlook-night-1:2026-12-03")
-  eq(doc.entries[3].key, "outlook-night-1:2026-12-04")
+  eq(doc.entries[2].key, k("outlook-night-1", "2026-12-03"))
+  eq(doc.entries[3].key, k("outlook-night-1", "2026-12-04"))
   eq(doc.entries[7].title, "Standup (#team)", "a title ending in a #word keeps it as text")
   has(table.concat(rep.messages, "\n"), "event 1: categories left out: 1")
   has(table.concat(rep.messages, "\n"), "event 5: repeats; only its first occurrence is read")
@@ -421,7 +431,7 @@ return function(H)
   local shifted, mrep, mdoc = series(moved, december)
   eq(shifted, { "2026-12-07 09:00-10:00", "2026-12-28 09:00-10:00", "2026-12-16 11:00-12:00" })
   eq(mrep.skipped, 1, "the cancelled occurrence")
-  eq(mdoc.entries[3].key, "v:2026-12-16")
+  eq(mdoc.entries[3].key, k("v", "2026-12-16"))
   -- an occurrence moved onto the day of another keeps both
   local onto = series({
     event({
@@ -481,7 +491,7 @@ return function(H)
     series(olk, december),
     { "2026-12-07 09:00-10:00", "2026-12-28 09:00-10:00", "2026-12-22 14:00-15:00" }
   )
-  -- the bounds of a read: a series that runs out of steps is named, more than the engine takes is refused
+  -- the bounds of a read: a series that runs out of steps is named, more than the engine takes is cut
   local many = {}
   for i = 1, 20 do
     many[i] = event({
@@ -491,9 +501,8 @@ return function(H)
       "RRULE:FREQ=DAILY",
     })
   end
-  local none_doc, too_many = ics.to_blocks(cal(many), { from = "2026-01-01", to = "2026-12-31" })
-  eq(none_doc, nil)
-  has(too_many, "more than 5000 entries")
+  local much = assert(ics.to_blocks(cal(many), { from = "2026-01-01", to = "2026-12-31" }))
+  eq(#much.entries, te.MAX_IMPORT)
   local steps = ics.MAX_STEPS
   ics.MAX_STEPS = 3
   local cut_slots, cut_rep = series(daily("FREQ=DAILY;COUNT=10"), december)
@@ -508,6 +517,201 @@ return function(H)
   refused(pto, { from = "2026-12-31", to = "2026-12-01" }, "from is after to")
   refused(pto, { from = "2026-02-30", to = "2026-03-01" }, "both or neither")
   refused(pto, { from = "2020-01-01", to = "2026-12-31" }, "a window holds")
+
+  -- ── series that must not hang, and the budget of each series ──
+  local function timed(lines, opts)
+    local started = vim.uv.hrtime()
+    local found, r = series(lines, opts)
+    ok((vim.uv.hrtime() - started) / 1e9 < 5, "read within seconds")
+    return found, r
+  end
+  local function said(r, needle)
+    return table.concat(r.messages, "\n"):find(needle, 1, true) ~= nil
+  end
+  do
+    local byday = string.rep("MO,TU,WE,TH,FR,SA,SU,", 600) .. "MO"
+    local monthly = timed({
+      event({
+        "UID:h",
+        "DTSTART:00010101T090000",
+        "DTEND:00010101T100000",
+        "RRULE:FREQ=MONTHLY;COUNT=999999999;BYDAY=" .. byday,
+      }),
+    }, december)
+    eq(#monthly, 31, "every day of the window")
+    local months, doms = {}, {}
+    for i = 1, 12 do
+      months[i] = i
+    end
+    for i = 1, 31 do
+      doms[i] = i
+    end
+    local lines = {}
+    for i = 1, 100 do
+      lines[i] = event({
+        "UID:y" .. i,
+        "DTSTART:00010101T090000",
+        "DTEND:00010101T100000",
+        "RRULE:FREQ=YEARLY;UNTIL=20000101T000000;BYMONTH="
+          .. table.concat(months, ",")
+          .. ";BYMONTHDAY="
+          .. table.concat(doms, ","),
+      })
+    end
+    eq(#timed(lines, december), 0)
+    -- a value repeated in a list is named once: it would cost time in every period
+    for _, part in ipairs({
+      "BYDAY=" .. string.rep("MO,", 40000),
+      "BYMONTHDAY=" .. string.rep("1,", 60000),
+    }) do
+      local repeated = timed({
+        event({
+          "UID:r",
+          "DTSTART:00010101T090000",
+          "DTEND:00010101T100000",
+          "RRULE:FREQ=MONTHLY;COUNT=999999;" .. part:sub(1, -2),
+        }),
+      }, december)
+      ok(#repeated > 0)
+    end
+    -- a rule that ended before the window is not walked, even when it never names a day
+    local _, ended = timed({
+      event({
+        "UID:e",
+        "DTSTART:17000101T090000",
+        "DTEND:17000101T100000",
+        "RRULE:FREQ=DAILY;BYMONTH=2;BYMONTHDAY=30;COUNT=5;UNTIL=17010101T000000",
+      }),
+    }, december)
+    ok(not said(ended, "too long"), vim.inspect(ended.messages))
+    -- a long counted series is counted up to the window, not walked
+    local counted = timed({
+      event({
+        "UID:c",
+        "DTSTART:18600101T090000",
+        "DTEND:18600101T100000",
+        "RRULE:FREQ=DAILY;COUNT=60968",
+      }),
+    }, december)
+    eq(days_of(counted), { "01", "02", "03" })
+    -- long series that use their own steps up are named; a later event is read in full
+    lines = {}
+    for i = 1, 10 do
+      lines[i] = event({
+        "UID:m" .. i,
+        "DTSTART:00010101T090000",
+        "DTEND:00010101T100000",
+        "RRULE:FREQ=MONTHLY;COUNT=700000;BYDAY=MO,TU,WE,TH,FR,SA,SU",
+      })
+    end
+    lines[#lines + 1] = event({
+      "UID:late",
+      "DTSTART:20261201T110000",
+      "DTEND:20261201T120000",
+      "RRULE:FREQ=DAILY;COUNT=40",
+    })
+    local got, r = timed(lines, december)
+    eq(#got, 31, "the later series is whole")
+    ok(said(r, "event 1: the series is too long"), vim.inspect(r.messages))
+    ok(not said(r, "event 11"), vim.inspect(r.messages))
+  end
+
+  -- ── a fold inside a character, a year by the day of the month, the UID never in the key ──
+  do
+    local folded = series({
+      event({
+        "UID:s",
+        "DTSTART:20261203T090000",
+        "DTEND:20261203T100000",
+        "SUMMARY:\195\r\n \188ber",
+      }),
+    }, december)
+    eq(#folded, 1)
+    eq(#series({
+      event({
+        "UID:s",
+        "DTSTART;VALUE=DATE:20260115",
+        "RRULE:FREQ=YEARLY;BYMONTHDAY=15",
+      }),
+    }, { from = "2026-01-01", to = "2026-12-31" }), 12)
+    local _, _, d = series({
+      event({
+        "UID:max.mustermann@firma.example",
+        "DTSTART:20261203T090000",
+        "DTEND:20261203T100000",
+      }),
+    }, december)
+    ok(d.entries[1].key:match("^h%-%x+:2026%-12%-03$"), d.entries[1].key)
+  end
+
+  -- ── more than 5000 entries: cut, and said ──
+  do
+    local lines = {}
+    for i = 1, 14 do
+      lines[i] = event({
+        "UID:d" .. i,
+        "DTSTART:20260101T090000",
+        "DTEND:20260101T100000",
+        "RRULE:FREQ=DAILY",
+      })
+    end
+    local got, r = series(lines, { from = "2026-01-01", to = "2026-12-31" })
+    eq(#got, te.MAX_IMPORT)
+    ok(said(r, "the rest is left out"), vim.inspect(r.messages))
+  end
+
+  -- ── exceptions without a zone, spring change, COUNT with UNTIL, leap day, the moved one first ──
+  do
+    local got = series({
+      event({
+        "UID:e",
+        "DTSTART;TZID=Europe/Vienna:20261201T090000",
+        "DTEND;TZID=Europe/Vienna:20261201T100000",
+        "RRULE:FREQ=DAILY;COUNT=3",
+        "EXDATE:20261202T090000",
+      }),
+    }, within({ tz = "UTC" }))
+    eq(days_of(got), { "01", "03" })
+    got = series({
+      event({
+        "UID:e",
+        "DTSTART;VALUE=DATE:20261201",
+        "RRULE:FREQ=DAILY;COUNT=3",
+        "EXDATE;VALUE=DATE:20261202",
+      }),
+    }, december)
+    eq(days_of(got), { "01", "03" })
+    got = series({
+      event({
+        "UID:s",
+        "DTSTART;TZID=Europe/Vienna:20260328T090000",
+        "DTEND;TZID=Europe/Vienna:20260328T100000",
+        "RRULE:FREQ=DAILY;COUNT=2",
+      }),
+    }, { from = "2026-03-01", to = "2026-03-31", tz = "UTC" })
+    eq(got[1]:match("%d%d:%d%d%-%d%d:%d%d"), "08:00-09:00")
+    eq(got[2]:match("%d%d:%d%d%-%d%d:%d%d"), "07:00-08:00")
+    eq(days_of(series(daily("FREQ=DAILY;COUNT=9;UNTIL=20261204T090000"), december)), { "03", "04" })
+    eq(#series({
+      event({ "UID:l", "DTSTART;VALUE=DATE:20240229", "RRULE:FREQ=YEARLY;COUNT=5" }),
+    }, { from = "2027-01-01", to = "2027-12-31" }), 0)
+    got = series({
+      event({
+        "UID:r",
+        "RECURRENCE-ID:20261204T090000",
+        "DTSTART:20261210T090000",
+        "DTEND:20261210T100000",
+      }),
+      event({
+        "UID:r",
+        "DTSTART:20261203T090000",
+        "DTEND:20261203T100000",
+        "RRULE:FREQ=DAILY;COUNT=2",
+      }),
+    }, december)
+    table.sort(got)
+    eq(days_of(got), { "03", "10" })
+  end
 
   -- ── no write door: another program's calendar is an overlay, never vault data (decision 2026-12-07) ──
   local root = F.vault(H)
