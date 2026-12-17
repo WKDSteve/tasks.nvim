@@ -191,6 +191,7 @@ M.CAPABILITIES = {
   "time_entries",
   "time_open_entries",
   "time_ops",
+  "time_read_ics",
   "time_stats",
   "touches",
   "vault_marker",
@@ -4672,6 +4673,81 @@ function M.meeting_parse(params, opts)
   doc.all_day = p.all_day
   doc.assumed = json.array(p.assumed)
   doc.problems = json.array(p.problems)
+  return seal(doc, nil), nil
+end
+
+---The longest iCalendar text `time_read_ics` reads, in bytes (that of `text_ops`, `ops.MAX_IMPORT_TEXT`).
+M.MAX_ICS_TEXT = 240000
+
+---`tasks.time_ics`: the events of an iCalendar text read into a `time-blocks/1` document with the report of what was
+---left out (`ics_io.to_blocks`, capability `time_read_ics`). For the overlay of another program's calendar: nothing
+---is written and no file of the vault is read. With `from` and `to` (both or neither, at most `time_entries.MAX_DAYS`
+---days) only the days of the window are listed and a repeating event is read in it.
+---@param params { text?: string, tz?: string, type?: string, reason?: string, source?: string, from?: string, to?: string }
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.time_read_ics(params, opts)
+  params = params or {}
+  local text = params.text
+  if type(text) ~= "string" or text == "" then
+    return nil, bad_argument("time_read_ics needs text: an iCalendar file")
+  end
+  if #text > M.MAX_ICS_TEXT then
+    return nil,
+      {
+        code = "payload_too_large",
+        message = ("the calendar is %d bytes, longer than the limit of %d bytes"):format(
+          #text,
+          M.MAX_ICS_TEXT
+        ),
+        retryable = false,
+      }
+  end
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  local blocks, report = require("tasks_nvim.ics_io").to_blocks(text, {
+    tz = params.tz,
+    type = params.type,
+    reason = params.reason,
+    source = params.source,
+    from = params.from,
+    to = params.to,
+  })
+  if not blocks then
+    return nil, bad_argument(tostring(report))
+  end
+  local entries = {}
+  for i, e in ipairs(blocks.entries) do
+    entries[i] = json.object({
+      date = e.date,
+      start = e.start,
+      ["end"] = e["end"],
+      all_day = e.all_day,
+      type = e.type,
+      reason = e.reason,
+      title = e.title,
+      tags = e.tags and json.array(e.tags) or nil,
+      key = e.key,
+    })
+  end
+  local doc = M.head("tasks.time_ics", root)
+  doc.from = params.from
+  doc["until"] = params.to
+  doc.blocks = json.object({
+    schema = blocks.schema,
+    source = blocks.source,
+    tz = blocks.tz,
+    entries = json.array(entries),
+  })
+  doc.report = json.object({
+    events = report.events,
+    entries = report.entries,
+    skipped = report.skipped,
+    messages = json.array(report.messages),
+  })
   return seal(doc, nil), nil
 end
 

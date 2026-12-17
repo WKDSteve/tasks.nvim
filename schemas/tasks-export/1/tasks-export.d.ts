@@ -49,6 +49,7 @@ export type TasksExport =
   | LearnEvidence
   | LearnHistory
   | Competences
+  | TimeIcs
   | Milestones
   | MilestoneDocument
   | DonePreview
@@ -1860,6 +1861,16 @@ export type Competences = Head & {
     problems: string[];
   }[];
   incomplete: string[];
+};
+/**
+ * tasks.time_ics: the events of an iCalendar text as calendar entries (capability `time_read_ics`), for an overlay of another program's calendar. Nothing is written and no file of the vault is read. With `from` and `until` (the params `from` and `to`) only the days of the window are listed and a repeating event is read in it.
+ */
+export type TimeIcs = Head & {
+  kind: "tasks.time_ics";
+  from?: Date;
+  until?: Date;
+  blocks: TimeBlocks;
+  report: TimeIcsReport;
 };
 /**
  * tasks.milestones: the milestones of the vault or of an area (`<area>/ROADMAP/milestones/`), each with its progress over its members. Capability `milestones`.
@@ -3788,6 +3799,44 @@ export interface LearnStepFigures {
 export interface CompetenceTarget1 {
   t?: CompetenceLevel;
   p?: CompetenceLevel;
+}
+/**
+ * A `time-blocks/1` document: calendar entries of one source.
+ */
+export interface TimeBlocks {
+  schema: "time-blocks/1";
+  source: string;
+  /**
+   * The zone of the times; absent when no time was read in a zone.
+   */
+  tz?: string;
+  entries: TimeBlockEntry[];
+}
+/**
+ * One entry of a `time-blocks/1` document, as the reader of an iCalendar text makes it (an entry over midnight or over several days is one per day).
+ */
+export interface TimeBlockEntry {
+  date: Date;
+  start?: string;
+  end?: string;
+  all_day?: true;
+  type: TimeType;
+  reason?: string;
+  title?: string;
+  tags?: string[];
+  /**
+   * Stable per event and day: the UID of the event (or a hash of it) and the day.
+   */
+  key: string;
+}
+/**
+ * What the reader made of an iCalendar text: `events` read, `entries` made, `skipped` events left out; `messages` name an event left out or read in part by its number, never its title.
+ */
+export interface TimeIcsReport {
+  events: number;
+  entries: number;
+  skipped: number;
+  messages: string[];
 }
 /**
  * A milestone (`<area>/ROADMAP/milestones/<slug>.md`): the head of its file, its progress, whether it is overdue, its version.

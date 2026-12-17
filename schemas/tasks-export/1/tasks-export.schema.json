@@ -140,6 +140,9 @@
       "$ref": "#/$defs/Competences"
     },
     {
+      "$ref": "#/$defs/TimeIcs"
+    },
+    {
       "$ref": "#/$defs/Milestones"
     },
     {
@@ -1607,6 +1610,142 @@
           }
         },
         "incomplete": { "type": "array", "items": { "type": "string" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "TimeBlockEntry": {
+      "description": "One entry of a `time-blocks/1` document, as the reader of an iCalendar text makes it (an entry over midnight or over several days is one per day).",
+      "type": "object",
+      "required": [
+        "date",
+        "type",
+        "key"
+      ],
+      "properties": {
+        "date": {
+          "$ref": "#/$defs/Date"
+        },
+        "start": {
+          "type": "string",
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "end": {
+          "type": "string",
+          "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$"
+        },
+        "all_day": {
+          "const": true
+        },
+        "type": {
+          "$ref": "#/$defs/TimeType"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "key": {
+          "type": "string",
+          "description": "Stable per event and day: the UID of the event (or a hash of it) and the day."
+        }
+      },
+      "additionalProperties": false
+    },
+    "TimeBlocks": {
+      "description": "A `time-blocks/1` document: calendar entries of one source.",
+      "type": "object",
+      "required": [
+        "schema",
+        "source",
+        "entries"
+      ],
+      "properties": {
+        "schema": {
+          "const": "time-blocks/1"
+        },
+        "source": {
+          "type": "string"
+        },
+        "tz": {
+          "type": "string",
+          "description": "The zone of the times; absent when no time was read in a zone."
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/TimeBlockEntry"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "TimeIcsReport": {
+      "description": "What the reader made of an iCalendar text: `events` read, `entries` made, `skipped` events left out; `messages` name an event left out or read in part by its number, never its title.",
+      "type": "object",
+      "required": [
+        "events",
+        "entries",
+        "skipped",
+        "messages"
+      ],
+      "properties": {
+        "events": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "entries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "skipped": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "messages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "TimeIcs": {
+      "description": "tasks.time_ics: the events of an iCalendar text as calendar entries (capability `time_read_ics`), for an overlay of another program's calendar. Nothing is written and no file of the vault is read. With `from` and `until` (the params `from` and `to`) only the days of the window are listed and a repeating event is read in it.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Head"
+        }
+      ],
+      "type": "object",
+      "required": [
+        "kind",
+        "blocks",
+        "report"
+      ],
+      "properties": {
+        "kind": {
+          "const": "tasks.time_ics"
+        },
+        "from": {
+          "$ref": "#/$defs/Date"
+        },
+        "until": {
+          "$ref": "#/$defs/Date"
+        },
+        "blocks": {
+          "$ref": "#/$defs/TimeBlocks"
+        },
+        "report": {
+          "$ref": "#/$defs/TimeIcsReport"
+        }
       },
       "unevaluatedProperties": false
     },

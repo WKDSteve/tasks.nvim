@@ -265,6 +265,250 @@ return function(H)
   eq(ics.duration("PT"), nil)
   eq(ics.duration("P1X"), nil)
 
+  -- ── a window: series, exceptions, moved occurrences ──
+  local function series(lines, opts)
+    local d, r = ics.to_blocks(cal(lines), opts)
+    ok(d, tostring(r))
+    ok(te.read_doc(d), "read_doc takes the document")
+    return vim.tbl_map(slot, d.entries), r, d
+  end
+  local december = { from = "2026-12-01", to = "2026-12-31" }
+  local function within(extra)
+    return vim.tbl_extend("force", december, extra or {})
+  end
+  local function daily(rrule, more)
+    local lines = { "UID:s", "DTSTART:20261203T090000", "DTEND:20261203T100000", "RRULE:" .. rrule }
+    vim.list_extend(lines, more or {})
+    return { event(lines) }
+  end
+  local function days_of(list)
+    return vim.tbl_map(function(x)
+      return x:sub(9, 10)
+    end, list)
+  end
+  eq(days_of(series(daily("FREQ=DAILY;COUNT=3"), december)), { "03", "04", "05" })
+  eq(
+    days_of(series(daily("FREQ=DAILY;INTERVAL=2;UNTIL=20261209T090000"), december)),
+    { "03", "05", "07", "09" },
+    "UNTIL is included"
+  )
+  eq(
+    days_of(
+      series(daily("FREQ=DAILY;COUNT=4", { "EXDATE:20261204T090000,20261206T090000" }), december)
+    ),
+    { "03", "05" },
+    "an excepted day counts towards COUNT"
+  )
+  eq(
+    days_of(series(daily("FREQ=WEEKLY;BYDAY=MO,TH;COUNT=4"), december)),
+    { "03", "07", "10", "14" }
+  )
+  eq(
+    days_of(series(daily("FREQ=WEEKLY;INTERVAL=2;BYDAY=TH;UNTIL=20261231"), december)),
+    { "03", "17", "31" }
+  )
+  -- the first occurrence counts even when the rule does not name its day
+  eq(days_of(series(daily("FREQ=WEEKLY;BYDAY=MO;COUNT=3"), december)), { "03", "07", "14" })
+  eq(
+    days_of(
+      series(daily("FREQ=MONTHLY;BYDAY=TU;BYSETPOS=2"), { from = "2027-01-01", to = "2027-03-31" })
+    ),
+    { "12", "09", "09" },
+    "the second Tuesday of January, February, March"
+  )
+  eq(
+    series(daily("FREQ=MONTHLY;BYDAY=-1FR"), { from = "2027-01-01", to = "2027-02-28" }),
+    { "2027-01-29 09:00-10:00", "2027-02-26 09:00-10:00" }
+  )
+  eq(
+    series(daily("FREQ=MONTHLY;BYMONTHDAY=-1"), { from = "2027-01-01", to = "2027-02-28" }),
+    { "2027-01-31 09:00-10:00", "2027-02-28 09:00-10:00" }
+  )
+  -- a day a month does not have is skipped, not moved
+  local end_of_month = {
+    event({ "UID:m", "DTSTART:20270131T090000", "DTEND:20270131T100000", "RRULE:FREQ=MONTHLY" }),
+  }
+  eq(
+    series(end_of_month, { from = "2027-01-01", to = "2027-04-30" }),
+    { "2027-01-31 09:00-10:00", "2027-03-31 09:00-10:00" }
+  )
+  eq(
+    series({
+      event({ "UID:y", "DTSTART;VALUE=DATE:20201224", "RRULE:FREQ=YEARLY" }),
+    }, { from = "2026-01-01", to = "2026-12-31" }),
+    { "2026-12-24 all-day" },
+    "a series from years ago"
+  )
+  eq(
+    series({
+      event({ "UID:y2", "DTSTART;VALUE=DATE:20200325", "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU" }),
+    }, { from = "2027-01-01", to = "2027-12-31" }),
+    { "2027-03-28 all-day" }
+  )
+  -- a series far in the past does not walk every period
+  local old = {
+    event({ "UID:o", "DTSTART:19700105T090000", "DTEND:19700105T093000", "RRULE:FREQ=DAILY" }),
+  }
+  local far = series(old, { from = "2026-12-07", to = "2026-12-08" })
+  eq(far, { "2026-12-07 09:00-09:30", "2026-12-08 09:00-09:30" })
+  eq(
+    #series(
+      { event({ "UID:r", "DTSTART;VALUE=DATE:20261201", "RDATE;VALUE=DATE:20261205,20261220" }) },
+      december
+    ),
+    3
+  )
+  -- one day-long occurrence of two days over the window edge
+  eq(
+    series({
+      event({
+        "UID:w",
+        "DTSTART;VALUE=DATE:20261129",
+        "DTEND;VALUE=DATE:20261201",
+        "RRULE:FREQ=WEEKLY;COUNT=2",
+      }),
+    }, { from = "2026-12-01", to = "2026-12-07" }),
+    { "2026-12-06 all-day", "2026-12-07 all-day" }
+  )
+  -- the wall time stays over the change of summer time (Vienna: 25 October 2026)
+  local vienna = {
+    event({
+      "UID:t",
+      "DTSTART;TZID=Europe/Vienna:20261019T090000",
+      "DTEND;TZID=Europe/Vienna:20261019T100000",
+      "RRULE:FREQ=WEEKLY;COUNT=2",
+    }),
+  }
+  eq(
+    series(vienna, { from = "2026-10-01", to = "2026-10-31", tz = "UTC" }),
+    { "2026-10-19 07:00-08:00", "2026-10-26 08:00-09:00" }
+  )
+  -- an event over the change of summer time ends at the wall time of its end
+  eq(
+    series({
+      event({
+        "UID:dst",
+        "DTSTART;TZID=Europe/Vienna:20261025T010000",
+        "DTEND;TZID=Europe/Vienna:20261025T040000",
+      }),
+    }, { tz = "Europe/Vienna" }),
+    { "2026-10-25 01:00-04:00" }
+  )
+  -- a moved and a cancelled occurrence
+  local moved = {
+    event({
+      "UID:v",
+      "DTSTART:20261207T090000",
+      "DTEND:20261207T100000",
+      "RRULE:FREQ=WEEKLY;COUNT=4",
+      "SUMMARY:weekly",
+    }),
+    event({
+      "UID:v",
+      "RECURRENCE-ID:20261214T090000",
+      "DTSTART:20261216T110000",
+      "DTEND:20261216T120000",
+      "SUMMARY:moved",
+    }),
+    event({
+      "UID:v",
+      "RECURRENCE-ID:20261221T090000",
+      "DTSTART:20261221T090000",
+      "DTEND:20261221T100000",
+      "STATUS:CANCELLED",
+    }),
+  }
+  local shifted, mrep, mdoc = series(moved, december)
+  eq(shifted, { "2026-12-07 09:00-10:00", "2026-12-28 09:00-10:00", "2026-12-16 11:00-12:00" })
+  eq(mrep.skipped, 1, "the cancelled occurrence")
+  eq(mdoc.entries[3].key, "v:2026-12-16")
+  -- an occurrence moved onto the day of another keeps both
+  local onto = series({
+    event({
+      "UID:v",
+      "DTSTART:20261207T090000",
+      "DTEND:20261207T100000",
+      "RRULE:FREQ=DAILY;COUNT=2",
+    }),
+    event({
+      "UID:v",
+      "RECURRENCE-ID:20261207T090000",
+      "DTSTART:20261208T150000",
+      "DTEND:20261208T160000",
+    }),
+  }, december)
+  eq(onto, { "2026-12-08 09:00-10:00", "2026-12-08 15:00-16:00" })
+  -- a UTC series with an excepted instant given in a zone
+  eq(
+    series({
+      event({
+        "UID:x",
+        "DTSTART:20261203T080000Z",
+        "DURATION:PT1H",
+        "RRULE:FREQ=DAILY;COUNT=2",
+        "EXDATE;TZID=Europe/Vienna:20261204T090000",
+      }),
+    }, within({ tz = "Europe/Vienna" })),
+    { "2026-12-03 09:00-10:00" }
+  )
+  -- outside the window nothing, and nothing is counted as left out
+  local none, nrep = series(vienna, { from = "2027-05-01", to = "2027-05-31", tz = "UTC" })
+  eq(none, {})
+  eq(nrep.skipped, 0)
+  -- a rule this module does not compute: named, the first occurrence stays
+  local odd_rule, orule = series(daily("FREQ=HOURLY;COUNT=3"), december)
+  eq(days_of(odd_rule), { "03" })
+  has(orule.messages[1], "not computed")
+  -- the Outlook form of a series with an excepted and a moved occurrence (Windows zone names)
+  local olk = {
+    event({
+      "UID:olk",
+      "DTSTART;TZID=W. Europe Standard Time:20261207T090000",
+      "DTEND;TZID=W. Europe Standard Time:20261207T100000",
+      "RRULE:FREQ=WEEKLY;UNTIL=20261228T080000Z;INTERVAL=1;BYDAY=MO;WKST=SU",
+      "EXDATE;TZID=W. Europe Standard Time:20261214T090000",
+      "SUMMARY:Jour fixe",
+    }),
+    event({
+      "UID:olk",
+      "RECURRENCE-ID;TZID=W. Europe Standard Time:20261221T090000",
+      "DTSTART;TZID=W. Europe Standard Time:20261222T140000",
+      "DTEND;TZID=W. Europe Standard Time:20261222T150000",
+      "SUMMARY:Jour fixe (verschoben)",
+    }),
+  }
+  eq(
+    series(olk, december),
+    { "2026-12-07 09:00-10:00", "2026-12-28 09:00-10:00", "2026-12-22 14:00-15:00" }
+  )
+  -- the bounds of a read: a series that runs out of steps is named, more than the engine takes is refused
+  local many = {}
+  for i = 1, 20 do
+    many[i] = event({
+      "UID:many" .. i,
+      "DTSTART:20260101T090000",
+      "DTEND:20260101T100000",
+      "RRULE:FREQ=DAILY",
+    })
+  end
+  local none_doc, too_many = ics.to_blocks(cal(many), { from = "2026-01-01", to = "2026-12-31" })
+  eq(none_doc, nil)
+  has(too_many, "more than 5000 entries")
+  local steps = ics.MAX_STEPS
+  ics.MAX_STEPS = 3
+  local cut_slots, cut_rep = series(daily("FREQ=DAILY;COUNT=10"), december)
+  ics.MAX_STEPS = steps
+  eq(#cut_slots, 3, "three periods walked, the first being that of the first occurrence")
+  has(table.concat(cut_rep.messages, "\n"), "some occurrences are missing")
+  -- without a window the series is as before
+  local plain_slots, prep = series(daily("FREQ=DAILY;COUNT=3"))
+  eq(#plain_slots, 1)
+  has(prep.messages[1], "only its first occurrence is read")
+  refused(pto, { from = "2026-12-01" }, "both or neither")
+  refused(pto, { from = "2026-12-31", to = "2026-12-01" }, "from is after to")
+  refused(pto, { from = "2026-02-30", to = "2026-03-01" }, "both or neither")
+  refused(pto, { from = "2020-01-01", to = "2026-12-31" }, "a window holds")
+
   -- ── no write door: another program's calendar is an overlay, never vault data (decision 2026-12-07) ──
   local root = F.vault(H)
   local AREA = "lib.nvim"
@@ -320,6 +564,38 @@ return function(H)
   has(r.err, "is an iCalendar file")
   has(r.err, "overlay")
   no_day_file("2026-12-24", "the CLI writes nothing of an .ics")
+  -- `time read` and `time_read_ics` read and write nothing
+  local contract = require("tasks_nvim.contract")
+  ok(vim.tbl_contains(contract.CAPABILITIES, "time_read_ics"), "capability time_read_ics")
+  for _, name in ipairs({ "outlook.ics", "google.ics", "casedesk-pto.ics" }) do
+    local text, path = fixture(name)
+    local read = assert(contract.time_read_ics({ text = text }, { root = root }))
+    eq(read.kind, "tasks.time_ics")
+    eq(#read.blocks.entries, read.report.entries, name)
+    ok(read.report.entries > 0, name)
+    local printed = run({ "time", "read", path, "--format=json" })
+    eq(printed.code, 0, printed.err)
+    local back = vim.json.decode(printed.out)
+    eq(back.blocks.entries, vim.json.decode(vim.json.encode(read.blocks.entries)), name)
+  end
+  local listed = run({ "time", "read", outlook_path, "--from=2026-12-14", "--to=2026-12-20" })
+  eq(listed.code, 0, listed.err)
+  has(listed.out, "2026-12-14\t09:00-09:15\tnote\tStandup")
+  local bad = run({ "time", "read", outlook_path, "--from=2026-12-14" })
+  eq(bad.code, 2, bad.err)
+  has(bad.err, "both or neither")
+  local _, long = contract.time_read_ics(
+    { text = string.rep("x", contract.MAX_ICS_TEXT + 1) },
+    { root = root }
+  )
+  eq(long.code, "payload_too_large")
+  has(long.message, ("is %d bytes"):format(contract.MAX_ICS_TEXT + 1))
+  has(long.message, ("limit of %d bytes"):format(contract.MAX_ICS_TEXT))
+  eq(contract.MAX_ICS_TEXT, ops_mod.MAX_IMPORT_TEXT)
+  eq(vim.fn.isdirectory(root .. "/" .. AREA .. "/TIME"), 1, "made by the time_import above")
+  for _, date in ipairs({ "2026-12-03", "2026-12-14", "2026-12-24" }) do
+    no_day_file(date, "reading an .ics writes nothing")
+  end
   -- a file that does not end in .ics but begins like one
   local plain_path = vim.fn.tempname() .. ".txt"
   local fh = assert(io.open(plain_path, "wb"))

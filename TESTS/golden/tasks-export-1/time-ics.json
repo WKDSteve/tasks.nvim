@@ -1,0 +1,80 @@
+{
+  "blocks": {
+    "entries": [
+      {
+        "date": "2026-01-05",
+        "end": "09:15",
+        "key": "standup:2026-01-05",
+        "start": "09:00",
+        "tags": [
+          "team"
+        ],
+        "title": "Standup",
+        "type": "work"
+      },
+      {
+        "date": "2026-01-19",
+        "end": "09:15",
+        "key": "standup:2026-01-19",
+        "start": "09:00",
+        "tags": [
+          "team"
+        ],
+        "title": "Standup",
+        "type": "work"
+      },
+      {
+        "date": "2026-01-26",
+        "end": "09:15",
+        "key": "standup:2026-01-26",
+        "start": "09:00",
+        "tags": [
+          "team"
+        ],
+        "title": "Standup",
+        "type": "work"
+      },
+      {
+        "date": "2026-01-07",
+        "end": "24:00",
+        "key": "night:2026-01-07",
+        "start": "23:00",
+        "title": "Night shift",
+        "type": "note"
+      },
+      {
+        "date": "2026-01-08",
+        "end": "00:30",
+        "key": "night:2026-01-08",
+        "start": "00:00",
+        "title": "Night shift",
+        "type": "note"
+      }
+    ],
+    "schema": "time-blocks/1",
+    "source": "ics"
+  },
+  "digest": "sha256:342a38780cd179f4",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "from": "2026-01-01",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.time_ics",
+  "plugin": "tasks.nvim",
+  "report": {
+    "entries": 5,
+    "events": 3,
+    "messages": [
+      "event 3: no start (DTSTART) that can be read, left out"
+    ],
+    "skipped": 1
+  },
+  "schema": 1,
+  "until": "2026-01-31",
+  "vault": {
+    "id": "vault"
+  }
+}

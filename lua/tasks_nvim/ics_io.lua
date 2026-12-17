@@ -26,9 +26,15 @@
 --- of the first event that has one (a Windows name taken as its IANA name). A file of day-long or floating events only
 --- needs none.
 ---
---- Not read in this version: a repeat (`RRULE`, `RDATE`) is named in `messages` and only its first occurrence is
---- read; an event that is `CANCELLED` is left out and named. No message names a title or a person: events are named by
---- their number in the file.
+--- A window (`opts.from` to `opts.to`, both days, both or neither) keeps the entries of those days only and reads a
+--- series: `RRULE` (`FREQ` `DAILY`, `WEEKLY`, `MONTHLY`, `YEARLY` with `INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`,
+--- `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`, `WKST`), `RDATE`, `EXDATE` and the events that stand in for one occurrence
+--- (`RECURRENCE-ID`, a cancelled one takes its occurrence away). The time of day is that of the zone of the event, so a
+--- series keeps its wall time over a change of summer time. A rule of another kind is named in `messages` and only its
+--- first occurrence is read. Without a window a series is named in `messages` and only its first occurrence is read,
+--- the others are not asked for.
+--- An event that is `CANCELLED` is left out and named. No message names a title or a person: events are named by their
+--- number in the file.
 
 local contacts_io = require("tasks_nvim.contacts_io")
 local meetings = require("tasks_nvim.meetings")
@@ -41,6 +47,13 @@ M.MAX_EVENTS = 5000
 
 ---Most days one event may cover (a longer one is left out and named).
 M.MAX_SPAN_DAYS = 366
+
+---Most periods (days, weeks, months, years) of all series together that one read walks through; beyond that the
+---series are cut and said so.
+M.MAX_STEPS = 200000
+
+---Largest `INTERVAL` of a rule that is computed.
+M.MAX_INTERVAL = 10000
 
 ---The source of the document when `opts.source` does not name one.
 M.DEFAULT_SOURCE = "ics"
@@ -234,7 +247,7 @@ local function components(lines)
             res.too_many = true
             event = nil
           else
-            event = { props = {}, cats = {} }
+            event = { props = {}, cats = {}, exdates = {}, rdates = {} }
             res.events[#res.events + 1] = event
           end
         elseif what == "VTIMEZONE" then
@@ -267,6 +280,10 @@ local function components(lines)
       elseif top == "VEVENT" and event then
         if cl.name == "CATEGORIES" then
           event.cats[#event.cats + 1] = cl.value
+        elseif cl.name == "EXDATE" or cl.name == "RDATE" then
+          local list = cl.name == "EXDATE" and event.exdates or event.rdates
+          list[#list + 1] = cl
+          event.props[cl.name] = event.props[cl.name] or cl
         elseif not event.props[cl.name] then
           event.props[cl.name] = cl
         end
@@ -664,6 +681,283 @@ local function to_utc(obs, wall)
   return wall - offset_at(obs, u)
 end
 
+-- ── series ──────────────────────────────────────────────────────────────────
+
+---A rule of an event's `RRULE`, or nil when it is one this module does not compute. Days are day numbers.
+---@param value string
+---@return table|nil
+local function read_series(value)
+  local p = {}
+  for k, v in value:gmatch("([%a%-]+)=([^;]+)") do
+    p[k:upper()] = vim.trim(v):upper()
+  end
+  local freq = p.FREQ
+  if freq ~= "DAILY" and freq ~= "WEEKLY" and freq ~= "MONTHLY" and freq ~= "YEARLY" then
+    return nil
+  end
+  if p.BYWEEKNO or p.BYYEARDAY or p.BYHOUR or p.BYMINUTE or p.BYSECOND then
+    return nil
+  end
+  local rule = { freq = freq, interval = 1, wkst = 1 }
+  if p.INTERVAL then
+    rule.interval = tonumber(p.INTERVAL:match("^%d+$"))
+    if not rule.interval or rule.interval < 1 or rule.interval > M.MAX_INTERVAL then
+      return nil
+    end
+  end
+  if p.COUNT then
+    rule.count = tonumber(p.COUNT:match("^%d+$"))
+    if not rule.count then
+      return nil
+    end
+  end
+  if p.UNTIL then
+    rule["until"] = read_time({ params = {}, value = p.UNTIL })
+    if not rule["until"] then
+      return nil
+    end
+  end
+  if p.WKST then
+    rule.wkst = WEEKDAYS[p.WKST]
+    if not rule.wkst then
+      return nil
+    end
+  end
+  local function numbers(s, max)
+    local out = {}
+    for part in s:gmatch("[^,]+") do
+      local n = tonumber(part:match("^[%+%-]?%d+$"))
+      if not n or n == 0 or math.abs(n) > max then
+        return nil
+      end
+      out[#out + 1] = n
+    end
+    return #out > 0 and out or nil
+  end
+  if p.BYDAY then
+    rule.byday = {}
+    for part in p.BYDAY:gmatch("[^,]+") do
+      local nth, wd = part:match("^([%+%-]?%d*)(%u%u)$")
+      if not wd or not WEEKDAYS[wd] then
+        return nil
+      end
+      local n = nth ~= "" and tonumber(nth) or nil
+      if nth ~= "" and (not n or n == 0 or math.abs(n) > 5) then
+        return nil
+      end
+      if n and freq ~= "MONTHLY" and freq ~= "YEARLY" then
+        return nil
+      end
+      rule.byday[#rule.byday + 1] = { wd = WEEKDAYS[wd], nth = n }
+    end
+  end
+  if p.BYMONTHDAY then
+    rule.bymonthday = numbers(p.BYMONTHDAY, 31)
+    if not rule.bymonthday then
+      return nil
+    end
+  end
+  if p.BYMONTH then
+    rule.bymonth = {}
+    local list = numbers(p.BYMONTH, 12)
+    if not list then
+      return nil
+    end
+    for _, m in ipairs(list) do
+      if m < 0 then
+        return nil
+      end
+      rule.bymonth[m] = true
+    end
+  end
+  if p.BYSETPOS then
+    rule.bysetpos = numbers(p.BYSETPOS, 366)
+    if not rule.bysetpos then
+      return nil
+    end
+  end
+  -- a weekday of a year without a month would count through the whole year: not computed
+  if freq == "YEARLY" and rule.byday and not rule.bymonth then
+    return nil
+  end
+  return rule
+end
+
+---The days of one month that a rule names.
+---@param rule table
+---@param y integer
+---@param m integer
+---@param start_dom integer  # Day of the month of the first occurrence.
+---@param out integer[]
+local function month_candidates(rule, y, m, start_dom, out)
+  local first, len = M.day_number(y, m, 1), month_days(y, m)
+  local function add(dom)
+    if dom >= 1 and dom <= len then
+      out[#out + 1] = first + dom - 1
+    end
+  end
+  if rule.bymonthday then
+    local wds
+    if rule.byday then
+      wds = {}
+      for _, b in ipairs(rule.byday) do
+        wds[b.wd] = true
+      end
+    end
+    for _, md in ipairs(rule.bymonthday) do
+      local dom = md > 0 and md or len + md + 1
+      if not wds or wds[weekday(first + dom - 1)] then
+        add(dom)
+      end
+    end
+  elseif rule.byday then
+    for _, b in ipairs(rule.byday) do
+      local lead = (b.wd - weekday(first)) % 7 + 1
+      if b.nth and b.nth > 0 then
+        add(lead + (b.nth - 1) * 7)
+      elseif b.nth then
+        local last = lead + math.floor((len - lead) / 7) * 7
+        add(last + (b.nth + 1) * 7)
+      else
+        for dom = lead, len, 7 do
+          add(dom)
+        end
+      end
+    end
+  else
+    add(start_dom)
+  end
+end
+
+---The period `k` of a series: its first day and the days in it that the rule names, sorted, each once.
+---@param rule table
+---@param start integer  # Day of the first occurrence.
+---@param k integer
+---@return integer period_start
+---@return integer[] days
+local function period(rule, start, k)
+  local y0, m0, d0 = M.civil(start)
+  local out = {}
+  local first
+  local step = k * rule.interval
+  if rule.freq == "DAILY" then
+    first = start + step
+    local _, m, dom = M.civil(first)
+    local len = month_days((M.civil(first)), m)
+    local fits = not rule.bymonth or rule.bymonth[m]
+    if fits and rule.bymonthday then
+      fits = false
+      for _, md in ipairs(rule.bymonthday) do
+        fits = fits or (md > 0 and md or len + md + 1) == dom
+      end
+    end
+    if fits and rule.byday then
+      fits = false
+      for _, b in ipairs(rule.byday) do
+        fits = fits or b.wd == weekday(first)
+      end
+    end
+    if fits then
+      out[1] = first
+    end
+  elseif rule.freq == "WEEKLY" then
+    first = start - (weekday(start) - rule.wkst) % 7 + 7 * step
+    for _, b in ipairs(rule.byday or { { wd = weekday(start) } }) do
+      local d = first + (b.wd - rule.wkst) % 7
+      local _, m = M.civil(d)
+      if not rule.bymonth or rule.bymonth[m] then
+        out[#out + 1] = d
+      end
+    end
+  elseif rule.freq == "MONTHLY" then
+    local index = y0 * 12 + (m0 - 1) + step
+    local y, m = math.floor(index / 12), index % 12 + 1
+    first = M.day_number(y, m, 1)
+    if not rule.bymonth or rule.bymonth[m] then
+      month_candidates(rule, y, m, d0, out)
+    end
+  else
+    local y = y0 + step
+    first = M.day_number(y, 1, 1)
+    for m = 1, 12 do
+      if (rule.bymonth and rule.bymonth[m]) or (not rule.bymonth and m == m0) then
+        month_candidates(rule, y, m, d0, out)
+      end
+    end
+  end
+  table.sort(out)
+  local uniq = {}
+  for _, d in ipairs(out) do
+    if uniq[#uniq] ~= d then
+      uniq[#uniq + 1] = d
+    end
+  end
+  if rule.bysetpos then
+    local picked = {}
+    for _, pos in ipairs(rule.bysetpos) do
+      local d = uniq[pos > 0 and pos or #uniq + pos + 1]
+      if d then
+        picked[#picked + 1] = d
+      end
+    end
+    table.sort(picked)
+    return first, picked
+  end
+  return first, uniq
+end
+
+---The days from `lo` to `hi` a series falls on (the first occurrence counts as one even when the rule does not name
+---its day). `past(day)` says whether an occurrence of that day is after the `UNTIL` of the rule. `budget.left` bounds
+---the periods walked through; `budget.cut` is set when it ran out.
+---@param rule table
+---@param start integer
+---@param lo integer
+---@param hi integer
+---@param past fun(day: integer): boolean
+---@param budget { left: integer, cut: boolean }
+---@return integer[]
+local function series_days(rule, start, lo, hi, past, budget)
+  local out = {}
+  if rule.count == 0 then
+    return out
+  end
+  local k = 0
+  -- without a count the periods before the window need not be walked
+  if not rule.count and lo > start then
+    local longest = { DAILY = 1, WEEKLY = 7, MONTHLY = 31, YEARLY = 366 }
+    k = math.max(0, math.floor((lo - start) / (longest[rule.freq] * rule.interval)) - 1)
+  end
+  local seen = 0
+  local function take(day)
+    seen = seen + 1
+    if day >= lo and day <= hi then
+      out[#out + 1] = day
+    end
+  end
+  take(start)
+  while not (rule.count and seen >= rule.count) do
+    if budget.left <= 0 then
+      budget.cut = true
+      break
+    end
+    budget.left = budget.left - 1
+    local first, days = period(rule, start, k)
+    if first > hi then
+      break
+    end
+    for _, d in ipairs(days) do
+      if d > start then
+        if d > hi or past(d) or (rule.count and seen >= rule.count) then
+          return out
+        end
+        take(d)
+      end
+    end
+    k = k + 1
+  end
+  return out
+end
+
 -- ── the entries ─────────────────────────────────────────────────────────────
 
 ---Cut a text at `max` bytes, never inside a UTF-8 character.
@@ -727,6 +1021,8 @@ end
 ---@field type? string    # The type of every entry; else a category that is a type, else `note`.
 ---@field reason? string  # The reason of an `absence` (with `type = "absence"`).
 ---@field source? string  # `source` of the document, by default `ics`.
+---@field from? string    # First day of the window (`YYYY-MM-DD`); only with `to`. A series is read in the window.
+---@field to? string      # Last day of the window; at most `time_entries.MAX_DAYS` days from `from`.
 
 ---@class Tasks.IcsReport
 ---@field events integer     # Events read.
@@ -764,6 +1060,30 @@ function M.to_blocks(text, opts)
   end
   if opts.tz ~= nil and not meetings.is_tz(opts.tz) then
     return nil, "tz is no time zone (Area/City or UTC)"
+  end
+  local win_from, win_to
+  if opts.from ~= nil or opts.to ~= nil then
+    local function day_of(v)
+      local y, mo, d = tostring(v):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+      if not y then
+        return nil
+      end
+      y, mo, d = tonumber(y), tonumber(mo), tonumber(d)
+      if mo < 1 or mo > 12 or d < 1 or d > month_days(y, mo) then
+        return nil
+      end
+      return M.day_number(y, mo, d)
+    end
+    win_from, win_to = day_of(opts.from), day_of(opts.to)
+    if not win_from or not win_to then
+      return nil, "from and to must be days (YYYY-MM-DD), both or neither"
+    end
+    if win_from > win_to then
+      return nil, "from is after to"
+    end
+    if win_to - win_from + 1 > time_entries.MAX_DAYS then
+      return nil, ("a window holds %d days at most"):format(time_entries.MAX_DAYS)
+    end
   end
   local lines = unfold(text)
   local found = false
@@ -816,6 +1136,147 @@ function M.to_blocks(text, opts)
     target_obs = zone(target)
   end
 
+  -- the instant of a time, and whether it is floating (then it is the wall time itself)
+  local function instant(t)
+    local w = t.day * 86400 + t.secs
+    if not t.utc and not t.tzid then
+      return w, true
+    end
+    if t.utc then
+      return w, false
+    end
+    local obs = zone(t.tzid)
+    if not obs then
+      return nil, false, ("the zone '%s' is not known"):format(t.tzid:gsub("%c", ""):sub(1, 64))
+    end
+    return to_utc(obs, w), false
+  end
+  -- the wall time of an instant in the zone of the document
+  local function wall_of(u, floating)
+    if floating then
+      return u
+    end
+    if not target_obs then
+      if target then
+        return nil, ("the zone of the document '%s' is not known"):format(target)
+      end
+      return nil, "a time in a zone, but the document has none (give tz)"
+    end
+    return u + offset_at(target_obs, u)
+  end
+
+  -- the wall time of the end of an occurrence that begins at the instant `u` (wall `a`). An end given as `DTEND` is
+  -- the wall time of the instant `length` seconds later; a `DURATION` and a floating time are added to the wall time
+  local function end_of(u, a, length, floating)
+    if floating then
+      return a + length
+    end
+    return (wall_of(u + length, false))
+  end
+
+  -- what an occurrence is known by: its day when day-long, else its instant
+  local function mark(t)
+    if t.date then
+      return "d" .. t.day
+    end
+    local u = instant(t)
+    return u and ("t" .. u) or nil
+  end
+
+  -- the occurrences other events of the same UID stand in for (`RECURRENCE-ID`), only asked for in a window
+  local replaced = {}
+  if win_from then
+    for _, ev in ipairs(comp.events) do
+      local rid = ev.props["RECURRENCE-ID"]
+      local uid = ev.props.UID and ev.props.UID.value
+      local t = rid and uid and read_time(rid)
+      local m = t and mark(t)
+      if m then
+        replaced[uid] = replaced[uid] or {}
+        replaced[uid][m] = true
+      end
+    end
+  end
+
+  -- the values of the lines of a list property (`EXDATE`, `RDATE`; a period gives its start)
+  local function times_of(lines_of)
+    local out = {}
+    for _, cl in ipairs(lines_of) do
+      for part in cl.value:gmatch("[^,]+") do
+        local t = read_time({ params = cl.params, value = part:match("^[^/]*") })
+        if t then
+          out[#out + 1] = t
+        end
+      end
+    end
+    return out
+  end
+
+  local budget = { left = M.MAX_STEPS, cut = false }
+
+  ---The starts of the occurrences of a series in the window, the first occurrence being `start`; `span` is how many
+  ---days one occurrence reaches. Nil when the rule is one that is not computed.
+  local function occurrences(ev, start, span)
+    local p = ev.props
+    local lo, hi = win_from - span - 2, win_to + 2
+    local days = { start.day }
+    if p.RRULE then
+      local rule = read_series(p.RRULE.value)
+      if not rule then
+        return nil
+      end
+      local lim = rule["until"]
+      local function past(day)
+        if not lim then
+          return false
+        end
+        if start.date or lim.date then
+          return day > lim.day
+        end
+        local t = { day = day, secs = start.secs, utc = start.utc, tzid = start.tzid }
+        local u = day * 86400 + start.secs
+        if lim.utc then
+          u = instant(t)
+        end
+        return u ~= nil and u > lim.day * 86400 + lim.secs
+      end
+      days = series_days(rule, start.day, lo, hi, past, budget)
+    end
+    local out, seen = {}, {}
+    local uid = p.UID and p.UID.value
+    local gone = not p["RECURRENCE-ID"] and uid and replaced[uid] or {}
+    for _, t in ipairs(times_of(ev.exdates)) do
+      local m = mark(t)
+      if m then
+        seen[m] = true
+      end
+    end
+    local function add(t)
+      local m = mark(t)
+      if
+        m
+        and not seen[m]
+        and not seen["d" .. t.day]
+        and not gone[m]
+        and not gone["d" .. t.day]
+        and t.day >= lo
+        and t.day <= hi
+      then
+        seen[m] = true
+        out[#out + 1] = t
+      end
+    end
+    for _, d in ipairs(days) do
+      add({ date = start.date, day = d, secs = start.secs, utc = start.utc, tzid = start.tzid })
+    end
+    for _, t in ipairs(times_of(ev.rdates)) do
+      if (t.date or false) == (start.date or false) then
+        add(t)
+      end
+    end
+    return out
+  end
+
   local entries, keys, timed = {}, {}, false
   for n, ev in ipairs(comp.events) do
     local p = ev.props
@@ -830,7 +1291,8 @@ function M.to_blocks(text, opts)
     elseif not start then
       skip("no start (DTSTART) that can be read, left out")
     else
-      if p.RRULE or p.RDATE then
+      local series = p.RRULE or p.RDATE
+      if series and not win_from then
         say("event %d: repeats; only its first occurrence is read", n)
       end
       -- type, reason, tags from the categories
@@ -879,7 +1341,9 @@ function M.to_blocks(text, opts)
       local title = p.SUMMARY and title_of(p.SUMMARY.value) or ""
       local uid = p.UID and p.UID.value
       local fallback = (p.DTSTART.value or "") .. "|" .. (p.SUMMARY and p.SUMMARY.value or "")
-      local pieces, problem = {}, nil
+
+      -- how long one occurrence is: whole days when day-long, else seconds
+      local problem, length, floating, by_end
       local stop = p.DTEND and read_time(p.DTEND)
       if p.DTEND and not stop then
         problem = "an end (DTEND) that cannot be read"
@@ -902,112 +1366,161 @@ function M.to_blocks(text, opts)
           end
         end
         if not problem then
-          last = math.max(last, start.day)
-          if last - start.day + 1 > M.MAX_SPAN_DAYS then
+          length = math.max(last, start.day) - start.day + 1
+          if length > M.MAX_SPAN_DAYS then
             problem = ("more than %d days"):format(M.MAX_SPAN_DAYS)
-          else
-            for d = start.day, last do
-              pieces[#pieces + 1] = { date = iso(d), all_day = true }
-            end
           end
         end
       elseif not problem then
-        -- the wall time of a time in the zone of the document
-        local function wall(t)
-          local w = t.day * 86400 + t.secs
-          if not t.utc and not t.tzid then
-            return w
-          end
-          local obs = t.tzid and zone(t.tzid)
-          if t.tzid and not obs then
-            return nil, ("the zone '%s' is not known"):format(t.tzid:gsub("%c", ""):sub(1, 64))
-          end
-          if not target_obs then
-            if target then
-              return nil, ("the zone of the document '%s' is not known"):format(target)
-            end
-            return nil, "a time in a zone, but the document has none (give tz)"
-          end
-          local u = t.utc and w or to_utc(obs, w)
-          return u + offset_at(target_obs, u)
-        end
-        local from, ferr = wall(start)
-        local to
+        local from, is_floating, ferr = instant(start)
+        floating = is_floating
+        local to, a
         if not from then
           problem = ferr
-        elseif stop then
+        else
+          a, problem = wall_of(from, floating)
+        end
+        if not problem and stop then
           if stop.date then
             problem = "a timed start with a day-long end"
           else
-            local terr
-            to, terr = wall(stop)
-            problem = terr
+            local end_u, end_floating, terr = instant(stop)
+            if not end_u then
+              problem = terr
+            else
+              to, problem = wall_of(end_u, end_floating)
+              -- the length is that of the instants; a floating end is taken as it stands
+              if to then
+                by_end = not (end_floating or floating)
+                length = by_end and (end_u - from) or (to - a)
+              end
+            end
           end
-        elseif p.DURATION then
+        elseif not problem and p.DURATION then
           local secs = M.duration(p.DURATION.value)
           if not secs then
             problem = "a duration that cannot be read"
           else
-            to = from + secs
+            length = secs
           end
-        else
+        elseif not problem then
           problem = "no end and no duration"
         end
         if not problem then
-          local a, b = math.floor(from / 60), math.floor(to / 60)
-          if b <= a then
+          local first = math.floor(a / 60)
+          local last = math.floor(end_of(from, a, length, floating or not by_end) / 60)
+          if last <= first then
             problem = "an end that is not after its start"
-          elseif math.floor((b - 1) / 1440) - math.floor(a / 1440) + 1 > M.MAX_SPAN_DAYS then
+          elseif math.floor((last - 1) / 1440) - math.floor(first / 1440) + 1 > M.MAX_SPAN_DAYS then
             problem = ("more than %d days"):format(M.MAX_SPAN_DAYS)
-          else
-            for d = math.floor(a / 1440), math.floor((b - 1) / 1440) do
-              local s, e = math.max(a, d * 1440) - d * 1440, math.min(b, (d + 1) * 1440) - d * 1440
-              pieces[#pieces + 1] =
-                { date = iso(d), start = hm(s), ["end"] = e == 1440 and "24:00" or hm(e) }
-            end
-            timed = timed or (start.utc or start.tzid) ~= nil
           end
         end
       end
+
       if problem then
         skip("%s, left out", problem)
       else
-        local made = 0
-        for _, piece in ipairs(pieces) do
-          local key = key_of(uid, fallback, piece.date)
-          if keys[key] then
-            say(
-              "event %d: the day %s has an event of the same UID already, left out",
-              n,
-              piece.date
-            )
-          else
-            local raw = {
-              start = piece.start,
-              ["end"] = piece["end"],
-              all_day = piece.all_day or nil,
-              type = etype,
-              reason = reason,
-              title = title ~= "" and title or nil,
-              tags = #tags > 0 and tags or nil,
-              key = key,
-            }
-            local _, verr = time_entries.validate(raw, { import = true, source = source })
-            if verr then
-              say("event %d: %s, left out", n, verr)
+        local starts = { start }
+        if win_from then
+          local span = start.date and length or math.ceil(length / 86400) + 1
+          if series then
+            local list = occurrences(ev, start, span)
+            if list then
+              starts = list
             else
-              keys[key] = true
-              raw.date = piece.date
-              entries[#entries + 1] = raw
-              made = made + 1
+              say(
+                "event %d: a repeat of a kind that is not computed; only its first occurrence is read",
+                n
+              )
+            end
+          elseif uid and replaced[uid] and not p["RECURRENCE-ID"] then
+            -- a single event whose own start another one replaces
+            local m = mark(start)
+            if m and replaced[uid][m] then
+              starts = {}
             end
           end
         end
-        if made == 0 then
+
+        local made, wanted = 0, 0
+        local stands_in = p["RECURRENCE-ID"] ~= nil
+        for _, t in ipairs(starts) do
+          local pieces = {}
+          if t.date then
+            for d = t.day, t.day + length - 1 do
+              pieces[#pieces + 1] = { day = d, all_day = true }
+            end
+          else
+            local u = instant(t)
+            local a = u and wall_of(u, floating)
+            if a then
+              local first = math.floor(a / 60)
+              local last = math.floor(end_of(u, a, length, floating or not by_end) / 60)
+              for d = math.floor(first / 1440), math.floor((last - 1) / 1440) do
+                local from_m = math.max(first, d * 1440) - d * 1440
+                local to_m = math.min(last, (d + 1) * 1440) - d * 1440
+                pieces[#pieces + 1] = {
+                  day = d,
+                  start = hm(from_m),
+                  ["end"] = to_m == 1440 and "24:00" or hm(to_m),
+                }
+              end
+            end
+          end
+          for _, piece in ipairs(pieces) do
+            if not win_from or (piece.day >= win_from and piece.day <= win_to) then
+              wanted = wanted + 1
+              local date = iso(piece.day)
+              local key = key_of(uid, fallback, date)
+              -- two occurrences on one day (a moved one onto the day of another) keep both
+              if keys[key] and win_from and (series or stands_in) then
+                local i = 2
+                while keys[key .. ":" .. i] do
+                  i = i + 1
+                end
+                key = key .. ":" .. i
+              end
+              if keys[key] then
+                say("event %d: the day %s has an event of the same UID already, left out", n, date)
+              else
+                local raw = {
+                  start = piece.start,
+                  ["end"] = piece["end"],
+                  all_day = piece.all_day or nil,
+                  type = etype,
+                  reason = reason,
+                  title = title ~= "" and title or nil,
+                  tags = #tags > 0 and tags or nil,
+                  key = key,
+                }
+                local _, verr = time_entries.validate(raw, { import = true, source = source })
+                if verr then
+                  say("event %d: %s, left out", n, verr)
+                else
+                  keys[key] = true
+                  raw.date = date
+                  entries[#entries + 1] = raw
+                  made = made + 1
+                  timed = timed or (not t.date and (t.utc or t.tzid) ~= nil)
+                end
+              end
+            end
+          end
+          if #entries > time_entries.MAX_IMPORT then
+            break
+          end
+        end
+        if made == 0 and wanted > 0 then
           report.skipped = report.skipped + 1
         end
       end
     end
+    if #entries > time_entries.MAX_IMPORT then
+      break
+    end
+  end
+  if budget.cut then
+    say("the series are too long to read them all: some occurrences are missing")
   end
   if #entries > time_entries.MAX_IMPORT then
     return nil, ("the calendar makes more than %d entries"):format(time_entries.MAX_IMPORT)

@@ -128,6 +128,7 @@
     "time_entries",
     "time_open_entries",
     "time_ops",
+    "time_read_ics",
     "time_stats",
     "touches",
     "vault_marker",

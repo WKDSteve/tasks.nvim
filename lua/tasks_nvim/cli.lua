@@ -252,6 +252,9 @@ commands:
                                           (vacation, sick, holiday, comp_time), travel, note
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
+  time read <file.ics> [--from=] [--to=] [--tz=] [--type=] [--reason=] [--source=] [--format=json]
+                                          the entries of an iCalendar file, nothing written (tasks.time_ics); --from
+                                          and --to give the days and read a repeating event in them
   time import <file> --area=<area> [--dry-run] [--format=json]
                                           the entries of a time-blocks/1 file, by key: a second run changes nothing, an
                                           entry changed by hand stays (named as a conflict); an iCalendar file (.ics)
@@ -785,7 +788,22 @@ local SPECS = {
     flag = { "dry-run", "bom", "raw" },
   },
   time = {
-    value = { "since", "until", "area", "type", "tag", "source", "format", "tags", "note", "by" },
+    value = {
+      "since",
+      "until",
+      "area",
+      "type",
+      "tag",
+      "source",
+      "format",
+      "tags",
+      "note",
+      "by",
+      "tz",
+      "from",
+      "to",
+      "reason",
+    },
     flag = { "dry-run" },
   },
   reports = { value = { "kind", "format" }, flag = {} },
@@ -3436,7 +3454,52 @@ TIME_SUBS.import = function(ctx, rest)
   return rep.failed > 0 and 1 or 0
 end
 
----`tasks time list|stats|add|remove|import ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
+---`time read <file.ics> [--from=] [--to=] [--tz=] [--type=] [--reason=] [--source=] [--format=json]`: the entries of
+---an iCalendar file (`tasks.time_ics`), nothing written. With `--from` and `--to` the days of the window only, a
+---series read in it.
+TIME_SUBS.read = function(ctx, rest)
+  local opt = ctx.args.opt
+  local file = rest[1]
+  if not file or #rest > 1 then
+    ctx.warn(
+      "error: usage: time read <file.ics> [--from=] [--to=] [--tz=] [--type=] [--reason=] [--source=] [--format=json]"
+    )
+    return 2
+  end
+  local text, rerr = fsio.read(fsio.doc_path(file))
+  if not text then
+    ctx.warn("error: cannot read " .. file .. ": " .. tostring(rerr))
+    return 2
+  end
+  local doc, err = contract.time_read_ics({
+    text = text,
+    from = opt.from,
+    to = opt.to,
+    tz = opt.tz,
+    type = opt.type,
+    reason = opt.reason,
+    source = opt.source,
+  }, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    local code = type(err) == "table" and err.code
+    return (code == "invalid_argument" or code == "payload_too_large") and 2 or 1
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  for _, e in ipairs(doc.blocks.entries) do
+    local time = e.all_day and "all-day" or (e.start .. "-" .. e["end"])
+    ctx.say(("%s\t%s\t%s\t%s"):format(e.date, time, e.type, e.title or ""))
+  end
+  for _, m in ipairs(doc.report.messages) do
+    ctx.warn("warn: " .. m)
+  end
+  return 0
+end
+
+---`tasks time list|stats|add|remove|import|read ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.time = function(ctx)

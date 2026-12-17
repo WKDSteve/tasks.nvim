@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Reading another program's calendar for an overlay (`tasks-export/1`, additive, capability `time_read_ics`): the
+  method `time_read_ics` and `tasks time read <file.ics>` give the events of an iCalendar text as `time-blocks/1`
+  entries with the report of what was left out (`tasks.time_ics`), and write nothing. With `from` and `to` a window of
+  days is read and a repeating event is unfolded in it (`RRULE`, `RDATE`, `EXDATE`, `RECURRENCE-ID`). Spec
+  `tasks_ics_io_spec`, golden `time-ics`.
 - Open calendar entries (`tasks-export/1`, additive, capability `time_open_entries`): a line `- HH:MM- type: title` is
   an entry begun and not ended. On its own day it counts up to now in `tasks.time_entries` and `tasks.time_stats`
   (`open` on the item, and on the sums, period rows and the figures that hold one of today; their `rev` moves with the

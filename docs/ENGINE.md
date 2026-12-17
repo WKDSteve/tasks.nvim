@@ -799,7 +799,8 @@ A day kept in another zone than the document's is refused for that day; the othe
 and nothing of it goes into the vault (decision of 2026-12-07): `tasks time import <file.ics>` and `time_import` with
 `ics` are refused (exit 2; `invalid_argument`, `details.problem` `ics_overlay_only`). `tasks_nvim.ics_io.to_blocks(text,
 opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document of the events (`opts.tz`, `type`,
-`reason`, `source`) and writes nothing:
+`reason`, `source`, `from`, `to`) and writes nothing. From outside it is the method `time_read_ics` and
+`tasks time read <file.ics> [--from=] [--to=] [--tz=] [--format=json]`.
 
 - `SUMMARY` is the title (one line, braces made round; a title that ends in a `#word` gets it in parentheses, so it does
   not read back as a tag); `CATEGORIES` are the tags (a blank becomes `-`; one with other signs is left out and counted).
@@ -815,8 +816,14 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
   are the reader's wall time as they are. The zone of the document is `opts.tz`, else `X-WR-TIMEZONE`, else the zone of
   the first event that has one; a file of day-long or floating events has none.
 - Never taken: participants (`ATTENDEE`, `ORGANIZER`), the place, the text, alarms: a calendar entry is no meeting.
-- A repeat (`RRULE`, `RDATE`) is read once, its first occurrence, and named; a `CANCELLED` event, one without a start or
-  an end, one in a zone that is not known is left out and named by its number (never its title).
+- A window (`from` to `to`, both or neither, at most 400 days) keeps the days of the window and reads a repeating
+  event in it: `RRULE` with `DAILY`, `WEEKLY`, `MONTHLY` or `YEARLY` (`INTERVAL`, `COUNT`, `UNTIL`, `BYDAY`,
+  `BYMONTHDAY`, `BYMONTH`, `BYSETPOS`, `WKST`), `RDATE`, `EXDATE` and the events that stand in for one occurrence
+  (`RECURRENCE-ID`; a cancelled one takes it away). The time of day is that of the zone of the event, so a series keeps
+  its wall time over a change of summer time. A rule of another kind is read once and named. Without a window a repeat
+  is read once, its first occurrence, and named.
+- A `CANCELLED` event, one without a start or an end, one in a zone that is not known is left out and named by its
+  number (never its title).
 
 #### Figures over a window (`time_stats`)
 

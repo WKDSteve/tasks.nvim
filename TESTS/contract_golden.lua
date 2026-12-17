@@ -1587,6 +1587,42 @@ G.cases = {
     end,
   },
   {
+    -- another program's calendar read for an overlay (capability `time_read_ics`): a series with an excepted day and an
+    -- event over midnight in a window, nothing written
+    name = "time-ics",
+    method = "time_read_ics",
+    fresh = true,
+    request = function()
+      local text = table.concat({
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "BEGIN:VEVENT",
+        "UID:standup",
+        "DTSTART:20260105T090000",
+        "DTEND:20260105T091500",
+        "RRULE:FREQ=WEEKLY;COUNT=4",
+        "EXDATE:20260112T090000",
+        "SUMMARY:Standup",
+        "CATEGORIES:work,team",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:night",
+        "DTSTART:20260107T230000",
+        "DTEND:20260108T003000",
+        "SUMMARY:Night shift",
+        "END:VEVENT",
+        "BEGIN:VEVENT",
+        "UID:broken",
+        "SUMMARY:No start",
+        "END:VEVENT",
+        "END:VCALENDAR",
+      }, "\r\n")
+      return vim.json.encode({
+        params = { text = text, from = "2026-01-01", to = "2026-01-31" },
+      })
+    end,
+  },
+  {
     -- open calendar entries (capability `time_open_entries`): the one begun today counts up to now (`G.time`), the sums
     -- that hold it say `open`; the one of a day gone by counts nothing and keeps `open`
     name = "time-open-entries",
