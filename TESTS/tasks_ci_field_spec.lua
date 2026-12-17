@@ -121,7 +121,15 @@ return function(H)
   lacks(done_text(pend.id), "ci:", "an empty value takes it away")
   assert(mutate.set(pend.id, { ci = "red" }, o))
   has(done_text(pend.id), "ci: red\n")
-  eq(mutate.BOOKKEEPING, { remind = true, remind_at = true, remind_to = true, ci = true })
+  eq(mutate.BOOKKEEPING, {
+    remind = true,
+    remind_at = true,
+    remind_to = true,
+    ci = true,
+    commits = true,
+    refs = true,
+    tags = true,
+  })
 
   -- ── list --done --ci= and show ────────────────────────────────────────────
   local all = run({ "list", "lib.nvim", "--done" })

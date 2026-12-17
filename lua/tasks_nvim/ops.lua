@@ -986,18 +986,13 @@ local function do_set(op, ctx)
   end
   local task, ferr = mutate.find_open(id, ctx.root, drafts_of(ctx))
   if not task then
-    -- A reminder and the CI state of the commits may be set and taken away on a finished task (bookkeeping,
+    -- A reminder, the CI state and the commits may be set and taken away on a finished task (bookkeeping,
     -- `mutate.BOOKKEEPING`); nothing else of it may change.
-    local only_bookkeeping = next(op.patch) ~= nil
-    for key in pairs(op.patch) do
-      if not mutate.BOOKKEEPING[key] then
-        only_bookkeeping = false
-      end
+    local finished, finished_err = mutate.find_finished_for(id, op.patch, ctx.root, ferr)
+    if not finished then
+      return fail(ctx, finished_err)
     end
-    task = only_bookkeeping and scan.find_done(id, { root = ctx.root }) or nil
-    if not task then
-      return fail(ctx, ferr)
-    end
+    task = finished
   end
   for _, kv in ipairs(pairs_) do
     -- first the characters, then the length: `strchars` cannot take a NUL byte

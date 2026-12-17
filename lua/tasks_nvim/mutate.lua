@@ -1903,9 +1903,53 @@ local function precondition(task, text, opts)
 end
 
 ---The keys `set` may change on a finished task in `Backlog/` (when no open task has the id): bookkeeping about the
----finished work, not the work itself.
+---finished work, not the work itself. `commits` is there for a fix commit that a review adds after `done`
+---(`TASKS-07`), `refs` and `tags` for what is found about the finished work later.
 ---@type table<string, boolean>
-M.BOOKKEEPING = { remind = true, remind_at = true, remind_to = true, ci = true }
+M.BOOKKEEPING = {
+  remind = true,
+  remind_at = true,
+  remind_to = true,
+  ci = true,
+  commits = true,
+  refs = true,
+  tags = true,
+}
+
+---The finished task in `Backlog/` that `patch` may change, found when no open task has the id (`find_err` is that
+---miss). Only `M.BOOKKEEPING` keys may change there; any other key (`status` above all) is refused with the way out,
+---not with the miss of the open lookup.
+---@param id string
+---@param patch table<string, any>
+---@param root string
+---@param find_err string|nil
+---@return Tasks.Task|nil finished
+---@return string|nil err
+function M.find_finished_for(id, patch, root, find_err)
+  local finished = scan.find_done(id, { root = root })
+  if not finished then
+    return nil, find_err
+  end
+  local other = {}
+  for key in pairs(patch) do
+    if not M.BOOKKEEPING[key] then
+      other[#other + 1] = key
+    end
+  end
+  if next(patch) == nil or #other > 0 then
+    table.sort(other)
+    local allowed = vim.tbl_keys(M.BOOKKEEPING)
+    table.sort(allowed)
+    return nil,
+      ("%s is finished: set changes only %s there%s (tasks reopen %s for the rest)"):format(
+        id,
+        table.concat(allowed, ", "),
+        #other > 0 and (", not " .. table.concat(other, ", ")) or "",
+        id
+      )
+  end
+  return finished
+end
 
 ---Change frontmatter keys of an open task and set `updated`. The keys of `M.BOOKKEEPING` may also be changed on a
 ---finished task (its `updated` stays).
@@ -1937,17 +1981,11 @@ function M.set(id, patch, opts)
   end
   local task, ferr = M.find_open(id, root, opts.drafts)
   if not task then
-    -- A reminder and the CI state of the commits are bookkeeping, not a change of what was finished: they may be set
-    -- and taken away on a finished task (the CI answers after `done`), and nothing else may.
-    local only_bookkeeping = next(patch) ~= nil
-    for key in pairs(patch) do
-      if not M.BOOKKEEPING[key] then
-        only_bookkeeping = false
-      end
-    end
-    local finished = only_bookkeeping and scan.find_done(id, { root = root }) or nil
+    -- A reminder, the CI state of the commits and a fix commit found by a review are bookkeeping, not a change of what
+    -- was finished: they may be set and taken away on a finished task, and nothing else may (`M.BOOKKEEPING`).
+    local finished, ferr2 = M.find_finished_for(id, patch, root, ferr)
     if not finished then
-      return nil, ferr
+      return nil, ferr2
     end
     task = finished
   end

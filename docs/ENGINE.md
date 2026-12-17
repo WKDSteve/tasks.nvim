@@ -1440,7 +1440,7 @@ nvim --headless -u NONE -l scripts/tasks.lua check
 | `attach <area>/<slug> <file> [--name=n] [--no-index]` | copy a file to `<slug>/assets/` (a plain task becomes a folder task), print the Markdown link |
 | `attach <area>/<slug> --clipboard\|--latest[=<folder>] [--name=n] [--no-index]` | the same for the image on the clipboard (PNG) or the newest image of the screenshot folder(s) (`attach.screenshot_dirs`) modified within `attach.max_age_s` (300 s); named `<slug>-<date>-<HHMM>.<ext>`, a taken name gets `-2`; older: an error that names the file, nothing guessed |
 | `folderize <area>/<slug> [--no-index]` | turn a plain task file into a folder task |
-| `set <area>/<slug> key=value ... [--no-index]` | change frontmatter; an empty value removes the key. `waits_for=<key>` parks the task with that reason, a status other than `parked` drops it |
+| `set <area>/<slug> key=value ... [--no-index]` | change frontmatter; an empty value removes the key. `waits_for=<key>` parks the task with that reason, a status other than `parked` drops it. On a finished task in `Backlog/` (no open task has the id) `set` changes only the bookkeeping keys `commits` (a fix commit a review adds after `done`, `TASKS-07`), `refs`, `tags`, `ci` and `remind*`, in place and without touching `updated`; any other key (`status` above all) is refused with the way out, `tasks reopen <id>` |
 | `waits [area] [--format=tsv\|json]` | what the parked tasks wait for: `<key>\t<count>\t<areas>` per `waits_for` key (most tasks first), then `parked without a reason: N` and `parked: N`; `json`: the `tasks.waits` document |
 | `release <key> [--dry-run] [--no-index]` | every parked task with `waits_for: <key>` gets `status: open` and loses the key (`released\t<id>` each, `would-release\t<id>` in a dry run); exit 1 when no task waits for the key or one could not be written |
 | `done <area>/<slug> [--commits=repo@sha,...] [--done-in=text] [--date=YYYY-MM-DD] [--no-index]` | finish and move to `Backlog/` |
@@ -1451,7 +1451,7 @@ nvim --headless -u NONE -l scripts/tasks.lua check
 | `template [--title --kind --prio --effort --tags --lang=de\|en]` | print the task template |
 | `areas [--format=names\|tsv\|json]` | the vault's areas (names, name and open count, or the `tasks.areas` document) |
 | `call <method> [--params=<json>|-] [--pretty]` | the machine contract ([CONTRACT.md](CONTRACT.md)): `hello`, `snapshot`, `list`, `task`, `next`, `areas`, `done_preview`, and `ops`, the write door (the JSON is the whole request; `-` reads it from stdin; exit `1` when any operation failed); the document on stdout, exit `0` for an answer, `2` for `invalid_argument`, `1` for any other error (the error is a `tasks.error` document on stdout too) |
-| `show <id> [--format=json\|text]` / `plans [area]` | one task with its body and steps (`tasks.task`), the plan files of the vault |
+| `show <id> [--format=json\|text]` / `plans [area]` | one task (a finished one of `Backlog/` too, `finished: true` in json) with its body and steps (`tasks.task`), the plan files of the vault |
 | `--capabilities` | the `tasks.hello` document (`call hello`) |
 | `export [--top=N] [--no-links]` | all-areas overview as Markdown on stdout (never written to a file) |
 

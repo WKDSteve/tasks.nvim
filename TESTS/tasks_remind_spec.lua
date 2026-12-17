@@ -127,8 +127,9 @@ return function(H)
     { prio = 1 },
     { root = root, index = false }
   )
-  has(refused_err, "no such open task")
-  eq(H.read(done_path), before, "a finished task is not changed by anything but its reminder")
+  has(refused_err, "is finished", "the refusal says the task is finished")
+  has(refused_err, "tasks reopen lib.nvim/old-done", "and names the way out")
+  eq(H.read(done_path), before, "a finished task is not changed by anything but its bookkeeping")
   local moved = mutate.set(
     "lib.nvim/old-done",
     { remind = "+10d" },

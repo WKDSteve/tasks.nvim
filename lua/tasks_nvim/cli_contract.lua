@@ -192,6 +192,14 @@ local function run_show(ctx)
     return 2
   end
   local doc, err = contract.task(id, { root = ctx.eo.root })
+  if not doc and type(err) == "table" and err.code == "not_found" then
+    -- a finished task of `Backlog/` is shown too (its entry carries `finished = true`); the miss of the open lookup
+    -- stays the answer when there is none either
+    local finished = contract.task(id, { root = ctx.eo.root, finished = true })
+    if finished then
+      doc, err = finished, nil
+    end
+  end
   if format == "json" then
     return emit(ctx, doc, err)
   end

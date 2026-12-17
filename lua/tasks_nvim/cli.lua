@@ -285,7 +285,7 @@ commands:
                                           areas, done_preview and ops (the write door); `-` reads the JSON from stdin; the document
                                           on stdout, a tasks.error on failure (exit 1, 2 for a bad request)
   --capabilities                          the handshake document (call hello)
-  show <area>/<slug> [--format=text|json]   one task: fields, readiness, body
+  show <area>/<slug> [--format=text|json]   one task (also a finished one): fields, readiness, body
   plans [<area>] [--tree]                 the plan files: id, status, location, title (--tree: under their project,
                                           indented, projects first with what they add up to)
   projects [<area>]                       the project files: id, status, location, title, plans finished/all, tasks
@@ -378,7 +378,9 @@ commands:
                                                scopes: @SCOPES@)
   set <area>/<slug> key=value ... [--by=<name>] [--force --note=<why>]
                                           change frontmatter (empty value removes the key); waits_for=<key> parks
-                                          the task with that reason, any other status drops the reason again; an id
+                                          the task with that reason, any other status drops the reason again; on a
+                                          finished task (Backlog/) only commits refs tags ci remind* change, in place
+                                          (status: tasks reopen); an id
                                           of a learning path, plan or project (no open task of that id) changes its
                                           file: title status areas target project links icon cover tags (a path),
                                           phase_order gate phase (a plan), as path_set / plan_set / project_set
