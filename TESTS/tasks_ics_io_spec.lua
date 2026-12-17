@@ -713,6 +713,47 @@ return function(H)
     eq(days_of(got), { "03", "10" })
   end
 
+  -- ── the one link of an event, and nothing else of its texts ──
+  do
+    local function link(more)
+      local lines = { "UID:k", "DTSTART:20261203T090000", "DTEND:20261203T100000" }
+      vim.list_extend(lines, more)
+      local _, _, d = series({ event(lines) }, december)
+      return d.entries[1].link, vim.inspect(d)
+    end
+    local teams = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0"
+    local got, all = link({
+      "DESCRIPTION:Geheime Agenda\\nJetzt beitreten <" .. teams .. ">\\nKennwort 4711",
+    })
+    eq(got, teams)
+    for _, never in ipairs({ "Geheime", "Agenda", "4711" }) do
+      ok(not all:find(never, 1, true), "the description leaks " .. never)
+    end
+    eq(
+      link({ "LOCATION:Zoom https://acme.zoom.us/j/99?pwd=x." }),
+      "https://acme.zoom.us/j/99?pwd=x"
+    )
+    eq(link({ "URL:https://example.org/e/1" }), "https://example.org/e/1")
+    eq(
+      link({
+        "URL:https://example.org/e/1",
+        "X-MICROSOFT-SKYPETEAMSMEETINGURL:" .. teams,
+      }),
+      "https://example.org/e/1"
+    )
+    eq(link({ "X-MICROSOFT-SKYPETEAMSMEETINGURL:" .. teams }), teams)
+    eq(link({ "DESCRIPTION:no link here" }), nil)
+    eq(link({ "DESCRIPTION:https://evil.example/zoom.us https://zoom.us.evil.example/j/1" }), nil)
+    eq(link({ "URL:javascript:alert(1)", "LOCATION:http://zoom.us/j/1" }), nil)
+    eq(link({ "URL:https://user@example.org/e" }), nil)
+    eq(link({ "URL:http://example.org/e" }), nil)
+    eq(link({ "URL:https://example.org/a b" }), nil)
+    eq(link({ "URL:https://example.org/<script>" }), nil)
+    eq(link({ "URL:https://example.org/ü" }), nil)
+    eq(link({ "DESCRIPTION:https://evilzoom.us/j/1" }), nil)
+    eq(link({ "URL:https://example.org/" .. string.rep("a", ics.MAX_LINK) }), nil)
+  end
+
   -- ── no write door: another program's calendar is an overlay, never vault data (decision 2026-12-07) ──
   local root = F.vault(H)
   local AREA = "lib.nvim"

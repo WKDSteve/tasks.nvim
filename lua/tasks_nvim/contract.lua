@@ -4732,6 +4732,7 @@ function M.time_read_ics(params, opts)
       title = e.title,
       tags = e.tags and json.array(e.tags) or nil,
       key = e.key,
+      link = e.link,
     })
   end
   local doc = M.head("tasks.time_ics", root)

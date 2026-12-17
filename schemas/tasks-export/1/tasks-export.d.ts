@@ -3863,6 +3863,10 @@ export interface TimeBlockEntry {
   title?: string;
   tags?: string[];
   /**
+   * The one link of the event: its `URL`, else the Teams property, else a Teams or Zoom link from its place or description.
+   */
+  link?: string;
+  /**
    * Stable per event and day: the UID of the event (or a hash of it) and the day.
    */
   key: string;

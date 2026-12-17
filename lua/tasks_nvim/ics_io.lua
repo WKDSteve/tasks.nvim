@@ -60,6 +60,12 @@ M.MAX_INTERVAL = 10000
 -- budget of the file, so that a later one is still read
 M.MAX_SERIES_STEPS = 50000
 
+-- The longest link of an event, in bytes
+M.MAX_LINK = 2000
+
+-- The join services whose link is taken out of the place or the description of an event (with their sub-domains)
+M.LINK_HOSTS = { "teams.microsoft.com", "zoom.us" }
+
 ---The source of the document when `opts.source` does not name one.
 M.DEFAULT_SOURCE = "ics"
 
@@ -1078,6 +1084,61 @@ local function key_of(uid, fallback, date)
   return "h-" .. vim.fn.sha256(base):sub(1, 24) .. ":" .. date
 end
 
+---`url` when it is an https address that may be given out: no user part, printable ASCII, at most `M.MAX_LINK` bytes;
+---with `hosts` its host is one of them or a sub-domain of one.
+---@param url string
+---@param hosts? string[]
+---@return string|nil
+local function link_value(url, hosts)
+  if #url > M.MAX_LINK or url:find("[^\33-\126]") or url:find('[<>"\\{}|^`]') then
+    return nil
+  end
+  local authority = url:match("^[Hh][Tt][Tt][Pp][Ss]://([^/?#]*)")
+  if not authority then
+    return nil
+  end
+  -- a user part is no host name, so it is refused here too
+  local host = authority:gsub(":%d+$", ""):lower()
+  if not host:match("^[%w.%-]+$") then
+    return nil
+  end
+  if not hosts then
+    return url
+  end
+  for _, h in ipairs(hosts) do
+    if host == h or host:sub(-#h - 1) == "." .. h then
+      return url
+    end
+  end
+  return nil
+end
+
+---The one link of an event: its `URL`, else the Teams property, else the first link of a known join service in its
+---place or description. Nothing else of those two texts is read.
+---@param props table<string, { value: string }>
+---@return string|nil
+local function link_of(props)
+  for _, name in ipairs({ "URL", "X-MICROSOFT-SKYPETEAMSMEETINGURL" }) do
+    local cl = props[name]
+    local url = cl and link_value(vim.trim(unescape(cl.value)))
+    if url then
+      return url
+    end
+  end
+  for _, name in ipairs({ "LOCATION", "DESCRIPTION" }) do
+    local cl = props[name]
+    if cl then
+      for token in unescape(cl.value):gmatch("[Hh][Tt][Tt][Pp][Ss]://[^%s<>\"']+") do
+        local url = link_value((token:gsub("[.,;:!?%)%]]+$", "")), M.LINK_HOSTS)
+        if url then
+          return url
+        end
+      end
+    end
+  end
+  return nil
+end
+
 ---`HH:MM` of minutes since midnight.
 ---@param m integer
 ---@return string
@@ -1579,6 +1640,7 @@ function M.to_blocks(text, opts)
                 else
                   keys[key] = true
                   raw.date = date
+                  raw.link = link_of(p)
                   entries[#entries + 1] = raw
                   made = made + 1
                   timed = timed or (not t.date and (t.utc or t.tzid) ~= nil)

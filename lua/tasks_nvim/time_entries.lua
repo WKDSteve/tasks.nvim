@@ -748,6 +748,8 @@ function M.read_doc(doc)
       return nil, ("entries[%d]: source is not the source of the document"):format(i)
     end
     copy.sum = nil
+    -- the link of a read calendar (`time_read_ics`) is shown, never kept in a day file
+    copy.link = nil
     local e, err = M.validate(copy, { import = true, source = doc.source })
     if not e then
       return nil, ("entries[%d]: %s"):format(i, err)

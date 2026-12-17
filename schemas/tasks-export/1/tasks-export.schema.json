@@ -1654,6 +1654,12 @@
             "type": "string"
           }
         },
+        "link": {
+          "type": "string",
+          "pattern": "^[Hh][Tt][Tt][Pp][Ss]://",
+          "maxLength": 2000,
+          "description": "The one link of the event: its `URL`, else the Teams property, else a Teams or Zoom link from its place or description."
+        },
         "key": {
           "type": "string",
           "description": "Stable per event and day: the UID of the event (or a hash of it) and the day."

@@ -19,6 +19,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The link to join an event (`tasks-export/1`, additive, optional `link` of an entry of `time_read_ics`): the `URL` of
+  the event, else its Teams property, else a Teams or Zoom link from its place or description (https only). It is shown
+  and never stored: `time_import` ignores it.
 - Calendar entries out as an iCalendar file (`tasks-export/1`, additive, capability `time_export_ics`): the method
   `time_export_ics` and `tasks time export [area] --from= --to=` write the entries of a window as one `VCALENDAR` for
   another program to subscribe to: UTC times, stable UIDs, CRLF and folding at 75 octets, titles only (or `Beschäftigt`

@@ -804,6 +804,9 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
 
 - `SUMMARY` is the title (one line, braces made round; a title that ends in a `#word` gets it in parentheses, so it does
   not read back as a tag); `CATEGORIES` are the tags (a blank becomes `-`; one with other signs is left out and counted).
+- `link` of an entry is the link to join the event: `URL`, else the Teams property, else a `teams.microsoft.com` or
+  `zoom.us` link in the place or description (https only, at most 2000 bytes; nothing else of those texts is read). It
+  is shown, never stored: `time_import` ignores it.
 - `DTSTART`/`DTEND` or `DURATION` give day, start and end in the zone of the document; an event over midnight is one
   entry per day (`24:00`, `00:00` at the seam), a day-long event (`VALUE=DATE`, the end not included) one `all-day`
   entry per day.
