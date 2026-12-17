@@ -825,6 +825,20 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
 - A `CANCELLED` event, one without a start or an end, one in a zone that is not known is left out and named by its
   number (never its title).
 
+#### Out as an iCalendar file (`time_export_ics`)
+
+`tasks time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>]` and the method `time_export_ics`
+write the entries of a window as one `VCALENDAR` (`tasks_nvim.ics_io.from_entries`, the counterpart of `to_blocks`),
+for a program such as Outlook to subscribe to. Nothing is written into the vault; `--out` replaces the file atomically.
+
+- One `VEVENT` per entry: `DTSTART`, `DTEND` in UTC (from the zone of the day file, else `--tz`, else this machine's
+  wall time; a zone the engine cannot compute gives a time without one), a day-long entry as `VALUE=DATE`. An entry over
+  midnight is two entries in the vault and two events here. An open entry (no end) is left out and named by count.
+- `SUMMARY` is the title (the type word for an entry without one), `CATEGORIES` type, reason and tags, so the reader
+  gives the entry back. `--titles=busy` writes `Beschäftigt` as every title and no category: no name leaves.
+- The UID comes from area, day and the key of the entry (else its beginning and type), never its title, so a renamed
+  entry stays the same event. No clock is read: the same entries give the same text.
+
 #### Figures over a window (`time_stats`)
 
 `tasks_nvim.time_stats` (pure) and the read method `time_stats` (`tasks.time_stats`, capability `time_stats`;

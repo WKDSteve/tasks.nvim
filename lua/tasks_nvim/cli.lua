@@ -252,6 +252,9 @@ commands:
                                           (vacation, sick, holiday, comp_time), travel, note
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
+  time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]
+                                          the entries of the window as an iCalendar file (tasks.time_export_ics):
+                                          titles only, or all of them as busy; open entries are left out
   time read <file.ics> [--from=] [--to=] [--tz=] [--type=] [--reason=] [--source=] [--format=json]
                                           the entries of an iCalendar file, nothing written (tasks.time_ics); --from
                                           and --to give the days and read a repeating event in them
@@ -803,6 +806,8 @@ local SPECS = {
       "from",
       "to",
       "reason",
+      "titles",
+      "out",
     },
     flag = { "dry-run" },
   },
@@ -3454,6 +3459,56 @@ TIME_SUBS.import = function(ctx, rest)
   return rep.failed > 0 and 1 or 0
 end
 
+---`time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]`: the calendar entries
+---of a window as an iCalendar file (`tasks.time_export_ics`); stdout has the bytes `--out` writes.
+TIME_SUBS.export = function(ctx, rest)
+  local opt = ctx.args.opt
+  if #rest > 1 or not opt.from or not opt.to then
+    ctx.warn(
+      "error: usage: time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]"
+    )
+    return 2
+  end
+  local doc, err = contract.time_export_ics({
+    from = opt.from,
+    to = opt.to,
+    area = rest[1],
+    titles = opt.titles,
+    tz = opt.tz,
+  }, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  for _, p in ipairs(doc.problems) do
+    ctx.warn("warn: " .. p.file .. ": " .. p.msg)
+  end
+  if doc.open > 0 then
+    ctx.warn(("warn: %d open entries (no end) left out"):format(doc.open))
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  if opt.out then
+    local ok, werr = fsio.write_atomic(fsio.doc_path(opt.out --[[@as string]]), doc.text)
+    if not ok then
+      ctx.warn("error: " .. tostring(werr))
+      return 1
+    end
+    ctx.say(("exported\t%d"):format(doc.count))
+    return 0
+  end
+  -- the text ends its lines in CRLF, which `ctx.out` would turn into LF: each line is cleaned as any output is
+  local lines = vim.split(doc.text, "\r\n", { plain = true })
+  for i, l in ipairs(lines) do
+    lines[i] = clean(l)
+  end
+  local put = ctx.io.bytes or ctx.io.out
+  put(table.concat(lines, "\r\n"))
+  return 0
+end
+
 ---`time read <file.ics> [--from=] [--to=] [--tz=] [--type=] [--reason=] [--source=] [--format=json]`: the entries of
 ---an iCalendar file (`tasks.time_ics`), nothing written. With `--from` and `--to` the days of the window only, a
 ---series read in it.
@@ -3499,7 +3554,7 @@ TIME_SUBS.read = function(ctx, rest)
   return 0
 end
 
----`tasks time list|stats|add|remove|import|read ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
+---`tasks time list|stats|add|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.time = function(ctx)

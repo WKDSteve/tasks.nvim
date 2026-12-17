@@ -1,0 +1,32 @@
+{
+  "count": 4,
+  "digest": "sha256:b88b5c7bf626e548",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "floating": 0,
+  "from": "2026-01-04",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.time_export_ics",
+  "open": 0,
+  "plugin": "tasks.nvim",
+  "problems": [
+    {
+      "code": "time-bad-time",
+      "file": "lib.nvim/TIME/2026-01-06.md",
+      "id": "lib.nvim/2026-01-06",
+      "msg": "line 6: the time is not HH:MM-HH:MM, HH:MM- or all-day"
+    }
+  ],
+  "rev": "rev:1ca648",
+  "schema": 1,
+  "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//tasks.nvim//time entries//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:c3e4411afdcfb3115346480590414d25@tasks.nvim\r\nDTSTAMP:20260105T000000Z\r\nDTSTART:20260105T070000Z\r\nDTEND:20260105T073000Z\r\nSUMMARY:Train\r\nCATEGORIES:travel\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:8634a99d1c6bf510a1d4bc77c814c890@tasks.nvim\r\nDTSTAMP:20260105T000000Z\r\nDTSTART:20260105T080000Z\r\nDTEND:20260105T091500Z\r\nSUMMARY:Case 100001\r\nCATEGORIES:work,sap-100001\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:82f9c7eecfce5559e351551b27fbb6df@tasks.nvim\r\nDTSTAMP:20260105T000000Z\r\nDTSTART:20260105T110000Z\r\nDTEND:20260105T113000Z\r\nSUMMARY:break\r\nCATEGORIES:break\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:7c73beea17a9f37e24d4626256152983@tasks.nvim\r\nDTSTAMP:20260106T000000Z\r\nDTSTART;VALUE=DATE:20260106\r\nDTEND;VALUE=DATE:20260107\r\nSUMMARY:Away\r\nCATEGORIES:absence,vacation\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "titles": "full",
+  "until": "2026-01-07",
+  "vault": {
+    "id": "vault"
+  }
+}

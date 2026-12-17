@@ -1,5 +1,6 @@
 ---@module 'tasks_nvim.ics_io'
----@brief Calendar entries in: an iCalendar file (RFC 5545, `VEVENT`) as a `time-blocks/1` document. Pure.
+---@brief Calendar entries in and out: an iCalendar file (RFC 5545, `VEVENT`) read as a `time-blocks/1` document
+---@brief (`to_blocks`), and calendar entries written as one (`from_entries`). No file is touched.
 ---@description
 --- `to_blocks(text, opts)` reads the events of a `VCALENDAR` and gives the document `time_import` takes. Nothing is
 --- written and nothing is asked of a service: plain text in, a table out (like `contacts_io` for vCard).
@@ -1538,6 +1539,153 @@ function M.to_blocks(text, opts)
     end
   end
   return doc, report
+end
+
+-- ── writing: calendar entries as an iCalendar file ──────────────────────────
+
+---What a title is replaced by with `titles = "busy"`.
+M.BUSY_TITLE = "Beschäftigt"
+
+---A `TEXT` value: backslash, semicolon, comma and line breaks escaped, other control characters taken as blanks.
+---@param s string
+---@return string
+local function escape(s)
+  return (
+    s:gsub("\r\n?", "\n")
+      :gsub("[%z\1-\9\11-\31\127]", " ")
+      :gsub("\\", "\\\\")
+      :gsub(";", "\\;")
+      :gsub(",", "\\,")
+      :gsub("\n", "\\n")
+  )
+end
+
+---@param day integer  # day number
+---@return string  # YYYYMMDD
+local function basic_day(day)
+  local y, m, d = M.civil(day)
+  return ("%04d%02d%02d"):format(y, m, d)
+end
+
+---@param secs integer  # seconds since 1970
+---@return string  # YYYYMMDDTHHMMSS
+local function basic_time(secs)
+  local day = math.floor(secs / 86400)
+  local rest = secs - day * 86400
+  return basic_day(day)
+    .. ("T%02d%02d%02d"):format(math.floor(rest / 3600), math.floor(rest % 3600 / 60), rest % 60)
+end
+
+---@class Tasks.IcsWriteItem
+---@field area string
+---@field date string       # `YYYY-MM-DD`
+---@field start? string     # `HH:MM`; absent for a day-long entry
+---@field ["end"]? string   # `HH:MM` or `24:00`
+---@field all_day? boolean
+---@field type string
+---@field reason? string
+---@field title? string
+---@field tags? string[]
+---@field key? string
+---@field tz? string        # The zone of the day.
+
+---@class Tasks.IcsWriteOpts
+---@field titles? "full"|"busy"  # Default `full`.
+---@field tz? string             # The zone of the items that name none.
+
+---@class Tasks.IcsWriteReport
+---@field events integer    # Events written.
+---@field open integer      # Open entries (no end) left out.
+---@field floating integer  # Timed events written without a zone (the zone of the day is not known to the engine).
+
+---Write entries as a `VCALENDAR`. Deterministic: the same entries give the same text (no clock is read). An open
+---entry (no end) is left out. Times are written in UTC: from the zone of the entry, else `opts.tz`, else the wall time
+---of this machine; a zone the engine cannot compute gives a floating time.
+---@param items Tasks.IcsWriteItem[]
+---@param opts? Tasks.IcsWriteOpts
+---@return string text
+---@return Tasks.IcsWriteReport report
+function M.from_entries(items, opts)
+  opts = opts or {}
+  local busy = opts.titles == "busy"
+  local zone = resolver({})
+  local report = { events = 0, open = 0, floating = 0 }
+  local lines = {
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//tasks.nvim//time entries//EN",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+  }
+  local used = {}
+  for _, e in ipairs(items) do
+    local y, mo, d = e.date:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+    local day = y and M.day_number(tonumber(y), tonumber(mo), tonumber(d))
+    if not day then -- luacheck: ignore 542
+    elseif not e.all_day and not (e.start and e["end"]) then
+      report.open = report.open + 1
+    else
+      -- the key of the entry, else its beginning and type: never its title, so a renamed entry stays the same event
+      -- and `busy` gives nothing away
+      local seed = table.concat({
+        e.area,
+        e.date,
+        e.key or (e.all_day and ("all-day|" .. e.type) or (e.start .. "|" .. e.type)),
+      }, "|")
+      used[seed] = (used[seed] or 0) + 1
+      local uid = vim.fn.sha256(seed):sub(1, 32)
+      if used[seed] > 1 then
+        uid = uid .. "-" .. used[seed]
+      end
+      lines[#lines + 1] = "BEGIN:VEVENT"
+      lines[#lines + 1] = "UID:" .. uid .. "@tasks.nvim"
+      -- RFC 5545 wants a stamp; that of the day keeps the text the same from call to call
+      lines[#lines + 1] = "DTSTAMP:" .. basic_day(day) .. "T000000Z"
+      if e.all_day then
+        lines[#lines + 1] = "DTSTART;VALUE=DATE:" .. basic_day(day)
+        lines[#lines + 1] = "DTEND;VALUE=DATE:" .. basic_day(day + 1)
+      else
+        local name = e.tz or opts.tz
+        local obs = name and zone(name)
+        if name and not obs then
+          report.floating = report.floating + 1
+        end
+        for _, side in ipairs({ { "DTSTART", e.start }, { "DTEND", e["end"] } }) do
+          local h, mi = side[2]:match("^(%d%d):(%d%d)$")
+          h, mi = tonumber(h), tonumber(mi)
+          local wall = day * 86400 + h * 3600 + mi * 60
+          if obs then
+            lines[#lines + 1] = side[1] .. ":" .. basic_time(to_utc(obs, wall)) .. "Z"
+          elseif name then
+            lines[#lines + 1] = side[1] .. ":" .. basic_time(wall)
+          else
+            -- no zone named: the wall time of this machine, as the calendar shows it
+            local cy, cm, cd = M.civil(day)
+            local u = os.time({ year = cy, month = cm, day = cd, hour = h, min = mi, sec = 0 })
+            lines[#lines + 1] = side[1] .. ":" .. os.date("!%Y%m%dT%H%M%S", u) .. "Z"
+          end
+        end
+      end
+      local title = e.title ~= "" and e.title or e.type
+      lines[#lines + 1] = "SUMMARY:" .. escape(busy and M.BUSY_TITLE or title)
+      if not busy then
+        local cats = { e.type }
+        if e.reason then
+          cats[#cats + 1] = e.reason
+        end
+        vim.list_extend(cats, e.tags or {})
+        lines[#lines + 1] = "CATEGORIES:" .. table.concat(vim.tbl_map(escape, cats), ",")
+      end
+      lines[#lines + 1] = "END:VEVENT"
+      report.events = report.events + 1
+    end
+  end
+  lines[#lines + 1] = "END:VCALENDAR"
+  local out = {}
+  for i, line in ipairs(lines) do
+    out[i] = contacts_io.fold(line) .. "\r\n"
+  end
+  return table.concat(out), report
 end
 
 return M

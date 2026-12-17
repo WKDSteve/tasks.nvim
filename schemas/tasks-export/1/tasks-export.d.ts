@@ -49,6 +49,7 @@ export type TasksExport =
   | LearnEvidence
   | LearnHistory
   | Competences
+  | TimeExportIcs
   | TimeIcs
   | Milestones
   | MilestoneDocument
@@ -1859,6 +1860,35 @@ export type Competences = Head & {
     etag?: string;
     valid: boolean;
     problems: string[];
+  }[];
+  incomplete: string[];
+};
+/**
+ * tasks.time_export_ics: the calendar entries of a window of days as one iCalendar text (capability `time_export_ics`), for another program to subscribe to: times and titles only, no note, person or place. `count` events written, `open` entries without an end left out, `floating` events whose zone the engine cannot compute (written without one). The same entries give the same `text`.
+ */
+export type TimeExportIcs = Head & {
+  kind: "tasks.time_export_ics";
+  rev: Rev;
+  digest: Digest;
+  from: Date;
+  until: Date;
+  area?: string;
+  /**
+   * `busy`: every title is replaced by one word and no category is written.
+   */
+  titles: "full" | "busy";
+  count: number;
+  open: number;
+  floating: number;
+  /**
+   * The iCalendar file, lines ending in CRLF and folded at 75 octets.
+   */
+  text: string;
+  problems: {
+    id: string;
+    file: string;
+    code: string;
+    msg: string;
   }[];
   incomplete: string[];
 };

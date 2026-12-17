@@ -126,6 +126,7 @@
     "task_tree",
     "tick_step",
     "time_entries",
+    "time_export_ics",
     "time_open_entries",
     "time_ops",
     "time_read_ics",

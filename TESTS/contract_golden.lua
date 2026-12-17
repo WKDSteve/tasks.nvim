@@ -1587,6 +1587,17 @@ G.cases = {
     end,
   },
   {
+    -- the calendar entries of a window written as an iCalendar file (capability `time_export_ics`): UTC times from the
+    -- zone of the day, the open entry left out, the broken line named
+    name = "time-export-ics",
+    method = "time_export_ics",
+    fresh = true,
+    request = function(root)
+      G.write_time(root)
+      return '{"params":{"from":"2026-01-04","to":"2026-01-07"}}'
+    end,
+  },
+  {
     -- another program's calendar read for an overlay (capability `time_read_ics`): a series with an excepted day and an
     -- event over midnight in a window, nothing written
     name = "time-ics",

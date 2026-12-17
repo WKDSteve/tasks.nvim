@@ -214,6 +214,9 @@ mutate("a quarter hour past the day", "time-stats", (d) => (d.quarters[0].slot =
 mutate("a weekday 0", "time-stats", (d) => (d.weekdays[0].weekday = 0));
 mutate("a day-long entry without its id", "time-stats", (d) => delete d.days[2].all_day[0].id);
 mutate("time figures without quarters", "time-stats", (d) => delete d.quarters);
+mutate("a calendar export that is no calendar", "time-export-ics", (d) => (d.text = "hello"));
+mutate("a calendar export with a title choice nobody defined", "time-export-ics", (d) => (d.titles = "none"));
+mutate("a calendar export without its count of open entries", "time-export-ics", (d) => delete d.open);
 mutate("a calendar entry read without a key", "time-ics", (d) => delete d.blocks.entries[0].key);
 mutate("a calendar report without what was left out", "time-ics", (d) => delete d.report.skipped);
 mutate("a calendar with a time past the day", "time-ics", (d) => (d.blocks.entries[0].start = "25:00"));

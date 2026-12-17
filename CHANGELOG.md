@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Calendar entries out as an iCalendar file (`tasks-export/1`, additive, capability `time_export_ics`): the method
+  `time_export_ics` and `tasks time export [area] --from= --to=` write the entries of a window as one `VCALENDAR` for
+  another program to subscribe to: UTC times, stable UIDs, CRLF and folding at 75 octets, titles only (or `Beschäftigt`
+  with `titles = "busy"`), open entries left out and counted. Spec `tasks_ics_write_spec`, golden `time-export-ics`.
 - Reading another program's calendar for an overlay (`tasks-export/1`, additive, capability `time_read_ics`): the
   method `time_read_ics` and `tasks time read <file.ics>` give the events of an iCalendar text as `time-blocks/1`
   entries with the report of what was left out (`tasks.time_ics`), and write nothing. With `from` and `to` a window of

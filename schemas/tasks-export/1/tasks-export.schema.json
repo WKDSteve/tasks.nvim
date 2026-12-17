@@ -140,6 +140,9 @@
       "$ref": "#/$defs/Competences"
     },
     {
+      "$ref": "#/$defs/TimeExportIcs"
+    },
+    {
       "$ref": "#/$defs/TimeIcs"
     },
     {
@@ -1745,6 +1748,107 @@
         },
         "report": {
           "$ref": "#/$defs/TimeIcsReport"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "TimeExportIcs": {
+      "description": "tasks.time_export_ics: the calendar entries of a window of days as one iCalendar text (capability `time_export_ics`), for another program to subscribe to: times and titles only, no note, person or place. `count` events written, `open` entries without an end left out, `floating` events whose zone the engine cannot compute (written without one). The same entries give the same `text`.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Head"
+        }
+      ],
+      "type": "object",
+      "required": [
+        "kind",
+        "rev",
+        "digest",
+        "from",
+        "until",
+        "titles",
+        "count",
+        "open",
+        "floating",
+        "text",
+        "problems",
+        "incomplete"
+      ],
+      "properties": {
+        "kind": {
+          "const": "tasks.time_export_ics"
+        },
+        "rev": {
+          "$ref": "#/$defs/Rev"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "from": {
+          "$ref": "#/$defs/Date"
+        },
+        "until": {
+          "$ref": "#/$defs/Date"
+        },
+        "area": {
+          "type": "string"
+        },
+        "titles": {
+          "enum": [
+            "full",
+            "busy"
+          ],
+          "description": "`busy`: every title is replaced by one word and no category is written."
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "open": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "floating": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^BEGIN:VCALENDAR\\r\\n",
+          "description": "The iCalendar file, lines ending in CRLF and folded at 75 octets."
+        },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "file",
+              "code",
+              "msg"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "file": {
+                "type": "string"
+              },
+              "code": {
+                "type": "string"
+              },
+              "msg": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "incomplete": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         }
       },
       "unevaluatedProperties": false

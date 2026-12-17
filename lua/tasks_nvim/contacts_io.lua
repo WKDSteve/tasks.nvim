@@ -432,6 +432,10 @@ local function fold(line)
   return table.concat(out, "\r\n ")
 end
 
+M.fold = fold
+
+M.fold = fold
+
 ---The family and given name of a display name, for `N`: the last word is the family name.
 ---@param name string
 ---@return string

@@ -189,6 +189,7 @@ M.CAPABILITIES = {
   "task_tree",
   "tick_step",
   "time_entries",
+  "time_export_ics",
   "time_open_entries",
   "time_ops",
   "time_read_ics",
@@ -4749,6 +4750,114 @@ function M.time_read_ics(params, opts)
     messages = json.array(report.messages),
   })
   return seal(doc, nil), nil
+end
+
+---`tasks.time_export_ics`: the calendar entries of a window of days (`from` to `to`, at most `time_entries.MAX_DAYS`
+---days) as one iCalendar text (`ics_io.from_entries`, capability `time_export_ics`), for another program to subscribe
+---to. Only times and titles leave: no note, no person, no place. With `titles = "busy"` every title is replaced by
+---`ics_io.BUSY_TITLE` and no category is written. An open entry (no end) is left out and counted (`open`). The same
+---entries give the same `text`; the revision is over the day files read. `area` is an area or a group.
+---@param params { from?: string, to?: string, area?: string, titles?: string, tz?: string }
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.time_export_ics(params, opts)
+  local te = require("tasks_nvim.time_entries")
+  params = params or {}
+  if not model.is_date(params.from) or not model.is_date(params.to) then
+    return nil, bad_argument("from and to must be days (YYYY-MM-DD)")
+  end
+  if params.from > params.to then
+    return nil, bad_argument("from is after to")
+  end
+  local span = model.days_between(params.from, params.to)
+  if span and span + 1 > te.MAX_DAYS then
+    return nil, bad_argument(("a window holds %d days at most"):format(te.MAX_DAYS))
+  end
+  local titles = params.titles or "full"
+  if titles ~= "full" and titles ~= "busy" then
+    return nil, bad_argument("titles must be full or busy")
+  end
+  if params.tz ~= nil and not meetings.is_tz(params.tz) then
+    return nil, bad_argument("tz is no time zone (Area/City or UTC)")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local area_set
+    if params.area ~= nil then
+      local scope = vault.area_scope(root, params.area)
+      if not scope then
+        return nil,
+          {
+            code = "not_found",
+            message = "unknown area: " .. tostring(params.area),
+            retryable = false,
+          }
+      end
+      area_set = scope.set
+    end
+    local days, errors =
+      te.all({ root = root, since = params.from, ["until"] = params.to, areas = area_set })
+    local items, lines, problems = {}, {}, {}
+    for _, day in ipairs(days or {}) do
+      lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
+      for i, msg in ipairs(day.errors) do
+        problems[#problems + 1] = json.object({
+          id = day.id,
+          file = relative(root, day.path) or vim.fs.basename(day.path),
+          code = day.error_codes[i] or "invalid",
+          msg = redact(root, msg),
+        })
+      end
+      if model.is_date(day.date) then
+        for _, e in ipairs(day.entries) do
+          items[#items + 1] = {
+            area = day.area,
+            date = day.date,
+            tz = day.tz,
+            start = e.start,
+            ["end"] = e["end"],
+            all_day = e.all_day,
+            type = e.type,
+            reason = e.reason,
+            title = e.title,
+            tags = e.tags,
+            key = e.key,
+          }
+        end
+      end
+    end
+    table.sort(items, function(a, b)
+      if a.date ~= b.date then
+        return a.date < b.date
+      end
+      if (a.start or "") ~= (b.start or "") then
+        return (a.start or "") < (b.start or "")
+      end
+      return a.area < b.area
+    end)
+    local text, report = require("tasks_nvim.ics_io").from_entries(items, {
+      titles = titles,
+      tz = params.tz,
+    })
+    local doc = M.head("tasks.time_export_ics", root)
+    doc.from = params.from
+    doc["until"] = params.to
+    doc.area = params.area
+    doc.titles = titles
+    doc.count = report.events
+    doc.open = report.open
+    doc.floating = report.floating
+    doc.text = text
+    doc.problems = json.array(problems)
+    doc.incomplete = json.array(vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, type(errors) == "table" and errors or {}))
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
 end
 
 -- ── learning paths ───────────────────────────────────────────────────────────
