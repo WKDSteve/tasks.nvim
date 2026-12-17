@@ -317,7 +317,8 @@ commands:
                                           moves of done included) with the TASKS.md and Backlog README of the areas
                                           they touch, generated from that commit, from a staging area of its own:
                                           another session's staged files stay staged and out; signed when
-                                          commit.gpgsign is set; runs no hooks; does not push
+                                          commit.gpgsign is set; runs the pre-commit and commit-msg hooks (a refusal
+                                          stops it; not with --dry-run); does not push
   push [<sha>...] [--attempts=n] [--dry-run] [--no-sync] [--with-parents]
                                           push your own commits from a throwaway worktree on origin/main: the given
                                           ones (together or not at all; one that builds on a commit origin/main does

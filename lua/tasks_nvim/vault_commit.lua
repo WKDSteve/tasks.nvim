@@ -18,7 +18,11 @@
 ---  - the changed series files `_Telemetry/history/*.jsonl` (generated, merged by `union`, never another's work)
 ---  - a signed commit when `commit.gpgsign` is set (`commit-tree` does not read it by itself)
 ---
---- Not its job: pushing, or hooks (`commit-tree` runs none; the index it commits is the generated one).
+--- Hooks: `commit-tree` runs none, so this runs the repository's `pre-commit` (against the staging area of its own, so
+--- `git diff --cached` sees what is committed) and `commit-msg` (on the message) itself through `git hook run`; a
+--- refusal stops the commit, a hook that is not installed is skipped. A dry run runs none.
+---
+--- Not its job: pushing.
 
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
@@ -45,6 +49,30 @@ local function git(dir, args, o)
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end
   return res.stdout or ""
+end
+
+---Run the repository's hook `name` (`core.hooksPath` and `.git/hooks` count) with `args`; one that is not installed
+---is skipped. `git hook run` exists since git 2.36.
+---@param top string
+---@param name string
+---@param args string[]
+---@param env? table<string, string>
+---@return boolean ok
+---@return string said  what the hook printed (stdout and stderr), or why it could not run
+local function run_hook(top, name, args, env)
+  local cmd = { "git", "-C", top, "hook", "run", "--ignore-missing", name }
+  if #args > 0 then
+    cmd[#cmd + 1] = "--"
+    vim.list_extend(cmd, args)
+  end
+  local started, res = pcall(function()
+    return vim.system(cmd, { text = true, env = env }):wait()
+  end)
+  if not started or not res then
+    return false, ("cannot run git hook %s: %s"):format(name, tostring(res))
+  end
+  local said = vim.trim((res.stdout or "") .. (res.stderr or ""))
+  return res.code == 0, said
 end
 
 ---Run `fn` with `GIT_INDEX_FILE` set for this process, so every git the engine starts (`index.stage_area`) works on
@@ -200,7 +228,7 @@ end
 ---@field settle_error? string      # The shared staging area could not be set to the new `HEAD` for these paths.
 
 ---Build the commit once on top of `head`.
----@param ctx { root: string, top: string, prefix: string }
+---@param ctx { root: string, top: string, prefix: string, hooks: boolean }
 ---@param paths string[]
 ---@param head string
 ---@return { tree: string, indexes: Tasks.IndexResult[], readmes: string[] }|nil
@@ -261,6 +289,14 @@ local function build(ctx, paths, head)
     end)
     if not indexes then
       return nil, ierr
+    end
+    if ctx.hooks then
+      -- The staging area is final here (own paths plus what is generated): the hook sees it as `git diff --cached`.
+      local passed, said = run_hook(ctx.top, "pre-commit", {}, env)
+      if not passed then
+        return nil,
+          ("the pre-commit hook refused the commit%s"):format(said ~= "" and (":\n" .. said) or "")
+      end
     end
     local tree, terr = git(ctx.top, { "write-tree" }, { env = env })
     if not tree then
@@ -336,8 +372,33 @@ function M.commit(paths, opts)
     root = root,
     top = fsio.norm(vim.trim(top)),
     prefix = vim.trim(git(root, { "rev-parse", "--show-prefix" }) or ""),
+    hooks = not opts.dry_run,
   }
   local sign = vim.trim(git(ctx.top, { "config", "--bool", "commit.gpgsign" }) or "") == "true"
+  -- Like `git commit`: the message ends in one newline, so a hook that appends a trailer starts a line of its own.
+  local message = (opts.message:gsub("%s+$", "")) .. "\n"
+  if ctx.hooks then
+    -- `commit-msg` may refuse the message or rewrite it (it edits the file it is given), as it does for `git commit`.
+    local file = vim.fn.tempname() .. "-msg"
+    local out = assert(io.open(file, "wb"))
+    out:write(message)
+    out:close()
+    local passed, said = run_hook(ctx.top, "commit-msg", { file })
+    local changed
+    local inp = passed and io.open(file, "rb")
+    if inp then
+      changed = inp:read("*a")
+      inp:close()
+    end
+    vim.fn.delete(file)
+    if not passed then
+      return nil,
+        ("the commit-msg hook refused the message%s"):format(said ~= "" and (":\n" .. said) or "")
+    end
+    if changed and vim.trim(changed) ~= "" then
+      message = changed
+    end
+  end
 
   for attempt = 1, M.ATTEMPTS do
     local head, herr = git(ctx.top, { "rev-parse", "--verify", "HEAD" })
@@ -392,12 +453,12 @@ function M.commit(paths, opts)
     if sign then
       args[#args + 1] = "-S"
     end
-    local commit, cerr = git(ctx.top, args, { stdin = opts.message })
+    local commit, cerr = git(ctx.top, args, { stdin = message })
     if not commit then
       return nil, cerr
     end
     commit = vim.trim(commit)
-    local subject = opts.message:match("^[^\n]*")
+    local subject = message:match("^[^\n]*")
     local _, uerr =
       git(ctx.top, { "update-ref", "-m", "tasks commit: " .. subject, "HEAD", commit, head })
     if not uerr then

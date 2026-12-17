@@ -40,6 +40,10 @@ return function(H)
   git({ "config", "user.email", "t@example.org" })
   -- The fixture repository is not signed; a global commit.gpgsign would ask for a key the runner has not.
   git({ "config", "commit.gpgsign", "false" })
+  -- The hooks of the fixture are a folder of its own: a machine's global `core.hooksPath` must not decide the test.
+  local hooks = H.tmpdir() .. "/hooks"
+  vim.fn.mkdir(hooks, "p")
+  git({ "config", "core.hooksPath", hooks })
 
   F.task(H, root, "lib.nvim", "keep", F.meta("Keep", "open"))
   F.task(H, root, "lib.nvim", "finish", F.meta("Finish", "open"))
@@ -189,6 +193,63 @@ return function(H)
   eq(vim.trim(git({ "log", "-1", "--format=%s", "HEAD~1" })), "theirs", "on top of their commit")
   local _, kept = git({ "cat-file", "-e", "HEAD:cascade.nvim/ROADMAP/tasks/foreign-staged.md" })
   eq(kept, 0, "their file is still in HEAD")
+
+  -- Hooks: `commit-tree` runs none, so `tasks commit` runs `pre-commit` and `commit-msg` itself (`git hook run`).
+  -- Until now the folder is empty: every commit above ran with no hook installed.
+  local function install(name, body)
+    local path = hooks .. "/" .. name
+    H.write(path, "#!/bin/sh\n" .. body .. "\n")
+    vim.uv.fs_chmod(path, 493)
+  end
+  -- pre-commit: refuses a staged change that holds FORBIDDEN, as `git diff --cached` sees it (the commit's own area)
+  install(
+    "pre-commit",
+    'if git diff --cached | grep -q FORBIDDEN; then echo "pre-commit: FORBIDDEN is staged" >&2; exit 1; fi'
+  )
+  -- commit-msg: refuses a message that starts with WIP, and appends a trailer to every other
+  install(
+    "commit-msg",
+    'if grep -q "^WIP" "$1"; then echo "commit-msg: no WIP" >&2; exit 1; fi\necho "Hooked: yes" >> "$1"'
+  )
+
+  -- another session's file with FORBIDDEN is in the tree and not staged: it is not part of this commit's index
+  F.task(H, root, "cascade.nvim", "foreign-forbidden", F.meta("Foreign", "open"), "FORBIDDEN\n")
+  F.task(H, root, "lib.nvim", "clean", F.meta("Clean", "open"))
+  code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/clean.md", "--message=add clean" })
+  eq(code, 0, "hooks that agree: " .. said)
+  eq(
+    vim.trim(git({ "log", "-1", "--format=%B", "HEAD" })),
+    "add clean\nHooked: yes",
+    "the message went through commit-msg and its edit is the commit's message"
+  )
+
+  F.task(H, root, "lib.nvim", "bad", F.meta("Bad", "open"), "FORBIDDEN\n")
+  local before = vim.trim(git({ "rev-parse", "HEAD" }))
+  code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/bad.md", "--message=add bad" })
+  eq(code, 1, "pre-commit refuses: " .. said)
+  ok(said:find("pre-commit: FORBIDDEN is staged", 1, true), "and its words are shown: " .. said)
+  eq(vim.trim(git({ "rev-parse", "HEAD" })), before, "no commit when pre-commit refuses")
+
+  F.task(H, root, "lib.nvim", "wip", F.meta("Wip", "open"))
+  code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/wip.md", "--message=WIP stuff" })
+  eq(code, 1, "commit-msg refuses: " .. said)
+  ok(said:find("commit-msg: no WIP", 1, true), "and its words are shown: " .. said)
+  eq(vim.trim(git({ "rev-parse", "HEAD" })), before, "no commit when commit-msg refuses")
+
+  -- a dry run runs no hook: the refused path is only reported
+  code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/bad.md", "--message=WIP", "--dry-run" })
+  eq(code, 0, "a dry run runs no hook: " .. said)
+
+  -- without the hooks the commit is as before
+  vim.uv.fs_unlink(hooks .. "/pre-commit")
+  vim.uv.fs_unlink(hooks .. "/commit-msg")
+  code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/bad.md", "--message=WIP now fine" })
+  eq(code, 0, "no hook installed: " .. said)
+  eq(
+    vim.trim(git({ "log", "-1", "--format=%s", "HEAD" })),
+    "WIP now fine",
+    "and the message is untouched"
+  )
 
   -- Usage and refusals.
   eq(run({ "commit", "--message=x" }), 2, "no path")
