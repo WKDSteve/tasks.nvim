@@ -766,6 +766,40 @@ function M.parse(text, ctx)
   }
 end
 
+---Parsed entries by list folder and slug, with the stat they were read at: a scan re-reads only the files whose stat
+---changed (a view calls `entries` on every `BufEnter` and key, the picker once per list). A folder keeps only what its
+---last scan saw, so the cache never outgrows the lists.
+---@type table<string, table<string, { stamp: string, entry: Tasks.ChecklistEntry }>>
+local entry_cache = {}
+
+---What identifies the content of a file between two scans.
+---@param st table  # a `uv.fs_stat`
+---@return string
+local function stamp_of(st)
+  local m, b = st.mtime or {}, st.birthtime or {}
+  return table.concat(
+    { st.size, st.ino or 0, m.sec or 0, m.nsec or 0, b.sec or 0, b.nsec or 0 },
+    ":"
+  )
+end
+
+---Forget what `entries` kept (a test that wants a cold scan; the cache is otherwise always right by the stat).
+function M.clear_cache()
+  entry_cache = {}
+end
+
+---A copy of a cached entry (a caller may change what it gets).
+---@param e Tasks.ChecklistEntry
+---@return Tasks.ChecklistEntry
+local function copy_entry(e)
+  local c = {}
+  for k, v in pairs(e) do
+    c[k] = v
+  end
+  c.tags = vim.list_extend({}, e.tags)
+  return c
+end
+
 ---Every entry of list `list`, in the order of the list (`in_order`). A file that cannot be read is named in the second
 ---answer and left out; the third answer holds the same messages by the slug of the entry they are about.
 ---@param root string
@@ -780,7 +814,13 @@ function M.entries(root, list)
     return out, errors, failed
   end
   local seen = {}
+  local before = entry_cache[dir] or {}
+  local now = {}
+  local listed = {}
   for name, kind in vim.fs.dir(dir) do
+    listed[name] = kind
+  end
+  for name, kind in pairs(listed) do
     local slug
     if kind == "file" and name:sub(-3) == ".md" and name ~= M.LIST_FILE then
       slug = name:sub(1, -4)
@@ -788,13 +828,42 @@ function M.entries(root, list)
       slug = name
     end
     if slug and vault.valid_slug(slug) and not seen[slug] then
-      local path, f = M.resolve(root, list, slug)
+      -- the common case needs no lookup of the other form: the plain file with no folder of its name, the folder with
+      -- no plain file of its name; everything else (a link, both forms, a folder without its file) goes to `resolve`
+      local path, f, st
+      if kind == "file" and listed[slug] == nil then
+        path, f = fsio.norm(dir .. "/" .. slug .. ".md"), false
+      elseif kind == "directory" and listed[slug .. ".md"] == nil then
+        path, f = fsio.norm(dir .. "/" .. slug .. "/" .. slug .. ".md"), true
+      end
+      st = path and uv.fs_stat(path)
+      if not (st and st.type == "file") then
+        st = nil
+        path, f = M.resolve(root, list, slug)
+      end
       if path then
         seen[slug] = true
-        local text, rerr = fsio.read(path)
+        st = st or uv.fs_stat(path)
+        local sig = st and stamp_of(st)
+        local hit = sig and before[slug]
+        if
+          hit
+          and hit.stamp == sig
+          and hit.entry.path == path
+          and hit.entry.folder == (f == true)
+        then
+          now[slug] = hit
+          out[#out + 1] = copy_entry(hit.entry)
+          goto continue
+        end
+        local text, rerr = fsio.read(path, st)
         if text then
-          out[#out + 1] =
-            M.parse(text, { list = list, slug = slug, path = path, folder = f == true })
+          local entry = M.parse(text, { list = list, slug = slug, path = path, folder = f == true })
+          if sig then
+            now[slug] = { stamp = sig, entry = entry }
+            entry = copy_entry(entry)
+          end
+          out[#out + 1] = entry
         else
           errors[#errors + 1] = ("cannot read %s/%s: %s"):format(list, slug, tostring(rerr))
           failed[slug] = errors[#errors]
@@ -805,7 +874,9 @@ function M.entries(root, list)
         failed[slug] = errors[#errors]
       end
     end
+    ::continue::
   end
+  entry_cache[dir] = now
   table.sort(out, M.in_order)
   return out, errors, failed
 end

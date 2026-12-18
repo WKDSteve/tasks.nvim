@@ -466,6 +466,7 @@ return function(H)
   local read = fsio.read
   local k1_path = assert(checklist.find(kid.K1, root)).path
   local function unreadable_move(path, op)
+    checklist.clear_cache() -- an unchanged file is not read again, so the stub must see a cold scan
     fsio.read = function(p, ...)
       if fsio.norm(p) == fsio.norm(path) then
         return nil, "permission denied"

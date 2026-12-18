@@ -14,6 +14,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Checklists: `checklist.entries` reads an entry file only when its stat changed (cache per list folder), and finds the
+  files with one stat each. A list of 2000 entries is scanned in about 75 ms instead of 400-700 ms on `BufEnter`, after a
+  key and for the open count of the picker; a file changed on the disk is still seen.
 - Reading an iCalendar text (`time_read_ics`): a repeating rule with long or repeated `BY` lists, an `UNTIL` before the
   window or a large `COUNT` no longer keeps the engine busy; one series has a budget of its own and is named when it is
   cut. A UID no longer appears in a `key` (it is hashed). A fold inside a UTF-8 character, `BYMONTHDAY` of a yearly
