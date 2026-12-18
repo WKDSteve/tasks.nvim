@@ -155,6 +155,9 @@ end
 ---@field open? boolean           # Begun and not yet ended (`HH:MM-`).
 ---@field live? boolean          # An open entry of today (`M.resolve_open`): its minutes grow with the clock.
 ---@field upto? string            # An open entry: where it ends for now (`M.resolve_open`), nil when it counts nothing.
+---@field counted? integer        # Minutes that count after `M.apply_priority` (a hand-made entry covers an imported one).
+---@field covered? boolean         # No minute counts (`M.apply_priority`).
+---@field segments? { [1]: integer, [2]: integer }[] # The counting parts, in minutes since midnight.
 ---@field minutes integer         # Length; 0 for a day-long entry, up to now for an open one (`M.resolve_open`).
 ---@field type string
 ---@field reason? string
@@ -677,6 +680,130 @@ function M.resolve_open(days, today, now)
         else
           e.minutes, e.upto = 0, nil
         end
+      end
+    end
+  end
+end
+
+---The types a hand-made entry covers and an imported one can be covered in (`apply_priority`).
+---@type table<string, boolean>
+M.COVER_TYPES = { work = true, ["break"] = true, away = true, travel = true }
+
+---The parts of `from`..`to` that no interval of `taken` (sorted, disjoint) holds.
+---@param from integer
+---@param to integer
+---@param taken { [1]: integer, [2]: integer }[]
+---@return { [1]: integer, [2]: integer }[]
+local function minus(from, to, taken)
+  local out, at = {}, from
+  for _, t in ipairs(taken) do
+    if t[2] > at and t[1] < to then
+      if t[1] > at then
+        out[#out + 1] = { at, t[1] }
+      end
+      at = math.max(at, t[2])
+    end
+  end
+  if at < to then
+    out[#out + 1] = { at, to }
+  end
+  return out
+end
+
+---Add `parts` to `taken` (kept sorted and merged).
+---@param taken { [1]: integer, [2]: integer }[]
+---@param parts { [1]: integer, [2]: integer }[]
+local function take(taken, parts)
+  for _, p in ipairs(parts) do
+    taken[#taken + 1] = { p[1], p[2] }
+  end
+  table.sort(taken, function(a, b)
+    return a[1] < b[1]
+  end)
+  local merged = {}
+  for _, t in ipairs(taken) do
+    local last = merged[#merged]
+    if last and t[1] <= last[2] then
+      last[2] = math.max(last[2], t[2])
+    else
+      merged[#merged + 1] = t
+    end
+  end
+  for i = #taken, 1, -1 do
+    taken[i] = nil
+  end
+  for i, t in ipairs(merged) do
+    taken[i] = t
+  end
+end
+
+---Decide which minutes of the timed entries count (after `resolve_open`). A hand-made entry (no `source`, or an imported
+---one changed by hand, `edited`) has priority: an imported entry counts only where no hand-made entry of any of the
+---types `work`, `break`, `away`, `travel` is, and no minute of a type counts twice (also not between two sources). The
+---days of one date are taken together, whatever their area. Sets on each timed entry `counted` (the minutes that
+---count), `segments` (the parts of the day, in minutes since midnight, that count) and `covered` (true when none of
+---its minutes count although it has some). A `note`, an `absence` and a day-long entry count as they are. Nothing is
+---written to a file; idempotent.
+---@param days Tasks.TimeDay[]
+function M.apply_priority(days)
+  local by_date = {}
+  for _, day in ipairs(days) do
+    by_date[day.date] = by_date[day.date] or {}
+    local list = by_date[day.date]
+    list[#list + 1] = day
+  end
+  for _, group in pairs(by_date) do
+    local items = {}
+    for _, day in ipairs(group) do
+      for _, e in ipairs(day.entries) do
+        local from = not e.all_day and M.minutes_of(e.start) or nil
+        local to = from and M.minutes_of(e.open and e.upto or e["end"], true) or from
+        if from then
+          e.segments = { { from, to } }
+          e.covered = nil
+          e.counted = e.minutes
+          if M.COVER_TYPES[e.type] and to > from then
+            items[#items + 1] =
+              { e = e, from = from, to = to, hand = e.source == nil or e.edited == true, day = day }
+          end
+        else
+          e.counted = e.minutes
+        end
+      end
+    end
+    table.sort(items, function(a, b)
+      if a.hand ~= b.hand then
+        return a.hand
+      end
+      if a.from ~= b.from then
+        return a.from < b.from
+      end
+      if a.day.area ~= b.day.area then
+        return a.day.area < b.day.area
+      end
+      return a.e.n < b.e.n
+    end)
+    local hand_cover, same_type = {}, {}
+    for _, it in ipairs(items) do
+      local taken = same_type[it.e.type] or {}
+      same_type[it.e.type] = taken
+      local parts = minus(it.from, it.to, taken)
+      if not it.hand then
+        local rest = {}
+        for _, p in ipairs(parts) do
+          vim.list_extend(rest, minus(p[1], p[2], hand_cover))
+        end
+        parts = rest
+      end
+      local n = 0
+      for _, p in ipairs(parts) do
+        n = n + p[2] - p[1]
+      end
+      it.e.segments, it.e.counted = parts, n
+      it.e.covered = (n == 0) or nil
+      take(taken, parts)
+      if it.hand then
+        take(hand_cover, { { it.from, it.to } })
       end
     end
   end

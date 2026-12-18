@@ -1417,6 +1417,8 @@
         "end": { "type": "string", "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$", "description": "Absent for a day-long entry and for an open one." },
         "open": { "const": true, "description": "An entry begun and not yet ended (`- HH:MM- type: title`; capability `time_open_entries`): it has a `start` and no `end`. On its own day it counts up to now (`minutes`); on any other day it counts nothing, and check names it when its day is gone." },
         "minutes": { "type": "integer", "minimum": 0, "description": "Length; 0 for a day-long entry; for an open entry the minutes up to now on its own day, else 0." },
+        "counted": { "type": "integer", "minimum": 0, "description": "The minutes of the entry that count in the sums: an imported entry counts only where no hand-made entry (no `source`, or `edited`) of the types work, break, away or travel is, and no minute of a type counts twice. Absent for a day-long entry." },
+        "covered": { "const": true, "description": "Timed entry of which no minute counts (`counted` is 0): a hand-made entry or one of the same type covers it." },
         "type": { "$ref": "#/$defs/TimeType" },
         "reason": { "enum": ["vacation", "sick", "holiday", "comp_time"], "description": "Only for an `absence`." },
         "title": { "type": "string" },

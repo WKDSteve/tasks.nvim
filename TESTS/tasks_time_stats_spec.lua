@@ -322,19 +322,19 @@ return function(H)
     local t = api.call("time_stats", { params = params }, { root = root2, today = F.TODAY })
     return vim.json.decode(t)
   end
-  -- overlapping entries each count, as written
+  -- overlapping entries of one type count each minute once (`time_entries.apply_priority`)
   day2("lib.nvim", "2026-03-02", "- 09:00-10:00 work: A\n- 09:30-10:30 work: B\n")
   -- the same day in a second area: summed, first and last over both
   day2("cascade.nvim", "2026-03-02", "- 07:30-08:00 work: Early\n- 18:00-18:15 work: Late\n")
   local o = call2({ since = "2026-03-02", ["until"] = "2026-03-02" })
-  eq(o.days[1].work, 120 + 30 + 15, "the overlap counts twice, the second area adds")
+  eq(o.days[1].work, 90 + 30 + 15, "the overlap counts once, the second area adds")
   eq(o.days[1].first, "07:30", "the earliest of both areas")
   eq(o.days[1]["last"], "18:15", "the latest of both areas")
   eq(o.weekdays[1].worked, 1, "one day, though two areas")
   local slot = o.quarters[9 * 4 + 2 + 1] -- 09:30
   eq(slot.start, "09:30")
-  eq(slot.by_type, { { type = "work", minutes = 30, days = 0, count = 2 } })
-  eq(o.quarters[9 * 4 + 1].by_type[1].minutes, 15, "09:00 is covered by A alone")
+  eq(slot.by_type, { { type = "work", minutes = 15, days = 0, count = 1 } })
+  eq(o.quarters[9 * 4 + 1].by_type[1].minutes, 15, "09:00 is covered by A")
   eq(o.quarters[30 + 1].first, 1, "07:30 begins the day")
   eq(o.quarters[9 * 4 + 1].first, 0, "the first of lib.nvim is not the first of the day")
 
@@ -369,5 +369,9 @@ return function(H)
   eq(many.tags[#many.tags].tag, nil)
   eq(many.tags[#many.tags].minutes, 30)
   eq(many.tags[ts.MAX_TAGS].tag, "t499", "a tie of minutes is cut by name")
-  eq(many.days[2].work, 202 * 15 + 120, "the period rows count every entry, cut or not")
+  eq(
+    many.days[2].work,
+    15 + 120,
+    "the period rows count every entry, cut or not (the same quarter hour once)"
+  )
 end

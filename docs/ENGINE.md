@@ -795,6 +795,16 @@ loses the source's entries there. Per day, an import
 
 A day kept in another zone than the document's is refused for that day; the others go on.
 
+**Hand-made entries have priority** (decision of 2026-12-11: the tasks calendar is the truth about working time). An
+entry without `source` (made here) and an imported entry changed by hand (`edited`) are hand-made. In the sums
+(`time_stats`, the `sums`/`totals` of `time_entries`) an imported entry counts only in the part that no hand-made entry
+of the types `work`, `break`, `away` or `travel` covers, whatever the type of the hand-made entry (a break made by hand
+cuts measured work); a `note`, an `absence` and a day-long entry stay as they are. No minute of a type counts twice,
+also between two sources or two hand-made entries; of overlapping entries the one that begins earlier (hand-made first)
+keeps the minutes. The days of one date are taken together, whatever their area. Nothing is cut from a file and an
+import stays idempotent: `time_entries` gives each timed entry `counted` (the minutes that count) and `covered` (true
+when none do), next to its `minutes` (its length). `time_entries.apply_priority` does it.
+
 **An iCalendar file (`.ics`) is read, never imported.** Another program's calendar is laid over the views at run time
 and nothing of it goes into the vault (decision of 2026-12-07): `tasks time import <file.ics>` and `time_import` with
 `ics` are refused (exit 2; `invalid_argument`, `details.problem` `ics_overlay_only`). `tasks_nvim.ics_io.to_blocks(text,

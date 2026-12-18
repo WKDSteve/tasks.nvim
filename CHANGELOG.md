@@ -5,6 +5,13 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Added
+
+- Calendar entries: a hand-made entry (no `source`, or an imported one changed by hand) has priority. An imported entry
+  counts in `time_stats` and in the sums of `time_entries` only where no hand-made entry of `work`, `break`, `away` or
+  `travel` is; no minute of a type counts twice, also between two sources. `time_entries` items carry `counted` and
+  `covered`. The files are never changed by it.
+
 ### Fixed
 
 - Reading an iCalendar text (`time_read_ics`): a repeating rule with long or repeated `BY` lists, an `UNTIL` before the

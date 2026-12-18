@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:bcb5b0d77de2d15d",
+  "digest": "sha256:87c79d1e13f11724",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -11,6 +11,7 @@
     {
       "all_day": false,
       "area": "lib.nvim",
+      "counted": 0,
       "date": "2026-01-01",
       "day": "lib.nvim/2026-01-01",
       "edited": false,
@@ -26,6 +27,7 @@
     {
       "all_day": false,
       "area": "lib.nvim",
+      "counted": 30,
       "date": "2026-01-02",
       "day": "lib.nvim/2026-01-02",
       "edited": false,
@@ -41,6 +43,7 @@
     {
       "all_day": false,
       "area": "lib.nvim",
+      "counted": 90,
       "date": "2026-01-02",
       "day": "lib.nvim/2026-01-02",
       "edited": false,

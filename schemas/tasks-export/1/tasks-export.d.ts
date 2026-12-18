@@ -3113,6 +3113,14 @@ export interface TimeEntryItem {
    * Length; 0 for a day-long entry; for an open entry the minutes up to now on its own day, else 0.
    */
   minutes: number;
+  /**
+   * The minutes of the entry that count in the sums: an imported entry counts only where no hand-made entry (no `source`, or `edited`) of the types work, break, away or travel is, and no minute of a type counts twice. Absent for a day-long entry.
+   */
+  counted?: number;
+  /**
+   * Timed entry of which no minute counts (`counted` is 0): a hand-made entry or one of the same type covers it.
+   */
+  covered?: true;
   type: TimeType;
   /**
    * Only for an `absence`.

@@ -4113,6 +4113,7 @@ function M.time_entries(params, opts)
       te.all({ root = root, since = params.since, ["until"] = params["until"], areas = area_set })
     local rows, lines, problems = {}, {}, {}
     local now_line = open_now(days or {}, opts)
+    te.apply_priority(days or {})
     if now_line then
       lines[#lines + 1] = now_line
     end
@@ -4171,6 +4172,8 @@ function M.time_entries(params, opts)
           ["end"] = e["end"],
           open = e.open or nil,
           minutes = e.minutes,
+          counted = (not e.all_day) and e.counted or nil,
+          covered = e.covered,
           type = e.type,
           reason = e.reason,
           title = e.title,
@@ -4201,7 +4204,7 @@ function M.time_entries(params, opts)
         if e.all_day then
           s.days = s.days + 1
         else
-          s.minutes = s.minutes + e.minutes
+          s.minutes = s.minutes + (e.counted or e.minutes)
         end
       end
     end

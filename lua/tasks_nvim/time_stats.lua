@@ -7,6 +7,8 @@
 ---
 ---   - a timed entry counts with its minutes, a day-long entry (`all-day`) counts as a day (`days`), never as minutes,
 ---     and is named on its day (`all_day`);
+---   - a hand-made entry has priority (`time_entries.apply_priority`): an imported one counts only where no hand-made
+---     entry of `work`, `break`, `away` or `travel` is, and no minute of a type counts twice;
 ---   - an `absence` is summed per reason (`type` + `reason`), every other type per type;
 ---   - the times are the wall times of the day file as written (`tz` is not converted): an entry `09:00-10:00` counts
 ---     09:00 to 10:00 whatever zone its day names; the zones the window holds are listed (`zones`);
@@ -119,7 +121,7 @@ local function sums(types)
     if e.all_day then
       s.days = s.days + 1
     else
-      s.minutes = s.minutes + (minutes or e.minutes)
+      s.minutes = s.minutes + (minutes or e.counted or e.minutes)
     end
   end
   return list, add
@@ -154,7 +156,7 @@ local function period(key, first, last, since, until_, types)
         row.open = true
       end
       if e.type == "work" and not e.all_day then
-        row.work = row.work + e.minutes
+        row.work = row.work + (e.counted or e.minutes)
       end
     end
 end
@@ -181,6 +183,7 @@ end
 ---@param types string[]  the order of the types (`time_entries.TYPES`)
 ---@return Tasks.TimeStats
 function M.build(days, since, until_, types)
+  te.apply_priority(days)
   local totals, add_total = sums(types)
   local out = {
     zones = {},
@@ -204,7 +207,7 @@ function M.build(days, since, until_, types)
     wd_add[i] = function(e)
       add(e)
       if e.type == "work" and not e.all_day then
-        row.work = row.work + e.minutes
+        row.work = row.work + (e.counted or e.minutes)
       end
     end
   end
@@ -260,7 +263,7 @@ function M.build(days, since, until_, types)
         if x.all_day then
           row.days = row.days + 1
         else
-          row.minutes = row.minutes + x.minutes
+          row.minutes = row.minutes + (x.counted or x.minutes)
         end
       end
       if tag then
@@ -303,23 +306,22 @@ function M.build(days, since, until_, types)
             title = e.title,
           }
         else
-          local from = te.minutes_of(e.start)
-          -- an open entry covers its day up to now (`upto`), or nothing yet
-          local to = te.minutes_of(e.open and e.upto or e["end"], true) or from
-          ---@cast from integer
-          ---@cast to integer
-          for s = math.floor(from / 15), math.ceil(to / 15) - 1 do
-            local lo, hi = math.max(from, s * 15), math.min(to, (s + 1) * 15)
-            if hi > lo then
-              slot_add[s](e, hi - lo)
+          -- only the parts that count (`time_entries.apply_priority`); an open entry covers its day up to now
+          for _, seg in ipairs(e.segments or {}) do
+            local from, to = seg[1], seg[2]
+            for s = math.floor(from / 15), math.ceil(to / 15) - 1 do
+              local lo, hi = math.max(from, s * 15), math.min(to, (s + 1) * 15)
+              if hi > lo then
+                slot_add[s](e, hi - lo)
+              end
             end
-          end
-          if e.type == "work" and to > from then
-            if not first_of[day.date] or from < first_of[day.date] then
-              first_of[day.date] = from
-            end
-            if not last_of[day.date] or to > last_of[day.date] then
-              last_of[day.date] = to
+            if e.type == "work" and to > from then
+              if not first_of[day.date] or from < first_of[day.date] then
+                first_of[day.date] = from
+              end
+              if not last_of[day.date] or to > last_of[day.date] then
+                last_of[day.date] = to
+              end
             end
           end
         end
