@@ -325,6 +325,7 @@ end
 ---@field other? string  # The `Other:` line.
 ---@field refs? string
 ---@field links? string  # Web addresses, comma separated.
+---@field code? string   # Places in code, comma separated.
 ---@field icon? string   # The `Icon:` line (an emoji, a file below `assets/` or a word).
 ---@field cover? string  # The `Cover:` line (a picture below `assets/`).
 ---@field after? string  # Task ids, comma separated.
@@ -378,6 +379,7 @@ function M.open(opts)
       other = opts.other,
       refs = opts.refs,
       links = opts.links,
+      code = opts.code,
       icon = opts.icon,
       cover = opts.cover,
       after = opts.after,

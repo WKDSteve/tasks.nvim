@@ -1497,6 +1497,7 @@ return function(H)
       set_line("Title: ", "Twin task")
       set_line("Summary: ", "Both plugins need it")
       set_line("Links: ", "https://example.org/twin")
+      set_line("Code: ", "lua/twin.lua#M.run")
       do
         local ls = vim.api.nvim_buf_get_lines(0, 0, -1, false)
         for i, l in ipairs(ls) do
@@ -1518,6 +1519,7 @@ return function(H)
         local twin = assert(H.read(task_path(a, "twin-task")), a .. ": the task exists")
         has(twin, "Both plugins need it")
         has(twin, "links: [https://example.org/twin]")
+        has(twin, "code: [lua/twin.lua#M.run]")
         has(twin, "## Kontext\n\nBecause of the form")
         has(twin, "- [ ] it works in both")
         -- beside text an empty section is its bare heading, no template comment

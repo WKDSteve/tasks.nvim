@@ -224,6 +224,7 @@ return function(H)
     "actor",
     "after",
     "category",
+    "code",
     "cover",
     "due",
     "effort",
@@ -252,6 +253,7 @@ return function(H)
     "tags",
     "refs",
     "links",
+    "code",
     "icon",
     "cover",
     "summary",
@@ -278,9 +280,6 @@ return function(H)
       and name ~= "repeat_from"
       and name ~= "repeat_after"
       and name ~= "xp"
-      -- the places in code: `code=` of `:Tasks new` and the command line, `set`; the forms have no line for them yet
-      -- (`tasks.nvim/formular-zeile-code-fuer-code-stellen`)
-      and name ~= "code"
     then
       engine_new[#engine_new + 1] = name
     end
@@ -341,6 +340,38 @@ return function(H)
     { "ALL" }
   )
   ok(find(backwards, "Start 2026-09-01 is after Due 2026-08-01"), "start after due is refused")
+
+  -- ── Code: places in code, judged as `code_places` judges them ──
+  local cd = form.template({
+    area = "ALL",
+    title = "T",
+    code = "lua/tasks_nvim/form.lua#M.parse, lib.nvim:lua/x.lua",
+  })
+  ok(
+    find(cd, "Code: lua/tasks_nvim/form.lua#M.parse, lib.nvim:lua/x.lua"),
+    "prefilled, below Links"
+  )
+  local cl, cc = nil, nil
+  for i, l in ipairs(cd) do
+    cl = l:match("^Links:") and i or cl
+    cc = l:match("^Code:") and i or cc
+  end
+  eq(cc, cl + 1, "the Code line follows the Links line")
+  local cv = assert(form.validate(form.parse(cd), { "ALL" }))
+  eq(#cv.opts.code, 2, "one place per comma")
+  eq(
+    assert(form.validate(form.parse(form.template({ area = "ALL", title = "T" })), { "ALL" })).opts.code,
+    nil,
+    "an empty line sets nothing"
+  )
+  local _, cerrs = form.validate(
+    form.parse(form.template({ area = "ALL", title = "T", code = "ok.lua:3, ../up.lua" })),
+    { "ALL" }
+  )
+  ok(
+    cerrs and cerrs[1] and cerrs[1]:find("^Code: "),
+    "a bad place is named in the form: " .. vim.inspect(cerrs)
+  )
 
   -- ── Links: web addresses only, apart from Refs ─────────────────────────────
   local lk = form.template({ area = "ALL", title = "T", links = "https://a.org/x#y, http://b.io" })
