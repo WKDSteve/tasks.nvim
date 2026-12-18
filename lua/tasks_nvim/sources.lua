@@ -521,9 +521,67 @@ local function resolve_moved(
   end
 end
 
+---The address of an invented page on the host an answer came from, or nil when it has none to ask.
+---@param final string
+---@return string|nil
+local function invented_url(final)
+  local base = final:match("^(https?://[^/?#]+)")
+  if not base then
+    return nil
+  end
+  return ("%s/tasks-nvim-probe-%08x"):format(base, math.random(0, 0x7fffffff))
+end
+
+---A host that answers 2xx for an invented page of its own is a single-page app (`unverified`) although it is not in
+---`SPA_HOSTS`: one request per host, not per link. The links of such a host get `spa_host` and the state `unverified`.
+---Blocks until every probe answered (or `timeout * 2 + 5` seconds went by: the host is then left as it was).
+---@param results Tasks.SourceResult[]
+---@param timeout integer
+---@param probe fun(url: string, timeout: integer, done: fun(p: Tasks.SourceProbe))
+local function probe_spa_hosts(results, timeout, probe)
+  local by_host, order = {}, {}
+  for _, r in ipairs(results) do
+    if (r.state == "ok" or r.state == "redirected") and r.final then
+      local host = host_of(r.final)
+      local url = invented_url(r.final)
+      if host ~= "" and url then
+        if not by_host[host] then
+          by_host[host] = { url = url, rows = {} }
+          order[#order + 1] = host
+        end
+        table.insert(by_host[host].rows, r)
+      end
+    end
+  end
+  local next_i, running, finished = 1, 0, 0
+  local function pump()
+    while running < M.CONCURRENCY and next_i <= #order do
+      local host = order[next_i]
+      next_i = next_i + 1
+      running = running + 1
+      probe(by_host[host].url, timeout, function(p)
+        vim.schedule(function()
+          if p.code >= 200 and p.code < 300 and not p.timeout then
+            for _, r in ipairs(by_host[host].rows) do
+              r.state, r.spa_host = "unverified", host
+            end
+          end
+          running = running - 1
+          finished = finished + 1
+          pump()
+        end)
+      end)
+    end
+  end
+  pump()
+  vim.wait((timeout * 2 + 5) * 1000 * math.ceil(#order / M.CONCURRENCY + 1), function()
+    return finished >= #order
+  end, 20)
+end
+
 ---Ask about the web links of a path file's Quellen table (at most `M.CONCURRENCY` at a time). Blocks until all answered.
 ---@param text string
----@param opts? { timeout?: integer, fix?: boolean, allow_host_change?: boolean, allow_version_pin?: boolean, allow_broader?: boolean, spa_hosts?: string[], resolve?: function, probe?: fun(url: string, timeout: integer, done: fun(p: Tasks.SourceProbe)) }
+---@param opts? { timeout?: integer, fix?: boolean, allow_host_change?: boolean, allow_version_pin?: boolean, allow_broader?: boolean, spa_hosts?: string[], spa_probe?: boolean, resolve?: function, probe?: fun(url: string, timeout: integer, done: fun(p: Tasks.SourceProbe)) }
 ---@return Tasks.SourceResult[]
 function M.check_text(text, opts)
   opts = opts or {}
@@ -567,6 +625,9 @@ function M.check_text(text, opts)
         timeout = true,
         method = "HEAD",
       }
+  end
+  if opts.spa_probe then
+    probe_spa_hosts(results, timeout, probe)
   end
   if opts.fix then
     resolve_moved(
@@ -660,7 +721,7 @@ end
 
 ---Ask about the links of one file and, with `write`, put the answers into it.
 ---@param path string
----@param opts? { timeout?: integer, write?: boolean, fix?: boolean, allow_host_change?: boolean, allow_version_pin?: boolean, allow_broader?: boolean, spa_hosts?: string[], today?: string, probe?: function, resolve?: function }
+---@param opts? { timeout?: integer, write?: boolean, fix?: boolean, allow_host_change?: boolean, allow_version_pin?: boolean, allow_broader?: boolean, spa_hosts?: string[], spa_probe?: boolean, today?: string, probe?: function, resolve?: function }
 ---@return Tasks.SourceResult[]|nil results
 ---@return string|nil err
 function M.check_file(path, opts)

@@ -74,9 +74,16 @@ return function(H)
 
   local root = F.vault(H)
   local common = { "--vault=" .. root, "--today=2026-11-22" }
+  -- the test server answers 200 for any path, so the probe for invented pages (on by default in the CLI) would make
+  -- every link `unverified`: the runs switch it off, except where `probe_on` is set
+  local probe_on = false
   local function run(argv)
     local out, err = {}, {}
-    local code = cli.run(vim.list_extend(vim.deepcopy(argv), common), {
+    local full = vim.list_extend(vim.deepcopy(argv), common)
+    if not probe_on and vim.tbl_contains(argv, "--sources") then
+      full[#full + 1] = "--no-spa-probe"
+    end
+    local code = cli.run(full, {
       out = function(x)
         out[#out + 1] = x
       end,
@@ -336,6 +343,69 @@ return function(H)
   has(spa_run.out, "1 unverified (SPA)")
   eq(run({ "check", "--sources", doc, "--spa-host=" }).code, 2, "an empty --spa-host is refused")
   eq(run({ "check", "--spa-host=x" }).code, 2, "--spa-host belongs to --sources")
+
+  -- ── a host that answers 2xx for an invented page of its own is a single-page app too ──
+  local function two_hosts_doc()
+    return table.concat({
+      "## Quellen",
+      "",
+      "| Quelle | Typ | Worauf achten | Zugang | Geprüft |",
+      "| --- | --- | --- | --- | --- |",
+      "| [a1](https://spa.example.org/docs/a) | Doku | x | frei | ungeprüft |",
+      "| [a2](https://spa.example.org/docs/b) | Doku | x | frei | ungeprüft |",
+      "| [b](https://real.example.org/docs/a) | Doku | x | frei | ungeprüft |",
+      "",
+    }, "\n")
+  end
+  local asked = {}
+  local function fake(url, _, done)
+    asked[#asked + 1] = url
+    -- the real pages exist; of the invented ones only the SPA host answers 200
+    local invented = url:find("tasks-nvim-probe-", 1, true) ~= nil
+    local code = (not invented or url:find("spa.example.org", 1, true)) and 200 or 404
+    done({ code = code, redirects = 0, final = url, timeout = false, method = "HEAD" })
+  end
+  local probed = sources.check_text(two_hosts_doc(), { probe = fake, spa_probe = true })
+  eq(
+    probed[1].state,
+    "unverified",
+    "an unknown SPA host is found by its answer for an invented page"
+  )
+  eq(probed[2].state, "unverified")
+  eq(probed[1].spa_host, "spa.example.org")
+  eq(probed[3].state, "ok", "a host that answers 404 for the invented page stays ok")
+  eq(#asked, 5, "three links and one probe per host, not per link: " .. vim.inspect(asked))
+  local probes = vim.tbl_filter(function(u)
+    return u:find("tasks-nvim-probe-", 1, true) ~= nil
+  end, asked)
+  eq(#probes, 2)
+  local ok_url = probes[1]:match("^https://[^/]+/tasks%-nvim%-probe%-%x+$")
+  eq(ok_url ~= nil, true, "the invented page lies on the host asked about: " .. probes[1])
+  asked = {}
+  local off = sources.check_text(two_hosts_doc(), { probe = fake })
+  eq(off[1].state, "ok", "without the option no probe is made")
+  eq(#asked, 3)
+  -- a dead link is no candidate: no request for a host that only has dead links
+  asked = {}
+  sources.check_text(two_hosts_doc(), {
+    spa_probe = true,
+    probe = function(url, _, done)
+      asked[#asked + 1] = url
+      done({ code = 404, redirects = 0, final = url, timeout = false, method = "HEAD" })
+    end,
+  })
+  eq(#asked, 3, "nothing to probe where every link is dead")
+  -- the CLI asks the host the table points at (the test server answers 200 for any path): named in the line
+  probe_on = true
+  H.write(doc, table_doc({ "/ok" }))
+  local probe_run = run({ "check", "--sources", doc })
+  eq(probe_run.code, 0, probe_run.out .. probe_run.err)
+  has(probe_run.out, "unverified\t")
+  has(probe_run.out, "SPA: 127.0.0.1 answers for an invented page")
+  probe_on = false
+  local no_probe = run({ "check", "--sources", doc, "--no-spa-probe" })
+  lacks(no_probe.out, "unverified\t")
+  eq(run({ "check", "--no-spa-probe" }).code, 2, "--no-spa-probe belongs to --sources")
 
   -- ── --fix does not pin an evergreen link to today's version or date ──
   local function moved_doc(urls)

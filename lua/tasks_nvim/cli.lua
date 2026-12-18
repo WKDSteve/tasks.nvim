@@ -470,7 +470,7 @@ commands:
                                           the AI's answer; shown only, written with --yes
   check [<area>]                          rule check; exit 1 on any error
   check --sources [<file|dir>] [--write] [--fix] [--allow-host-change] [--allow-version-pin]
-                [--allow-broader] [--spa-host=<h,...>] [--timeout=<s>]
+                [--allow-broader] [--spa-host=<h,...>] [--no-spa-probe] [--timeout=<s>]
                                           ask the web links of the `## Quellen` table of a learning path (all open
                                           paths without an argument) with HEAD (GET as fallback): dead (404),
                                           blocked (401/403/429), moved; exit 1 on a dead link. Needs the network, so
@@ -486,7 +486,8 @@ commands:
                                           no word in common (/t/multi-access-edge-computing -> /t/ict-infrastructure)
                                           is `kept` unless --allow-broader, and its `redirected` line says so. A 2xx from a host that
                                           answers 200 for any path (single-page app: help.sap.com; more with
-                                          --spa-host=) is `unverified`, check it in the browser; no exit 1
+                                          --spa-host=, or that answers 2xx for an invented page: one probe per host, --no-spa-probe
+                                          leaves it out) is `unverified`, check it in the browser; no exit 1
   relink [<area>] [--dry-run]             mend the dead relative links to .md files below ROADMAP/, Backlog/ and
                                           MEETINGS/: a link whose slug names one file (a task finished into the
                                           Backlog, a folder task, another area) is rewritten to it; ambiguous and
@@ -913,6 +914,7 @@ local SPECS = {
       "allow-host-change",
       "allow-version-pin",
       "fix",
+      "no-spa-probe",
       "sources",
       "write",
     },
@@ -5213,6 +5215,7 @@ local function check_sources(ctx)
       allow_version_pin = args.opt["allow-version-pin"] == true,
       allow_broader = args.opt["allow-broader"] == true,
       spa_hosts = spa_hosts,
+      spa_probe = args.opt["no-spa-probe"] ~= true,
       today = today,
     })
     if not results then
@@ -5231,7 +5234,9 @@ local function check_sources(ctx)
       if r.state ~= "ok" then
         local note = r.state == "redirected"
             and (" -> " .. r.final .. (r.broader and " (broader page: check by hand)" or r.sideways and " (another page of the section: check by hand)" or ""))
-          or r.state == "unverified" and " (SPA: check in the browser)"
+          or r.state == "unverified" and (r.spa_host and (" (SPA: %s answers for an invented page, check in the browser)"):format(
+            r.spa_host
+          ) or " (SPA: check in the browser)")
           or (r.timeout and " (timeout)" or "")
         ctx.say(
           ("%s\t%s:%d\t%s%s\t%s"):format(
@@ -5276,9 +5281,10 @@ function commands.check(ctx)
     or args.opt["allow-version-pin"]
     or args.opt["allow-broader"]
     or args.opt["spa-host"]
+    or args.opt["no-spa-probe"]
   then
     ctx.warn(
-      "error: --write, --fix, --allow-host-change, --allow-version-pin, --allow-broader, --spa-host and --timeout"
+      "error: --write, --fix, --allow-host-change, --allow-version-pin, --allow-broader, --spa-host, --no-spa-probe and --timeout"
         .. " belong to --sources"
     )
     return 2

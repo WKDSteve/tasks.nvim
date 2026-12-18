@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `check --sources`: a host that answers 2xx for an invented page of its own (a single-page app that is not in
+  `sources.SPA_HOSTS`) is found by one probe per host; its links are `unverified` and the line names the host.
+  `--no-spa-probe` leaves the probe out.
 - Calendar entries: a hand-made entry (no `source`, or an imported one changed by hand) has priority. An imported entry
   counts in `time_stats` and in the sums of `time_entries` only where no hand-made entry of `work`, `break`, `away` or
   `travel` is; no minute of a type counts twice, also between two sources. `time_entries` items carry `counted` and
