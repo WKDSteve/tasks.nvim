@@ -49,8 +49,18 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- The persistent host (`scripts/tasks-host.lua`, the engine of the hub) keeps its parsed task files on disk as well
+  (`tasks_nvim.host.keep_parses`): a new host takes what the last one kept and does not open every task file again,
+  and it writes the table back after questions that parsed files anew. A fresh engine on a large vault waited 40 to
+  60 s for the first open of 6000 finished task files; with the kept parses the first `finished` of a new process took
+  0.5 s instead of 2.2 to 2.5 s and the first `snapshot` 0.5 s instead of 7.5 s (2026-12-19, real vault, under load).
+  Task `tasks.nvim/engine-host-nutzt-den-parse-cache-auf-der-platte-parse-store`.
+- The kept parses lie below `stdpath("state")/tasks/parse`, no longer `stdpath("cache")/tasks.nvim`: on Windows the
+  cache folder is below `%LOCALAPPDATA%`, which the Claude desktop app redirects for the programs it starts, so the
+  hub's engine and a command from such a session would each have kept a file the other never sees. The old files are
+  not read any more and can be deleted.
 - `tasks ci` (the vault gate) keeps the parsed task files on disk between runs (`tasks_nvim.parse_store`, one file per
-  vault under `stdpath("cache")/tasks.nvim`): a file whose mtime, size and read context are unchanged is not read and
+  vault under `stdpath("state")/tasks/parse`): a file whose mtime, size and read context are unchanged is not read and
   parsed again, and the whole cache is dropped when a Lua file of tasks.nvim or lib.nvim changed or the cache file is
   damaged. `$TASKS_PARSE_CACHE=0` turns it off, `$TASKS_PARSE_CACHE_DIR` moves it.
 

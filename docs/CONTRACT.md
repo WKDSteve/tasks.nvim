@@ -408,6 +408,14 @@ process answers many questions, so the modules are loaded once and an unchanged 
 The vault and the switches come from the environment, as for `scripts/tasks.lua`. The documents are those of
 `tasks_nvim.api.call`, byte for byte (a spec holds that).
 
+The parse cache also outlives the host: it takes the parses the last host kept on disk when it starts (one file per
+vault, `stdpath("state")/tasks/parse`, the store of `tasks ci`) and writes the table back after a question that parsed
+files anew (at once the first time, then after 200 new files or 5 minutes, and when its stdin ends). A new host so
+does not open every task file again; on Windows the first open of a file is what a fresh engine waits for (40 to 60 s
+for 6000 finished tasks under the virus scanner, 2026-12-19). A kept parse is used only for a file whose mtime, size
+and read context are unchanged, and the whole file is dropped when the Lua code of tasks.nvim or lib.nvim changed.
+`TASKS_PARSE_CACHE=0` turns it off, `TASKS_PARSE_CACHE_DIR` moves it.
+
 One line each way, UTF-8, fields separated by a tab, lines ended by `
 `:
 

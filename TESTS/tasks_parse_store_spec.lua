@@ -135,4 +135,15 @@ return function(H)
   ok(uv.fs_stat(store.path(root)) == nil)
   vim.env.TASKS_PARSE_CACHE = nil
   vim.env.TASKS_PARSE_CACHE_DIR = nil
+
+  -- ── where it lies by default: the state folder, which the hub's engine and a command share ────────────────────
+  -- (`stdpath("cache")` is below `%LOCALAPPDATA%` on Windows, which the Claude desktop app redirects for its programs)
+  local default = store.path(root)
+  local state = vim.fs.normalize(vim.fn.stdpath("state"))
+  eq(
+    default:sub(1, #state + 1),
+    state .. "/",
+    "the default store is below stdpath('state'): " .. default
+  )
+  ok(default:find("/tasks/parse/parse-", 1, true) ~= nil, "in the folder tasks/parse: " .. default)
 end

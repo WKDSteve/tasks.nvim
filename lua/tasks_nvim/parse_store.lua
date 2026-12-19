@@ -3,8 +3,11 @@
 ---@description
 --- `model.from_file` keeps every parsed file in memory, keyed by its path, mtime, size and read context; a fresh
 --- process starts with nothing, and reading and parsing about 7500 task files is the floor of the gate. This module
---- writes that table to one file per vault under `stdpath("cache")` when a run ends and loads it when the next starts,
---- so a file that did not change is not read and parsed again.
+--- writes that table to one file per vault under `stdpath("state")/tasks/parse` when a run ends and loads it when the
+--- next starts, so a file that did not change is not read and parsed again. `state`, not `cache`: on Windows
+--- `stdpath("cache")` lies below `%LOCALAPPDATA%`, which the Claude desktop app redirects for the programs it starts,
+--- so the hub's engine and a command from such a session would each keep a file the other never sees;
+--- `stdpath("state")` follows `$XDG_STATE_HOME` (set outside AppData on the maintainer's machines).
 ---
 --- Never stale: a loaded entry is used exactly as an in-process one (the file's mtime, size and read context must
 --- match, and a file younger than the racy window is never stored). On top of that the whole file is dropped when
@@ -12,7 +15,8 @@
 --- lib.nvim, so a new parser (or a new lib) never serves what an old one produced. A file that is damaged, from
 --- another format version or unreadable is ignored (the run parses everything, as before).
 ---
---- Opt-in: only a command that asks (`tasks ci`) loads and saves, never a library call or a spec.
+--- Opt-in: only a process that asks loads and saves (`tasks ci`, the persistent engine of the hub through
+--- `tasks_nvim.host.keep_parses`), never a library call or a spec.
 --- `$TASKS_PARSE_CACHE=0` turns it off; `$TASKS_PARSE_CACHE_DIR` moves the folder.
 
 local fsio = require("tasks_nvim.fsio")
@@ -42,7 +46,7 @@ end
 function M.path(root)
   local dir = vim.env.TASKS_PARSE_CACHE_DIR
   if not dir or dir == "" then
-    dir = vim.fn.stdpath("cache") .. "/tasks.nvim"
+    dir = vim.fn.stdpath("state") .. "/tasks/parse"
   end
   return fsio.norm(dir) .. "/parse-" .. vim.fn.sha256(fsio.norm(root)):sub(1, 16) .. ".mpack"
 end

@@ -32,6 +32,9 @@ return function(H)
   local root = fixture.build(H)
   local real_vault = vim.env.TASKS_VAULT
   vim.env.TASKS_VAULT = root
+  -- every child host keeps its parses (`scripts/tasks-host.lua`): in a temp folder, never in the user's state
+  local real_store_dir = vim.env.TASKS_PARSE_CACHE_DIR
+  vim.env.TASKS_PARSE_CACHE_DIR = H.tmpdir() .. "/host-parse-default"
 
   -- ── in-process: one line in, one line out ──
   for _, case in ipairs({
@@ -133,6 +136,60 @@ return function(H)
   has(out, '"kind":"tasks.error"')
   has(out, "2\t{")
 
+  -- ── a new host takes the parses the last one kept on disk ──
+  -- Proof that it does not open the file again: the second host is asked after the file changed under the same size
+  -- and time, which only a kept parse still answers with the old title. A third host with the store off reads the file.
+  local uv = vim.uv or vim.loop
+  local store_dir = H.tmpdir() .. "/host-parse-store"
+  local beta = root .. "/lib.nvim/ROADMAP/tasks/beta.md"
+  ok(H.exists(beta), "the fixture has lib.nvim/beta: " .. beta)
+  local beta_text = H.read(beta)
+  -- an old file time: a file younger than the racy window is never kept
+  local old = os.time() - 5000
+  assert(uv.fs_utime(beta, old, old))
+  ---@param extra table<string, string>
+  ---@return string stdout
+  local function ask_beta(extra)
+    local env = {
+      NVIM = "",
+      NVIM_LISTEN_ADDRESS = "",
+      TASKS_VAULT = root,
+      LIB_NVIM_DIR = lib_dir,
+      TASKS_PARSE_CACHE_DIR = store_dir,
+      TASKS_PARSE_CACHE = "",
+    }
+    for k, v in pairs(extra) do
+      env[k] = v
+    end
+    local run = vim
+      .system({ vim.v.progpath, "-n", "-i", "NONE", "--headless", "-u", "NONE", "-l", script }, {
+        text = true,
+        stdin = "1\ttask\t" .. '{"id":"lib.nvim/beta"}' .. "\n",
+        env = env,
+      })
+      :wait(60000)
+    eq(run.code, 0, "the host ends cleanly; stderr: " .. tostring(run.stderr))
+    return (run.stdout:gsub("\r", ""))
+  end
+  has(ask_beta({}), '"title":"Beta waits for alpha"')
+  local kept_files = vim.fn.glob(store_dir .. "/parse-*.mpack", false, true)
+  eq(#kept_files, 1, "the host wrote the parses it made to the store")
+  -- the same size and time, other bytes
+  H.write(beta, (beta_text:gsub("Beta waits", "Bxta waits")))
+  assert(uv.fs_utime(beta, old, old))
+  has(
+    ask_beta({}),
+    '"title":"Beta waits for alpha"',
+    "the next host answers from the kept parse, without reading the file"
+  )
+  has(
+    ask_beta({ TASKS_PARSE_CACHE = "0" }),
+    '"title":"Bxta waits for alpha"',
+    "with the store off the file is read"
+  )
+  H.write(beta, beta_text)
+
   vim.env.TASKS_VAULT = real_vault
+  vim.env.TASKS_PARSE_CACHE_DIR = real_store_dir
   contract.clock = real_clock
 end
