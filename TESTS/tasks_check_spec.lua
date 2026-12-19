@@ -151,7 +151,10 @@ return function(H)
     local out = {}
     for _, f in ipairs(res.hints) do
       eq(f.severity, "info", "a hint is info")
-      out[#out + 1] = f.id .. ":" .. f.code
+      -- the fixture tasks name no `actor`: that hint is the subject of tasks_actor_missing_spec
+      if f.code ~= "actor-missing" then
+        out[#out + 1] = f.id .. ":" .. f.code
+      end
     end
     return out
   end
@@ -218,8 +221,14 @@ return function(H)
     end
     eq(got, want, "a hint for each UI word, none for mechanics or a ux task")
     eq(hint_codes(run({ ui_words = false })), {}, "ui_words = false: no hint")
+    local first_ui
+    for _, h in ipairs(res.hints) do
+      if h.id == "lib.nvim/w-1" and h.code == "ui-word-without-ux" then
+        first_ui = h
+      end
+    end
     eq(
-      check.format(res.hints[1], root),
+      check.format(first_ui, root),
       "lib.nvim/ROADMAP/tasks/w-1.md  info ui-word-without-ux  the title says 'fenster': category ux if it touches the surface"
     )
     require("tasks_nvim.config").merge({ check = { ui_words_off = { root } } })

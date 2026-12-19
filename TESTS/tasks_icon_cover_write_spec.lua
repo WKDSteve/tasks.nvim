@@ -237,7 +237,7 @@ return function(H)
     end
     for _, f in ipairs(res.hints or {}) do
       -- this spec is about the cover codes: the missing-summary hint of a task made without text is not its subject
-      if f.id == id and f.code ~= "summary-missing" then
+      if f.id == id and f.code ~= "summary-missing" and f.code ~= "actor-missing" then
         found[#found + 1] = f.code
       end
     end
