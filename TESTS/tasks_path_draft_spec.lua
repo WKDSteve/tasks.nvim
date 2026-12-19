@@ -364,6 +364,44 @@ return function(H)
     ok(not (f.path or ""):find("link-tief", 1, true), "check of the written path: " .. f.code)
   end
 
+  -- a draft beside an `assets/` folder is the folder form even with no image or badge; a plain link into `assets/`
+  -- (a PDF) is copied along, the other links are not recalculated
+  local pdir = dir .. "/mit-pdf"
+  vim.fn.mkdir(pdir .. "/assets", "p")
+  H.write(pdir .. "/assets/skript.pdf", "pdf")
+  H.write(pdir .. "/assets/ungenutzt.txt", "unused")
+  local pdraft = pdir .. "/entwurf.md"
+  H.write(pdraft, table.concat({
+    "---",
+    "title: Mit PDF",
+    "---",
+    "",
+    "## Lernpunkte",
+    "",
+    "- [ ] Lesen {xp=10} {#lesen} – [Skript](assets/skript.pdf) und [Aufgabe](../../tasks/lua-tabellen.md)",
+    "",
+  }, "\n") .. "\n")
+  local pfolder = root .. "/" .. A .. "/ROADMAP/paths/mit-pdf"
+  code, out, err = run({ "path-new", A, "--from=" .. pdraft, "--dry-run" })
+  eq(code, 0, err)
+  has(out, "would-copy\tassets/skript.pdf")
+  lacks(out, "ungenutzt")
+  code, out, err = run({ "path-new", A, "--from=" .. pdraft })
+  eq(code, 0, err)
+  lacks(err, "path-link-missing")
+  eq(H.read(pfolder .. "/assets/skript.pdf"), "pdf", "the linked PDF came along")
+  eq(vim.fn.filereadable(pfolder .. "/assets/ungenutzt.txt"), 0, "a file nobody links stays behind")
+  ok(H.read(pfolder .. "/mit-pdf.md"), "the folder form holds the path")
+  -- only an empty `assets/` beside the draft: still the folder form
+  local edir = dir .. "/leer"
+  vim.fn.mkdir(edir .. "/assets", "p")
+  local edraft = edir .. "/entwurf.md"
+  H.write(edraft, "---\ntitle: Leeres Assets\n---\n\n## Lernpunkte\n\n- [ ] Eins {#eins}\n")
+  code, out, err = run({ "path-new", A, "--from=" .. edraft })
+  eq(code, 0, err)
+  ok(H.read(root .. "/" .. A .. "/ROADMAP/paths/leeres-assets/leeres-assets.md"), "folder form")
+  eq(vim.fn.filereadable(path_file("leeres-assets")), 0, "no plain file")
+
   code, _, err = run({ "path-new", A, "Titel", "--from=" .. sound })
   eq(code, 2)
   has(err, "usage: path-new <area> --from=<draft.md>")

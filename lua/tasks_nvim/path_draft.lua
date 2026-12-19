@@ -16,6 +16,7 @@
 local check = require("tasks_nvim.check")
 local fm = require("lib.nvim.markdown.frontmatter")
 local fsio = require("tasks_nvim.fsio")
+local mdlinks = require("tasks_nvim.mdlinks")
 local model = require("tasks_nvim.model")
 local paths = require("tasks_nvim.paths")
 local plans = require("tasks_nvim.plans")
@@ -184,11 +185,18 @@ end
 
 ---The images of the tree and the badges of the levels (`assets/...`) of `file` that lie beside the draft, in `dir`:
 ---the path below `dir` of each, once, in the order of the file. A link (symlink or junction) is never taken.
+---A plain link of the draft into `assets/` (a PDF, say) that lies beside it is taken along too.
 ---@param file Tasks.PlanFile
 ---@param dir string
+---@param draft string
 ---@return string[] rels
-local function assets_beside(file, dir)
+local function assets_beside(file, dir, draft)
   local targets = {}
+  for _, l in ipairs(mdlinks.scan(draft)) do
+    if mdlinks.is_relative(l.target) then
+      targets[#targets + 1] = l.target
+    end
+  end
   for _, node in ipairs(file.tree and file.tree.nodes or {}) do
     targets[#targets + 1] = node.image
   end
@@ -279,9 +287,16 @@ function M.run(area, draft, opts)
       open_ids[t.id] = t
     end
   end
-  local assets = opts.assets_dir and assets_beside(file, opts.assets_dir) or {}
+  local assets = opts.assets_dir and assets_beside(file, opts.assets_dir, draft) or {}
+  -- a draft that lies beside an `assets/` folder is a path in folder form, whether or not it uses a file of it
+  local folder = #assets > 0
+    or (
+      opts.assets_dir ~= nil
+      and fsio.is_dir(opts.assets_dir .. "/assets")
+      and not fsio.is_link(opts.assets_dir .. "/assets")
+    )
   -- files to copy: the path is a folder, `paths/<slug>/<slug>.md`, with its `assets/`
-  local target = #assets > 0 and vault.plan_folder_path(root, "path", area, slot.slug) or slot.path
+  local target = folder and vault.plan_folder_path(root, "path", area, slot.slug) or slot.path
   if target ~= slot.path then
     -- judged from where it will lie: a relative link of the draft is one folder deeper than in the plain file
     file = paths.with_xp(
@@ -302,7 +317,7 @@ function M.run(area, draft, opts)
     is_finished = scan.finished_lookup(scan_opts),
     scan_opts = scan_opts,
     text = text,
-    assets_dir = #assets > 0 and opts.assets_dir or nil,
+    assets_dir = folder and opts.assets_dir or nil,
   })
   local fm_end = body_offset(draft)
   local shift = body_offset(text) - fm_end
@@ -316,7 +331,7 @@ function M.run(area, draft, opts)
     written = false,
     dry_run = opts.dry_run == true,
     assets = assets,
-    folder = #assets > 0,
+    folder = folder,
   }
   for _, f in ipairs(raw) do
     result.findings[#result.findings + 1] = draft_finding(f, draft, fm_end, shift)
