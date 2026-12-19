@@ -3072,6 +3072,7 @@ end
 ---@field readme_row string          # The row this finish adds: `readme_update` adds it to the README as it stands THEN.
 ---@field readme_state "missing"|"updated"|"unchanged"
 ---@field steps_ticked integer        # Plan steps ticked in the finished copy.
+---@field dead_links string[]         # Relative links of the task that pointed nowhere before the move (left as written).
 ---@field index boolean              # Regenerate the area index afterwards.
 ---@field outcome? string            # How the finished task ended (what the finished file says).
 ---@field outcome_reason? string
@@ -3274,6 +3275,11 @@ local function plan_done(id, opts)
   local target = vault.backlog_dir(root, area, bucket) .. "/" .. rel
   local src_dir = task.folder and fsio.dirname(task.path) or nil
   local target_dir = task.folder and fsio.dirname(target) or nil
+  -- links that point nowhere already stay as they are (`relink.rewrite` only follows moves); `done` names them
+  local dead_links = {}
+  for _, l in ipairs(mdlinks.missing(new_text, fsio.dirname(task.path))) do
+    dead_links[#dead_links + 1] = l.target
+  end
   -- the task's own relative links name the same files from the Backlog (written once, with the rest of the text)
   if opts.relink ~= false then
     new_text = relink.rewrite(
@@ -3343,6 +3349,7 @@ local function plan_done(id, opts)
     old_text = old_text,
     new_text = new_text,
     steps_ticked = steps_ticked,
+    dead_links = dead_links,
     outcome = row_task.outcome,
     outcome_reason = row_task.outcome_reason,
     readme_path = readme_path,
@@ -3666,6 +3673,7 @@ function M.done(id, opts)
     git_seen = git_seen,
     git_busy = git_still,
     relinked = relinked,
+    dead_links = plan.dead_links,
   },
     nil
 end
@@ -3708,6 +3716,7 @@ end
 ---@field to string                  # Where the finished file goes (or is).
 ---@field resumed? boolean
 ---@field steps_ticked? integer
+---@field dead_links? string[]       # Relative links of the task that pointed nowhere before the move (left as written).
 ---@field readme? string             # `missing`, `updated` or `unchanged`: what happens to the Backlog README.
 ---@field readme_row? string
 ---@field plan_id? string

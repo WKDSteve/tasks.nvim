@@ -4654,6 +4654,14 @@ local function done_command(ctx)
   end
   ctx.say(("done\t%s\t%s"):format(res.id, res.to))
   say_relinked(ctx, res.relinked)
+  if res.dead_links and #res.dead_links > 0 then
+    ctx.warn(
+      ("warn: %d relative link(s) of the task pointed nowhere before the move and stay as written: %s"):format(
+        #res.dead_links,
+        table.concat(res.dead_links, ", ")
+      )
+    )
+  end
   if res.readme == "missing" then
     ctx.warn("warn: Backlog/README.md does not exist; no index row added")
   end
