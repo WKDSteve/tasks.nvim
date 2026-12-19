@@ -33,6 +33,13 @@ the version is not tagged yet (the repository is not published).
   `travel` is; no minute of a type counts twice, also between two sources. `time_entries` items carry `counted` and
   `covered`. The files are never changed by it.
 
+### Changed
+
+- `tasks ci` (the vault gate) keeps the parsed task files on disk between runs (`tasks_nvim.parse_store`, one file per
+  vault under `stdpath("cache")/tasks.nvim`): a file whose mtime, size and read context are unchanged is not read and
+  parsed again, and the whole cache is dropped when a Lua file of tasks.nvim or lib.nvim changed or the cache file is
+  damaged. `$TASKS_PARSE_CACHE=0` turns it off, `$TASKS_PARSE_CACHE_DIR` moves it.
+
 ### Fixed
 
 - Checklists: `checklist.entries` reads an entry file only when its stat changed (cache per list folder), and finds the

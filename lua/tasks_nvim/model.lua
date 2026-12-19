@@ -2032,6 +2032,8 @@ end
 ---@type table<string, { sec: integer, nsec: integer, size: integer, ctx: string, task: Tasks.Task }>
 local parsed = {}
 local parsed_count = 0
+---How many entries were put into `parsed` (a run that put none has nothing new to keep on disk).
+local parsed_puts = 0
 
 ---Entries kept at most (about 4 KB each). A full table takes no new file but keeps what it has: clearing it on
 ---overflow emptied it on every scan of a vault with more files than this, so nothing was ever served from it.
@@ -2065,6 +2067,52 @@ local RACY_SECONDS = 2
 ---Forget every parsed file (specs that rewrite a file within the racy window need no call: such files are not cached).
 function M.reset_parse_cache()
   parsed, parsed_count, pruned_at = {}, 0, nil
+end
+
+---How many entries `from_file` has put into the parse table so far (imports do not count).
+---@return integer
+function M.parse_cache_puts()
+  return parsed_puts
+end
+
+---The parse table as plain data (`tasks_nvim.parse_store` writes it to disk): the entries of the files below `prefix`.
+---@param prefix string  # a folder path ending in `/`
+---@return table<string, table>
+function M.parse_cache_export(prefix)
+  local out = {}
+  for path, hit in pairs(parsed) do
+    if path:sub(1, #prefix) == prefix then
+      out[path] = hit
+    end
+  end
+  return out
+end
+
+---Take entries from `parse_cache_export` (read back from disk) into the parse table. An entry is used only as an
+---in-process one is: the file's mtime, size and read context must match when it is asked for. A malformed entry is
+---skipped, a path already known keeps its own entry (it was parsed in this process, so it is the newer one).
+---@param entries table<string, table>
+---@return integer taken
+function M.parse_cache_import(entries)
+  local taken = 0
+  for path, hit in pairs(entries) do
+    if
+      type(path) == "string"
+      and type(hit) == "table"
+      and type(hit.sec) == "number"
+      and type(hit.nsec) == "number"
+      and type(hit.size) == "number"
+      and type(hit.ctx) == "string"
+      and type(hit.task) == "table"
+      and parsed[path] == nil
+      and parsed_count < M.PARSE_CACHE_MAX
+    then
+      parsed[path] = hit
+      parsed_count = parsed_count + 1
+      taken = taken + 1
+    end
+  end
+  return taken
 end
 
 ---@param ctx table
@@ -2138,6 +2186,7 @@ function M.from_file(path, ctx)
       end
       parsed[path] =
         { sec = mtime.sec, nsec = mtime.nsec, size = st.size, ctx = key, task = vim.deepcopy(task) }
+      parsed_puts = parsed_puts + 1
     end
   end
   return task

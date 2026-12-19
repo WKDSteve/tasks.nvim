@@ -5384,6 +5384,13 @@ function commands.ci(ctx)
   if own_since == nil and vim.env.TASKS_CI_OWN_SINCE and vim.env.TASKS_CI_OWN_SINCE ~= "" then
     own_since = vim.env.TASKS_CI_OWN_SINCE
   end
+  -- the parses of the last run: a fresh process does not read and parse every unchanged task file again
+  local parse_store = require("tasks_nvim.parse_store")
+  -- the same vault `ci.run` resolves (`--vault`, `$TASKS_VAULT`); none: the gate reports it, nothing is kept
+  local kept_root = require("tasks_nvim.vault").root({ root = ctx.eo.root })
+  if kept_root then
+    parse_store.load(kept_root)
+  end
   local res = require("tasks_nvim.ci").run({
     root = ctx.eo.root,
     strict = opt.strict == true,
@@ -5392,6 +5399,9 @@ function commands.ci(ctx)
     md_lint = opt["md-lint"] --[[@as string|nil]],
     own_since = own_since,
   }, ctx.say)
+  if kept_root then
+    parse_store.save(kept_root)
+  end
   return res.code
 end
 
