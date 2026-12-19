@@ -242,22 +242,22 @@ return function(H)
     local ops = require("tasks_nvim.ops")
     F.task(H, root, "lib.nvim", "moved-by-door", F.meta("Moved by the door", "open"))
     computes = 0
-    local doc = assert(
+    local door_doc = assert(
       ops.run(
         { ops = { { op = "move_area", id = "lib.nvim/moved-by-door", to_area = "cascade.nvim" } } },
         { root = root, today = F.TODAY, defer_stale_refs = true }
       )
     )
-    ok(doc.results[1].ok, vim.inspect(doc.results[1]))
+    ok(door_doc.results[1].ok, vim.inspect(door_doc.results[1]))
     eq(computes, 0, "a move through the editor's door asks no git for the block")
     computes = 0
-    doc = assert(
+    door_doc = assert(
       ops.run(
         { ops = { { op = "move_area", id = "cascade.nvim/moved-by-door", to_area = "lib.nvim" } } },
         { root = root, today = F.TODAY }
       )
     )
-    ok(doc.results[1].ok, vim.inspect(doc.results[1]))
+    ok(door_doc.results[1].ok, vim.inspect(door_doc.results[1]))
     ok(computes > 0, "the same move without the option (the CLI, tasks-host) dates the refs")
   end)
   staleness.compute, vim.notify = real_compute, real_notify
