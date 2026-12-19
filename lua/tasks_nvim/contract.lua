@@ -4128,14 +4128,17 @@ end
 -- ── calendar entries that are no meetings ───────────────────────────────────
 
 ---Count the open entries of `days` up to now (`time_entries.resolve_open`): today and now are the caller's
----(`opts.today`, `opts.time`) or this machine's. The line a revision takes in while an open entry of today is in the
+---(`opts.today`, `opts.time`) or this machine's, both from one reading of the clock; the zone of a day file's `tz` is not
+---applied (the machine's clock counts, `check` says `time-open-tz`). The line a revision takes in while an open entry of today is in the
 ---window (its minutes change with the clock, not with a file), else nil.
 ---@param days Tasks.TimeDay[]
 ---@param opts? { today?: string, time?: string }
 ---@return string|nil
 local function open_now(days, opts)
-  local today = opts and opts.today or model.today()
-  local now = opts and opts.time or tostring(os.date("%H:%M"))
+  -- one reading of the clock gives both: read apart, `today` could be the old day and `now` already 00:00
+  local moment = os.time()
+  local today = opts and opts.today or tostring(os.date("%Y-%m-%d", moment))
+  local now = opts and opts.time or tostring(os.date("%H:%M", moment))
   require("tasks_nvim.time_entries").resolve_open(days, today, now)
   for _, day in ipairs(days) do
     for _, e in ipairs(day.entries) do

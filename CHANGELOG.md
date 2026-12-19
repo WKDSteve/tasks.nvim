@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks check`: `time-open-tz` (warning) for an open calendar entry of today in a day file with its own `tz`: it counts up to now on
+  the machine's clock, the zone of the file is not applied. `today` and `now` of an open entry come from one reading of the clock
+  (no more old day with a new time at midnight). Task `tasks.nvim/offene-zeit-eintraege-jetzt-ist-die-wanduhr-der-maschine`.
 - `tasks-export/1` (additive, capability `task_finished`): the document of `task` with `finished: true` names the day the
   task was finished as `task.done` (the date of its file below `Backlog/`), so a reader no longer takes it from the file
   name. Task `tasks.nvim/task-mit-finished-nennt-den-tag-der-erledigung-done-im`.

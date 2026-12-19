@@ -222,4 +222,51 @@ return function(H)
   local listed = run({ "time", "list", "--since=2026-10-05" })
   eq(listed.code, 0, listed.err)
   has(listed.out, "10:00-\t")
+
+  -- ── today and now are one reading of the clock ──
+  -- a clock that stands at 23:59 on the fixture's day: the day and the time both come from that moment, not from two
+  -- readings (the real date next to a fixed time would give no open entry of today at all)
+  H.write(path_of(TODAY), "---\ndate: " .. TODAY .. "\n---\n\n- 23:00- work: Late\n")
+  local real_time = os.time
+  local moment = os.time({ year = 2026, month = 10, day = 3, hour = 23, min = 59 })
+  os.time = function(t) -- luacheck: ignore 122
+    if t == nil then
+      return moment
+    end
+    return real_time(t)
+  end
+  local fixed_ok, fixed = pcall(function()
+    local reply = api.call(
+      "time_entries",
+      { params = { since = YESTERDAY, ["until"] = TODAY } },
+      { root = root }
+    )
+    return vim.json.decode(reply)
+  end)
+  os.time = real_time -- luacheck: ignore 122
+  assert(fixed_ok, tostring(fixed))
+  local late
+  for _, item in ipairs(fixed.items) do
+    if item.start == "23:00" then
+      late = item
+    end
+  end
+  eq(late and late.open, true, "the open entry of the day of the clock counts")
+  eq(late and late.minutes, 59, "... up to the time of the same reading")
+
+  -- ── an open entry of today in a file with its own zone ──
+  H.write(
+    path_of(TODAY),
+    "---\ndate: " .. TODAY .. "\ntz: Europe/Vienna\n---\n\n- 08:00- work: Review\n"
+  )
+  local zoned = {}
+  for _, f in
+    ipairs(check.run({ root = root, area = AREA, today = TODAY, ui_words = false }).findings)
+  do
+    if f.code == "time-open-tz" then
+      zoned[#zoned + 1] = f.message
+    end
+  end
+  eq(#zoned, 1, vim.inspect(zoned))
+  has(zoned[1], "Europe/Vienna")
 end

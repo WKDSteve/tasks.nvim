@@ -129,7 +129,9 @@
 ---    name is no day), `time-date-mismatch`, `time-bad-tz`, `time-bad-line`, `time-bad-time`, `time-bad-type`,
 ---    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. A broken day is not
 ---    written by the engine until it is mended (a line it cannot read would be lost). `time-open-past` (warning): an
----    open entry (`HH:MM-`) on a day before today, which counts nothing until it is given its end.
+---    open entry (`HH:MM-`) on a day before today, which counts nothing until it is given its end. `time-open-tz`
+---    (warning): an open entry of today in a day file with a `tz`: it counts up to now on this machine's clock, the
+---    zone of the file is not applied.
 ---  - learning paths (`<area>/ROADMAP/paths/`, `tasks_nvim.paths`): a broken path file with the codes of a plan file
 ---    as `path-...` (and `path-no-stages`); `path-id-taken` (error); `path-reason-missing`, `path-duplicate-key`,
 ---    `path-bad-key`, `path-bad-mark`, `path-image-outside`, `path-arrow-dangling`, `path-image-missing`, `path-cycle`,
@@ -1239,6 +1241,22 @@ local function time_findings(findings, names, scan_opts, today)
               ("line %d: the entry begun at %s is still open on a day gone by: it counts nothing until it has its end"):format(
                 e.line,
                 e.start
+              )
+            )
+          end
+        end
+      elseif day.date == today and day.tz then
+        for _, e in ipairs(day.entries) do
+          if e.open then
+            add(
+              findings,
+              "warning",
+              "time-open-tz",
+              day,
+              ("line %d: the open entry begun at %s counts up to now on this machine's clock, not in the zone %s of the file"):format(
+                e.line,
+                e.start,
+                day.tz
               )
             )
           end

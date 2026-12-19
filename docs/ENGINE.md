@@ -775,7 +775,7 @@ day it counts from its beginning up to now (the wall time of the machine, or the
 `tasks.time_entries` and `tasks.time_stats`, as `minutes` and in the quarter hours; a sum, a period row and the
 document that hold one of today say `open`, and their `rev` takes in the minute of now, so the figures grow with the
 clock. On any other day it counts nothing: a day gone by that still holds one is named by `check`
-(`time-open-past`: it needs its end). `time_add` makes one with `{ start, open: true }` and no `end` (a missing end
+(`time-open-past`: it needs its end; `time-open-tz`: an open entry of today in a file with a `tz` counts to this machine's clock). `time_add` makes one with `{ start, open: true }` and no `end` (a missing end
 alone is refused: open is asked for); `time_set` with an `end` closes it (its inverse opens it again), with
 `open: true` opens a closed one (its end goes), and `end` with `open: true` at once is `invalid_argument`. An import
 never brings one (`time-blocks/1` and iCalendar entries have their end), and a day-long entry is never open.
