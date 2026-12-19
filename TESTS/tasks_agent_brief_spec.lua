@@ -264,6 +264,15 @@ return function(H)
     repo("loop-land", { [".testing.lua"] = "local c = { land = true }\nwhile true do end\n" })
   eq(brief.checks(loop_land).land, true, "a file that does not load falls back to its text")
 
+  -- a `.testing.lua` over 1 MiB is not read, a folder of that name neither
+  local big = repo("big", {
+    [".testing.lua"] = "return { ci = { workflow = { land = true } } }\n" .. ("-- x\n"):rep(250000),
+  })
+  eq(brief.checks(big).land, false, "a .testing.lua above 1 MiB is not read")
+  local folder = repo("folder", {})
+  vim.fn.mkdir(folder .. "/.testing.lua", "p")
+  eq(brief.checks(folder).land, false, "a folder named .testing.lua is not read")
+
   -- ── without .testing.lua: what CLAUDE.md names before every commit, nothing else ──
   local claude = repo("claude", {
     ["CLAUDE.md"] = table.concat({

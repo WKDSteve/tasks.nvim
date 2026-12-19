@@ -95,6 +95,9 @@ return function(H)
     write(manifest, string.rep(" ", 5000) .. "{}")
     eq(ai.ai_desktop().installed, false, "a manifest above 4 KiB is not read")
     os.remove(manifest)
+    vim.fn.mkdir(manifest, "p")
+    eq(ai.ai_desktop().installed, false, "a manifest that is a folder is not read")
+    vim.fn.delete(manifest, "d")
 
     -- Running: a hub.json of ai-desktop whose process is alive (this Neovim stands in for it).
     local me = vim.uv.os_getpid()

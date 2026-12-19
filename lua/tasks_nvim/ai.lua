@@ -18,6 +18,8 @@
 --- secret, nothing is started. The hand-over itself (`:Tasks agent`, `tasks_nvim.agent`) asks `enabled()` first and
 --- `hub_record()` for the running ai-desktop.
 
+local read_bounded = require("lib.nvim.fs.read_bounded")
+
 local M = {}
 
 local APP = "ai-desktop"
@@ -87,16 +89,10 @@ end
 ---@param path string
 ---@return table|nil
 local function read_json(path)
-  local stat = vim.uv.fs_stat(path)
-  if not stat or stat.type ~= "file" or stat.size > MAX_BYTES then
+  local text = read_bounded(path, MAX_BYTES)
+  if not text then
     return nil
   end
-  local file = io.open(path, "rb")
-  if not file then
-    return nil
-  end
-  local text = file:read(MAX_BYTES) or ""
-  file:close()
   -- An installer on Windows may write a byte order mark.
   text = text:gsub("^\239\187\191", "")
   local good, doc = pcall(vim.json.decode, text, { luanil = { object = true, array = true } })

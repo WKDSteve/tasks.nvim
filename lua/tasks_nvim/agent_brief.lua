@@ -11,6 +11,7 @@
 local claims = require("tasks_nvim.claims")
 local contract = require("tasks_nvim.contract")
 local json = require("lib.nvim.json.canonical")
+local read_bounded = require("lib.nvim.fs.read_bounded")
 local model = require("tasks_nvim.model")
 
 local M = {}
@@ -63,17 +64,7 @@ local MAX_FILE_BYTES = 1024 * 1024
 ---@param path string
 ---@return string|nil
 local function read_file(path)
-  local stat = vim.uv.fs_stat(path)
-  if not stat or stat.type ~= "file" or stat.size > MAX_FILE_BYTES then
-    return nil
-  end
-  local f = io.open(path, "rb")
-  if not f then
-    return nil
-  end
-  local text = f:read("*a")
-  f:close()
-  return text
+  return (read_bounded(path, MAX_FILE_BYTES))
 end
 
 ---@param t table
