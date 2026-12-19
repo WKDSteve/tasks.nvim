@@ -2874,6 +2874,7 @@
           "description": "The task has more meetings than `meetings` names.",
           "const": true
         },
+        "done": { "$ref": "#/$defs/Date", "description": "The day the task was finished (the `YYYY-MM-DD_` of its file in `Backlog/`). Only in the document of `task` with `finished: true`, absent for a file without a dated name. Additive; capability `task_finished`." },
         "ci": { "$ref": "#/$defs/Ci" },
         "outcome": { "$ref": "#/$defs/Outcome" },
         "outcome_reason": { "type": "string", "description": "Why it ended so (required by the engine for `seen` and `not-applicable`). Capability `outcome`." },

@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `task_finished`): the document of `task` with `finished: true` names the day the
+  task was finished as `task.done` (the date of its file below `Backlog/`), so a reader no longer takes it from the file
+  name. Task `tasks.nvim/task-mit-finished-nennt-den-tag-der-erledigung-done-im`.
 - `:Tasks claim` and the `claim` of the ops door write `host`, `role`, `where` and `session` into the claim like `tasks claim`
   (never `ip`). Task `tasks.nvim/editor-claim-und-ops-methode-claim-schreiben-rechner-rolle`.
 - `tasks check` and `tasks index` clear the claim of a task another clone finished (`released orphaned claim: <id>`): no open

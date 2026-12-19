@@ -1,7 +1,7 @@
 {
   "body": "\n## Akzeptanz\n\n- [x] it ships\n",
   "body_truncated": false,
-  "digest": "sha256:017ccd51269bfd5d",
+  "digest": "sha256:1125d9b56bed762c",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -25,6 +25,7 @@
       "lib.nvim@bbb2222"
     ],
     "created": "2026-01-01",
+    "done": "2026-01-09",
     "done_in": "lib.nvim@bbb2222",
     "etag": "sha256:5b6ab29fc3c1e36b",
     "file": "lib.nvim/Backlog/FEATURES/2026-01-09_shipped.md",

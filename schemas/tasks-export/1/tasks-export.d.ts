@@ -2319,6 +2319,10 @@ export interface TaskEntry {
    * The task has more meetings than `meetings` names.
    */
   meetings_truncated?: true;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  done?: string;
   ci?: Ci;
   outcome?: Outcome;
   /**

@@ -1642,6 +1642,8 @@ function M.task(id, opts)
   local doc = M.head("tasks.task", view.root)
   if finished then
     doc.task = task_entry(view.root, found, nil, nil, view.meetings_by_task[found.id])
+    -- the day `done` gave the file (its name below `Backlog/`), as the entries of `finished` carry it
+    doc.task.done = model.done_date(found.path)
     doc.finished = true
   else
     doc.task = task_entry(

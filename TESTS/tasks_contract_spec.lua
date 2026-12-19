@@ -723,6 +723,8 @@ return function(H)
   golden("task-routine")
   -- a finished task (capability `task_finished`): only when asked, from the Backlog
   golden("task-finished")
+  -- (the golden above names `done` = 2026-01-09, the date of its file in the Backlog)
+  eq(call("task", { id = "lib.nvim/alpha" }).task.done, nil, "an open task has no done")
   local _, _, done_code = call("task", { id = "lib.nvim/alpha", finished = true })
   eq(done_code, "not_found", "an open task is no finished one")
   eq(call("task", { id = "lib.nvim/alpha", finished = false }).task.id, "lib.nvim/alpha")
