@@ -1250,6 +1250,29 @@ G.cases = {
     end,
   },
   {
+    -- the release a plan and a project are due for (capability `release`): a stage and an exact tag, one repository each
+    name = "snapshot-release",
+    method = "snapshot",
+    fresh = true,
+    request = function(root)
+      local function put(path, text)
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        local fh = assert(io.open(path, "wb"))
+        fh:write(text)
+        fh:close()
+      end
+      put(
+        root .. "/lib.nvim/ROADMAP/plans/ship.md",
+        "---\ntitle: Ship\nstatus: doing\nrelease: [tasks.nvim@minor, appkit@v0.4.0]\ncreated: 2026-01-01\n---\n\nGoal.\n"
+      )
+      put(
+        root .. "/lib.nvim/ROADMAP/projects/big.md",
+        "---\ntitle: Big\nstatus: doing\nrelease: [appkit@patch]\ncreated: 2026-01-01\n---\n\nGoal.\n"
+      )
+      return '{"params":{}}'
+    end,
+  },
+  {
     -- the plans a task or a plan plays into (capability `touches`): `touches` on the task and on the plan, `touched_by`
     -- derived on the plans they name (`open`: the open tasks that play in, each once)
     name = "snapshot-touches",

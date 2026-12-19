@@ -641,7 +641,7 @@ tasks edited on two machines never collide on a list). `--areas` names the areas
 about another), `--phases` the stages in order (a later stage follows the earlier one in the plan), `--gate=hard` makes
 that a real rule (a task of a stage waits until the earlier stage is finished, and `list --ready`, `next` and the plan
 all see it), `--target` the task that means "done". When the last member task is finished the plan is finished too (see
-`:Tasks done`). Headless: `plan-new` (also `--links=url,url`: web addresses written to `links:`, http/https only). A plan
+`:Tasks done`). Headless: `plan-new` (also `--links=url,url`: web addresses written to `links:`, http/https only; `--release=<repo>@<target>,...` writes `release:`, the release due once the plan or project is finished: a stage `major`, `minor`, `patch` or an exact tag `vX.Y.Z` per repository, also on `project-new` and with `set <id> "release=[...]"` through `plan_set` / `project_set`; `check` says `release-bad` and `release-unknown-repo`, a repository `commit-links.json` does not list). A plan
 or project takes assets like a task: `attach <plan id> <file>` (or `folderize`) turns it into its folder form
 `plans/<slug>/<slug>.md` with `assets/` beside the file, and finishing it moves the folder to the Backlog.
 

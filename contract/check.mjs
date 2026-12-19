@@ -149,6 +149,11 @@ mutate("a list that leaves out tags as a list, not a comma word", "lists-not-tag
   const copy = structuredClone(docs["lists-not-tag"]);
   report(validate(copy), "accepted: a list with not_tag");
 }
+mutate("a plan release with a target the engine does not have", "snapshot-release", (d) => (d.plans[0].release[0].want = "huge"));
+mutate("a plan release as text, not a list", "snapshot-release", (d) => (d.plans[0].release = "tasks.nvim@minor"));
+mutate("a plan release entry without its repository", "snapshot-release", (d) => delete d.plans[0].release[0].repo);
+mutate("an empty plan release (the field is left out instead)", "snapshot-release", (d) => (d.plans[0].release = []));
+mutate("a project release with an option of its own", "snapshot-release", (d) => (d.projects[0].release[0].gate = "hard"));
 mutate("a grouping by a field the engine does not have", "groupings", (d) => (d.fields[0].field = "colour"));
 mutate("a grouping that is written by an operation the engine does not have", "groupings", (d) => (d.fields[0].mode = "drag"));
 mutate("a view drawn in a way the engine does not have", "views", (d) => (d.views[0].display = "cube"));

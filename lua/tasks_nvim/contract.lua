@@ -169,6 +169,7 @@ M.CAPABILITIES = {
   "project_set",
   "projects",
   "promote",
+  "release",
   "reminders",
   "reopen",
   "reorder",
@@ -798,6 +799,20 @@ local function area_groups_of(view)
   return #out > 0 and out or nil
 end
 
+---The release a plan or project is due for (capability `release`): `{ repo, want }` each, only when the file names some.
+---@param f Tasks.PlanFile
+---@return table[]|nil
+local function release_of(f)
+  if not f.release or #f.release == 0 then
+    return nil
+  end
+  local out = {}
+  for _, e in ipairs(f.release) do
+    out[#out + 1] = json.object({ repo = e.repo, want = e.want })
+  end
+  return out
+end
+
 ---What a plan or project entry adds when the file has it, so a document without it reads as before: `links` (the
 ---web addresses; a hand-written entry that is none is the file's `bad-link` problem and is not handed on), `icon` and
 ---`cover` (capability `icon`), `folder`
@@ -918,6 +933,7 @@ local function project_entries(view)
       target = f.target,
       phase_order = vim.list_slice(f.phase_order, 1),
       gate = f.gate,
+      release = release_of(f),
       etag = file_etag(view, f.path),
       valid = f.valid,
       plans = r.plan_ids,
@@ -1179,6 +1195,7 @@ function M.build_snapshot(opts)
       -- the other plans it plays into, and who plays into it (capability `touches`); each only when there is some
       touches = (f.touches and #f.touches > 0) and vim.list_slice(f.touches, 1) or nil,
       touched_by = touched[f.id],
+      release = release_of(f),
       etag = file_etag(view, f.path),
       valid = f.valid,
     }, f)

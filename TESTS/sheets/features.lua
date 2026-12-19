@@ -50,6 +50,12 @@ return {
     docs = "docs/ENGINE.md",
   },
   {
+    id = "tasks.cli-release",
+    title = "plan-new/project-new --release= and check: the release a plan or project is due for (`release:`), its form and its repositories",
+    surface = { "cli:tasks plan-new --release", "cli:tasks project-new --release" },
+    docs = "docs/COMMANDS.md",
+  },
+  {
     id = "tasks.meetings",
     title = ":Tasks meeting new|open|list|close: meeting notes through the write door, whose documents carry the engine's commit",
     surface = { "command:Tasks meeting" },

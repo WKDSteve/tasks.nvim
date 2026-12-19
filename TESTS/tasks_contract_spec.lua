@@ -145,6 +145,7 @@ return function(H)
     "project_set",
     "projects",
     "promote",
+    "release",
     "reminders",
     "reopen",
     "reorder",

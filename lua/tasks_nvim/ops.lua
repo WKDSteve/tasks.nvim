@@ -342,6 +342,7 @@ local FIELDS = {
     icon = "string",
     cover = "string",
     template = "string",
+    release = "strings",
   },
   project_new = {
     area = "string",
@@ -359,6 +360,7 @@ local FIELDS = {
     template = "string",
     requires = "strings",
     requires_gate = "string",
+    release = "strings",
   },
   plan_set = { id = "string", patch = "object", if_match = "string" },
   project_set = { id = "string", patch = "object", if_match = "string" },
@@ -1985,6 +1987,7 @@ local function new_file(op, ctx, kind)
     "template",
     "requires",
     "requires_gate",
+    "release",
   }) do
     if has_control(op[key]) then
       return refuse("invalid_argument", key .. " contains a control character")
@@ -2024,6 +2027,7 @@ local function new_file(op, ctx, kind)
     template = op.template,
     requires = op.requires,
     requires_gate = op.requires_gate,
+    release = op.release,
     dry_run = ctx.dry,
     pending_files = ctx.dry and ctx.files or nil,
     -- the ids earlier operations of the request take: a second plan of the same title gets `-2`, as in the real run

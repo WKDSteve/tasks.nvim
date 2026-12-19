@@ -139,10 +139,10 @@ commands:
         --sheet: the state of the test-sheet block testing.nvim wrote into the task, its worst sheet (inbox:
         green and waiting for your judgement), any: a task with the block, none: a task without it; nothing is run;
         --claimed: own: a valid claim of this name (`claim`), foreign: of somebody else, none: free or expired)
-  plan-new <area> <title> [--slug=s] [--areas=a,b] [--target=<id>] [--phases=a,b,c] [--gate=hard] [--summary=text] [--links=url,url] [--icon=<emoji|assets/x.svg|word>] [--cover=assets/x.png] [--template=learning]
+  plan-new <area> <title> [--slug=s] [--areas=a,b] [--target=<id>] [--phases=a,b,c] [--gate=hard] [--summary=text] [--links=url,url] [--icon=<emoji|assets/x.svg|word>] [--cover=assets/x.png] [--release=<repo>@<target>,...] [--template=learning]
                                           create ROADMAP/plans/<slug>.md; tasks join it with plan=<id> phase=<word>;
                                           without --slug the slug is the title, cut at a word boundary
-  project-new <area> <title> [--slug=s] [options as plan-new] [--requires=id,id] [--requires-gate=soft|hard]
+  project-new <area> <title> [--slug=s] [options as plan-new] [--requires=id,id] [--requires-gate=soft|hard] [--release=<repo>@<target>,...]
                                           create ROADMAP/projects/<slug>.md; plans join it with project=<id>, learning
                                           paths with path-new --project=<id>; --requires names the learning paths
                                           and projects it builds on (gate soft: a note; hard: not finished before
@@ -696,6 +696,7 @@ local SPECS = {
       "icon",
       "cover",
       "template",
+      "release",
     },
     flag = {},
   },
@@ -715,6 +716,7 @@ local SPECS = {
       "template",
       "requires",
       "requires-gate",
+      "release",
     },
     flag = {},
   },
@@ -1750,8 +1752,8 @@ end
 ---The usage line of `plan-new`, `project-new` and `path-new`.
 ---@type table<string, string>
 local NEW_FILE_USAGE = {
-  plan = 'plan-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--phases=a,b,c] [--gate=hard] [--template=learning]',
-  project = 'project-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--phases=a,b,c] [--gate=hard] [--requires=id,id] [--requires-gate=soft|hard] [--template=learning]',
+  plan = 'plan-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--phases=a,b,c] [--gate=hard] [--release=<repo>@<target>,...] [--template=learning]',
+  project = 'project-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--phases=a,b,c] [--gate=hard] [--requires=id,id] [--requires-gate=soft|hard] [--release=<repo>@<target>,...] [--template=learning]',
   path = 'path-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--project=id] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--template=learning] [--no-index] [--dry-run]',
 }
 
@@ -1856,6 +1858,7 @@ local function new_file_command(ctx, kind)
     tags = args.opt.tags --[[@as string|nil]],
     requires = args.opt.requires --[[@as string|nil]],
     requires_gate = args.opt["requires-gate"] --[[@as string|nil]],
+    release = args.opt.release --[[@as string|nil]],
     -- only `path-new` takes `--dry-run` (for `--from`); without it the flag must not write either
     dry_run = args.opt["dry-run"] == true,
   })

@@ -273,6 +273,7 @@ export type Snapshot = Head & {
      * @minItems 1
      */
     touches?: [string, ...string[]];
+    release?: Release;
     /**
      * Who plays into this plan (capability `touches`, derived, never written): `plans` the open plans and `tasks` the open tasks whose `touches` name it (sorted), `open` the open tasks that play into it, each once (the tasks that name it and the open members of the plans that name it). Only when somebody names it.
      */
@@ -304,6 +305,7 @@ export type Snapshot = Head & {
     target?: string;
     phase_order: string[];
     gate?: "hard";
+    release?: Release;
     /**
      * The version of a file: `sha256:` and 16 hex digits of the hash of its bytes.
      */
@@ -361,6 +363,21 @@ export type Date = string;
  * The version of a file: `sha256:` and 16 hex digits of the hash of its bytes.
  */
 export type Etag = string;
+/**
+ * The release a plan or project is due for once it is finished (`release: [<repo>@<target>, ...]`), in the order of the file: `repo` (a repository name, listed in `commit-links.json` or `check` says `release-unknown-repo`) and `want`: a stage (`major`, `minor`, `patch`: the next release of that size) or an exact tag `vX.Y.Z`. Only when the file names some; it never changes when the plan or project is done. Capability `release`.
+ *
+ * @minItems 1
+ */
+export type Release = [
+  {
+    repo: string;
+    want: string;
+  },
+  ...{
+    repo: string;
+    want: string;
+  }[]
+];
 /**
  * The web addresses of a plan or project file (`links:`, http/https only; capability `plan_links`). Absent when it has none.
  */

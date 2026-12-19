@@ -1191,6 +1191,20 @@
         "additionalProperties": false
       }
     },
+    "Release": {
+      "description": "The release a plan or project is due for once it is finished (`release: [<repo>@<target>, ...]`), in the order of the file: `repo` (a repository name, listed in `commit-links.json` or `check` says `release-unknown-repo`) and `want`: a stage (`major`, `minor`, `patch`: the next release of that size) or an exact tag `vX.Y.Z`. Only when the file names some; it never changes when the plan or project is done. Capability `release`.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["repo", "want"],
+        "properties": {
+          "repo": { "type": "string" },
+          "want": { "type": "string", "pattern": "^(major|minor|patch|v[0-9]+\\.[0-9]+\\.[0-9]+)$" }
+        },
+        "additionalProperties": false
+      }
+    },
     "RequiresGate": {
       "description": "What a requirement that is not finished does (`requires_gate`): `soft` (the default) is a hint only (the item keeps its stage), `hard` keeps the path or project from being finished and the line of the whole path in `## Level` open. Capability `requires`.",
       "enum": ["soft", "hard"]
@@ -3753,6 +3767,7 @@
                 "items": { "type": "string" },
                 "minItems": 1
               },
+              "release": { "$ref": "#/$defs/Release" },
               "touched_by": {
                 "description": "Who plays into this plan (capability `touches`, derived, never written): `plans` the open plans and `tasks` the open tasks whose `touches` name it (sorted), `open` the open tasks that play into it, each once (the tasks that name it and the open members of the plans that name it). Only when somebody names it.",
                 "type": "object",
@@ -3795,6 +3810,7 @@
               "target": { "type": "string" },
               "phase_order": { "type": "array", "items": { "type": "string" } },
               "gate": { "const": "hard" },
+              "release": { "$ref": "#/$defs/Release" },
               "etag": {
                 "$ref": "#/$defs/Etag",
                 "description": "The version of the project file, for `if_match` of `project_set`; absent for a file that cannot be read."

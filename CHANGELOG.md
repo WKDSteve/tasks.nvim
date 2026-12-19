@@ -11,6 +11,11 @@ the version is not tagged yet (the repository is not published).
   and a list saved from the dashboard (which now keeps the `no-tag` chip). `tasks.lists` carries it in `options`
   (`tasks-export/1`, additive and optional, capability `list_not_tag`). Task
   `tasks.nvim/benannte-listen-schluessel-not-tag-damit-eine-gespeicherte`.
+- `release: [<repo>@<target>]` on a plan or project file: the release due once it is finished, a stage (`major`, `minor`,
+  `patch`) or an exact tag `vX.Y.Z` per repository (`tasks_nvim.release`). `plan-new`/`project-new --release=`, `plan_set` /
+  `project_set` write it; `check` reports `release-bad` and `release-unknown-repo` (a repository `commit-links.json` does
+  not list); `tasks.snapshot` carries `release` on the plan and project entries (`tasks-export/1`, additive, capability
+  `release`). Tags are not looked up yet. Task `tasks.nvim/feld-release-an-plan-und-projekt-lesen-pruefen-exportieren`.
 - The `:Tasks new` form has a line `Code:` (after `Links:`) for the places in code of a task, judged as `code_places`
   judges them; `:Tasks new code=...` pre-fills it. The capture dialog of tasks-desktop still lacks the field (its list in
   `captureFields.test.ts` follows `TESTS/tasks_form_spec.lua`).

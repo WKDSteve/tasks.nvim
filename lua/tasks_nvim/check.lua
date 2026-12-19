@@ -72,6 +72,9 @@
 ---  - `touches-unknown` (error): `touches:` of a task or a plan names no plan of the vault (open or finished);
 ---    `bad-touches` (error): an entry that is no id, or an id named twice (a path or project with the field);
 ---    `touches-own-plan` (warning): the task's own plan, or the plan itself (`tasks_nvim.touches`)
+---  - `release-bad` (error): `release:` of a plan or project holds an entry that is no `<repo>@<major|minor|patch|vX.Y.Z>`,
+---    a repository twice, or sits in a learning path; `release-unknown-repo` (warning): a repository `commit-links.json`
+---    does not list (`tasks_nvim.release`)
 ---  - `bad-after`, `bad-order`, `after-self`, `after-dangling` (errors): the soft edge `after` and the sort hint `order`
 ---  - `plan-project-unknown`, `plan-phase-without-project`, `task-plan-and-project`, `project-unknown` (errors): a plan or a
 ---    task names a project nobody wrote, a plan has a `phase:` but no project, a task has both `plan:` and `project:`;
@@ -272,6 +275,26 @@ local function view_findings(findings, root, names)
         "not a view: " .. p.message
       )
     end
+  end
+end
+
+---The repositories a plan or project names in `release:` that `commit-links.json` does not list: `release-unknown-repo`
+---(a warning: the repository may simply not be on GitHub yet). Without a usable file nothing can be said, so nothing is.
+---@param findings Tasks.Finding[]
+---@param file Tasks.PlanFile
+---@param repos table<string, any>|nil  # `commit_links.load`, nil when the file cannot be used
+local function release_findings(findings, file, repos)
+  if not repos or not file.release then
+    return
+  end
+  for _, e in ipairs(require("tasks_nvim.release").unknown_repos(file.release, repos)) do
+    add(
+      findings,
+      "warn",
+      "release-unknown-repo",
+      file,
+      ("release %s@%s: %s is not listed in commit-links.json"):format(e.repo, e.want, e.repo)
+    )
   end
 end
 
@@ -901,9 +924,13 @@ local function plan_file_findings(findings, open_ids, names, scan_opts, is_finis
       touches_of(t, t.plan)
     end
   end
+  local link_repos, _, links_ok = require("tasks_nvim.commit_links").load(scan_opts.root)
   for _, file in ipairs(files) do
     if checked[file.area] and file.touches then
       touches_of(file, file.id, true)
+    end
+    if checked[file.area] then
+      release_findings(findings, file, links_ok and link_repos or nil)
     end
   end
   -- a plan that is being worked on (`doing`) with no open task left does not finish by itself (its last task was
@@ -1912,6 +1939,8 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
   end
   local project_files = projects.all(scan_opts) or {}
   local plan_files = plans.all(scan_opts) or {}
+  local release_repos, _, release_links_ok = require("tasks_nvim.commit_links").load(scan_opts.root)
+  release_repos = release_links_ok and release_repos or nil
   -- what keeps a project busy: an open plan or learning path that names it, an open task of its own
   local busy = {}
   for _, p in ipairs(plan_files) do
@@ -1943,6 +1972,7 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
         add(findings, "error", file.error_codes[i] or "frontmatter-invalid", file, msg)
       end
       picture_findings(findings, file)
+      release_findings(findings, file, release_repos)
       file_link_findings(findings, file, "project-link-missing", repos)
       for _, p in ipairs(file.link_problems or {}) do
         add(findings, "error", p.code, file, link_problem_message(p))

@@ -65,6 +65,8 @@ M.STATUSES = { "planning", "doing", "parked", "done" }
 ---@field requires_gate? "soft"|"hard"  # What an unmet requirement does (absent: `soft`).
 ---@field touches? string[]           # A plan only: the other plans it plays into (ids; `tasks_nvim.touches`).
 ---@field touches_raw? string[]       # `touches` as the file writes them (ids or wikilinks).
+---@field release? Tasks.ReleaseEntry[]  # A plan or project: the release due once it is finished (`tasks_nvim.release`).
+---@field release_raw? string[]       # `release` as the file writes it (`<repo>@<target>`).
 ---@field competence? string[]       # A path: the competences it serves (`tasks_nvim.competences`).
 ---@field competence_target? Tasks.CompetenceTarget  # A path: the stages it aims at.
 ---@field created? string
@@ -296,6 +298,18 @@ function M.parse(text, ctx)
           if not drop[i] then
             plan.touches[#plan.touches + 1] = id
           end
+        end
+      end
+    end
+    -- the release due once a plan or project is finished (`tasks_nvim.release`); a path has no such field
+    if meta.release ~= nil then
+      if file_kind == "path" then
+        bad("release-bad", "release: only a plan or a project names the release it is due for")
+      else
+        local read =
+          require("tasks_nvim.release").read(model.field_list(meta.release, "release", bad), bad)
+        if #read.entries > 0 then
+          plan.release, plan.release_raw = read.entries, read.raw
         end
       end
     end
@@ -685,6 +699,7 @@ end
 ---@field gate? string
 ---@field requires? string[]|string  # A path or project: the paths and projects it builds on (ids or wikilinks; a text is split at commas).
 ---@field requires_gate? string      # `soft` or `hard` (only with `requires`).
+---@field release? string[]|string   # A plan or project: `<repo>@<major|minor|patch|vX.Y.Z>` entries (a text is split at commas).
 ---@field status? string
 ---@field summary? string
 ---@field slug? string
@@ -899,6 +914,19 @@ function M.new(area, opts)
       requires_ids = ids
     end
   end
+  local release_list
+  if opts.release ~= nil then
+    if file_kind == "path" then
+      return nil,
+        "a learning path has no release: only a plan or a project names the release it is due for",
+        { code = "invalid_argument" }
+    end
+    local entries, release_err = require("tasks_nvim.release").entries_of(opts.release)
+    if not entries then
+      return nil, release_err, { code = "invalid_argument" }
+    end
+    release_list = #entries > 0 and entries or nil
+  end
   local dir_of = vault.file_kind_dir(file_kind)
   local function path_of(r, a, s)
     return vault.file_kind_path(file_kind, r, a, s)
@@ -970,6 +998,9 @@ function M.new(area, opts)
   end
   if requires_gate then
     pairs_[#pairs_ + 1] = { "requires_gate", requires_gate }
+  end
+  if release_list then
+    pairs_[#pairs_ + 1] = { "release", release_list }
   end
   if #web_links > 0 then
     pairs_[#pairs_ + 1] = { "links", web_links }
@@ -1107,6 +1138,7 @@ M.SET_KEYS = {
     "icon",
     "cover",
     "touches",
+    "release",
   },
   project = {
     "title",
@@ -1120,6 +1152,7 @@ M.SET_KEYS = {
     "cover",
     "requires",
     "requires_gate",
+    "release",
   },
   path = {
     "title",
@@ -1274,6 +1307,12 @@ function M.set(id, patch, opts)
       local list, terr = require("tasks_nvim.touches").ids_of(value, resolver)
       if not list then
         return nil, terr, { code = "invalid_argument" }
+      end
+      pairs_[#pairs_ + 1] = { key, #list > 0 and list or mutate.REMOVE }
+    elseif key == "release" then
+      local list, release_err = require("tasks_nvim.release").entries_of(value)
+      if not list then
+        return nil, release_err, { code = "invalid_argument" }
       end
       pairs_[#pairs_ + 1] = { key, #list > 0 and list or mutate.REMOVE }
     elseif key == "requires" then
