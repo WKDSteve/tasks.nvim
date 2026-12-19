@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `path_close` finishes the project of the path too when the path was the last open work it held (as `plan_close` does):
+  the entry names it in `projects_closed` (`tasks-ops/1`, additive); a parked plan or path does not hold a project open, a dry
+  run does not name it. Task `tasks.nvim/path-close-schliesst-das-projekt-mit-wenn-es-seine-letzte`.
 - Where a release stands: `tasks.release_state` (method `release_state`, capability `release_state`, `tasks-export/1`
   additive) and `tasks releases [<area>] [--repos-dir=]` give every target of a plan's or project's `release:` a state
   (`open`, `tagged`, `due`, `unchecked`) and the tag to make (`suggest`), read from the tags of the local checkout

@@ -194,4 +194,39 @@ return function(H)
   eq(closed.outcome, "closed", vim.inspect(closed))
   eq(call("paths").items, {}, "the path left the open ones")
   eq(run({ { op = "path_close", id = "lib.nvim/lua-lernen" } }).outcome, "unchanged")
+  eq(closed.projects_closed, nil, "a path without a project closes none")
+
+  -- ── path_close finishes the project when the path was its last open work ──
+  local projects = require("tasks_nvim.projects")
+  local plans = require("tasks_nvim.plans")
+  local function project_with_paths(title, slugs)
+    local o = { root = root, today = TODAY }
+    local project =
+      assert(plans.new("lib.nvim", vim.tbl_extend("force", o, { kind = "project", title = title })))
+    local ids = {}
+    for _, slug in ipairs(slugs) do
+      local p = assert(
+        require("tasks_nvim.paths").new(
+          "lib.nvim",
+          vim.tbl_extend("force", o, { title = slug, project = project.id })
+        )
+      )
+      ids[#ids + 1] = p.id
+    end
+    return project, ids
+  end
+  local proj, pids = project_with_paths("Zwei Pfade", { "erster-pfad", "zweiter-pfad" })
+  local first = run({ { op = "path_close", id = pids[1] } })
+  eq(first.projects_closed, nil, "another open path holds the project")
+  ok(projects.find(proj.id, { root = root }), "the project is open")
+  local dry_proj, dry_ids = project_with_paths("Ein Pfad", { "einziger-pfad" })
+  local dry_close = run({ { op = "path_close", id = dry_ids[1] } }, true)
+  eq(dry_close.projects_closed, nil, "a dry run names nothing")
+  local last = run({ { op = "path_close", id = pids[2] } })
+  eq(last.projects_closed, { proj.id }, vim.inspect(last))
+  ok(vim.tbl_contains(last.changed_ids, proj.id), "the project is among the changed ids")
+  eq(projects.find(proj.id, { root = root }), nil, "the project left the open ones")
+  ok(scan.find_done(proj.id, { root = root }), "and is finished")
+  local solo = run({ { op = "path_close", id = dry_ids[1] } })
+  eq(solo.projects_closed, { dry_proj.id })
 end

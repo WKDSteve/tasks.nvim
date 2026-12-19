@@ -2356,10 +2356,32 @@ local function do_path_close(op, ctx)
   for _, note in ipairs(r.notes or {}) do
     notes[#notes + 1] = contract.redact(ctx.root, tostring(note))
   end
+  -- the project of the path, when this was the last open work it held (as after `plan_close`)
+  local projects_closed
+  if file.project then
+    local pres = done_flow.close_projects({ file.project }, {
+      root = ctx.root,
+      today = ctx.today,
+      date = ctx.today,
+      defer_stale_refs = ctx.defer_stale_refs,
+    })
+    if #pres.closed > 0 then
+      projects_closed = pres.closed
+      vim.list_extend(changed, pres.closed)
+      local project_area = file.project:match("^([^/]+)/")
+      if project_area then
+        ctx.touched[project_area] = true
+      end
+    end
+    for _, note in ipairs(pres.notes) do
+      notes[#notes + 1] = contract.redact(ctx.root, tostring(note))
+    end
+  end
   return {
     ok = true,
     id = op.id,
     outcome = "closed",
+    projects_closed = projects_closed,
     to = rel(ctx, r.to),
     routines_started = routines_written(ctx, r.routines_started, changed),
     notes = #notes > 0 and notes or nil,
