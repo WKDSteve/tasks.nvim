@@ -64,6 +64,11 @@ return function(H)
     "the exact tag exists, whenever it was made"
   )
   eq(
+    release.judge({ repo = "r", want = "v0.4.0" }, true, "2026-12-05", { { name = "0.4.0" } }),
+    { state = "tagged", tag = "0.4.0" },
+    "a tag without the v is the same release"
+  )
+  eq(
     release.judge(minor, true, "2026-12-05", {}),
     { state = "due" },
     "no release tag at all: nothing to build on"

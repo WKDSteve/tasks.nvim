@@ -237,8 +237,13 @@ function M.judge(entry, finished, since, tags)
     return { state = "unchecked" }
   end
   if entry.want:sub(1, 1) == "v" then
+    local want_v = M.semver(entry.want)
     for _, t in ipairs(tags) do
-      if t.name == entry.want then
+      -- `0.4.0` and `v0.4.0` are the same release
+      local v = M.semver(t.name)
+      if
+        t.name == entry.want or (v and want_v and not newer(v, want_v) and not newer(want_v, v))
+      then
         return { state = "tagged", tag = t.name }
       end
     end
