@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks check` and `tasks index` clear the claim of a task another clone finished (`released orphaned claim: <id>`): no open
+  file here, a Backlog file, claim taken on or before the finishing day. Task
+  `tasks.nvim/claims-von-tasks-die-ein-anderer-klon-abschloss-bleiben`.
 - `tasks check [<area>] --strict`: a warning fails the run (exit 1) like the pre-push gate of a vault, so one shows before the
   push. Task `tasks.nvim/tasks-check-strict-prueft-so-streng-wie-der-pre-push-hook` (`--only-new` is not done: `tasks ci
   --own-since=<rev> --strict` already counts only the areas a push changes).
@@ -51,6 +54,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `move_area` carries the claim of the task to its new id (it stayed under the old one as `claim-orphan`, the task unguarded).
+  Task `tasks.nvim/move-area-laesst-den-claim-unter-der-alten-id-liegen`.
 - Checklists: `checklist.entries` reads an entry file only when its stat changed (cache per list folder), and finds the
   files with one stat each. A list of 2000 entries is scanned in about 75 ms instead of 400-700 ms on `BufEnter`, after a
   key and for the open count of the picker; a file changed on the disk is still seen.

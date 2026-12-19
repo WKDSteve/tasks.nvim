@@ -3962,11 +3962,27 @@ local function staged_check(ctx, area)
   return 1
 end
 
+---Clear the claims of tasks another clone finished (`claims.sweep_orphans`), one line each; a vault that cannot be found
+---is the caller's error to report.
+---@param ctx table
+local function sweep_orphan_claims(ctx)
+  local root = vault.root({ root = ctx.eo.root })
+  if not root then
+    return
+  end
+  for _, id in ipairs(require("tasks_nvim.claims").sweep_orphans(root)) do
+    ctx.say("released orphaned claim: " .. id)
+  end
+end
+
 function commands.index(ctx)
   local args, eo = ctx.args, ctx.eo
   if #args.pos > 1 then
     ctx.warn("error: index takes at most one area")
     return 2
+  end
+  if not args.opt.check then
+    sweep_orphan_claims(ctx)
   end
   if args.opt.staged and args.opt.check then
     if args.opt.all then
@@ -5358,6 +5374,7 @@ function commands.check(ctx)
     return 2
   end
   local area = (not args.opt.all) and args.pos[1] or nil
+  sweep_orphan_claims(ctx)
   local res, err = check.run({ root = eo.root, area = area, today = eo.today })
   if not res then
     ctx.warn("error: " .. tostring(err))

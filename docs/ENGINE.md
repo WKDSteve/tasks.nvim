@@ -376,6 +376,11 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   sees his own (`--by`), and `doing` of an unclaimed task ranks as before.
 - **`check`**: `claim-expired`, `claim-orphan` (a claim file of a task that is not open: `unclaim <id>` removes it; the claim of a finished task with no open file left anybody may clear, one of a task this checkout does not know keeps its guard) and `doing-unclaimed`
   (`doing` for seven days or more since `updated`, nobody claimed it), all warnings.
+- **Orphans.** `move_area` carries the claim to the new id (same holder, `since` and `until`; `claims.rename`), so a moved
+  task stays guarded and leaves no `claim-orphan`. A task finished in another clone and pulled in leaves its claim in this
+  clone's git folder: `tasks check` and `tasks index` clear it (`claims.sweep_orphans`, line `released orphaned claim: <id>`)
+  when the task has no open file here, its Backlog file exists and the claim was taken on or before the finishing day;
+  a claim of an unknown task (open in another worktree) or one taken later stays.
 - **Not built / limits.** The store is a file per claim on one machine: a vault synced by something that is no git
   (OneDrive, Obsidian Sync) does not carry `.claims/` between machines on purpose, and two clones of the vault on one
   machine are two stores (only the worktrees of one clone share theirs). Not claimed: plans, areas.

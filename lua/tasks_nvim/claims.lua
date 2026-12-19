@@ -688,6 +688,53 @@ function M.remove(root, id)
   return gone
 end
 
+---Carry the claim of a task over to its new id (`move_area`): the file is copied unchanged (same `by`, `since`, `until`,
+---place), then the old one goes. No claim under `from` is no error and makes none under `to`.
+---@param root string
+---@param from string
+---@param to string
+---@return boolean ok  # false when the claim could not be carried over (the old file stays then)
+function M.rename(root, from, to)
+  local claim, _, path = M.read(root, from)
+  if not claim or not path then
+    return true
+  end
+  local text = fsio.read(path)
+  local target = claim_path(root, to)
+  if not text or not target then
+    return false
+  end
+  local made = M.ensure_dir(root)
+  local wrote = made and fsio.mkdirp(fsio.dirname(target)) and fsio.write_atomic(target, text)
+  if not wrote then
+    return false
+  end
+  return M.remove(root, from)
+end
+
+---Clear the claims of tasks that were finished in another clone and came in with a pull: a claim lies only in the git
+---folder of its clone, so nothing else removes it (`claim-orphan`). Only a claim of a task with no open file here whose
+---finished file is in the Backlog, taken on or before the day it was finished (the rule `release` applies); a claim of a
+---task this checkout does not know (open in another worktree) or taken after that day (a new task of the same slug) stays.
+---@param root string
+---@return string[] released  # ids, sorted
+function M.sweep_orphans(root)
+  local scan = require("tasks_nvim.scan")
+  local released = {}
+  for id, claim in pairs(M.list(root)) do
+    if not scan.find(id, { root = root }) then
+      local finished = scan.find_done_all(id, { root = root })[1]
+      local done_day = finished
+        and vim.fs.basename(finished.path or ""):match("^(%d%d%d%d%-%d%d%-%d%d)_")
+      if done_day and claim.since:sub(1, 10) <= done_day and M.remove(root, id) then
+        released[#released + 1] = id
+      end
+    end
+  end
+  table.sort(released)
+  return released
+end
+
 -- ── the rules ────────────────────────────────────────────────────────────────
 
 ---`free` (no claim), `own` (the caller's, valid), `foreign` (somebody else's, valid), `expired` (nobody's any more).

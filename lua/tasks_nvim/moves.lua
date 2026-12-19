@@ -514,6 +514,11 @@ function M.move(id, to_area, opts)
   end
   checkpoint.discard(cp)
 
+  -- the claim follows the task (same holder and time), or it would lie under the old id as an orphan
+  if not require("tasks_nvim.claims").rename(root, id, report.new_id) then
+    notes[#notes + 1] = "the claim of " .. id .. " could not be moved to " .. report.new_id
+  end
+
   -- the links of other files follow the task; `move_area` back (the inverse) takes them back
   local relinked
   if opts.relink ~= false then
