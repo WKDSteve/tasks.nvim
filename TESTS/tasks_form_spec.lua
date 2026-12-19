@@ -341,6 +341,62 @@ return function(H)
   )
   ok(find(backwards, "Start 2026-09-01 is after Due 2026-08-01"), "start after due is refused")
 
+  -- ── Remind, Remind at ────────────────────────────────────────────────────
+  local rm = form.template({ area = "ALL", title = "T", remind = "+3d", remind_at = "09:30" })
+  ok(find(rm, "Remind: +3d"), "prefilled")
+  ok(find(rm, "Remind at: 09:30"), "prefilled")
+  local rmv = assert(form.validate(form.parse(rm), { "ALL" }))
+  eq({ rmv.opts.remind, rmv.opts.remind_at }, { "+3d", "09:30" }, "day and hour as typed")
+  local day_only = assert(
+    form.validate(
+      form.parse(form.template({ area = "ALL", title = "T", remind = "2026-12-24" })),
+      { "ALL" }
+    )
+  )
+  eq(
+    { day_only.opts.remind, day_only.opts.remind_at },
+    { "2026-12-24", nil },
+    "a day without an hour"
+  )
+  local hour_only = assert(
+    form.validate(
+      form.parse(form.template({ area = "ALL", title = "T", remind_at = "09:30" })),
+      { "ALL" }
+    )
+  )
+  eq(hour_only.opts.remind_at, nil, "an hour without a day writes nothing")
+  ok(hour_only.opts.remind == nil, "... and no day")
+  local _, bad_day = form.validate(
+    form.parse(form.template({ area = "ALL", title = "T", remind = "soon" })),
+    { "ALL" }
+  )
+  ok(
+    find(bad_day, "Remind: 'soon' is neither a date (YYYY-MM-DD) nor +<n>d / +<n>w"),
+    "a day that is none is named: " .. vim.inspect(bad_day)
+  )
+  local _, bad_hour = form.validate(
+    form.parse(form.template({ area = "ALL", title = "T", remind = "+1d", remind_at = "25:00" })),
+    { "ALL" }
+  )
+  ok(find(bad_hour, "Remind at: '25:00' is not a time of day (HH:MM)"), vim.inspect(bad_hour))
+  -- the engine writes the day as a date and the hour next to it
+  local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
+  local rroot = F.vault(H)
+  local made = assert(
+    require("tasks_nvim.mutate").new(
+      "lib.nvim",
+      { root = rroot, today = F.TODAY, title = "Remind me", remind = "+3d", remind_at = "09:30" }
+    )
+  )
+  local text = H.read(made.path)
+  has(text, "remind: 2026-10-06\n")
+  has(text, "remind_at: 09:30\n")
+  local _, no_day = require("tasks_nvim.mutate").new(
+    "lib.nvim",
+    { root = rroot, today = F.TODAY, title = "Hour only", remind_at = "09:30" }
+  )
+  eq(no_day, "remind_at needs a remind day")
+
   -- ── Code: places in code, judged as `code_places` judges them ──
   local cd = form.template({
     area = "ALL",

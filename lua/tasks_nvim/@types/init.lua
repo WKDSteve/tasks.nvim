@@ -147,6 +147,8 @@
 ---@field category? string[]|string   # Concerns (`model.CATEGORIES`); a string is split at commas.
 ---@field scope? string[]|string      # Surfaces it touches (`model.SCOPES`); a string is split at commas.
 ---@field severity? string            # `model.SEVERITIES`; meant for bug/security tasks (a warning from `check` otherwise).
+---@field remind? string              # `YYYY-MM-DD` or `+<n>d` / `+<n>w` (written as the date): when to look at the task again.
+---@field remind_at? string           # `HH:MM`, the hour of that day; needs `remind`.
 ---@field outcome? string             # `model.OUTCOMES`: a note in advance of how the task will end.
 ---@field outcome_reason? string      # Why it will end so.
 ---@field waits_for? string           # What the task waits for from outside (`model.is_waits_for`); the task is created `parked`.

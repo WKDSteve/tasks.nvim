@@ -181,7 +181,7 @@ local function selection(ticks)
 end
 
 ---Fresh form text.
----@param opts? { area?: string, title?: string, summary?: string, areas?: string[], tags?: string, other?: string, refs?: string, links?: string, code?: string, icon?: string, cover?: string, after?: string, plan?: string, touches?: string, project?: string, phase?: string, due?: string, start?: string, ticks?: table<string, string|string[]>, hint?: string, lang?: "de"|"en", sections?: table<string, string> }
+---@param opts? { area?: string, title?: string, summary?: string, areas?: string[], tags?: string, other?: string, refs?: string, links?: string, code?: string, icon?: string, cover?: string, after?: string, plan?: string, touches?: string, project?: string, phase?: string, due?: string, start?: string, remind?: string, remind_at?: string, ticks?: table<string, string|string[]>, hint?: string, lang?: "de"|"en", sections?: table<string, string> }
 ---  `ticks` overrides the ticked values per field name; `hint` is the second line (the keys of the user's setup);
 ---  `lang` picks the headings of the body sections (default `de`); `sections` fills them (`acceptance` = its lines).
 ---@return string[] lines
@@ -248,6 +248,8 @@ function M.template(opts)
   lines[#lines + 1] = "Phase: " .. (opts.phase or "")
   lines[#lines + 1] = "Due: " .. (opts.due or "")
   lines[#lines + 1] = "Start: " .. (opts.start or "")
+  lines[#lines + 1] = "Remind: " .. (opts.remind or "")
+  lines[#lines + 1] = "Remind at: " .. (opts.remind_at or "")
   local headings = SECTION_HEADINGS[opts.lang or "de"] or SECTION_HEADINGS.de
   for i, h in ipairs(headings) do
     lines[#lines + 1] = ""
@@ -281,6 +283,8 @@ end
 ---@field phase string
 ---@field due string     # `YYYY-MM-DD` or empty.
 ---@field start string   # `YYYY-MM-DD` or empty.
+---@field remind string  # `YYYY-MM-DD`, `+<n>d` / `+<n>w` or empty.
+---@field remind_at string  # `HH:MM` or empty; only with a `Remind:` day.
 ---@field sections table<string, string>  # Free text per body section (`context`, `acceptance`, `notes`).
 ---@field ticks table<string, string[]>  # Ticked values per choice field, in form order.
 ---@field unknown string[]               # Ticked choices that are not in the value set.
@@ -308,6 +312,8 @@ function M.parse(lines)
     phase = "",
     due = "",
     start = "",
+    remind = "",
+    remind_at = "",
     sections = {},
     ticks = {},
     unknown = {},
@@ -344,6 +350,11 @@ function M.parse(lines)
       else
         local key, value = line:match("^(%a+):%s*(.*)$")
         key = key and key:lower()
+        if not key then
+          -- the one label of two words
+          value = line:match("^[Rr]emind at:%s*(.*)$")
+          key = value and "remind_at" or nil
+        end
         if
           key == "area"
           or key == "title"
@@ -362,6 +373,8 @@ function M.parse(lines)
           or key == "phase"
           or key == "due"
           or key == "start"
+          or key == "remind"
+          or key == "remind_at"
         then
           out[key] = value
           current = nil
@@ -558,6 +571,26 @@ function M.validate(parsed, areas, root, lang)
   end
   if opts.due and opts.start and opts.start > opts.due then
     errors[#errors + 1] = ("Start %s is after Due %s"):format(opts.start, opts.due)
+  end
+  -- the day is a date or `+3d` as the engine reads it (`model.resolve_remind`); the hour only means something with a day
+  local remind = trim(parsed.remind)
+  if remind ~= "" then
+    local day = model.resolve_remind(remind, model.today())
+    if not day then
+      errors[#errors + 1] = ("Remind: '%s' is neither a date (YYYY-MM-DD) nor +<n>d / +<n>w"):format(
+        remind
+      )
+    else
+      opts.remind = remind
+    end
+  end
+  local remind_at = trim(parsed.remind_at)
+  if remind_at ~= "" and remind ~= "" then
+    if model.is_time(remind_at) then
+      opts.remind_at = remind_at
+    else
+      errors[#errors + 1] = ("Remind at: '%s' is not a time of day (HH:MM)"):format(remind_at)
+    end
   end
   local summary = trim(parsed.summary)
   if summary ~= "" then

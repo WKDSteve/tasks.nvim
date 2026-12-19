@@ -335,6 +335,8 @@ end
 ---@field phase? string
 ---@field due? string    # `YYYY-MM-DD`.
 ---@field start? string  # `YYYY-MM-DD`.
+---@field remind? string  # `YYYY-MM-DD` or `+<n>d` / `+<n>w`.
+---@field remind_at? string  # `HH:MM`, only with `remind`.
 ---@field lang? "de"|"en"  # Headings of the body sections (default `de`).
 ---@field mode? Tasks.FormMode  # Default: `setup({ form = { mode } })`, `float`.
 ---@field ticks? table<string, string|string[]>
@@ -389,6 +391,8 @@ function M.open(opts)
       phase = opts.phase,
       due = opts.due,
       start = opts.start,
+      remind = opts.remind,
+      remind_at = opts.remind_at,
       ticks = opts.ticks,
       sections = opts.sections,
       hint = M.key_hint(form_keys),

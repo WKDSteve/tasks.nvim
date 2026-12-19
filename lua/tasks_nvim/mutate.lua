@@ -388,7 +388,7 @@ local function check_lang(lang)
 end
 
 ---Frontmatter keys in the order concept section 3 shows them.
----@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, refs?: string[], links?: string[], code?: string[], created: string, updated: string }
+---@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, remind?: string, remind_at?: string, refs?: string[], links?: string[], code?: string[], created: string, updated: string }
 ---@return table[] pairs
 local function meta_pairs(meta)
   local pairs_ = {
@@ -461,6 +461,12 @@ local function meta_pairs(meta)
   end
   if meta.start then
     pairs_[#pairs_ + 1] = { "start", meta.start }
+  end
+  if meta.remind then
+    pairs_[#pairs_ + 1] = { "remind", meta.remind }
+  end
+  if meta.remind_at then
+    pairs_[#pairs_ + 1] = { "remind_at", meta.remind_at }
   end
   if meta.repeat_every then
     pairs_[#pairs_ + 1] = { "repeat", meta.repeat_every }
@@ -1605,6 +1611,25 @@ function M.new(area, opts)
   if opts.due ~= nil and opts.start ~= nil and opts.start > opts.due then
     return nil, ("start %s is after due %s"):format(opts.start, opts.due)
   end
+  -- a reminder: the day as a date or `+<n>d` / `+<n>w` (the file holds the date), the hour only with a day
+  local remind, remind_at
+  if opts.remind ~= nil then
+    local day, rerr2 = model.resolve_remind(opts.remind, opts.today or model.today())
+    if not day then
+      return nil, rerr2
+    end
+    remind = day
+  end
+  if opts.remind_at ~= nil then
+    if not model.is_time(opts.remind_at) then
+      return nil,
+        ("remind_at must be a time of day (HH:MM), got %s"):format(tostring(opts.remind_at))
+    end
+    if not remind then
+      return nil, "remind_at needs a remind day"
+    end
+    remind_at = opts.remind_at
+  end
   if opts.repeat_every ~= nil and not model.is_repeat_steps(opts.repeat_every) then
     return nil, model.repeat_steps_error(opts.repeat_every)
   end
@@ -1707,6 +1732,8 @@ function M.new(area, opts)
       point = opts.point,
       due = opts.due,
       start = opts.start,
+      remind = remind,
+      remind_at = remind_at,
       repeat_every = opts.repeat_every,
       repeat_from = opts.repeat_from,
       repeat_after = opts.repeat_after,

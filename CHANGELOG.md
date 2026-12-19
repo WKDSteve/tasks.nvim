@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The `:Tasks new` form has the lines `Remind:` (a day or `+3d` / `+2w`) and `Remind at:` (`HH:MM`, only with a day); `new`
+  (`mutate.new`) takes `remind` and `remind_at` and writes them. Task
+  `tasks.nvim/formular-von-tasks-new-bietet-erinnerung-mit-tag-und-uhrzeit`.
 - `tasks check`: `time-open-tz` (warning) for an open calendar entry of today in a day file with its own `tz`: it counts up to now on
   the machine's clock, the zone of the file is not applied. `today` and `now` of an open entry come from one reading of the clock
   (no more old day with a new time at midnight). Task `tasks.nvim/offene-zeit-eintraege-jetzt-ist-die-wanduhr-der-maschine`.
