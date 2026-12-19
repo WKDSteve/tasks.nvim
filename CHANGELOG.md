@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A named list can leave out tasks by tag: the key `not_tag` (`--no-tag`, a comma list) in `setup({ lists })`, `tasks lists`
+  and a list saved from the dashboard (which now keeps the `no-tag` chip). `tasks.lists` carries it in `options`
+  (`tasks-export/1`, additive and optional, capability `list_not_tag`). Task
+  `tasks.nvim/benannte-listen-schluessel-not-tag-damit-eine-gespeicherte`.
 - The `:Tasks new` form has a line `Code:` (after `Links:`) for the places in code of a task, judged as `code_places`
   judges them; `:Tasks new code=...` pre-fills it. The capture dialog of tasks-desktop still lacks the field (its list in
   `captureFields.test.ts` follows `TESTS/tasks_form_spec.lua`).

@@ -1,0 +1,91 @@
+{
+  "digest": "sha256:2185ff65a0ea8650",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.lists",
+  "lists": [
+    {
+      "desc": "Acceptance: live checks without a test sheet (needs-live-test), by hand",
+      "name": "abnahme-by-hand",
+      "options": {
+        "sheet": "none",
+        "status": "open,doing,decision",
+        "tag": "needs-live-test"
+      },
+      "source": "builtin",
+      "summary": "Acceptance: live checks without a test sheet (needs-live-test), by hand"
+    },
+    {
+      "desc": "Acceptance: test sheet green by machine, waiting for your judgement",
+      "name": "abnahme-inbox",
+      "options": {
+        "sheet": "inbox"
+      },
+      "source": "builtin",
+      "summary": "Acceptance: test sheet green by machine, waiting for your judgement"
+    },
+    {
+      "desc": "Acceptance: test sheet to do by hand",
+      "name": "abnahme-manual",
+      "options": {
+        "sheet": "manual"
+      },
+      "source": "builtin",
+      "summary": "Acceptance: test sheet to do by hand"
+    },
+    {
+      "desc": "Value and effort at the quick-win thresholds, best return first",
+      "name": "quick-wins",
+      "options": {
+        "quick_win": true,
+        "sort": "roi",
+        "status": "open,doing,decision"
+      },
+      "source": "builtin",
+      "summary": "Value and effort at the quick-win thresholds, best return first"
+    },
+    {
+      "desc": "Open tasks without the acceptance",
+      "name": "quiet",
+      "options": {
+        "not_tag": "needs-live-test",
+        "status": "open"
+      },
+      "source": "config",
+      "summary": "Open tasks without the acceptance"
+    },
+    {
+      "desc": "Prio 1-2, effort S or less, startable now",
+      "name": "small-and-important",
+      "options": {
+        "effort": "\u003c=S",
+        "prio": "\u003c=2",
+        "readiness": "ready",
+        "sort": "prio-effort",
+        "status": "open,doing"
+      },
+      "source": "builtin",
+      "summary": "Prio 1-2, effort S or less, startable now"
+    },
+    {
+      "desc": "Missing an effort or a value (what `estimate --walk` asks for)",
+      "name": "unestimated",
+      "options": {
+        "status": "open,doing,decision",
+        "unestimated": true
+      },
+      "source": "builtin",
+      "summary": "Missing an effort or a value (what `estimate --walk` asks for)"
+    }
+  ],
+  "notes": [],
+  "plugin": "tasks.nvim",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

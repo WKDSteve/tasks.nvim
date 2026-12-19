@@ -171,6 +171,7 @@ return function(H)
     "contacts_export_skipped",
     "contact_text",
     "list_query",
+    "list_not_tag",
     "waits_for",
     "xp",
     "claim_place",

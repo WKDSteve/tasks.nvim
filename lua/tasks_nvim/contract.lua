@@ -116,6 +116,7 @@ M.CAPABILITIES = {
   "learn_notes",
   "links",
   "list",
+  "list_not_tag",
   "list_query",
   "lists",
   "meeting",

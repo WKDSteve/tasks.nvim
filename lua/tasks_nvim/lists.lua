@@ -6,7 +6,7 @@
 ---
 ---     { status = "open,doing", effort = "<=S", value = ">=4", sort = "roi", desc = "small and worth it" }
 ---
---- Fields: `status prio effort kind category severity value actor tag sheet claimed stale plan phase missing` (strings,
+--- Fields: `status prio effort kind category severity value actor tag not_tag sheet claimed stale plan phase missing` (strings,
 --- `prio` / `value` / `stale` may be numbers), `blocked reminders overdue unestimated stale_refs quick_win` (booleans),
 --- `readiness` (`ready` | `waiting`), `sort` (`model.SORTS`), `group_by` (`area`: the lines of `list` in groups with their
 --- sums), `area` (an area, a group or a comma list of them, default all) and `desc` (one line of text).
@@ -76,6 +76,7 @@ end
 ---@field value? string|integer
 ---@field actor? string
 ---@field tag? string
+---@field not_tag? string       # `--no-tag`: leaves out the tasks carrying one of these tags (a comma list).
 ---@field sheet? string
 ---@field claimed? string
 ---@field stale? string|integer
@@ -113,6 +114,7 @@ local FIELDS = {
   value = "stringnum",
   actor = "string",
   tag = "string",
+  not_tag = "string",
   sheet = "string",
   claimed = "string",
   stale = "stringnum",
@@ -144,6 +146,7 @@ M.FIELD_ORDER = {
   "value",
   "actor",
   "tag",
+  "not_tag",
   "sheet",
   "claimed",
   "stale",
@@ -231,6 +234,7 @@ local function option_map(def)
     value = def.value,
     actor = def.actor,
     tag = def.tag,
+    not_tag = def.not_tag,
     sheet = def.sheet,
     claimed = def.claimed,
     stale = def.stale,
@@ -347,7 +351,7 @@ function M.words(def)
   for _, key in ipairs(M.FIELD_ORDER) do
     local v = def[key]
     if v ~= nil and key ~= "desc" and key ~= "area" then
-      local flag = key:gsub("_", "-")
+      local flag = key == "not_tag" and "no-tag" or (key:gsub("_", "-"))
       if key == "readiness" then
         out[#out + 1] = "--" .. v
       elseif v == true then
@@ -381,6 +385,7 @@ function M.from_filter(filter, sort, area, desc)
     waits_for = joined(f.waits_for),
     actor = joined(f.actor),
     tag = joined(f.tag),
+    not_tag = joined(f.not_tag),
     sheet = joined(f.sheet),
     claimed = joined(f.claimed),
     plan = joined(f.plan),

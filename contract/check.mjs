@@ -144,6 +144,11 @@ mutate("an inverse relist without a known field", "result-entry-favorite", (d) =
   copy.lists[0].options.overdue = true;
   report(validate(copy), "accepted: a list with the switch overdue");
 }
+mutate("a list that leaves out tags as a list, not a comma word", "lists-not-tag", (d) => (d.lists.find((l) => l.options.not_tag).options.not_tag = ["needs-live-test"]));
+{
+  const copy = structuredClone(docs["lists-not-tag"]);
+  report(validate(copy), "accepted: a list with not_tag");
+}
 mutate("a grouping by a field the engine does not have", "groupings", (d) => (d.fields[0].field = "colour"));
 mutate("a grouping that is written by an operation the engine does not have", "groupings", (d) => (d.fields[0].mode = "drag"));
 mutate("a view drawn in a way the engine does not have", "views", (d) => (d.views[0].display = "cube"));

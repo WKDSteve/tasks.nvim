@@ -160,6 +160,20 @@ return function(H)
     { "--tag=needs-live-test", "--sheet=none" }
   )
   has(problem("hand", { sheet = "purple" }), "unknown state in --sheet")
+  -- `not_tag` (`--no-tag`): kept when a filter is saved, written as the command-line word, applied by `resolve`
+  local nt_def = lists.from_filter({ not_tag = { "needs-live-test", "wip" }, status = { "open" } })
+  eq(nt_def.not_tag, "needs-live-test,wip", "the tag exclusion is saved")
+  eq(
+    lists.words(assert(lists.normalize("nt", nt_def))),
+    { "--status=open", "--no-tag=needs-live-test,wip" }
+  )
+  eq(
+    assert(lists.resolve(nt_def)).filter.not_tag,
+    { "needs-live-test", "wip" },
+    "the list applies the exclusion"
+  )
+  eq(lists.from_filter({ not_tag = {} }).not_tag, nil, "an empty exclusion is not written")
+  has(problem("nt", { not_tag = 3 }), "`not_tag` must be a string")
   eq(lists.get("quick-wins").source, "builtin")
   local _, gerr = lists.get("nope")
   has(gerr, "unknown list 'nope'")

@@ -2558,6 +2558,7 @@ export interface NamedList {
     value?: string;
     actor?: string;
     tag?: string;
+    not_tag?: string;
     sheet?: string;
     claimed?: string;
     stale?: string;

@@ -4013,6 +4013,7 @@
             "value": { "type": "string" },
             "actor": { "type": "string" },
             "tag": { "type": "string" },
+            "not_tag": { "type": "string" },
             "sheet": { "type": "string" },
             "claimed": { "type": "string" },
             "stale": { "type": "string" },

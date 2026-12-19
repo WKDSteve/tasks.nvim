@@ -1020,6 +1020,18 @@ G.cases = {
   { name = "list-page", method = "list", request = '{"params":{"limit":5,"offset":0}}' },
   { name = "order-roi", method = "order", request = '{"params":{"sort":"roi"}}' },
   { name = "lists-builtin", method = "lists" },
+  -- a list of the configuration that leaves tasks out by tag (capability `list_not_tag`)
+  {
+    name = "lists-not-tag",
+    method = "lists",
+    config_lists = {
+      quiet = {
+        desc = "Open tasks without the acceptance",
+        status = "open",
+        not_tag = "needs-live-test",
+      },
+    },
+  },
   { name = "groupings", method = "groupings" },
   { name = "views", method = "views" },
   { name = "task-alpha", method = "task", request = '{"params":{"id":"lib.nvim/alpha"}}' },
@@ -2839,7 +2851,7 @@ end
 
 ---The readable canonical text of one case.
 ---@param root string
----@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil, rules_vault: (fun(root: string): string)|nil, repo_bases: (fun(root: string): string[])|nil }
+---@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil, rules_vault: (fun(root: string): string)|nil, repo_bases: (fun(root: string): string[])|nil, config_lists: table|nil }
 ---@param build? fun(): string  # Makes a vault of its own, for a case that writes.
 ---@return string
 function G.render(root, case, build)
@@ -2858,6 +2870,9 @@ function G.render(root, case, build)
   local config = require("tasks_nvim.config")
   local staleness_cfg = vim.deepcopy(config.get().staleness or {})
   return G.fixed(function()
+    if case.config_lists then
+      config.merge({ lists = case.config_lists })
+    end
     if rules then
       config.merge({ lists = {}, reports = { rules_vault = rules } })
     end
