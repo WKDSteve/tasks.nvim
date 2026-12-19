@@ -360,8 +360,9 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   `claim_at:` (`STEVESPC (private) · tasks.nvim, worktree x, branch y · session 1a2b3c4d "Title" · on OHANA`), the
   `list` cell ends with `(STEVESPC, tasks.nvim)`, a refusal names them after the owner, and the entries of
   `tasks-export/1` carry them in `claim` (capability `claim_place`). A claim file of an older tasks.nvim (`by`, `since`,
-  `until`, `note`) reads as before; a field that is not well formed is dropped, the claim stays. The ops door writes
-  none of them yet.
+  `until`, `note`) reads as before; a field that is not well formed is dropped, the claim stays. `:Tasks claim` and the
+  `claim` of the ops door write `host`, `role`, `where` and `session` the same way (the editor's, the engine process's);
+  never `ip`, and the door takes no `where` or `on` parameter yet.
 - **Expiry.** A claim whose `until` has passed counts as free: `claim` takes it over (and says whose it was), every write
   is allowed, `check` warns `claim-expired`. A chat that died blocks nothing for longer than its duration. Time is UTC
   and always passed in (`opts.now`), so the specs need no waiting.
@@ -384,7 +385,7 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
 - **Not built / limits.** The store is a file per claim on one machine: a vault synced by something that is no git
   (OneDrive, Obsidian Sync) does not carry `.claims/` between machines on purpose, and two clones of the vault on one
   machine are two stores (only the worktrees of one clone share theirs). Not claimed: plans, areas.
-  The editor has no `:Tasks claim` yet (the CLI and the ops door have). The module is `tasks_nvim.claims`; its store
+  The module is `tasks_nvim.claims`; its store
   functions (`read`, `list`, `write`, `remove`) are the one place to replace for another backend (a frontmatter field).
 
 ### Routines (`repeat`)

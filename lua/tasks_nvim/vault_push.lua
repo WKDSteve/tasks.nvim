@@ -968,7 +968,7 @@ function M.push(o)
         .. remote_ref
       break
     end
-    local _, perr, pcode = run(wt, { "push", remote, "HEAD:" .. branch })
+    local pout, perr, pcode = run(wt, { "push", remote, "HEAD:" .. branch })
     if pcode == 0 then
       res.head = run(wt, { "rev-parse", "HEAD" })
       run(wt, { "fetch", "-q", remote, branch })
@@ -981,7 +981,8 @@ function M.push(o)
       break
     end
     if not retryable(perr) then
-      fail = perr
+      -- what the hook said on stdout is part of the reason (git hands it to its own stdout, not stderr, on some builds)
+      fail = (pout ~= "" and perr ~= "") and (pout .. "\n" .. perr) or (pout ~= "" and pout or perr)
       break
     end
     fail = ("the remote kept moving: %d attempt(s) rejected"):format(attempt)

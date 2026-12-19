@@ -3342,12 +3342,18 @@ function M.task_claim(ctx)
     return
   end
   local id = ctx.args.id
+  -- machine, role, chat and place of the work come by themselves, as for the CLI (never `ip`)
+  local here = claims.context()
   local res, err = claims.acquire(id, {
     by = ctx.kv.by,
     for_ = ctx.kv["for"],
     note = ctx.kv.note,
     renew = ctx.flags.renew == true,
     force = ctx.flags.force == true,
+    host = here.host,
+    role = here.role,
+    where = here.where,
+    session = here.session,
   })
   if not res then
     notify.error(tostring(err))

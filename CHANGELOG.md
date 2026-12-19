@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `:Tasks claim` and the `claim` of the ops door write `host`, `role`, `where` and `session` into the claim like `tasks claim`
+  (never `ip`). Task `tasks.nvim/editor-claim-und-ops-methode-claim-schreiben-rechner-rolle`.
 - `tasks check` and `tasks index` clear the claim of a task another clone finished (`released orphaned claim: <id>`): no open
   file here, a Backlog file, claim taken on or before the finishing day. Task
   `tasks.nvim/claims-von-tasks-die-ein-anderer-klon-abschloss-bleiben`.
@@ -54,6 +56,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks push`: what a refusing pre-push hook wrote to stdout is part of the error (only stderr was kept). Task
+  `tasks.nvim/tasks-push-stdout-des-pre-push-hooks-ankommen-lassen-oder`.
 - `move_area` carries the claim of the task to its new id (it stayed under the old one as `claim-orphan`, the task unguarded).
   Task `tasks.nvim/move-area-laesst-den-claim-unter-der-alten-id-liegen`.
 - Checklists: `checklist.entries` reads an entry file only when its stat changed (cache per list folder), and finds the

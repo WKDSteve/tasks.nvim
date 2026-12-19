@@ -2875,6 +2875,8 @@ local function do_claim(op, ctx)
   if not task then
     return refuse("not_found", "no such open task: " .. tostring(op.id))
   end
+  -- the machine, role, chat and place of the engine process, as `tasks claim` writes them (never `ip`)
+  local here = claims.context()
   local opts = {
     root = ctx.root,
     today = ctx.today,
@@ -2883,6 +2885,10 @@ local function do_claim(op, ctx)
     renew = op.renew,
     force = op.force,
     note = op.note,
+    host = here.host,
+    role = here.role,
+    where = here.where,
+    session = here.session,
   }
   if ctx.dry then
     local ok, gerr, ginfo = claims.guard(ctx.root, op.id, opts)

@@ -57,6 +57,14 @@ return function(H)
     code, said = run(root, { "push" })
     eq(code, 1, "a refusing hook ends the push")
     ok(said:find("refused-by-hook", 1, true), "with its words, no retry loop: " .. said)
+
+    -- what the hook writes to stdout arrives as well (git hands a hook's stdout to its own stderr): both streams are in
+    -- the message of the refused push (`tasks.nvim/tasks-push-stdout-des-pre-push-hooks-ankommen-lassen-oder`)
+    H.write(hook, "#!/bin/sh\necho stdout-line-of-hook\necho stderr-line-of-hook >&2\nexit 1\n")
+    code, said = run(root, { "push" })
+    eq(code, 1, "the hook still refuses")
+    ok(said:find("stdout-line-of-hook", 1, true), "the stdout line of the hook arrives: " .. said)
+    ok(said:find("stderr-line-of-hook", 1, true), "the stderr line arrives: " .. said)
   end
 
   -- 5. A pick that cannot be committed (signing fails) is an error, never "pushed" ------------------------------------
