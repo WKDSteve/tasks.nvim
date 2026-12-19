@@ -443,8 +443,15 @@ local function run_gate(opts, say)
     res = vim.tbl_extend("force", res, { errors = errors, warnings = warnings })
     -- hints (`info`) are shown, never counted: a link into a repository that is not checked out
     -- (`link-repo-absent`) is otherwise invisible in the log of the gate, `--strict` included
+    -- (`actor-missing` can be hundreds: one count line per area below instead of one line each)
     for _, h in ipairs(res.hints or {}) do
-      out(check.format(h, root))
+      if h.code ~= "actor-missing" then
+        out(check.format(h, root))
+      end
+    end
+    local actor_line = check.count_line(res.hints or {}, "actor-missing")
+    if actor_line then
+      out("tasks-ci: " .. actor_line)
     end
     -- many old files share this warning: one line says where they are (all areas, own or foreign)
     local empty_line = check.count_line(res.findings, "empty-template-body")

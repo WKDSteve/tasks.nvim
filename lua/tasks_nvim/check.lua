@@ -90,6 +90,7 @@
 ---  - `bad-value`, `bad-actor`: `value` is not 1..5, `actor` is not cdx, me or pair
 ---  - `actor-cdx-waits-on-me` (warning): a task written `actor: cdx` waits on an open task that only the human
 ---    can do (`model.actor` = `me`): the AI queue holds work that cannot start
+---  - `actor-missing` (a hint, severity `info`): an open, blocked or decision task with no `actor`; `M.count_line` counts them per area
 ---  - `done-in-roadmap`: `status: done` in `ROADMAP/tasks/`
 ---  - `open-in-backlog`: a task file in `Backlog/` whose status is not `done`
 ---  - `duplicate-id`: an open task and a finished one share an id
@@ -2698,6 +2699,22 @@ local function run_checks(opts)
           path = t.path,
           id = t.id,
           message = "no one-line summary: set `summary:` or start the body with a sentence (the index cell stays empty)",
+        }
+      end
+      -- an open task nobody classified: writing no `actor` stays allowed (TASKS-09), the hint only asks for the
+      -- follow-up (`tasks list --actor=none`); a parked task waits on purpose
+      if
+        t.valid
+        and (t.status == "open" or t.status == "blocked" or t.status == "decision")
+        and t.actor == nil
+      then
+        hints[#hints + 1] = {
+          code = "actor-missing",
+          severity = "info",
+          area = t.area,
+          path = t.path,
+          id = t.id,
+          message = "no `actor` (cdx, me or pair): set it so the task reaches the right queue",
         }
       end
       -- a blocker due after this task begins: a hint (the plan may still work out; capability `late_blockers`)
