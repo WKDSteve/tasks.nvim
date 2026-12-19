@@ -1644,7 +1644,11 @@ function M.path_file_findings(findings, hints, p, c)
   link_findings(findings, p, "path-link-missing", function(l)
     local key = mdlinks.key(l.target)
     -- a draft's own `assets/` file that is copied along when the path is written is not missing
-    if c.assets_dir and mdlinks.is_asset(l.target) and asset_exists(c.assets_dir, l.target) then
+    if
+      c.assets_dir
+      and mdlinks.is_asset(l.target)
+      and asset_exists(c.assets_dir, (l.target:gsub("[#?].*$", "")))
+    then
       return true
     end
     return key ~= nil and covered[key] == true

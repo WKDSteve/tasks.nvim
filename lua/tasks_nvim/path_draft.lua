@@ -194,7 +194,8 @@ local function assets_beside(file, dir, draft)
   local targets = {}
   for _, l in ipairs(mdlinks.scan(draft)) do
     if mdlinks.is_relative(l.target) then
-      targets[#targets + 1] = l.target
+      -- `assets/x.pdf#page=2` names the file `assets/x.pdf`
+      targets[#targets + 1] = (l.target:gsub("[#?].*$", ""))
     end
   end
   for _, node in ipairs(file.tree and file.tree.nodes or {}) do

@@ -378,7 +378,7 @@ return function(H)
     "",
     "## Lernpunkte",
     "",
-    "- [ ] Lesen {xp=10} {#lesen} – [Skript](assets/skript.pdf) und [Aufgabe](../../tasks/lua-tabellen.md)",
+    "- [ ] Lesen {xp=10} {#lesen} – [Skript](assets/skript.pdf#page=2) und [Aufgabe](../../tasks/lua-tabellen.md)",
     "",
   }, "\n") .. "\n")
   local pfolder = root .. "/" .. A .. "/ROADMAP/paths/mit-pdf"
