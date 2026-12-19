@@ -230,6 +230,7 @@ end
 ---@field index? boolean           # Regenerate the index of both areas (default true).
 ---@field relink? boolean           # Let the relative links to the task follow it (default true; `tasks_nvim.relink`).
 ---@field if_match? string         # The `etag` of the task file the caller saw.
+---@field defer_stale_refs? boolean   # The editor: a marker block recorded with `--stale=refs` stays as it is (no `git log`).
 ---@field checkpoint_dir? string
 
 ---Move the open task `id` to `to_area`: the file (or folder) goes to the other area under the same slug, `updated` is
@@ -522,7 +523,8 @@ function M.move(id, to_area, opts)
     end
   end
   local after = fsio.read(report.to)
-  local _, refresh_notes = done_flow.refresh_marker_docs({ root = root })
+  local _, refresh_notes =
+    done_flow.refresh_marker_docs({ root = root, defer_stale_refs = opts.defer_stale_refs })
   for _, n in ipairs(refresh_notes or {}) do
     notes[#notes + 1] = n
   end

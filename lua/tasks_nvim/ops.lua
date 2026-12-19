@@ -693,6 +693,7 @@ end
 ---@field created table<string, Tasks.PendingTask>   # A dry run: the tasks earlier `new` operations would create.
 ---@field drafts table<string, Tasks.DraftTask>   # A dry run: the files of those tasks, for later operations on them.
 ---@field files table<string, Tasks.PendingFile>   # A dry run: the plans and projects earlier `plan_new`/`project_new` would create.
+---@field defer_stale_refs? boolean   # The editor: marker blocks recorded with `--stale=refs` stay as they are (no `git log`).
 ---@field attach? Tasks.AttachSourceOpts   # Specs: a fake clipboard; the folders of `attach_dirs` (`api`), never of an operation.
 
 ---A failure from `mutate` whose reason has no code: its validation messages are all about the request.
@@ -1874,6 +1875,7 @@ local function do_move_area(op, ctx)
       today = ctx.today,
       index = false,
       if_match = op.if_match,
+      defer_stale_refs = ctx.defer_stale_refs,
     })
     if not r then
       return mutate_failure(ctx, err, info)
@@ -2208,7 +2210,11 @@ local function close_file(op, ctx, kind)
       local pres = done_flow.close_projects(project_ids, opts)
       projects_closed = pres.closed
       vim.list_extend(notes, pres.notes)
-      done_flow.refresh_marker_docs({ root = ctx.root, closed = res.summaries })
+      done_flow.refresh_marker_docs({
+        root = ctx.root,
+        closed = res.summaries,
+        defer_stale_refs = ctx.defer_stale_refs,
+      })
     end
   else
     local file, ferr = require("tasks_nvim.projects").find(op.id, { root = ctx.root })
@@ -4914,6 +4920,7 @@ door = contract_ops.make({
       files = {},
       attach = opts.attach,
       git_wait_ms = opts.git_wait_ms,
+      defer_stale_refs = opts.defer_stale_refs,
     }
   end,
   ---The index of every area that changed, once.
@@ -4947,7 +4954,7 @@ door = contract_ops.make({
 
 ---Run a request and answer it with a `tasks.result` document.
 ---@param params { client_op_id?: string, dry_run?: boolean, ops?: table[] }  # The request without its `schema`.
----@param opts? { root?: string, today?: string, attach?: Tasks.AttachSourceOpts }
+---@param opts? { root?: string, today?: string, attach?: Tasks.AttachSourceOpts, defer_stale_refs?: boolean }
 ---@return table|nil doc
 ---@return Lib.Contract.Error|Tasks.ContractError|string|nil err
 function M.run(params, opts)

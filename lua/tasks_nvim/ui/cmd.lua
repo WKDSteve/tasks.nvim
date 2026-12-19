@@ -3182,7 +3182,7 @@ function M.task_reopen(ctx, confirm_fn)
     write_door_prewarm()
     local doc, err = require("tasks_nvim.ops").run(
       { ops = { { op = "reopen", id = id, status = status } } },
-      { root = root }
+      { root = root, defer_stale_refs = true }
     )
     if not doc then
       notify.error(tostring(type(err) == "table" and err.message or err))

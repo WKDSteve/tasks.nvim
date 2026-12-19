@@ -16,7 +16,7 @@ local M = {}
 function M.run(op)
   -- the head of the answer names the engine's commit: asked in the background, the editor never waits for git
   require("tasks_nvim.contract").prewarm()
-  local doc, err = require("tasks_nvim.ops").run({ ops = { op } }, {})
+  local doc, err = require("tasks_nvim.ops").run({ ops = { op } }, { defer_stale_refs = true })
   if not doc then
     notify.error(tostring(type(err) == "table" and err.message or err))
     return nil
