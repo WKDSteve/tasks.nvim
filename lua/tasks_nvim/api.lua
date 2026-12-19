@@ -156,6 +156,12 @@ local methods = {
       return contract.areas(opts)
     end,
   },
+  release_state = {
+    params = { area = "string" },
+    run = function(params, opts)
+      return contract.release_state(params, opts)
+    end,
+  },
   links = {
     params = {},
     run = function(_, opts)
@@ -542,7 +548,7 @@ local methods = {
 local api = api_mod.make({
   doc = contract.doc,
   methods = methods,
-  engine_opts = { "root", "today", "time" },
+  engine_opts = { "root", "today", "time", "repos_dir" },
   patterns = contract.ERROR_PATTERNS,
   root_of = function(engine_opts, opts)
     local root = require("tasks_nvim.vault").root(engine_opts)

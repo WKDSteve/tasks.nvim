@@ -196,7 +196,13 @@ membership, never a blocker, never counted (`closes_plan`, `plans.members`, the 
 it); `check`: `touches-unknown`, `bad-touches` (errors), `touches-own-plan` (warning).
 `release: [<repo>@<target>]` on a plan or project file (`tasks_nvim.release`) names the release due once it is finished
 (`major`, `minor`, `patch` or a tag `vX.Y.Z`, a repository once); it only links, never changes when the file is done, and no
-tag is looked up. `check`: `release-bad` (error), `release-unknown-repo` (warning: not in `commit-links.json`).
+tag is looked up there. `check`: `release-bad` (error), `release-unknown-repo` (warning: not in `commit-links.json`).
+Where it stands (`release.sources`, `release.states`, `tasks.release_state`, `tasks releases`): the tags of the local checkout
+`$REPOS_DIR/<repo>` (`git for-each-ref refs/tags`, once per repository per run via `release.tag_reader`, never for a vault
+without a `release:`) give each target of a plan or project, open or finished (a finished file keeps its field), a state:
+`open`, `tagged`, `due` (finished, tag missing; `suggest` is the stage applied to the newest release tag, or the exact
+tag) or `unchecked` (no checkout: never a finding). `check`: `release-due` (hint), `release-missing` (warning: an exact
+tag missing 7 days after the finish day).
 
 `blocked_by`, `after` and `plan` may hold Obsidian wikilinks instead of ids (`"[[<slug>]]"`, `"[[<area>/<slug>|Alias]]"`,
 the vault path of the file; `tasks_nvim.wikilinks`). Everything behind the scan sees the id: `plan`, `next`, `estimate`,

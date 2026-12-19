@@ -18,6 +18,7 @@ export type TasksExport =
   | AgentAnswer
   | Next
   | Areas
+  | ReleaseState
   | Finished
   | History
   | Activity
@@ -852,6 +853,38 @@ export type Areas = Head & {
   area_groups?: AreaGroup[];
   digest: Digest;
   areas: Area[];
+};
+/**
+ * tasks.release_state: where the release of every plan and project that names one stands (capability `release_state`), one item per target `<repo>@<target>`.
+ */
+export type ReleaseState = Head & {
+  kind: "tasks.release_state";
+  digest: Digest;
+  items: {
+    id: string;
+    kind: "plan" | "project";
+    area: string;
+    title: string;
+    finished: boolean;
+    /**
+     * A finished one: the day it was finished.
+     */
+    since?: string;
+    repo: string;
+    want: string;
+    /**
+     * `tagged`: the tag exists; `due`: finished and the tag is missing; `open`: not finished; `unchecked`: the tags of the repository could not be read (no checkout).
+     */
+    state: "tagged" | "due" | "open" | "unchecked";
+    /**
+     * `tagged`: the tag that fulfils the target.
+     */
+    tag?: string;
+    /**
+     * The tag to make: a stage on the newest release tag of the checkout, or the exact tag.
+     */
+    suggest?: string;
+  }[];
 };
 /**
  * tasks.finished: the finished tasks of the Backlogs, newest first, one page, and what ALL that match add up to. Asked with `since` and `until` (days, both included) it covers the tasks `done` ran for in that window; the area is the one the file is in now.

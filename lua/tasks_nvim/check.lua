@@ -72,6 +72,9 @@
 ---  - `touches-unknown` (error): `touches:` of a task or a plan names no plan of the vault (open or finished);
 ---    `bad-touches` (error): an entry that is no id, or an id named twice (a path or project with the field);
 ---    `touches-own-plan` (warning): the task's own plan, or the plan itself (`tasks_nvim.touches`)
+---  - `release-due` (hint): a finished plan or project whose release tag is not made yet in the local checkout;
+---    `release-missing` (warning): an exact tag still missing 7 days after it was finished; a repository without a
+---    checkout is `unchecked` and never a finding (`tasks_nvim.release`)
 ---  - `release-bad` (error): `release:` of a plan or project holds an entry that is no `<repo>@<major|minor|patch|vX.Y.Z>`,
 ---    a repository twice, or sits in a learning path; `release-unknown-repo` (warning): a repository `commit-links.json`
 ---    does not list (`tasks_nvim.release`)
@@ -194,6 +197,7 @@ local M = {}
 ---@field areas? string[]   # Check only these areas (the push gate); unlike `area`, the vault-wide checks of the marker, `area-groups.json` and `commit-links.json` still run.
 ---@field today? string     # `YYYY-MM-DD`: the day `overdue` is judged against (default: today).
 ---@field ui_words? boolean # `false`: no `ui-word-without-ux` hints (default: on).
+---@field repos_dir? string  # Where the checkouts of the repositories a `release:` names live (default `$REPOS_DIR`).
 ---@field repo_bases? string[]  # Folders that hold the repos by name, for `code-place-stale` (default: as `--stale=refs`).
 
 ---@class Tasks.CheckResult
@@ -295,6 +299,58 @@ local function release_findings(findings, file, repos)
       file,
       ("release %s@%s: %s is not listed in commit-links.json"):format(e.repo, e.want, e.repo)
     )
+  end
+end
+
+---The release a finished plan or project is due for, looked up in the tags of the local checkouts (`release-due`, a
+---hint; `release-missing`, a warning for an exact tag still missing 7 days after it was finished). A repository without
+---a checkout is `unchecked` and says nothing. Without a plan or project that names a release no git call is made.
+---@param findings Tasks.Finding[]
+---@param hints Tasks.Finding[]
+---@param root string
+---@param names string[]
+---@param today string
+---@param repos_dir? string
+local function release_state_findings(findings, hints, root, names, today, repos_dir)
+  local release = require("tasks_nvim.release")
+  local checked = {}
+  for _, n in ipairs(names) do
+    checked[n] = true
+  end
+  local sources = vim.tbl_filter(function(src)
+    return src.finished and checked[src.area]
+  end, release.sources({ root = root }))
+  if #sources == 0 then
+    return
+  end
+  local dir = repos_dir or vim.env.REPOS_DIR
+  for _, st in ipairs(release.states(sources, release.tag_reader(release.checkout_of(dir)))) do
+    local item = { id = st.id, area = st.area, path = nil }
+    for _, src in ipairs(sources) do
+      if src.id == st.id then
+        item.path = src.path
+      end
+    end
+    if st.state == "due" then
+      local what = ("%s %s: %s is finished, the tag %s is not made yet"):format(
+        st.kind,
+        st.id,
+        st.id,
+        st.suggest or st.want
+      )
+      if st.want:sub(1, 1) == "v" and release.overdue(st.since, today) then
+        add(findings, "warn", "release-missing", item, what .. " (" .. st.repo .. ")")
+      else
+        hints[#hints + 1] = {
+          code = "release-due",
+          severity = "info",
+          area = st.area,
+          path = item.path,
+          id = st.id,
+          message = what .. " (" .. st.repo .. ")",
+        }
+      end
+    end
   end
 end
 
@@ -2691,6 +2747,7 @@ local function run_checks(opts)
     marker_findings(findings, root)
   end
   claim_findings(findings, root, open_ids, names, opts.today or model.today())
+  release_state_findings(findings, hints, root, names, today, opts.repos_dir)
   repo_hints(hints, repos)
 
   table.sort(findings, finding_less)

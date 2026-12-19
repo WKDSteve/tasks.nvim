@@ -125,6 +125,8 @@ mutate("touched_by without open", "snapshot-touches", (d) => delete d.plans.find
 mutate("a touched_by of -1 open", "snapshot-touches", (d) => (d.plans.find((p) => p.touched_by).touched_by.open = -1));
 mutate("a grouping field nobody defined", "groupings-touches", (d) => (d.fields[0].field = "touched"));
 mutate("a vault id that is not a string", "snapshot", (d) => (d.vault.id = 7));
+mutate("a release state the engine does not have", "release-state", (d) => (d.items[0].state = "overdue"));
+mutate("a release suggestion that is no tag", "release-state", (d) => (d.items[1].suggest = "next"));
 mutate("a views_rev that is no rev", "snapshot", (d) => (d.views_rev = "views:3"));
 mutate("schema 2", "hello", (d) => (d.schema = 2));
 mutate("a milestone member of a kind the engine does not have", "milestone", (d) => (d.members[0].kind = "epic"));

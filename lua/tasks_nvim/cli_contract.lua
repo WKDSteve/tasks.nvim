@@ -578,6 +578,19 @@ function M.waits_json(ctx, area)
   return emit(ctx, doc, err)
 end
 
+---`releases --format=json`: the `tasks.release_state` document.
+---@param ctx Tasks.CliCtx
+---@param area string|nil
+---@param repos_dir string|nil
+---@return integer
+function M.release_state_json(ctx, area, repos_dir)
+  local doc, err = contract.release_state(
+    { area = area },
+    { root = ctx.eo.root, repos_dir = repos_dir }
+  )
+  return emit(ctx, doc, err)
+end
+
 ---`list --done`: finished tasks, newest first, one line each.
 ---@param ctx Tasks.CliCtx
 ---@param filter Tasks.Filter

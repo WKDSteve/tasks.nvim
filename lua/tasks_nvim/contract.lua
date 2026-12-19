@@ -170,6 +170,7 @@ M.CAPABILITIES = {
   "projects",
   "promote",
   "release",
+  "release_state",
   "reminders",
   "reopen",
   "reorder",
@@ -2583,6 +2584,69 @@ function M.areas(opts)
   doc.areas = areas_of(view)
   doc.area_groups = area_groups_of(view)
   return seal(doc, nil), nil
+end
+
+---Where the releases of the plans and projects stand (capability `release_state`): per target `<repo>@<stage|tag>` of a
+---plan or project, open or finished, its state (`tagged`, `due`, `open`, `unchecked`) from the tags of the local
+---checkout (`$REPOS_DIR/<repo>`, read once per repository, none for a vault without a `release:`), the tag that fulfils
+---it (`tag`) and the tag to make (`suggest`: a stage on the newest release tag, or the exact tag).
+---@param params? { area?: string }
+---@param opts? { root?: string, repos_dir?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.release_state(params, opts)
+  params = params or {}
+  opts = opts or {}
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  local release = require("tasks_nvim.release")
+  local scope
+  if params.area ~= nil then
+    scope = vault.area_scope(root, params.area)
+    if not scope then
+      return nil,
+        {
+          code = "not_found",
+          message = "unknown area: " .. tostring(params.area),
+          retryable = false,
+        }
+    end
+  end
+  local sources = release.sources({ root = root })
+  if scope then
+    sources = vim.tbl_filter(function(s)
+      return scope.set[s.area]
+    end, sources)
+  end
+  local reader = release.tag_reader(release.checkout_of(opts.repos_dir or vim.env.REPOS_DIR))
+  local items, lines = {}, {}
+  for _, st in ipairs(release.states(sources, reader)) do
+    items[#items + 1] = json.object({
+      id = st.id,
+      kind = st.kind,
+      area = st.area,
+      title = st.title,
+      finished = st.finished,
+      since = st.since,
+      repo = st.repo,
+      want = st.want,
+      state = st.state,
+      tag = st.tag,
+      suggest = st.suggest,
+    })
+    lines[#lines + 1] = ("%s\t%s@%s\t%s\t%s"):format(
+      st.id,
+      st.repo,
+      st.want,
+      st.state,
+      st.tag or ""
+    )
+  end
+  local doc = M.head("tasks.release_state", root)
+  doc.items = json.memo(items)
+  return seal(doc, builder.rev_of(lines)), nil
 end
 
 ---What the parked tasks wait for: per `waits_for` key how many tasks and in which areas, the parked ones without a

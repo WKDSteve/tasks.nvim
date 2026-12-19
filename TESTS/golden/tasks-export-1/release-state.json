@@ -1,0 +1,50 @@
+{
+  "digest": "sha256:b5fcb68c6e00d182",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "items": [
+    {
+      "area": "lib.nvim",
+      "finished": false,
+      "id": "lib.nvim/ship",
+      "kind": "plan",
+      "repo": "tasks.nvim",
+      "state": "open",
+      "title": "Ship",
+      "want": "minor"
+    },
+    {
+      "area": "lib.nvim",
+      "finished": false,
+      "id": "lib.nvim/ship",
+      "kind": "plan",
+      "repo": "appkit",
+      "state": "open",
+      "suggest": "v0.4.0",
+      "title": "Ship",
+      "want": "v0.4.0"
+    },
+    {
+      "area": "lib.nvim",
+      "finished": true,
+      "id": "lib.nvim/shipped",
+      "kind": "plan",
+      "repo": "appkit",
+      "since": "2026-12-01",
+      "state": "unchecked",
+      "title": "Shipped",
+      "want": "v0.3.0"
+    }
+  ],
+  "kind": "tasks.release_state",
+  "plugin": "tasks.nvim",
+  "rev": "rev:df7f59",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

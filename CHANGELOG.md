@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Where a release stands: `tasks.release_state` (method `release_state`, capability `release_state`, `tasks-export/1`
+  additive) and `tasks releases [<area>] [--repos-dir=]` give every target of a plan's or project's `release:` a state
+  (`open`, `tagged`, `due`, `unchecked`) and the tag to make (`suggest`), read from the tags of the local checkout
+  `$REPOS_DIR/<repo>` once per repository. `check` reports `release-due` (hint) and `release-missing` (warning: an exact
+  tag missing 7 days after the plan was finished); no checkout is `unchecked`, never a finding. The `set` help names
+  `release`. Task `tasks.nvim/release-ziel-tags-nachschlagen-und-release-due-missing-melden`.
 - A named list can leave out tasks by tag: the key `not_tag` (`--no-tag`, a comma list) in `setup({ lists })`, `tasks lists`
   and a list saved from the dashboard (which now keeps the `no-tag` chip). `tasks.lists` carries it in `options`
   (`tasks-export/1`, additive and optional, capability `list_not_tag`). Task

@@ -1273,6 +1273,30 @@ G.cases = {
     end,
   },
   {
+    -- where the release of a plan, a project and a finished plan stands (capability `release_state`); no checkout is
+    -- there, so the finished one is `unchecked` and the open ones `open` with the exact tag as the suggestion
+    name = "release-state",
+    method = "release_state",
+    fresh = true,
+    request = function(root)
+      local function put(path, text)
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        local fh = assert(io.open(path, "wb"))
+        fh:write(text)
+        fh:close()
+      end
+      put(
+        root .. "/lib.nvim/ROADMAP/plans/ship.md",
+        "---\ntitle: Ship\nstatus: doing\nrelease: [tasks.nvim@minor, appkit@v0.4.0]\ncreated: 2026-01-01\n---\n\nGoal.\n"
+      )
+      put(
+        root .. "/lib.nvim/Backlog/FEATURES/2026-12-01_shipped.md",
+        "---\ntitle: Shipped\nstatus: done\nclosed_kind: plan\nrelease: [appkit@v0.3.0]\ncreated: 2026-01-01\nupdated: 2026-12-01\n---\n\nGoal.\n"
+      )
+      return '{"params":{}}'
+    end,
+  },
+  {
     -- the plans a task or a plan plays into (capability `touches`): `touches` on the task and on the plan, `touched_by`
     -- derived on the plans they name (`open`: the open tasks that play in, each once)
     name = "snapshot-touches",
@@ -2902,11 +2926,13 @@ function G.render(root, case, build)
     if bases then
       config.merge({ lists = {}, staleness = { repo_bases = bases } })
     end
-    local text = require("tasks_nvim.api").call(
-      case.method,
-      request,
-      { root = root, indent = 2, today = G.today, time = G.time }
-    )
+    local text = require("tasks_nvim.api").call(case.method, request, {
+      root = root,
+      indent = 2,
+      today = G.today,
+      time = G.time,
+      repos_dir = root .. "/no-checkouts",
+    })
     if bases then
       config.merge({ lists = {}, staleness = { repo_bases = staleness_cfg.repo_bases or {} } })
     end

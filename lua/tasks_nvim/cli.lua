@@ -1,6 +1,6 @@
 ---@module 'tasks_nvim.cli'
 -- @scans-data: the folders it lists and the paths it names are task vaults, never the files of this plugin
----@brief Command-line front end of the task engine: `list`, `index`, `new`, `set`, `done`, `attach`, `folderize`, `check`, `template`, `areas`, `export`, `waits`, `release`.
+---@brief Command-line front end of the task engine: `list`, `index`, `new`, `set`, `done`, `attach`, `folderize`, `check`, `template`, `areas`, `export`, `waits`, `release`, `releases`.
 ---@description
 --- `run(argv, io)` parses one command line, calls the engine and prints plain,
 --- tab-separated lines; it returns the exit code and never raises. The
@@ -389,10 +389,16 @@ commands:
                                           (status: tasks reopen); an id
                                           of a learning path, plan or project (no open task of that id) changes its
                                           file: title status areas target project links icon cover tags (a path),
-                                          phase_order gate phase (a plan), as path_set / plan_set / project_set
+                                          phase_order gate phase (a plan), release (a plan or project:
+                                          <repo>@<major|minor|patch|vX.Y.Z>,..), as path_set / plan_set / project_set
   waits [<area>] [--format=tsv|json]      what the parked tasks wait for: per `waits_for` key the number of tasks
                                           and their areas, then the parked ones without a reason and the total
                                           (json: the tasks.waits document)
+  releases [<area>] [--format=tsv|json] [--repos-dir=path]
+                                          where the `release:` of every plan and project stands: per target the
+                                          state (tagged, due, open, unchecked), the tag that fulfils it and the tag to
+                                          make, from the tags of the checkout $REPOS_DIR/<repo> (or --repos-dir);
+                                          no checkout is `unchecked` (json: the tasks.release_state document)
   release <key> [--dry-run]               bring back what waited for <key>: every parked task with waits_for=<key>
                                           gets status open and loses the key; --dry-run only names the tasks
   answer <area>/<slug> <q1|#n> <n|clear>  answer a question of the `## Offene Fragen` section: tick option n (1-based),
@@ -875,6 +881,7 @@ local SPECS = {
   unclaim = { value = { "by", "note", "status" }, flag = { "force" } },
   intent = { value = { "lang" }, flag = { "yes" } },
   waits = { value = { "format" }, flag = {} },
+  releases = { value = { "format", "repos-dir" }, flag = {} },
   release = { value = {}, flag = { "dry-run", "no-index" } },
   answer = { value = {}, flag = { "no-index" } },
   promote = {
@@ -4326,6 +4333,44 @@ function commands.waits(ctx)
       ctx.warn("warn: cannot read directory " .. e)
     end
     return 1
+  end
+  return 0
+end
+
+---`releases [<area>] [--format=tsv|json] [--repos-dir=path]`: where the release of the plans and projects stands.
+function commands.releases(ctx)
+  local format = ctx.args.opt.format or "tsv"
+  if format ~= "tsv" and format ~= "json" then
+    ctx.warn("error: --format must be tsv or json")
+    return 2
+  end
+  local area, area_ok = area_arg(ctx, "releases")
+  if not area_ok then
+    return 2
+  end
+  local repos_dir = ctx.args.opt["repos-dir"] --[[@as string|nil]]
+  if format == "json" then
+    return contract_cli.release_state_json(ctx, area, repos_dir)
+  end
+  local doc, err = require("tasks_nvim.contract").release_state(
+    { area = area },
+    { root = ctx.eo.root, repos_dir = repos_dir }
+  )
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return 1
+  end
+  for _, i in ipairs(doc.items) do
+    ctx.say(
+      ("%s\t%s@%s\t%s\t%s\t%s"):format(
+        fsio.clean(i.id),
+        fsio.clean(i.repo),
+        i.want,
+        i.state,
+        fsio.clean(i.tag or ""),
+        fsio.clean(i.suggest or "")
+      )
+    )
   end
   return 0
 end

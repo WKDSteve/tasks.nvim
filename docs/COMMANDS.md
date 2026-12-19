@@ -848,6 +848,14 @@ nvim --headless -u NONE -l scripts/tasks.lua lists rename worth worthy
 nvim --headless -u NONE -l scripts/tasks.lua lists delete worthy
 ```
 
+### `tasks releases [<area>] [--format=tsv|json] [--repos-dir=path]`
+
+Where the `release:` of every plan and project stands (headless only). One line per target:
+`<id>`, `<repo>@<target>`, the state (`open`: not finished, `tagged`: the tag exists, `due`: finished and the tag is
+missing, `unchecked`: no checkout of the repository), the tag that fulfils it and the tag to make. The tags come from
+`$REPOS_DIR/<repo>` (or `--repos-dir`), read once per repository. `--format=json` is the `tasks.release_state` document.
+`tasks check` says `release-due` (hint) and `release-missing` (warning, an exact tag missing 7 days after the finish day).
+
 ### `:Tasks waits [<area>|all]` and `:Tasks release <key> [--dry-run] [--yes]`
 
 Tasks that cannot be worked on because something outside is missing are parked **with a reason**
