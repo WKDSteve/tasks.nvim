@@ -103,5 +103,5 @@ return function(H)
   -- ── projects --of=X --write (no file) is a usage error ──
   r = run({ "projects", "--of=" .. proj3.id, "--write" })
   eq(r.code, 2, r.out .. r.err)
-  has(r.err, "--write")
+  has(r.err, "option needs a value: --write")
 end
