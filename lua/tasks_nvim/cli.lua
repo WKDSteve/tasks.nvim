@@ -474,7 +474,7 @@ commands:
   sheet-ai accept|bug <area>/<slug> --from=<answer file> [--yes]
                                           the sheet (testing sheets accept: only when it loads) or the bug task of
                                           the AI's answer; shown only, written with --yes
-  check [<area>]                          rule check; exit 1 on any error
+  check [<area>] [--strict]               rule check; exit 1 on any error (--strict: on a warning too, like the pre-push gate)
   check --sources [<file|dir>] [--write] [--fix] [--allow-host-change] [--allow-version-pin]
                 [--allow-broader] [--spa-host=<h,...>] [--no-spa-probe] [--timeout=<s>]
                                           ask the web links of the `## Quellen` table of a learning path (all open
@@ -925,6 +925,7 @@ local SPECS = {
       "fix",
       "no-spa-probe",
       "sources",
+      "strict",
       "write",
     },
   },
@@ -5388,6 +5389,11 @@ function commands.check(ctx)
       res.tasks
     )
   )
+  -- --strict: a warning fails like the pre-push gate of a vault (`tasks ci --strict`, `check_strict` of the marker)
+  if args.opt.strict and res.warnings > 0 then
+    ctx.say(("check: --strict: %d warning(s) count as failures"):format(res.warnings))
+    return 1
+  end
   return res.ok and 0 or 1
 end
 

@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks check [<area>] --strict`: a warning fails the run (exit 1) like the pre-push gate of a vault, so one shows before the
+  push. Task `tasks.nvim/tasks-check-strict-prueft-so-streng-wie-der-pre-push-hook` (`--only-new` is not done: `tasks ci
+  --own-since=<rev> --strict` already counts only the areas a push changes).
 - `relinked { links, files }` in the entries of `done`, `reopen`, `move_area` and `attach` of `tasks-ops/1` (additive,
   capability `relinked`) and a CLI line `relinked<TAB><n> link(s) in <m> file(s)` after `done`, `reopen` and `folderize`, when
   links of other files were mended. Task `tasks.nvim/nachgezogene-links-in-tasks-ops-1-und-in-der-cli-ausgabe`.
