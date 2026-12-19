@@ -2744,7 +2744,7 @@ local function reopen_file(finished, kind, opts, root, area, slug)
     if not moved then
       return nil, "cannot move " .. src_dir .. ": " .. tostring(mverr)
     end
-    local moved_file = target_dir .. "/" .. finished.path:match("([^/]+)$")
+    local moved_file = target_dir .. "/" .. finished.path:match("([^/\\]+)$")
     local created, cerr = fsio.create_exclusive(target, new_text)
     local removed, xerr
     if created then

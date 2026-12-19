@@ -950,6 +950,13 @@ function M.run(id, opts)
           M.close_plans({ done.plan_id }, vim.tbl_extend("force", opts, { dry_run = true }))
         vim.list_extend(flow.plans_kept, res.closed)
       end)
+    elseif done.project_id then
+      -- a task directly in a project: the project is what would have been finished
+      step("checking the project " .. done.project_id, function()
+        local res =
+          M.close_projects({ done.project_id }, vim.tbl_extend("force", opts, { dry_run = true }))
+        vim.list_extend(flow.plans_kept, res.closed)
+      end)
     end
   elseif done.plan_id and not opts.defer_plan_close then
     step("closing the plan " .. done.plan_id, function()

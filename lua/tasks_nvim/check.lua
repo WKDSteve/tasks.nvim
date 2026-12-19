@@ -2047,7 +2047,7 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
       -- (a project made without `--template=learning`): `projects --of --write` has no block to refresh
       if with_paths[file.id] then
         local text = file.path and fsio.read(file.path) or ""
-        if not text:find("\n## Lernpfade[ \t]*\r?\n") then
+        if not (text .. "\n"):find("\n## Lernpfade[ \t]*\r?\n") then
           add(
             findings,
             "info",

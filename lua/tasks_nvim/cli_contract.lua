@@ -455,6 +455,10 @@ local function write_overview(ctx)
     ctx.warn("error: --scope=<name> and --check need --of=<project> and --write=<file>")
     return 2
   end
+  if opt.write ~= nil and type(write_to) ~= "string" then
+    ctx.warn("error: --write needs a file (--write=<file>)")
+    return 2
+  end
   local plan_scope = require("tasks_nvim.plan_scope")
   local root = vault.root({ root = ctx.eo.root })
   if not root then
