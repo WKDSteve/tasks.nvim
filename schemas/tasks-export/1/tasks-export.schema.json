@@ -6733,6 +6733,16 @@
           },
           "description": "The projects this finish closed after the plan (capability `projects`)."
         },
+        "relinked": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["links", "files"],
+          "properties": {
+            "links": { "type": "integer", "minimum": 1 },
+            "files": { "type": "integer", "minimum": 1 }
+          },
+          "description": "`done`, `reopen`, `move_area` and `attach`: how many relative links of other files were mended because the task's file moved, and in how many files (only when there were some; capability `relinked`)."
+        },
         "milestones_reached": {
           "description": "The milestones this operation reached: their last member was finished by it (capability `milestones`; only when there is one).",
           "type": "array",

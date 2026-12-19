@@ -323,10 +323,11 @@ The answer, `tasks.result`, has one entry per operation:
 | `etag_before`, `etag_after` | the version of the file before and after (a dry run: only before) |
 | `inverse` | the operation that undoes it: send it as a new operation, its `if_match` is the version the change left. A key a `set` added is `null` in the inverse patch. `done`, `new`, `append_note` and `reopen` have none in this version (`set_body` and `add_steps` have one unless the old text is too long; `view_save` has one unless the file was no view before) |
 | `restore` | a `reorder` only: one `set` for every file it wrote that gives the file its old `order` back (a key the move added is `null`), each with the version the move left in `if_match`. Send them all to take a move back **exactly**: `inverse` only puts the task back in its place, a task that had no `order` would keep one and the neighbours the move numbered stay numbered |
+| `relinked` | `{ links, files }` of `done`, `reopen`, `move_area` and `attach` (capability `relinked`, additive): how many relative links of other files were mended because the task's file moved, and in how many files; absent when none were |
 | `changed_ids` | the ids whose files this wrote |
 | `index` | what happened to the generated overview of the area: `written`, `unchanged`, `removed` or `error`. It is written **once** for the whole request, however many tasks of the area changed |
 | `error` | for a failed operation: `code`, `message`, `retryable`, `details` (see below) |
-| `file`, `group`, `renumbered`, `writes`, `to`, `steps_ticked`, `plans_closed`, `plans_kept`, `projects_closed`, `notes`, `move`, `asset`, `link`, `without_result`, `items`, `preview`, `etag`, `created` | what is particular to the operation |
+| `file`, `group`, `renumbered`, `writes`, `to`, `steps_ticked`, `plans_closed`, `plans_kept`, `projects_closed`, `relinked`, `notes`, `move`, `asset`, `link`, `without_result`, `items`, `preview`, `etag`, `created` | what is particular to the operation |
 
 **Conflicts.** `if_match` and `expect` are checked against the text read **under the file lock**, so two writers cannot
 both win: the second gets `conflict` with `details`: `id`, `expected` and `actual` (the version it found) and, for

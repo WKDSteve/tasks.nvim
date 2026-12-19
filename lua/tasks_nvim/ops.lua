@@ -1220,6 +1220,16 @@ local function do_answer(op, ctx)
   return entry
 end
 
+---How many links the write mended in other files (`relink.follow`): `{ links, files }`, only when there were some.
+---@param relinked? { links: integer, files: string[] }
+---@return table|nil
+local function relinked_entry(relinked)
+  if relinked and relinked.links > 0 then
+    return json.object({ links = relinked.links, files = #relinked.files })
+  end
+  return nil
+end
+
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -1246,6 +1256,7 @@ local function do_reopen(op, ctx)
     etag_before = r.etag_before,
     etag_after = (not ctx.dry) and r.etag_after or nil,
     changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
+    relinked = relinked_entry(r.relinked),
   }
   if r.path and r.changed then
     entry.file = rel(ctx, r.path)
@@ -1844,6 +1855,8 @@ local function do_done(op, ctx)
     -- `keep_plan`: the plans this finish would have closed and left open (only then)
     plans_kept = #flow.plans_kept > 0 and flow.plans_kept or nil,
     projects_closed = flow.projects_closed,
+    -- the links of other files that followed the task into the Backlog (only when there were some)
+    relinked = relinked_entry(done.relinked),
     -- capability `milestones`: only when the finish reached or opened one
     milestones_reached = #flow.milestones_reached > 0 and flow.milestones_reached or nil,
     milestones_reopened = #flow.milestones_reopened > 0 and flow.milestones_reopened or nil,
@@ -1897,6 +1910,7 @@ local function do_move_area(op, ctx)
       etag_before = r.etag_before,
       file = rel(ctx, r.to),
       rewritten = rewritten,
+      relinked = relinked_entry(r.relinked),
       changed_ids = changed,
       inverse = json.object({
         op = "move_area",
@@ -3047,6 +3061,7 @@ local function do_attach(op, ctx)
   entry.file = rel(ctx, r.path)
   entry.asset = r.rel
   entry.link = r.link
+  entry.relinked = relinked_entry(r.relinked)
   if r.updated_err then
     entry.notes = { "updated was not set: " .. contract.redact(ctx.root, r.updated_err) }
   end

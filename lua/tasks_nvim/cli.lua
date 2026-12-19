@@ -4585,6 +4585,18 @@ function commands.migrate_actor(ctx)
 end
 commands["migrate-actor"] = commands.migrate_actor
 
+---The line `relinked<TAB><n> link(s) in <m> file(s)` after a write that moved a file and mended links to it (only when
+---there were some). `files` is a list (the engine) or a count (an entry of `tasks-ops/1`).
+---@param ctx Tasks.CliCtx
+---@param relinked? { links: integer, files: string[]|integer }
+local function say_relinked(ctx, relinked)
+  if not relinked or relinked.links == 0 then
+    return
+  end
+  local files = type(relinked.files) == "table" and #relinked.files or relinked.files
+  ctx.say(("relinked\t%d link(s) in %d file(s)"):format(relinked.links, files))
+end
+
 local function done_command(ctx)
   local args, eo = ctx.args, ctx.eo
   local id = args.pos[1]
@@ -4624,6 +4636,7 @@ local function done_command(ctx)
     return 0
   end
   ctx.say(("done\t%s\t%s"):format(res.id, res.to))
+  say_relinked(ctx, res.relinked)
   if res.readme == "missing" then
     ctx.warn("warn: Backlog/README.md does not exist; no index row added")
   end
@@ -4768,6 +4781,7 @@ function commands.reopen(ctx)
     return 0
   end
   ctx.say(("reopened\t%s\t%s"):format(fsio.clean(entry.id), fsio.clean(entry.file or "")))
+  say_relinked(ctx, entry.relinked)
   say_milestones(ctx, entry.milestones_reached, entry.milestones_reopened)
   for _, note in ipairs(entry.notes or {}) do
     ctx.warn(("warn: %s: %s"):format(entry.id, note))
@@ -5079,6 +5093,7 @@ function commands.folderize(ctx)
     return 1
   end
   ctx.say(("%s\t%s\t%s"):format(res.changed and "folderized" or "unchanged", res.id, res.path))
+  say_relinked(ctx, res.relinked)
   report_index(ctx, res)
   return 0
 end

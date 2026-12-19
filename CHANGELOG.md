@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `relinked { links, files }` in the entries of `done`, `reopen`, `move_area` and `attach` of `tasks-ops/1` (additive,
+  capability `relinked`) and a CLI line `relinked<TAB><n> link(s) in <m> file(s)` after `done`, `reopen` and `folderize`, when
+  links of other files were mended. Task `tasks.nvim/nachgezogene-links-in-tasks-ops-1-und-in-der-cli-ausgabe`.
 - `path_close` finishes the project of the path too when the path was the last open work it held (as `plan_close` does):
   the entry names it in `projects_closed` (`tasks-ops/1`, additive); a parked plan or path does not hold a project open, a dry
   run does not name it. Task `tasks.nvim/path-close-schliesst-das-projekt-mit-wenn-es-seine-letzte`.

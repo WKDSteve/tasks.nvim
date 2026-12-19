@@ -171,6 +171,7 @@ M.CAPABILITIES = {
   "promote",
   "release",
   "release_state",
+  "relinked",
   "reminders",
   "reopen",
   "reorder",

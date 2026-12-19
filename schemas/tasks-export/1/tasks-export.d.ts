@@ -4219,6 +4219,13 @@ export interface ResultEntry {
    */
   projects_closed?: string[];
   /**
+   * `done`, `reopen`, `move_area` and `attach`: how many relative links of other files were mended because the task's file moved, and in how many files (only when there were some; capability `relinked`).
+   */
+  relinked?: {
+    links: number;
+    files: number;
+  };
+  /**
    * The milestones this operation reached: their last member was finished by it (capability `milestones`; only when there is one).
    */
   milestones_reached?: string[];
