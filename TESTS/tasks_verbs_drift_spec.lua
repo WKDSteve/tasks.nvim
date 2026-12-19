@@ -63,6 +63,8 @@ return function(H)
     "projects",
     -- `push` sends the own commits of a shared vault from a shell (agents, scripts)
     "push",
+    -- `releases` says where the `release:` of the plans and projects stands, from the tags of the local checkouts: for a shell or a hub
+    "releases",
     -- `relink` mends the links of a vault once from a shell; done, reopen, move and folderize keep them by themselves
     "relink",
     -- `reports` and `report` list and read the reports and reference works for a shell or a hub; the editor opens the

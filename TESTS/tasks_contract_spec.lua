@@ -146,7 +146,6 @@ return function(H)
     "projects",
     "promote",
     "release",
-    "release_state",
     "reminders",
     "reopen",
     "reorder",
