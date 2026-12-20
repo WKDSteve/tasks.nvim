@@ -222,6 +222,35 @@ local function write_requires(root)
   )
 end
 
+---A project with learning paths for the golden case `snapshot-project-paths` (capability `project_paths`): one path
+---half way, one finished into the Backlog, and a project without any.
+---@param root string
+local function write_project_paths(root)
+  local function put(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  put(
+    root .. "/lib.nvim/ROADMAP/projects/elektronik.md",
+    "---\ntitle: Elektronik\nstatus: doing\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nLernen.\n"
+  )
+  put(
+    root .. "/lib.nvim/ROADMAP/projects/leer.md",
+    "---\ntitle: Leer\nstatus: doing\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nKeine Pfade.\n"
+  )
+  put(
+    root .. "/lib.nvim/ROADMAP/paths/halb.md",
+    "---\ntitle: Halb\nstatus: doing\nproject: lib.nvim/elektronik\ncreated: 2026-01-02\nupdated: 2026-01-02\n---\n\n"
+      .. "## Lernpunkte\n\n- [x] Strom {#strom}\n- [ ] Spannung {#spannung}\n"
+  )
+  put(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-01-04_fertig.md",
+    "---\ntitle: Fertig\nstatus: done\nclosed_kind: path\nproject: lib.nvim/elektronik\ncreated: 2026-01-01\nupdated: 2026-01-04\n---\n\nFertig.\n"
+  )
+end
+
 ---Three milestones for the golden cases `milestones`, `milestone` and `result-milestone`: one over a plan, a task, a
 ---finished task and a task of another area with a `due` passed and a history; one of `close: manual` reached by hand;
 ---one broken (a bad status, a member that exists nowhere).
@@ -1237,6 +1266,16 @@ G.cases = {
     request = function(root)
       write_requires(root)
       return '{"params":{"include_done":true}}'
+    end,
+  },
+  {
+    -- the learning paths of a project in its rollup (capability `project_paths`): a project with two, one without
+    name = "snapshot-project-paths",
+    method = "snapshot",
+    fresh = true,
+    request = function(root)
+      write_project_paths(root)
+      return '{"params":{}}'
     end,
   },
   {

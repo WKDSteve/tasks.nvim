@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `project_paths`): `projects[].rollup` carries `paths_total`, `paths_done` and
+  `paths_percent` for a project that has learning paths (the numbers `tasks projects` shows); the learning paths of
+  projects enter `rev`. Task `tasks.nvim/vertrag-snapshot-projects-zaehlt-die-lernpfade-eines`.
 - The generated `overview=<id>` block of a project file renews itself after `path-new --project=`, `set`/`path_set` and
   `path_close` of one of its learning paths (old and new project), without `chain.marker_docs`; a failure is a `note:`,
   never an abort. Task `tasks.nvim/uebersichtsblock-eines-projekts-nach-path-new-set-und`.

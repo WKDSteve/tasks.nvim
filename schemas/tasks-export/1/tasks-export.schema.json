@@ -3853,7 +3853,10 @@
                   "tasks_open": { "type": "integer", "minimum": 0 },
                   "tasks_done": { "type": "integer", "minimum": 0 },
                   "own_open": { "type": "integer", "minimum": 0 },
-                  "days_open": { "type": "number", "minimum": 0 }
+                  "days_open": { "type": "number", "minimum": 0 },
+                  "paths_total": { "type": "integer", "minimum": 1, "description": "Capability `project_paths`: its learning paths, open and finished; only for a project that has some." },
+                  "paths_done": { "type": "integer", "minimum": 0, "description": "The finished ones; with `paths_total`." },
+                  "paths_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "The mean progress of its paths (a finished one counts 100 %); with `paths_total`." }
                 },
                 "additionalProperties": false
               }

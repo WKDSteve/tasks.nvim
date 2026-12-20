@@ -103,6 +103,7 @@
     "plan_set",
     "project_close",
     "project_new",
+    "project_paths",
     "project_set",
     "projects",
     "promote",

@@ -166,6 +166,7 @@ M.CAPABILITIES = {
   "plan_set",
   "project_close",
   "project_new",
+  "project_paths",
   "project_set",
   "projects",
   "promote",
@@ -913,6 +914,24 @@ local function view_requires_index(view)
   return view.requires_index or nil
 end
 
+---The open learning paths that name a project (`project:`), read once per view; empty without any, so a vault with no
+---such path reads no path file for the snapshot (capability `project_paths`).
+---@param view Tasks.ContractView
+---@return Tasks.PlanFile[]
+local function view_project_paths(view)
+  if view.project_paths == nil then
+    view.project_paths = {}
+    if #(view.projects or {}) > 0 then
+      for _, f in ipairs(require("tasks_nvim.paths").all({ root = view.root }) or {}) do
+        if f.project then
+          view.project_paths[#view.project_paths + 1] = f
+        end
+      end
+    end
+  end
+  return view.project_paths
+end
+
 ---`snapshot.projects`: the project files with what each adds up to (`projects.rollup`) and its plans. The finished
 ---items of the Backlogs are read once, and only when there is a project at all.
 ---@param view Tasks.ContractView
@@ -923,10 +942,21 @@ local function project_entries(view)
   local idx = view_requires_index(view)
   for _, f in ipairs(view.projects or {}) do
     finished = finished or require("tasks_nvim.projects").finished_items({ root = view.root })
-    local r = require("tasks_nvim.projects").rollup(
-      f,
-      { plans = view.files, open = view.open, finished = finished }
-    )
+    local r = require("tasks_nvim.projects").rollup(f, {
+      plans = view.files,
+      open = view.open,
+      finished = finished,
+      paths = view_project_paths(view),
+    })
+    -- its learning paths (capability `project_paths`): only for a project that has some, so the others read as before
+    local path_rollup = r.paths_total
+        and r.paths_total > 0
+        and {
+          paths_total = r.paths_total,
+          paths_done = r.paths_done,
+          paths_percent = r.paths_percent,
+        }
+      or {}
     local entry = {
       id = f.id,
       title = f.title,
@@ -947,6 +977,9 @@ local function project_entries(view)
         tasks_done = r.tasks_done,
         own_open = r.own_open,
         days_open = r.days_open,
+        paths_total = path_rollup.paths_total,
+        paths_done = path_rollup.paths_done,
+        paths_percent = path_rollup.paths_percent,
       }),
     }
     -- capability `requires`: what the project builds on, and its stage for a map of paths and projects
@@ -989,6 +1022,10 @@ local function rev_of(view, entries)
   -- the project files only when there are some: a vault without projects keeps its revision
   for _, f in ipairs(view.projects or {}) do
     lines[#lines + 1] = "project:" .. f.id .. "\t" .. (file_etag(view, f.path) or "")
+  end
+  -- the learning paths of the projects (capability `project_paths`): a changed one changes the figures of its project
+  for _, f in ipairs(view_project_paths(view)) do
+    lines[#lines + 1] = "path:" .. f.id .. "\t" .. (file_etag(view, f.path) or "")
   end
   -- what the projects build on (capability `requires`): only when one names something
   vim.list_extend(lines, requires_rev_lines(view.projects or {}, view_requires_index(view)))

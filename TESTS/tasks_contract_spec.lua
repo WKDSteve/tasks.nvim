@@ -161,6 +161,7 @@ return function(H)
     "time_open_entries",
     "time_ops",
     "touches",
+    "project_paths",
     "vault_marker",
     "view_delete",
     "view_no_tags",

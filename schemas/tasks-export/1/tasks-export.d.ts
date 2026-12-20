@@ -334,6 +334,18 @@ export type Snapshot = Head & {
       tasks_done: number;
       own_open: number;
       days_open: number;
+      /**
+       * Capability `project_paths`: its learning paths, open and finished; only for a project that has some.
+       */
+      paths_total?: number;
+      /**
+       * The finished ones; with `paths_total`.
+       */
+      paths_done?: number;
+      /**
+       * The mean progress of its paths (a finished one counts 100 %); with `paths_total`.
+       */
+      paths_percent?: number;
     };
   }[];
   /**
