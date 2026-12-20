@@ -199,6 +199,7 @@ M.CAPABILITIES = {
   "time_ops",
   "time_read_ics",
   "time_stats",
+  "time_types",
   "touches",
   "vault_marker",
   "view_delete",
@@ -4299,6 +4300,8 @@ function M.time_entries(params, opts)
     doc.since, doc["until"] = params.since, params["until"]
     doc.area, doc.type, doc.tag, doc.source = params.area, params.type, params.tag, params.source
     doc.types = vim.list_slice(te.TYPES, 1)
+    doc.time_types = vim.tbl_map(json.object, te.type_list())
+    doc.time_categories = vim.tbl_map(json.object, te.CATEGORIES)
     doc.reasons = vim.list_slice(te.REASONS, 1)
     doc.truncated = truncated or nil
     doc.items = items
@@ -4411,6 +4414,8 @@ function M.time_stats(params, opts)
     local doc = M.head("tasks.time_stats", root)
     doc.since, doc["until"], doc.area = params.since, params["until"], params.area
     doc.types = vim.list_slice(te.TYPES, 1)
+    doc.time_types = vim.tbl_map(json.object, te.type_list())
+    doc.time_categories = vim.tbl_map(json.object, te.CATEGORIES)
     doc.reasons = vim.list_slice(te.REASONS, 1)
     doc.zones = s.zones
     doc.open = s.open

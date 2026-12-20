@@ -74,7 +74,7 @@
       "work": 0
     }
   ],
-  "digest": "sha256:a5d102aae97abd38",
+  "digest": "sha256:8c6ff3cc49f0b4c2",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -917,6 +917,92 @@
       "minutes": 60
     }
   ],
+  "time_categories": [
+    {
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work time"
+      },
+      "name": "work_time"
+    }
+  ],
+  "time_types": [
+    {
+      "category": "work_time",
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work"
+      },
+      "name": "work"
+    },
+    {
+      "category": "work_time",
+      "label": {
+        "de": "Meeting",
+        "en": "Meeting"
+      },
+      "name": "meeting"
+    },
+    {
+      "category": "work_time",
+      "label": {
+        "de": "Remote-Kundencall",
+        "en": "Remote customer call"
+      },
+      "name": "customer_call"
+    },
+    {
+      "category": "work_time",
+      "label": {
+        "de": "Interner Call",
+        "en": "Internal call"
+      },
+      "name": "internal_call"
+    },
+    {
+      "category": "work_time",
+      "label": {
+        "de": "Online-Meeting",
+        "en": "Online meeting"
+      },
+      "name": "online_meeting"
+    },
+    {
+      "label": {
+        "de": "Pause",
+        "en": "Break"
+      },
+      "name": "break"
+    },
+    {
+      "label": {
+        "de": "Weg",
+        "en": "Away"
+      },
+      "name": "away"
+    },
+    {
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence"
+    },
+    {
+      "label": {
+        "de": "Reise",
+        "en": "Travel"
+      },
+      "name": "travel"
+    },
+    {
+      "label": {
+        "de": "Notiz",
+        "en": "Note"
+      },
+      "name": "note"
+    }
+  ],
   "totals": [
     {
       "count": 1,
@@ -946,6 +1032,10 @@
   ],
   "types": [
     "work",
+    "meeting",
+    "customer_call",
+    "internal_call",
+    "online_meeting",
     "break",
     "away",
     "absence",

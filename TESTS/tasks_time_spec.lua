@@ -66,7 +66,7 @@ return function(H)
   for _, bad in ipairs({
     { "- 10:00-09:00 work", "time-bad-time" },
     { "- 25:00-26:00 work", "time-bad-time" },
-    { "- 09:00-10:00 meeting", "time-bad-type" },
+    { "- 09:00-10:00 standup", "time-bad-type" },
     { "- 09:00-10:00 work/vacation", "time-bad-type" },
     { "- all-day absence/party", "time-bad-type" },
     { "- 09:00-10:00 work {colour=red}", "time-bad-attr" },

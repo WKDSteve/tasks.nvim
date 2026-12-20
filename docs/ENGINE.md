@@ -753,10 +753,17 @@ A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
 
 - **the time**: `HH:MM-HH:MM` (the end after the beginning; `24:00` as an end), `HH:MM-` (an **open** entry: begun,
   not ended yet) or `all-day`.
-- **the type**: `work` (proof of work time), `break`, `away` (away from the work at hand), `absence`, `travel`,
+- **the type**: `work` (proof of work time), `meeting`, `customer_call` (remote customer call), `internal_call`,
+  `online_meeting` (these four count as work time like `work`), `break`, `away` (away from the work at hand), `absence`, `travel`,
   `note`. The words are English like every value of the engine; a client shows them in its language. Only an
   `absence` has a reason: `vacation`, `sick`, `holiday`, `comp_time`. A new type is one more word in
-  `time_entries.TYPES` (and in the schema's enum).
+  `time_entries.TYPES` (and in the schema's enum). A type may belong to a **category** (`time_entries.CATEGORY_OF`,
+  `time_entries.category(type)`): `work_time` (Arbeitszeit) holds `work`, `meeting`, `customer_call`, `internal_call`
+  and `online_meeting`; `break`, `away`, `absence`, `travel` and `note` have none. The sums, `first`/`last`, the balance
+  and the patterns count every type of `work_time` as work time, `by_type` keeps each apart. The documents carry the
+  list as `time_types` (`{ name, category?, label { de, en } }`) and `time_categories` (capability `time_types`): a
+  client shows these names and copies nothing. Overlap: the minutes of one category count once (the entry that
+  begins earlier, hand-made first, keeps them), so a call inside a `work` line adds nothing.
 - **the tags**: the `#words` at the end of the title (a `#` inside the title, `C#`, is text).
 - **the braces**: where an imported entry came from (`source`, `key`, `certainty`: `measured`, `likely`, `manual`)
   and `sum`, the check sum of what it said when it came. An entry whose text no longer has that sum was **changed by
@@ -814,8 +821,8 @@ A day kept in another zone than the document's is refused for that day; the othe
 **Hand-made entries have priority** (decision of 2026-12-11: the tasks calendar is the truth about working time). An
 entry without `source` (made here) and an imported entry changed by hand (`edited`) are hand-made. In the sums
 (`time_stats`, the `sums`/`totals` of `time_entries`) an imported entry counts only in the part that no hand-made entry
-of the types `work`, `break`, `away` or `travel` covers, whatever the type of the hand-made entry (a break made by hand
-cuts measured work); a `note`, an `absence` and a day-long entry stay as they are. No minute of a type counts twice,
+of the types `work`, `meeting`, `customer_call`, `internal_call`, `online_meeting`, `break`, `away` or `travel` covers, whatever the type of the hand-made entry (a break made by hand
+cuts measured work); a `note`, an `absence` and a day-long entry stay as they are. No minute of a type, nor of a category (`work_time`), counts twice,
 also between two sources or two hand-made entries; of overlapping entries the one that begins earlier (hand-made first)
 keeps the minutes. The days of one date are taken together, whatever their area. Nothing is cut from a file and an
 import stays idempotent: `time_entries` gives each timed entry `counted` (the minutes that count) and `covered` (true

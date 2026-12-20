@@ -51,7 +51,66 @@ M.SCHEMA = "time-blocks/1"
 
 ---The types of an entry. A new type is one more word here (and in the documents' enum).
 ---@type string[]
-M.TYPES = { "work", "break", "away", "absence", "travel", "note" }
+M.TYPES = {
+  "work",
+  "meeting",
+  "customer_call",
+  "internal_call",
+  "online_meeting",
+  "break",
+  "away",
+  "absence",
+  "travel",
+  "note",
+}
+
+---The category of each type that has one: `work_time` (Arbeitszeit) counts as work time in the sums, the balance and
+---the first beginning and last end of a day. A type without a row is outside every category. A later category (lunch
+---break, PTO, ...) is one more row here and in `M.CATEGORIES`.
+---@type table<string, string>
+M.CATEGORY_OF = {
+  work = "work_time",
+  meeting = "work_time",
+  customer_call = "work_time",
+  internal_call = "work_time",
+  online_meeting = "work_time",
+}
+
+---The categories, with their labels (`de`, `en`) for a reader to show.
+---@type { name: string, label: { de: string, en: string } }[]
+M.CATEGORIES = { { name = "work_time", label = { de = "Arbeitszeit", en = "Work time" } } }
+
+---The labels of the types (`de`, `en`), for a reader to show.
+---@type table<string, { de: string, en: string }>
+M.TYPE_LABELS = {
+  work = { de = "Arbeitszeit", en = "Work" },
+  meeting = { de = "Meeting", en = "Meeting" },
+  customer_call = { de = "Remote-Kundencall", en = "Remote customer call" },
+  internal_call = { de = "Interner Call", en = "Internal call" },
+  online_meeting = { de = "Online-Meeting", en = "Online meeting" },
+  ["break"] = { de = "Pause", en = "Break" },
+  away = { de = "Weg", en = "Away" },
+  absence = { de = "Abwesenheit", en = "Absence" },
+  travel = { de = "Reise", en = "Travel" },
+  note = { de = "Notiz", en = "Note" },
+}
+
+---The category of a type, or nil.
+---@param type_ any
+---@return string|nil
+function M.category(type_)
+  return type(type_) == "string" and M.CATEGORY_OF[type_] or nil
+end
+
+---The types with their category and labels, in the order of `M.TYPES` (the `time_types` of the contract).
+---@return { name: string, category?: string, label: { de: string, en: string } }[]
+function M.type_list()
+  local out = {}
+  for _, t in ipairs(M.TYPES) do
+    out[#out + 1] = { name = t, category = M.CATEGORY_OF[t], label = M.TYPE_LABELS[t] }
+  end
+  return out
+end
 
 ---The reasons of an `absence`.
 ---@type string[]
@@ -687,7 +746,16 @@ end
 
 ---The types a hand-made entry covers and an imported one can be covered in (`apply_priority`).
 ---@type table<string, boolean>
-M.COVER_TYPES = { work = true, ["break"] = true, away = true, travel = true }
+M.COVER_TYPES = {
+  work = true,
+  meeting = true,
+  customer_call = true,
+  internal_call = true,
+  online_meeting = true,
+  ["break"] = true,
+  away = true,
+  travel = true,
+}
 
 ---The parts of `from`..`to` that no interval of `taken` (sorted, disjoint) holds.
 ---@param from integer
@@ -785,8 +853,10 @@ function M.apply_priority(days)
     end)
     local hand_cover, same_type = {}, {}
     for _, it in ipairs(items) do
-      local taken = same_type[it.e.type] or {}
-      same_type[it.e.type] = taken
+      -- the types of one category share their minutes: a call inside a `work` line counts once, as work time
+      local cat = M.CATEGORY_OF[it.e.type] or it.e.type
+      local taken = same_type[cat] or {}
+      same_type[cat] = taken
       local parts = minus(it.from, it.to, taken)
       if not it.hand then
         local rest = {}

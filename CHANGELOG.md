@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `time_types`): four calendar entry types, `meeting`, `customer_call`,
+  `internal_call` and `online_meeting`, that count as work time like `work`: the category `work_time`
+  (`time_entries.CATEGORY_OF`, `category(type)`) drives `work`, `first`/`last`, the balance and the patterns of
+  `tasks.time_stats`; `by_type` keeps each type apart; minutes of one category count once. `tasks.time_entries` and
+  `tasks.time_stats` carry `time_types` (`{ name, category?, label }`) and `time_categories`. The iCalendar reader takes
+  the new words from a category of the event. Task `tasks.nvim/zeit-typen-meeting-customer-call-internal-call`.
 - `tasks-export/1` (additive, capability `project_paths`): `projects[].rollup` carries `paths_total`, `paths_done` and
   `paths_percent` for a project that has learning paths (the numbers `tasks projects` shows); the learning paths of
   projects enter `rev`. Task `tasks.nvim/vertrag-snapshot-projects-zaehlt-die-lernpfade-eines`.

@@ -159,6 +159,7 @@ return function(H)
     "task_finished",
     "tick_step",
     "time_open_entries",
+    "time_types",
     "time_ops",
     "touches",
     "project_paths",

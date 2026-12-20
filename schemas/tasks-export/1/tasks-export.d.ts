@@ -1346,6 +1346,14 @@ export type TimeEntries = Head & {
    */
   types: string[];
   /**
+   * The types with their category and labels, in the order of `types`: a reader shows these names and copies nothing.
+   */
+  time_types: TimeTypeInfo[];
+  /**
+   * The categories of the types (`work_time`: counts as work time).
+   */
+  time_categories: TimeCategoryInfo[];
+  /**
    * The reasons of an absence this engine knows.
    */
   reasons: string[];
@@ -1365,9 +1373,19 @@ export type TimeEntries = Head & {
   incomplete: string[];
 };
 /**
- * The type of a calendar entry that is no meeting: `work` (proof of work time), `break`, `away` (away from the work at hand), `absence` (with a `reason`), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
+ * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting` (all four count as work time), `break`, `away` (away from the work at hand), `absence` (with a `reason`), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
  */
-export type TimeType = "work" | "break" | "away" | "absence" | "travel" | "note";
+export type TimeType =
+  | "work"
+  | "meeting"
+  | "customer_call"
+  | "internal_call"
+  | "online_meeting"
+  | "break"
+  | "away"
+  | "absence"
+  | "travel"
+  | "note";
 /**
  * tasks.time_stats: the figures of the calendar entries that are no meetings of a window of days (at most 400): the sums per day, ISO week, month and year by type (`days`, `weeks`, `months`, `years`: the series for a heatmap and a trend), per tag (`tags`, the entries without a tag in the last row, which has no `tag`; an entry with two tags counts in both), per ISO weekday (`weekdays`, 1 Monday .. 7 Sunday) and per quarter hour of the day (`quarters`, 96 slots, `first`/`last`: the days whose first `work` begins or whose last `work` ends there). The times are the wall times of the day files as written; `zones` names the zones the window's days give. A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`. Capability `time_stats`.
  */
@@ -1382,6 +1400,14 @@ export type TimeStats = Head & {
    * The types this engine knows, in its order (the order of every `by_type`).
    */
   types: string[];
+  /**
+   * The types with their category and labels, in the order of `types`: a reader shows these names and copies nothing.
+   */
+  time_types: TimeTypeInfo[];
+  /**
+   * The categories of the types (`work_time`: counts as work time).
+   */
+  time_categories: TimeCategoryInfo[];
   reasons: string[];
   zones: string[];
   /**
@@ -3152,6 +3178,22 @@ export interface ContactEntry {
   valid: boolean;
   problems: Problem[];
 }
+export interface TimeTypeInfo {
+  name: string;
+  /**
+   * The category of the type (`work_time`); absent for a type outside every category.
+   */
+  category?: string;
+  label: TimeLabel;
+}
+export interface TimeLabel {
+  de: string;
+  en: string;
+}
+export interface TimeCategoryInfo {
+  name: string;
+  label: TimeLabel;
+}
 /**
  * One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).
  */
@@ -3181,7 +3223,7 @@ export interface TimeEntryItem {
    */
   minutes: number;
   /**
-   * The minutes of the entry that count in the sums: an imported entry counts only where no hand-made entry (no `source`, or `edited`) of the types work, break, away or travel is, and no minute of a type counts twice. Absent for a day-long entry.
+   * The minutes of the entry that count in the sums: an imported entry counts only where no hand-made entry (no `source`, or `edited`) of the types work, meeting, customer_call, internal_call, online_meeting, break, away or travel is, and no minute of a type or of the category work_time counts twice. Absent for a day-long entry.
    */
   counted?: number;
   /**

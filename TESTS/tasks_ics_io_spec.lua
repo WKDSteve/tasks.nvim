@@ -178,7 +178,7 @@ return function(H)
     has(err, needle)
   end
   refused("hello", nil, "no iCalendar file")
-  refused(pto, { type = "meeting" }, "type must be one of")
+  refused(pto, { type = "standup" }, "type must be one of")
   refused(pto, { reason = "sick" }, "only an absence has a reason")
   refused(pto, { type = "absence", reason = "bored" }, "reason must be one of")
   refused(pto, { tz = "Vienna" }, "tz is no time zone")

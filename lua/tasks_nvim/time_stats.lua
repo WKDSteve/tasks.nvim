@@ -17,8 +17,8 @@
 ---     nothing); every row and sum that holds one of today (its minutes grow with the clock) says `open`;
 ---   - every day, week (ISO, Monday to Sunday), month and year of the window is a row, also without entries, cut to the
 ---     window (`from`, `to`, `dates`; `partial` when the period reaches beyond it);
----   - `work` is the minutes of the type `work`, `first`/`last` the beginning of the first and the end of the last
----     `work` entry of a day;
+---   - `work` is the minutes of the types of the category `work_time` (`time_entries.CATEGORY_OF`), `first`/`last` the
+---     beginning of the first and the end of the last such entry of a day; `by_type` keeps each type apart;
 ---   - the tags: one row per tag (an entry with two tags counts in both rows), the entries without a tag in one row
 ---     without `tag`;
 ---   - the patterns: per ISO weekday (1 Monday .. 7 Sunday) and per quarter hour of the day (96 slots, an entry counts
@@ -155,7 +155,7 @@ local function period(key, first, last, since, until_, types)
       if e.live then
         row.open = true
       end
-      if e.type == "work" and not e.all_day then
+      if te.category(e.type) == "work_time" and not e.all_day then
         row.work = row.work + (e.counted or e.minutes)
       end
     end
@@ -206,7 +206,7 @@ function M.build(days, since, until_, types)
     out.weekdays[i] = row
     wd_add[i] = function(e)
       add(e)
-      if e.type == "work" and not e.all_day then
+      if te.category(e.type) == "work_time" and not e.all_day then
         row.work = row.work + (e.counted or e.minutes)
       end
     end
@@ -315,7 +315,7 @@ function M.build(days, since, until_, types)
                 slot_add[s](e, hi - lo)
               end
             end
-            if e.type == "work" and to > from then
+            if te.category(e.type) == "work_time" and to > from then
               if not first_of[day.date] or from < first_of[day.date] then
                 first_of[day.date] = from
               end

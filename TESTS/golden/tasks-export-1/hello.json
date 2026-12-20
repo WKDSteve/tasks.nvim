@@ -136,6 +136,7 @@
     "time_ops",
     "time_read_ics",
     "time_stats",
+    "time_types",
     "touches",
     "vault_marker",
     "view_delete",
