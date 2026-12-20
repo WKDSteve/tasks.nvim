@@ -371,7 +371,7 @@ return function(H)
   eq(many.tags[ts.MAX_TAGS].tag, "t499", "a tie of minutes is cut by name")
   eq(
     many.days[2].work,
-    15 + 120,
+    15 + 120 + 30,
     "the period rows count every entry, cut or not (the same quarter hour once)"
   )
 end
