@@ -37,6 +37,8 @@ local M = {}
 ---@field index Tasks.PlanIndex
 ---@field done? Tasks.Task[]          # Finished tasks of the area (only for an unfiltered area scope): the progress figure.
 ---@field plan_file? Tasks.PlanFile   # The plan file of a `plan_id` scope.
+---@field touched_by? { plans: string[], tasks: string[], open: integer }  # `plan_id` scope: who plays into the plan.
+---@field contributions? Tasks.Task[]  # `plan_id` scope: open tasks of other plans whose `touches` name it.
 ---@field errors string[]             # Folders that could not be read: the plan may be incomplete.
 ---@field title string
 
@@ -763,6 +765,22 @@ function M.load(opts, shared)
     title = title or "",
     plan_file = plan_file,
   }
+  if opts.plan_id and plan_file then
+    local mine = require("tasks_nvim.touches").touched_by(shared.files, open)[plan_file.id]
+    scope.touched_by = mine
+    if mine then
+      scope.contributions = {}
+      local named = {}
+      for _, id in ipairs(mine.tasks) do
+        named[id] = true
+      end
+      for _, t in ipairs(open) do
+        if named[t.id] then
+          scope.contributions[#scope.contributions + 1] = t
+        end
+      end
+    end
+  end
   -- The area's history is the progress figure's other half; it only fits the whole, unfiltered area (against a
   -- narrowed list it would read "98 % done").
   if whole_area and #tasks == before then

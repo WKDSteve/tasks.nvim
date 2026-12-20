@@ -614,6 +614,10 @@ More than `blocked_by` shapes the plan, all of it optional:
   which comes first. The stage says so.
 - **`--plan=<id>`** draws the plan of a plan file (below): its tasks (`plan: <id>`), the stage order (`phase_order`),
   the goal, the status and the target in the head. **`--with-steps`** shows each task's `## Plan` steps and progress.
+  With `touches` in play the head says **Plays into:** (the plan's own `touches`) and **Touched by:** (the plans and
+  open tasks whose `touches` name it, with the number of open contributions), and the tasks of other plans that name it
+  stand in **Contributions from other plans**, a list of their own, never counted in the progress. A plan nobody names
+  that names none reads as before, and a `--write` block is left as it was.
 - **`--write=<file>`** replaces only the generated block of a hand-written document:
   `<!-- GENERATED:plan scope=<name> start -->` ... `<!-- GENERATED:plan end -->`. The rest of the file keeps its bytes
   and its line endings **line by line** (a document with mixed endings is not normalised); headings inside the block

@@ -145,4 +145,55 @@ function M.problems(ids, own, is_plan, self)
   return out
 end
 
+---Per plan the open plans and open tasks whose `touches` name it, and `open`, the open tasks that play into it, each
+---once: the ones that name it and the open members of the plans that name it. Derived, never written; only for a plan
+---somebody names. The one reading behind `plans[].touched_by` of the contract and the plan view.
+---@param files { id: string, touches?: string[] }[]   # the plan files
+---@param open Tasks.Task[]                            # the open tasks
+---@return table<string, { plans: string[], tasks: string[], open: integer }>
+function M.touched_by(files, open)
+  local plans_of, tasks_of = {}, {}
+  for _, f in ipairs(files) do
+    for _, pid in ipairs(f.touches or {}) do
+      if pid ~= f.id then
+        plans_of[pid] = plans_of[pid] or {}
+        plans_of[pid][f.id] = true
+      end
+    end
+  end
+  for _, t in ipairs(open) do
+    for _, pid in ipairs(t.touches or {}) do
+      if pid ~= t.plan then
+        tasks_of[pid] = tasks_of[pid] or {}
+        tasks_of[pid][t.id] = true
+      end
+    end
+  end
+  local members = {}
+  for _, t in ipairs(open) do
+    if t.plan then
+      members[t.plan] = members[t.plan] or {}
+      members[t.plan][#members[t.plan] + 1] = t.id
+    end
+  end
+  local out = {}
+  for _, f in ipairs(files) do
+    local by_plans, by_tasks = plans_of[f.id], tasks_of[f.id]
+    if by_plans or by_tasks then
+      local plan_ids = vim.tbl_keys(by_plans or {})
+      local task_ids = vim.tbl_keys(by_tasks or {})
+      table.sort(plan_ids)
+      table.sort(task_ids)
+      local counted = vim.deepcopy(by_tasks or {})
+      for _, pid in ipairs(plan_ids) do
+        for _, tid in ipairs(members[pid] or {}) do
+          counted[tid] = true
+        end
+      end
+      out[f.id] = { plans = plan_ids, tasks = task_ids, open = vim.tbl_count(counted) }
+    end
+  end
+  return out
+end
+
 return M

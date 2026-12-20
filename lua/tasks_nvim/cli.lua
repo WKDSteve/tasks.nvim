@@ -1447,6 +1447,8 @@ function commands.plan(ctx)
       ready_only = ready_only,
       with_steps = ctx.args.opt["with-steps"] == true,
       plan_file = scope.plan_file,
+      touched_by = scope.touched_by,
+      contributions = scope.contributions,
     }))
   end
   return #scope.errors > 0 and 1 or 0

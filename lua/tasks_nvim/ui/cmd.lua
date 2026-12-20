@@ -530,6 +530,8 @@ function M.plan(ctx)
         ready_only = flags.ready == true,
         with_steps = flags["with-steps"] == true,
         plan_file = scope.plan_file,
+        touched_by = scope.touched_by,
+        contributions = scope.contributions,
       })
     elseif format == "tsv" then
       text = table.concat(plan_view.tsv(scope.plan, { ready_only = flags.ready == true }), "\n")

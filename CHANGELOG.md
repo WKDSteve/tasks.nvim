@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `:Tasks plan --plan=<id>` shows the cross-cut of `touches`: `Plays into:`, `Touched by:` (with the open contributions)
+  and the contributions as a list of their own; `touches.touched_by` is the one reading behind it and the contract's
+  `plans[].touched_by`. Task `tasks.nvim/tasks-plan-und-task-formular-zeigen-touches-und-touched-by`.
 - The `:Tasks new` form has the lines `Remind:` (a day or `+3d` / `+2w`) and `Remind at:` (`HH:MM`, only with a day); `new`
   (`mutate.new`) takes `remind` and `remind_at` and writes them. Task
   `tasks.nvim/formular-von-tasks-new-bietet-erinnerung-mit-tag-und-uhrzeit`.

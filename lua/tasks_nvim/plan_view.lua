@@ -25,6 +25,8 @@ local M = {}
 ---@field with_steps? boolean  # Under each stage: the `## Plan` steps of its tasks and their progress.
 ---@field block? boolean       # For a marker block in another document: no generated-comment, headings one level deeper.
 ---@field plan_file? Tasks.PlanFile  # The plan file of a `--plan=` scope: its goal and status head the text.
+---@field touched_by? { plans: string[], tasks: string[], open: integer }  # Who plays into the plan (`touches.touched_by`).
+---@field contributions? Tasks.Task[]  # Open tasks of other plans whose `touches` name the plan: a list of their own.
 
 ---@param plan Tasks.Plan
 ---@return Tasks.Task[]
@@ -99,6 +101,34 @@ local function row(cells)
   return "| " .. table.concat(out, " | ") .. " |"
 end
 
+---The cross-cut lines of a plan head: "Plays into" (its own `touches`) and "Touched by" (`touched_by`, with the
+---number of open contributions). Empty for a plan nobody names that names none, so such a plan reads as before.
+---@param file? Tasks.PlanFile
+---@param touched_by? { plans: string[], tasks: string[], open: integer }
+---@return string[]
+function M.touches_lines(file, touched_by)
+  local lines = {}
+  local function ids(list)
+    local out = {}
+    for _, id in ipairs(list) do
+      out[#out + 1] = "`" .. fsio.clean(id) .. "`"
+    end
+    return table.concat(out, ", ")
+  end
+  if file and file.touches and #file.touches > 0 then
+    lines[#lines + 1] = "Plays into: " .. ids(file.touches)
+  end
+  if touched_by then
+    local names = vim.list_extend(vim.deepcopy(touched_by.plans), touched_by.tasks)
+    lines[#lines + 1] = ("Touched by: %s (%d open contribution%s)"):format(
+      ids(names),
+      touched_by.open,
+      touched_by.open == 1 and "" or "s"
+    )
+  end
+  return lines
+end
+
 ---The plan as Markdown.
 ---@param plan Tasks.Plan
 ---@param opts? Tasks.PlanViewOpts
@@ -135,6 +165,12 @@ function M.markdown(plan, opts)
       lines[#lines + 1] = ""
       lines[#lines + 1] = "Done when: " .. fsio.clean(file.target)
     end
+    lines[#lines + 1] = ""
+  end
+  -- not in a marker block: a generated block of another document must not change by itself
+  local cross = opts.block and {} or M.touches_lines(file, opts.touched_by)
+  if #cross > 0 then
+    vim.list_extend(lines, cross)
     lines[#lines + 1] = ""
   end
   local head = ("%d task%s \194\183 %d ready now \194\183 %d waiting for a decision"):format(
@@ -196,6 +232,18 @@ function M.markdown(plan, opts)
   lines[#lines + 1] = ""
   if opts.ready_only then
     return M.finish(lines, opts)
+  end
+
+  -- Contributions: tasks of other plans that play into this one (`touches`), kept apart from the progress above
+  if not opts.block and opts.contributions and #opts.contributions > 0 then
+    lines[#lines + 1] = "## Contributions from other plans"
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = "| Task | Plan | Status | Title |"
+    lines[#lines + 1] = "| --- | --- | --- | --- |"
+    for _, t in ipairs(opts.contributions) do
+      lines[#lines + 1] = row({ t.id, t.plan or "-", t.status or "-", fsio.clean(t.title) })
+    end
+    lines[#lines + 1] = ""
   end
 
   -- Decisions by leverage
