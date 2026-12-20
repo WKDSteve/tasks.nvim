@@ -97,7 +97,6 @@ return function(H)
   ok(vim.tbl_contains(hello.capabilities, "reminders"), "the capability is told")
 
   -- ── the filter: due on the day and after, not before ─────────────────
-  local tasks = scan.collect and scan.collect({ root = root }) or nil
   local function due_on(today)
     local f = assert(filter_opts.parse({ reminders = true, today = today }))
     local list = scan.all and scan.all({ root = root }) or {}
@@ -108,7 +107,7 @@ return function(H)
     end
     return ids
   end
-  if tasks ~= nil or scan.all ~= nil then
+  if scan.all ~= nil then
     eq(due_on("2026-01-19"), {})
     eq(due_on("2026-01-20"), { "lib.nvim/beta" })
     eq(due_on("2026-02-01"), { "lib.nvim/beta" })
