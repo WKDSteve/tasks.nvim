@@ -17,8 +17,12 @@
 ---     nothing); every row and sum that holds one of today (its minutes grow with the clock) says `open`;
 ---   - every day, week (ISO, Monday to Sunday), month and year of the window is a row, also without entries, cut to the
 ---     window (`from`, `to`, `dates`; `partial` when the period reaches beyond it);
----   - `work` is the minutes of the types of the category `work_time` (`time_entries.CATEGORY_OF`), `first`/`last` the
----     beginning of the first and the end of the last such entry of a day; `by_type` keeps each type apart;
+---   - `work` is the minutes of the types that count as work time (`time_entries.WORK_TYPES`: the category `work_time`
+---     and the short `break`, not the `lunch_break`), `first`/`last` the beginning of the first and the end of the last
+---     such entry of a day; `by_type` keeps each type apart and `by_category` sums the categories
+---     (`time_entries.CATEGORY_OF`; a type outside every category is in none);
+---   - the target (Soll) is not computed here: the entries of the types that lower it (`time_entries.TARGET_TYPES`,
+---     `reduces_target` in `time_types`) are in `by_type` as days (day-long) or minutes; `unpaid` is summed apart;
 ---   - the tags: one row per tag (an entry with two tags counts in both rows), the entries without a tag in one row
 ---     without `tag`;
 ---   - the patterns: per ISO weekday (1 Monday .. 7 Sunday) and per quarter hour of the day (96 slots, an entry counts
@@ -127,6 +131,35 @@ local function sums(types)
   return list, add
 end
 
+---The sums per category (`time_entries.CATEGORY_OF`) in the order of `time_entries.CATEGORIES`, and a function that adds
+---one entry; an entry of a type outside every category is not in them.
+---@return table[] list
+---@return fun(e: Tasks.TimeEntry, minutes?: integer)
+local function category_sums()
+  local list, at = {}, {}
+  for _, c in ipairs(te.CATEGORIES) do
+    local row = { category = c.name, minutes = 0, days = 0, count = 0 }
+    list[#list + 1] = row
+    at[c.name] = row
+  end
+  local function add(e, minutes)
+    local row = at[te.category(e.type) or ""]
+    if not row then
+      return
+    end
+    row.count = row.count + 1
+    if e.live then
+      row.open = true
+    end
+    if e.all_day then
+      row.days = row.days + 1
+    else
+      row.minutes = row.minutes + (minutes or e.counted or e.minutes)
+    end
+  end
+  return list, add
+end
+
 ---A period row: its key, its days cut to the window, and the sums of its entries.
 ---@param key string
 ---@param first string  the first day of the period
@@ -140,6 +173,7 @@ local function period(key, first, last, since, until_, types)
   local from = first < since and since or first
   local to = last > until_ and until_ or last
   local by_type, add = sums(types)
+  local by_category, add_category = category_sums()
   local row = {
     period = key,
     from = from,
@@ -148,14 +182,16 @@ local function period(key, first, last, since, until_, types)
     partial = (first < since or last > until_) or nil,
     work = 0,
     by_type = by_type,
+    by_category = by_category,
   }
   return row,
     function(e)
       add(e)
+      add_category(e)
       if e.live then
         row.open = true
       end
-      if te.category(e.type) == "work_time" and not e.all_day then
+      if te.counts_as_work(e.type) and not e.all_day then
         row.work = row.work + (e.counted or e.minutes)
       end
     end
@@ -184,8 +220,14 @@ end
 ---@return Tasks.TimeStats
 function M.build(days, since, until_, types)
   te.apply_priority(days)
-  local totals, add_total = sums(types)
+  local totals, add_total_type = sums(types)
+  local total_categories, add_total_category = category_sums()
+  local function add_total(e)
+    add_total_type(e)
+    add_total_category(e)
+  end
   local out = {
+    by_category = total_categories,
     zones = {},
     totals = totals,
     days = {},
@@ -206,7 +248,7 @@ function M.build(days, since, until_, types)
     out.weekdays[i] = row
     wd_add[i] = function(e)
       add(e)
-      if te.category(e.type) == "work_time" and not e.all_day then
+      if te.counts_as_work(e.type) and not e.all_day then
         row.work = row.work + (e.counted or e.minutes)
       end
     end
@@ -315,7 +357,7 @@ function M.build(days, since, until_, types)
                 slot_add[s](e, hi - lo)
               end
             end
-            if te.category(e.type) == "work_time" and to > from then
+            if te.counts_as_work(e.type) and to > from then
               if not first_of[day.date] or from < first_of[day.date] then
                 first_of[day.date] = from
               end

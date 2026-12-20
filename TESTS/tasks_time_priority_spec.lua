@@ -55,7 +55,11 @@ return function(H)
   eq(t["Part"].covered, nil)
   eq(t["Part"].minutes, 90, "the length stays")
   eq(t["Other source"].counted, 60, "12:00-13:00: 11:30-12:00 is held by the first source")
-  eq(t["Imported break"].counted, 30, "a break is another type: nothing of its own to cover it")
+  eq(
+    t["Imported break"].counted,
+    0,
+    "a break counts as work time: 12:00-12:30 is held by the earlier work"
+  )
   eq(t["Edited"].edited, true)
   eq(t["Edited"].counted, 60, "an imported entry changed by hand has priority")
   eq(t["Under edited"].counted, 30, "15:00-15:30")
@@ -66,7 +70,7 @@ return function(H)
     totals[s.type] = s.minutes
   end
   eq(totals.work, 330)
-  eq(totals["break"], 30)
+  eq(totals["break"], 0)
 
   local stats = call("time_stats", { since = "2026-11-02", ["until"] = "2026-11-02" })
   eq(stats.days[1].work, 330, "the day")
@@ -99,7 +103,7 @@ return function(H)
   -- 4. a hand-made break cuts measured work (any type covers), the quarters follow
   day("2026-11-04", "- 10:00-10:30 break: Coffee\n- 09:00-11:00 work: Measured {source=a key=k1}\n")
   local s4 = call("time_stats", { since = "2026-11-04", ["until"] = "2026-11-04" })
-  eq(s4.days[1].work, 90)
+  eq(s4.days[1].work, 120, "the break counts as work time, the covered work minutes once")
   for _, bt in ipairs(s4.quarters[41].by_type) do
     ok(bt.type ~= "work", "10:00-10:15: work is covered by the break")
   end

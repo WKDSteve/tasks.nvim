@@ -4329,6 +4329,19 @@ local function time_sum(s)
   })
 end
 
+---A category sum of `time_stats` as the document carries it.
+---@param s table
+---@return table
+local function time_category_sum(s)
+  return json.object({
+    category = s.category,
+    minutes = s.minutes,
+    days = s.days,
+    count = s.count,
+    open = s.open,
+  })
+end
+
 ---A period row of `time_stats` (day, week, month, year) as the document carries it.
 ---@param r table
 ---@return table
@@ -4344,6 +4357,7 @@ local function time_period(r)
     first = r.first,
     ["last"] = r["last"],
     by_type = vim.tbl_map(time_sum, r.by_type),
+    by_category = vim.tbl_map(time_category_sum, r.by_category),
     all_day = r.all_day and vim.tbl_map(json.object, r.all_day) or nil,
   })
 end
@@ -4420,6 +4434,7 @@ function M.time_stats(params, opts)
     doc.zones = s.zones
     doc.open = s.open
     doc.totals = vim.tbl_map(time_sum, s.totals)
+    doc.by_category = vim.tbl_map(time_category_sum, s.by_category)
     doc.days = vim.tbl_map(time_period, s.days)
     doc.weeks = vim.tbl_map(time_period, s.weeks)
     doc.months = vim.tbl_map(time_period, s.months)

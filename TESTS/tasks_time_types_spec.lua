@@ -23,7 +23,7 @@ return function(H)
     ok(te.is_type(t), t)
     eq(te.category(t), "work_time", t)
   end
-  for _, t in ipairs({ "break", "away", "absence", "travel", "note" }) do
+  for _, t in ipairs({ "away", "travel", "note" }) do
     eq(te.category(t), nil, t .. " stays outside")
   end
   eq(te.category("nonsense"), nil)
@@ -61,18 +61,21 @@ return function(H)
   end
   local d = call("time_stats", { since = "2026-12-07", ["until"] = "2026-12-07" })
   eq(d.types, te.TYPES)
-  eq(
-    d.time_types[2],
-    { name = "meeting", category = "work_time", label = { de = "Meeting", en = "Meeting" } }
-  )
+  eq(d.time_types[2], {
+    name = "meeting",
+    category = "work_time",
+    counts_as_work = true,
+    reduces_target = false,
+    label = { de = "Meeting", en = "Meeting" },
+  })
   eq(d.time_types[#d.time_types].name, "note")
   eq(d.time_types[#d.time_types].category, nil, "a type outside every category has none")
   eq(d.time_categories[1].name, "work_time")
   local day = d.days[1]
-  -- 60 work + 60 call + 30 chat + 30 meeting + (11:30-12:00 of the webinar: 11:15-11:30 lies in the meeting) 30
+  -- 60 work + 60 call + 30 break + 30 chat + 30 meeting + (11:30-12:00 of the webinar: 11:15-11:30 lies in the meeting) 30
   eq(
     day.work,
-    60 + 60 + 30 + 30 + 30,
+    60 + 60 + 30 + 30 + 30 + 30,
     "the types of the category count as work time, an overlap once"
   )
   eq(day.first, "08:00")

@@ -58,15 +58,21 @@ M.TYPES = {
   "internal_call",
   "online_meeting",
   "break",
+  "lunch_break",
   "away",
   "absence",
+  "pto",
+  "vacation",
+  "paid_absence",
+  "unpaid",
   "travel",
   "note",
 }
 
----The category of each type that has one: `work_time` (Arbeitszeit) counts as work time in the sums, the balance and
----the first beginning and last end of a day. A type without a row is outside every category. A later category (lunch
----break, PTO, ...) is one more row here and in `M.CATEGORIES`.
+---The category of each type that has one: `work_time` (Arbeitszeit), `break` (breaks) and `absence` (absences). A type
+---without a row (`away`, `travel`, `note`) is outside every category. A category groups the types for the sums; whether a
+---type counts as work time or lowers the target of the day is the type's own flag (`WORK_TYPES`, `TARGET_TYPES`), because
+---`break` (short, counts as work) and `lunch_break` (does not) share one category.
 ---@type table<string, string>
 M.CATEGORY_OF = {
   work = "work_time",
@@ -74,11 +80,39 @@ M.CATEGORY_OF = {
   customer_call = "work_time",
   internal_call = "work_time",
   online_meeting = "work_time",
+  ["break"] = "break",
+  lunch_break = "break",
+  absence = "absence",
+  pto = "absence",
+  vacation = "absence",
+  paid_absence = "absence",
+  unpaid = "absence",
 }
 
 ---The categories, with their labels (`de`, `en`) for a reader to show.
 ---@type { name: string, label: { de: string, en: string } }[]
-M.CATEGORIES = { { name = "work_time", label = { de = "Arbeitszeit", en = "Work time" } } }
+M.CATEGORIES = {
+  { name = "work_time", label = { de = "Arbeitszeit", en = "Work time" } },
+  { name = "break", label = { de = "Pausen", en = "Breaks" } },
+  { name = "absence", label = { de = "Abwesenheit", en = "Absence" } },
+}
+
+---The types whose minutes count as work time (`time_stats` `work`, first/last of a day): the category `work_time` and
+---the short `break`; the `lunch_break` does not count.
+---@type table<string, boolean>
+M.WORK_TYPES = {
+  work = true,
+  meeting = true,
+  customer_call = true,
+  internal_call = true,
+  online_meeting = true,
+  ["break"] = true,
+}
+
+---The types that lower the target (Soll) of their day: PTO, vacation and paid absence do, `unpaid` does not, and a
+---plain `absence` keeps its old meaning (it does not; its `reason` is detail only).
+---@type table<string, boolean>
+M.TARGET_TYPES = { pto = true, vacation = true, paid_absence = true }
 
 ---The labels of the types (`de`, `en`), for a reader to show.
 ---@type table<string, { de: string, en: string }>
@@ -88,7 +122,12 @@ M.TYPE_LABELS = {
   customer_call = { de = "Remote-Kundencall", en = "Remote customer call" },
   internal_call = { de = "Interner Call", en = "Internal call" },
   online_meeting = { de = "Online-Meeting", en = "Online meeting" },
-  ["break"] = { de = "Pause", en = "Break" },
+  ["break"] = { de = "Kurze Pause", en = "Short break" },
+  lunch_break = { de = "Mittagspause", en = "Lunch break" },
+  pto = { de = "PTO", en = "PTO" },
+  vacation = { de = "Urlaub", en = "Vacation" },
+  paid_absence = { de = "Bezahlte Abwesenheit", en = "Paid absence" },
+  unpaid = { de = "Unbezahlt", en = "Unpaid" },
   away = { de = "Weg", en = "Away" },
   absence = { de = "Abwesenheit", en = "Absence" },
   travel = { de = "Reise", en = "Travel" },
@@ -102,12 +141,36 @@ function M.category(type_)
   return type(type_) == "string" and M.CATEGORY_OF[type_] or nil
 end
 
----The types with their category and labels, in the order of `M.TYPES` (the `time_types` of the contract).
----@return { name: string, category?: string, label: { de: string, en: string } }[]
+---Whether the minutes of a type count as work time.
+---@param type_ any
+---@return boolean
+function M.counts_as_work(type_)
+  return type(type_) == "string" and M.WORK_TYPES[type_] == true
+end
+
+---The key under which minutes of a type are counted once: the types that count as work time share one, every other type
+---shares with its category, a type outside every category stands alone.
+---@param type_ string
+---@return string
+function M.overlap_group(type_)
+  if M.WORK_TYPES[type_] then
+    return "work_time"
+  end
+  return M.CATEGORY_OF[type_] or type_
+end
+
+---The types with their category, flags and labels, in the order of `M.TYPES` (the `time_types` of the contract).
+---@return { name: string, category?: string, counts_as_work: boolean, reduces_target: boolean, label: { de: string, en: string } }[]
 function M.type_list()
   local out = {}
   for _, t in ipairs(M.TYPES) do
-    out[#out + 1] = { name = t, category = M.CATEGORY_OF[t], label = M.TYPE_LABELS[t] }
+    out[#out + 1] = {
+      name = t,
+      category = M.CATEGORY_OF[t],
+      counts_as_work = M.WORK_TYPES[t] == true,
+      reduces_target = M.TARGET_TYPES[t] == true,
+      label = M.TYPE_LABELS[t],
+    }
   end
   return out
 end
@@ -753,6 +816,7 @@ M.COVER_TYPES = {
   internal_call = true,
   online_meeting = true,
   ["break"] = true,
+  lunch_break = true,
   away = true,
   travel = true,
 }
@@ -854,7 +918,7 @@ function M.apply_priority(days)
     local hand_cover, same_type = {}, {}
     for _, it in ipairs(items) do
       -- the types of one category share their minutes: a call inside a `work` line counts once, as work time
-      local cat = M.CATEGORY_OF[it.e.type] or it.e.type
+      local cat = M.overlap_group(it.e.type)
       local taken = same_type[cat] or {}
       same_type[cat] = taken
       local parts = minus(it.from, it.to, taken)

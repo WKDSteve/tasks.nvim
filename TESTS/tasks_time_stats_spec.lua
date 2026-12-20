@@ -78,7 +78,7 @@ return function(H)
   -- the Monday: work, first and last, 24:00 closes the day
   local mon = d.days[2]
   eq(mon.period, "2026-12-28")
-  eq(mon.work, 190 + 280 + 60)
+  eq(mon.work, 190 + 280 + 60 + 30, "the short break counts as work time")
   eq(mon.first, "08:50")
   eq(mon["last"], "24:00")
   eq(
@@ -137,7 +137,7 @@ return function(H)
   eq(d.weeks[1].to, "2026-12-27")
   eq(d.weeks[1].partial, true)
   eq(d.weeks[1].dates, 1)
-  eq(d.weeks[2].work, 590)
+  eq(d.weeks[2].work, 620)
   eq(d.weeks[2].dates, 6)
   eq(
     vim.tbl_map(function(r)
@@ -145,7 +145,7 @@ return function(H)
     end, d.months),
     { "2026-12", "2027-01" }
   )
-  eq(d.months[1].work, 590)
+  eq(d.months[1].work, 620)
   eq(d.months[2].work, 0)
   eq(d.years[2].from, "2027-01-01")
   eq(d.years[2].partial, true)
@@ -170,7 +170,7 @@ return function(H)
   eq(#d.weekdays, 7)
   eq(d.weekdays[1].dates, 1)
   eq(d.weekdays[1].worked, 1)
-  eq(d.weekdays[1].work, 530)
+  eq(d.weekdays[1].work, 560)
   eq(d.weekdays[3].worked, 0, "the Wednesday off")
   eq(d.weekdays[7].dates, 1)
 
@@ -253,7 +253,7 @@ return function(H)
   local cli_text = table.concat(out)
   eq(code, 0, table.concat(err))
   has(cli_text, "2026-W52\t2026-12-27..2026-12-27\twork 0:00\t\n")
-  has(cli_text, "2026-W53\t2026-12-28..2027-01-02\twork 10:05\twork=10:05 break=0:30 away=0:15")
+  has(cli_text, "2026-W53\t2026-12-28..2027-01-02\twork 10:35\twork=10:05 break=0:30 away=0:15")
   has(cli_text, "absence/holiday=1d absence/vacation=1d")
   has(cli_text, "tag\tsap-100002\t4:40\twork=4:40\n")
   has(cli_text, "tag\t(none)\t")
@@ -288,7 +288,7 @@ return function(H)
     end,
   })
   eq(code, 0, table.concat(err))
-  has(table.concat(out), "2026-12-28\t2026-12-28..2026-12-28\twork 8:50\t")
+  has(table.concat(out), "2026-12-28\t2026-12-28..2026-12-28\twork 9:20\t")
 
   -- an --until before this month without --since begins on the first of its own month (review of ffee5f0)
   out, err = {}, {}

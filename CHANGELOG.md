@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `time_types`): six more calendar entry types, `lunch_break` (the lunch break:
+  no work time), `pto`, `vacation`, `paid_absence` (these three lower the target of their day) and `unpaid` (does not);
+  `break` stays the short break and now counts as work time. Categories `break` (`break`, `lunch_break`) and `absence`
+  (`absence`, `pto`, `vacation`, `paid_absence`, `unpaid`) next to `work_time`. `time_types[]` carries `counts_as_work`
+  and `reduces_target` per type (a flag per type, because `break` and `lunch_break` share a category);
+  `tasks.time_stats` carries `by_category` (totals and every period row) and `work` counts every type that counts as
+  work time. The older `absence` with a `reason` keeps its meaning (see `docs/ENGINE.md`, "Übergang"). Task
+  `tasks.nvim/zeit-typen-mittagspause-pto-urlaub-bezahlte-und-unbezahlte-2`.
 - `tasks-export/1` (additive, capability `time_types`): four calendar entry types, `meeting`, `customer_call`,
   `internal_call` and `online_meeting`, that count as work time like `work`: the category `work_time`
   (`time_entries.CATEGORY_OF`, `category(type)`) drives `work`, `first`/`last`, the balance and the patterns of

@@ -1350,7 +1350,7 @@ export type TimeEntries = Head & {
    */
   time_types: TimeTypeInfo[];
   /**
-   * The categories of the types (`work_time`: counts as work time).
+   * The categories of the types (`work_time`, `break`, `absence`).
    */
   time_categories: TimeCategoryInfo[];
   /**
@@ -1373,7 +1373,7 @@ export type TimeEntries = Head & {
   incomplete: string[];
 };
 /**
- * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting` (all four count as work time), `break`, `away` (away from the work at hand), `absence` (with a `reason`), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
+ * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting` (all four count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
  */
 export type TimeType =
   | "work"
@@ -1382,8 +1382,13 @@ export type TimeType =
   | "internal_call"
   | "online_meeting"
   | "break"
+  | "lunch_break"
   | "away"
   | "absence"
+  | "pto"
+  | "vacation"
+  | "paid_absence"
+  | "unpaid"
   | "travel"
   | "note";
 /**
@@ -1405,7 +1410,7 @@ export type TimeStats = Head & {
    */
   time_types: TimeTypeInfo[];
   /**
-   * The categories of the types (`work_time`: counts as work time).
+   * The categories of the types (`work_time`, `break`, `absence`).
    */
   time_categories: TimeCategoryInfo[];
   reasons: string[];
@@ -1415,6 +1420,10 @@ export type TimeStats = Head & {
    */
   open?: true;
   totals: TimeStatsSum[];
+  /**
+   * The totals per category, in the order of `time_categories`.
+   */
+  by_category?: TimeStatsCategorySum[];
   days: TimeStatsPeriod[];
   weeks: TimeStatsPeriod[];
   months: TimeStatsPeriod[];
@@ -3181,9 +3190,17 @@ export interface ContactEntry {
 export interface TimeTypeInfo {
   name: string;
   /**
-   * The category of the type (`work_time`); absent for a type outside every category.
+   * The category of the type (`work_time`, `break`, `absence`); absent for a type outside every category (`away`, `travel`, `note`).
    */
   category?: string;
+  /**
+   * The minutes of the type count as work time (`work` of `tasks.time_stats`): the types of `work_time` and the short `break`, not `lunch_break`. Per type, not per category: `break` and `lunch_break` share a category.
+   */
+  counts_as_work?: boolean;
+  /**
+   * The type lowers the target (Soll) of its day: `pto`, `vacation`, `paid_absence`. `unpaid` and a plain `absence` do not. The engine computes no target; a reader that does applies this flag.
+   */
+  reduces_target?: boolean;
   label: TimeLabel;
 }
 export interface TimeLabel {
@@ -3295,6 +3312,16 @@ export interface TimeStatsSum {
   open?: true;
 }
 /**
+ * The entries of one category (`time_categories`) in a row of `tasks.time_stats`: the minutes of the timed entries and the day-long ones as days. A type outside every category is in none.
+ */
+export interface TimeStatsCategorySum {
+  category: string;
+  minutes: number;
+  days: number;
+  count: number;
+  open?: true;
+}
+/**
  * A day, ISO week (`YYYY-Www`, Monday to Sunday), month (`YYYY-MM`) or year (`YYYY`) of `tasks.time_stats`, cut to the window: `from` and `to` are its days inside the window, `dates` how many, `partial` when the period reaches beyond it. Every period of the window is a row, also without entries.
  */
 export interface TimeStatsPeriod {
@@ -3308,7 +3335,7 @@ export interface TimeStatsPeriod {
    */
   open?: true;
   /**
-   * The minutes of the type `work`.
+   * The minutes of the types that count as work time (`time_types[].counts_as_work`).
    */
   work: number;
   /**
@@ -3320,6 +3347,10 @@ export interface TimeStatsPeriod {
    */
   last?: string;
   by_type: TimeStatsSum[];
+  /**
+   * The sums per category, in the order of `time_categories`.
+   */
+  by_category?: TimeStatsCategorySum[];
   /**
    * A day only (always there, maybe empty): its day-long entries, by id.
    */

@@ -1421,9 +1421,24 @@
       "required": ["name", "label"],
       "properties": {
         "name": { "type": "string" },
-        "category": { "type": "string", "description": "The category of the type (`work_time`); absent for a type outside every category." },
+        "category": { "type": "string", "description": "The category of the type (`work_time`, `break`, `absence`); absent for a type outside every category (`away`, `travel`, `note`)." },
+        "counts_as_work": { "type": "boolean", "description": "The minutes of the type count as work time (`work` of `tasks.time_stats`): the types of `work_time` and the short `break`, not `lunch_break`. Per type, not per category: `break` and `lunch_break` share a category." },
+        "reduces_target": { "type": "boolean", "description": "The type lowers the target (Soll) of its day: `pto`, `vacation`, `paid_absence`. `unpaid` and a plain `absence` do not. The engine computes no target; a reader that does applies this flag." },
         "label": { "$ref": "#/$defs/TimeLabel" }
       }
+    },
+    "TimeStatsCategorySum": {
+      "description": "The entries of one category (`time_categories`) in a row of `tasks.time_stats`: the minutes of the timed entries and the day-long ones as days. A type outside every category is in none.",
+      "type": "object",
+      "required": ["category", "minutes", "days", "count"],
+      "properties": {
+        "category": { "type": "string" },
+        "minutes": { "type": "integer", "minimum": 0 },
+        "days": { "type": "integer", "minimum": 0 },
+        "count": { "type": "integer", "minimum": 0 },
+        "open": { "const": true }
+      },
+      "additionalProperties": false
     },
     "TimeCategoryInfo": {
       "type": "object",
@@ -1439,8 +1454,8 @@
       "properties": { "de": { "type": "string" }, "en": { "type": "string" } }
     },
     "TimeType": {
-      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting` (all four count as work time), `break`, `away` (away from the work at hand), `absence` (with a `reason`), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.",
-      "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "break", "away", "absence", "travel", "note"]
+      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting` (all four count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.",
+      "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "break", "lunch_break", "away", "absence", "pto", "vacation", "paid_absence", "unpaid", "travel", "note"]
     },
     "TimeEntryItem": {
       "description": "One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).",
@@ -1502,7 +1517,7 @@
         "source": { "type": "string" },
         "types": { "type": "array", "items": { "type": "string" }, "description": "The types this engine knows, in its order." },
         "time_types": { "type": "array", "items": { "$ref": "#/$defs/TimeTypeInfo" }, "description": "The types with their category and labels, in the order of `types`: a reader shows these names and copies nothing." },
-        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types (`work_time`: counts as work time)." },
+        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types (`work_time`, `break`, `absence`)." },
         "reasons": { "type": "array", "items": { "type": "string" }, "description": "The reasons of an absence this engine knows." },
         "items": { "type": "array", "items": { "$ref": "#/$defs/TimeEntryItem" } },
         "truncated": { "const": true, "description": "The window holds more entries than one read lists (5000); `sums` and `totals` still count them all. Ask for a smaller window." },
@@ -1551,10 +1566,11 @@
         "dates": { "type": "integer", "minimum": 1 },
         "partial": { "const": true },
         "open": { "const": true, "description": "An open entry of today counts in the figures of the period, with its minutes up to now." },
-        "work": { "type": "integer", "minimum": 0, "description": "The minutes of the type `work`." },
+        "work": { "type": "integer", "minimum": 0, "description": "The minutes of the types that count as work time (`time_types[].counts_as_work`)." },
         "first": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "A day only: the beginning of its first `work` entry (wall time as written)." },
         "last": { "type": "string", "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$", "description": "A day only: the end of its last `work` entry." },
         "by_type": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsSum" } },
+        "by_category": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsCategorySum" }, "description": "The sums per category, in the order of `time_categories`." },
         "all_day": {
           "type": "array",
           "description": "A day only (always there, maybe empty): its day-long entries, by id.",
@@ -1588,11 +1604,12 @@
         "area": { "type": "string" },
         "types": { "type": "array", "items": { "type": "string" }, "description": "The types this engine knows, in its order (the order of every `by_type`)." },
         "time_types": { "type": "array", "items": { "$ref": "#/$defs/TimeTypeInfo" }, "description": "The types with their category and labels, in the order of `types`: a reader shows these names and copies nothing." },
-        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types (`work_time`: counts as work time)." },
+        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types (`work_time`, `break`, `absence`)." },
         "reasons": { "type": "array", "items": { "type": "string" } },
         "zones": { "type": "array", "items": { "type": "string" } },
         "open": { "const": true, "description": "An open entry of today counts in the figures, with its minutes up to now: they grow until it has its end (capability `time_open_entries`)." },
         "totals": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsSum" } },
+        "by_category": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsCategorySum" }, "description": "The totals per category, in the order of `time_categories`." },
         "days": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsPeriod" } },
         "weeks": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsPeriod" } },
         "months": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsPeriod" } },

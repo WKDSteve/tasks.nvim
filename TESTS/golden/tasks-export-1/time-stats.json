@@ -1,7 +1,47 @@
 {
+  "by_category": [
+    {
+      "category": "work_time",
+      "count": 1,
+      "days": 0,
+      "minutes": 75
+    },
+    {
+      "category": "break",
+      "count": 1,
+      "days": 0,
+      "minutes": 30
+    },
+    {
+      "category": "absence",
+      "count": 1,
+      "days": 1,
+      "minutes": 0
+    }
+  ],
   "days": [
     {
       "all_day": [],
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        }
+      ],
       "by_type": [],
       "dates": 1,
       "from": "2026-01-04",
@@ -11,6 +51,26 @@
     },
     {
       "all_day": [],
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 1,
+          "days": 0,
+          "minutes": 75
+        },
+        {
+          "category": "break",
+          "count": 1,
+          "days": 0,
+          "minutes": 30
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        }
+      ],
       "by_type": [
         {
           "count": 1,
@@ -34,10 +94,10 @@
       "dates": 1,
       "first": "09:00",
       "from": "2026-01-05",
-      "last": "10:15",
+      "last": "12:30",
       "period": "2026-01-05",
       "to": "2026-01-05",
-      "work": 75
+      "work": 105
     },
     {
       "all_day": [
@@ -47,6 +107,26 @@
           "reason": "vacation",
           "title": "Away",
           "type": "absence"
+        }
+      ],
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 1,
+          "days": 1,
+          "minutes": 0
         }
       ],
       "by_type": [
@@ -66,6 +146,26 @@
     },
     {
       "all_day": [],
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        }
+      ],
       "by_type": [],
       "dates": 1,
       "from": "2026-01-07",
@@ -74,7 +174,7 @@
       "work": 0
     }
   ],
-  "digest": "sha256:8c6ff3cc49f0b4c2",
+  "digest": "sha256:8623ad422a1a1eed",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -85,6 +185,26 @@
   "kind": "tasks.time_stats",
   "months": [
     {
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 1,
+          "days": 0,
+          "minutes": 75
+        },
+        {
+          "category": "break",
+          "count": 1,
+          "days": 0,
+          "minutes": 30
+        },
+        {
+          "category": "absence",
+          "count": 1,
+          "days": 1,
+          "minutes": 0
+        }
+      ],
       "by_type": [
         {
           "count": 1,
@@ -117,7 +237,7 @@
       "partial": true,
       "period": "2026-01",
       "to": "2026-01-07",
-      "work": 75
+      "work": 105
     }
   ],
   "plugin": "tasks.nvim",
@@ -462,7 +582,7 @@
         }
       ],
       "first": 0,
-      "last": 1,
+      "last": 0,
       "slot": 40,
       "start": "10:00"
     },
@@ -539,7 +659,7 @@
         }
       ],
       "first": 0,
-      "last": 0,
+      "last": 1,
       "slot": 49,
       "start": "12:15"
     },
@@ -924,62 +1044,13 @@
         "en": "Work time"
       },
       "name": "work_time"
-    }
-  ],
-  "time_types": [
-    {
-      "category": "work_time",
-      "label": {
-        "de": "Arbeitszeit",
-        "en": "Work"
-      },
-      "name": "work"
-    },
-    {
-      "category": "work_time",
-      "label": {
-        "de": "Meeting",
-        "en": "Meeting"
-      },
-      "name": "meeting"
-    },
-    {
-      "category": "work_time",
-      "label": {
-        "de": "Remote-Kundencall",
-        "en": "Remote customer call"
-      },
-      "name": "customer_call"
-    },
-    {
-      "category": "work_time",
-      "label": {
-        "de": "Interner Call",
-        "en": "Internal call"
-      },
-      "name": "internal_call"
-    },
-    {
-      "category": "work_time",
-      "label": {
-        "de": "Online-Meeting",
-        "en": "Online meeting"
-      },
-      "name": "online_meeting"
     },
     {
       "label": {
-        "de": "Pause",
-        "en": "Break"
+        "de": "Pausen",
+        "en": "Breaks"
       },
       "name": "break"
-    },
-    {
-      "label": {
-        "de": "Weg",
-        "en": "Away"
-      },
-      "name": "away"
     },
     {
       "label": {
@@ -987,20 +1058,155 @@
         "en": "Absence"
       },
       "name": "absence"
+    }
+  ],
+  "time_types": [
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work"
+      },
+      "name": "work",
+      "reduces_target": false
     },
     {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Meeting",
+        "en": "Meeting"
+      },
+      "name": "meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Remote-Kundencall",
+        "en": "Remote customer call"
+      },
+      "name": "customer_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Interner Call",
+        "en": "Internal call"
+      },
+      "name": "internal_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Online-Meeting",
+        "en": "Online meeting"
+      },
+      "name": "online_meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": true,
+      "label": {
+        "de": "Kurze Pause",
+        "en": "Short break"
+      },
+      "name": "break",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": false,
+      "label": {
+        "de": "Mittagspause",
+        "en": "Lunch break"
+      },
+      "name": "lunch_break",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Weg",
+        "en": "Away"
+      },
+      "name": "away",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "PTO",
+        "en": "PTO"
+      },
+      "name": "pto",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Urlaub",
+        "en": "Vacation"
+      },
+      "name": "vacation",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Bezahlte Abwesenheit",
+        "en": "Paid absence"
+      },
+      "name": "paid_absence",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Unbezahlt",
+        "en": "Unpaid"
+      },
+      "name": "unpaid",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
       "label": {
         "de": "Reise",
         "en": "Travel"
       },
-      "name": "travel"
+      "name": "travel",
+      "reduces_target": false
     },
     {
+      "counts_as_work": false,
       "label": {
         "de": "Notiz",
         "en": "Note"
       },
-      "name": "note"
+      "name": "note",
+      "reduces_target": false
     }
   ],
   "totals": [
@@ -1037,8 +1243,13 @@
     "internal_call",
     "online_meeting",
     "break",
+    "lunch_break",
     "away",
     "absence",
+    "pto",
+    "vacation",
+    "paid_absence",
+    "unpaid",
     "travel",
     "note"
   ],
@@ -1070,7 +1281,7 @@
       ],
       "dates": 1,
       "weekday": 1,
-      "work": 75,
+      "work": 105,
       "worked": 1
     },
     {
@@ -1126,6 +1337,26 @@
   ],
   "weeks": [
     {
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        }
+      ],
       "by_type": [],
       "dates": 1,
       "from": "2026-01-04",
@@ -1135,6 +1366,26 @@
       "work": 0
     },
     {
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 1,
+          "days": 0,
+          "minutes": 75
+        },
+        {
+          "category": "break",
+          "count": 1,
+          "days": 0,
+          "minutes": 30
+        },
+        {
+          "category": "absence",
+          "count": 1,
+          "days": 1,
+          "minutes": 0
+        }
+      ],
       "by_type": [
         {
           "count": 1,
@@ -1167,11 +1418,31 @@
       "partial": true,
       "period": "2026-W02",
       "to": "2026-01-07",
-      "work": 75
+      "work": 105
     }
   ],
   "years": [
     {
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 1,
+          "days": 0,
+          "minutes": 75
+        },
+        {
+          "category": "break",
+          "count": 1,
+          "days": 0,
+          "minutes": 30
+        },
+        {
+          "category": "absence",
+          "count": 1,
+          "days": 1,
+          "minutes": 0
+        }
+      ],
       "by_type": [
         {
           "count": 1,
@@ -1204,7 +1475,7 @@
       "partial": true,
       "period": "2026",
       "to": "2026-01-07",
-      "work": 75
+      "work": 105
     }
   ],
   "zones": [
