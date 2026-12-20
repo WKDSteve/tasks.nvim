@@ -719,7 +719,7 @@ end
 ---@return { id: string, path: string, slug: string, renamed: boolean, ambiguous?: Tasks.NewAmbiguity }|nil result  # `renamed`: the slug asked for (or made of the title) was taken; `ambiguous`: the bare `[[slug]]` links the new plan made ambiguous (`wikilinks.new_ambiguity`)
 ---@return string|nil err
 ---@return table|nil info  # `{ code = "invalid_argument" }` for a project or stage that is wrong
-function M.new(area, opts)
+local function new_impl(area, opts)
   local root, rerr = vault.root(opts)
   if not root then
     return nil, rerr
@@ -1233,7 +1233,7 @@ end
 ---@return { id: string, path: string, etag_before: string, etag_after: string, changed: boolean, before: table<string, any> }|nil result
 ---@return string|nil err
 ---@return table|nil info  # `{ code = "not_found"|"invalid_argument"|"conflict", problems? }`
-function M.set(id, patch, opts)
+local function set_impl(id, patch, opts)
   opts = opts or {}
   local root, rerr = vault.root(opts)
   if not root then
@@ -1653,7 +1653,7 @@ end
 ---@param opts? { root?: string, date?: string, today?: string, checkpoint_dir?: string, kind?: "plan"|"project" }
 ---@return { id: string, from: string, to: string, readme: string }|nil result
 ---@return string|nil err
-function M.close(id, opts)
+local function close_impl(id, opts)
   opts = opts or {}
   local root, rerr = vault.root(opts)
   if not root then
@@ -1848,6 +1848,112 @@ function M.close(id, opts)
   end
   checkpoint.discard(cp)
   return { id = id, from = plan.path, to = target, readme = readme_state }, nil
+end
+
+-- ── the overview block of a project, after one of its paths changed ──
+
+---Rewrite the generated blocks of the project files `ids` (`<!-- GENERATED:plan scope=... overview=<id> -->`): a path
+---that came, changed or ended makes the table of its project old. Independent of `chain.marker_docs`: the file of the
+---project is the one document that owns the block. A project that cannot be found (finished, or not named) is left
+---out; a block that cannot be refreshed is a note, never an error: the change that caused it stays.
+---@param ids table<string, boolean>
+---@param root string
+---@return string[] notes
+local function refresh_overviews(ids, root)
+  local notes = {}
+  local list = vim.tbl_keys(ids)
+  table.sort(list)
+  for _, id in ipairs(list) do
+    local file = require("tasks_nvim.projects").find(id, { root = root })
+    if file and file.path then
+      local res, err = require("tasks_nvim.plan_scope").refresh_document(file.path, root)
+      if not res then
+        notes[#notes + 1] = "the overview of " .. id .. " was not refreshed: " .. tostring(err)
+      else
+        for _, skipped in ipairs(res.skipped) do
+          notes[#notes + 1] = ("the overview of %s: %s"):format(id, skipped.reason)
+        end
+      end
+    end
+  end
+  return notes
+end
+
+---The project a path names, or nil (the path is not found: it was made, or finished, a moment ago).
+---@param id string
+---@param root string
+---@return string|nil
+local function project_of_path(id, root)
+  local file = require("tasks_nvim.paths").find(id, { root = root })
+  return file and file.project or nil
+end
+
+---@param res table|nil
+---@param ids table<string, boolean>
+---@param root string
+---@param dry boolean|nil
+local function settle_overviews(res, ids, root, dry)
+  if not res or dry then
+    return
+  end
+  local notes = refresh_overviews(ids, root)
+  if #notes > 0 then
+    res.notes = res.notes or {}
+    vim.list_extend(res.notes, notes)
+  end
+end
+
+---@param area string
+---@param opts Tasks.NewPlanOpts
+---@return table|nil result  # as `new_impl`; for a path of a project also `notes`: the overview block of the project could not be refreshed
+---@return string|nil err
+---@return table|nil info
+function M.new(area, opts)
+  local res, err, info = new_impl(area, opts)
+  if res and opts and opts.kind == "path" and not opts.dry_run then
+    local root = vault.root(opts)
+    local project = root and project_of_path(res.id, root)
+    if root and project then
+      settle_overviews(res, { [project] = true }, root)
+    end
+  end
+  return res, err, info
+end
+
+---@param id string
+---@param patch table<string, any>
+---@param opts? table
+---@return table|nil result  # as `set_impl`; for a path also `notes` (see `new`)
+---@return string|nil err
+---@return table|nil info
+function M.set(id, patch, opts)
+  local root = opts and opts.kind == "path" and not opts.dry_run and vault.root(opts) or nil
+  local ids = {}
+  if root then
+    ids[project_of_path(id, root) or ""] = true
+  end
+  local res, err, info = set_impl(id, patch, opts)
+  if root and res and res.changed then
+    ids[project_of_path(id, root) or ""] = true
+    ids[""] = nil
+    settle_overviews(res, ids, root)
+  end
+  return res, err, info
+end
+
+---@param id string
+---@param opts? table
+---@return table|nil result  # as `close_impl`; for a path also `notes` (see `new`)
+---@return string|nil err
+---@return table|nil info
+function M.close(id, opts)
+  local root = opts and opts.kind == "path" and not opts.dry_run and vault.root(opts) or nil
+  local project = root and project_of_path(id, root)
+  local res, err, info = close_impl(id, opts)
+  if root and res and project then
+    settle_overviews(res, { [project] = true }, root)
+  end
+  return res, err, info
 end
 
 return M

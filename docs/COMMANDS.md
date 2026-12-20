@@ -760,6 +760,10 @@ verb to run.
 project already in place (`<!-- GENERATED:plan scope=<slug> overview=<id> start -->`; `projects --of=<id>
 --write=<the project file>` fills it with the table of its paths), `## Takt`, `## Definition of done` and
 `## Entscheidungen`. It proposes no stages (a curriculum is ordered by its paths); `--phases` still sets some.
+The overview block renews itself: a learning path that comes (`path-new --project=`), changes (`set <path> project=`,
+`status=`, ...) or ends (`path-close`) rewrites the block in the project file of the path, of the old and the new project
+alike, without `chain.marker_docs`. A block that cannot be refreshed is a `note:` on stderr, the change stays; a project
+file without such a block is not touched. Progress inside a path (`node_set`) does not refresh it.
 
 ```sh
 tasks project-new tasks-desktop "Rust-Stack der App-Familie" --template=learning --areas=tasks-desktop,appkit

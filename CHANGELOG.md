@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The generated `overview=<id>` block of a project file renews itself after `path-new --project=`, `set`/`path_set` and
+  `path_close` of one of its learning paths (old and new project), without `chain.marker_docs`; a failure is a `note:`,
+  never an abort. Task `tasks.nvim/uebersichtsblock-eines-projekts-nach-path-new-set-und`.
 - `:Tasks plan --plan=<id>` shows the cross-cut of `touches`: `Plays into:`, `Touched by:` (with the open contributions)
   and the contributions as a list of their own; `touches.touched_by` is the one reading behind it and the contract's
   `plans[].touched_by`. Task `tasks.nvim/tasks-plan-und-task-formular-zeigen-touches-und-touched-by`.

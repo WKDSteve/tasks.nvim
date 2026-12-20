@@ -1881,6 +1881,9 @@ local function new_file_command(ctx, kind)
     return 0
   end
   ctx.say(("created\t%s\t%s"):format(res.id, res.path))
+  for _, note in ipairs(res.notes or {}) do
+    ctx.warn("note: " .. note)
+  end
   if res.ambiguous then
     ctx.warn("warn: " .. require("tasks_nvim.wikilinks").ambiguity_message(res.ambiguous))
   end
@@ -4255,6 +4258,9 @@ local function set_file(ctx, id, patch, kind)
     return (info and info.code == "invalid_argument") and 2 or 1
   end
   ctx.say(("set\t%s\t%s\t%s"):format(res.id, res.changed and "changed" or "unchanged", res.path))
+  for _, note in ipairs(res.notes or {}) do
+    ctx.warn("note: " .. note)
+  end
   return 0
 end
 
