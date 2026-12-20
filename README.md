@@ -395,8 +395,10 @@ so the run needs `FILETREE_NVIM_DIR=<checkout>` and passes with a note without i
 **Uses**
 
 - [ai.nvim](https://github.com/WKDSteve/ai.nvim): `:Tasks sheet-ai ask` sends the hand-over to ai.nvim (`ai.ask`) and puts the answer back into the buffer. ([picture](assets/graphs/pair/tasks.nvim--ai.nvim.png))
-- [appkit](https://github.com/WKDSteve/appkit): `tasks intent` takes a `wkd-intent/1` (its schema lives in appkit) and checks it as untrusted input before it creates or shows a task. ([picture](assets/graphs/pair/tasks.nvim--appkit.png))
+- [appkit](https://github.com/WKDSteve/appkit): `tasks intent` takes a `wkd-intent/1` (its schema lives in appkit) and checks it as untrusted input before it creates or shows a task. The schema `code-ref/1` (`schemas/code-ref/1`) is the shared pointer to a range of code, which a task holds in a fenced `code-ref` block. ([picture](assets/graphs/pair/tasks.nvim--appkit.png))
 - [cascade.nvim](https://github.com/WKDSteve/cascade.nvim): The task form of tasks.nvim cycles values with cascade.nvim when it is installed. ([picture](assets/graphs/pair/tasks.nvim--cascade.nvim.png))
+- [emojis.nvim](https://github.com/WKDSteve/emojis.nvim): The icon field of the task form inserts an emoji with the picker of emojis.nvim (`emojis.insert`) when it is installed, else it says so. ([picture](assets/graphs/pair/tasks.nvim--emojis.nvim.png))
+- [images.nvim](https://github.com/WKDSteve/images.nvim): The image of a learning point (`image` in the learning tree) is shown through images.nvim (`images.show`) when it is installed, else in mdview.nvim's browser preview or as text. ([picture](assets/graphs/pair/tasks.nvim--images.nvim.png))
 - [mdview.nvim](https://github.com/WKDSteve/mdview.nvim): tasks.nvim offers `:Tasks preview` and `--to=mdview` when mdview.nvim is installed. ([picture](assets/graphs/pair/tasks.nvim--mdview.nvim.png))
 - [pickers.nvim](https://github.com/WKDSteve/pickers.nvim): `:Tasks folder` of tasks.nvim uses pickers.nvim (`pickers.command`). ([picture](assets/graphs/pair/tasks.nvim--pickers.nvim.png))
 - [rules.nvim](https://github.com/WKDSteve/rules.nvim): `import --from-rules` of tasks.nvim turns a work list of rules.nvim (`rules-work-list/1`) into tasks of an area. ([picture](assets/graphs/pair/tasks.nvim--rules.nvim.png))
@@ -406,6 +408,7 @@ so the run needs `FILETREE_NVIM_DIR=<checkout>` and passes with a note without i
 **Used by**
 
 - [gopath.nvim](https://github.com/WKDSteve/gopath.nvim): gopath.nvim turns a task id under the cursor into its task file with the resolver of tasks.nvim (`tasks_nvim.resolve`). ([picture](assets/graphs/pair/gopath.nvim--tasks.nvim.png))
+- [mdview.nvim](https://github.com/WKDSteve/mdview.nvim): `:MDView view tasks` renders the open tasks of tasks.nvim by area (`tasks_nvim.scan`); the view is offered only when tasks.nvim can be loaded. ([picture](assets/graphs/pair/mdview.nvim--tasks.nvim.png))
 - [tasks-desktop](https://github.com/WKDSteve/tasks-desktop): tasks-desktop runs tasks.nvim as its engine, pinned in `engine.lock`: the engine is the only writer, the app shows and sends operations. ([picture](assets/graphs/pair/tasks-desktop--tasks.nvim.png))
 - [testing.nvim](https://github.com/WKDSteve/testing.nvim): A test sheet of testing.nvim names the task of the vault it belongs to (`task = "<area>/<id>"`). ([picture](assets/graphs/pair/testing.nvim--tasks.nvim.png))
 <!-- connections:end -->
