@@ -6,6 +6,7 @@
 return {
   id = "tasks.cli-history-backfill",
   feature = "tasks.cli-history-backfill",
+  task = "tasks.nvim/performance-pruefung-luecken-schliessen-katalog-feature-shee",
   title = "tasks.nvim: tasks history backfill fills the history rows of past days from git",
   engine = "rpc",
   perf = "cli", -- a headless way: its waiting is meant (testing.nvim docs/PERF.md)

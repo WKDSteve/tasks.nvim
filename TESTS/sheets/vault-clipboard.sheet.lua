@@ -10,6 +10,7 @@ local CLIPS = { "powershell", "pbcopy", "wl-copy", "xclip", "xsel", "clip.exe" }
 return {
   id = "tasks.vault-clipboard",
   feature = "tasks.vault-clipboard",
+  task = "tasks.nvim/performance-pruefung-luecken-schliessen-katalog-feature-shee",
   title = "tasks.nvim: :TasksVault clipboard copies the Backlog path with the clipboard program of the platform",
   engine = "rpc",
   sizes = { { rows = 24, cols = 120 } },

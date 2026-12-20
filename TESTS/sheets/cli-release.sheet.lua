@@ -4,6 +4,7 @@
 return {
   id = "tasks.cli-release",
   feature = "tasks.cli-release",
+  task = "tasks.nvim/feld-release-an-plan-und-projekt-lesen-pruefen-exportieren",
   title = "tasks.nvim: plan-new --release= writes the field and check judges its form and its repositories",
   engine = "rpc",
   perf = "cli", -- a headless way: its waiting is meant (testing.nvim docs/PERF.md)

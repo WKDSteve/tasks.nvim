@@ -6,6 +6,7 @@
 return {
   id = "tasks.cli-index-staged",
   feature = "tasks.cli-index-staged",
+  task = "tasks.nvim/performance-pruefung-luecken-schliessen-katalog-feature-shee",
   title = "tasks.nvim: tasks index <area> --staged builds the index from the staging area and stages it",
   engine = "rpc",
   perf = "cli", -- a headless way: its waiting is meant (testing.nvim docs/PERF.md)

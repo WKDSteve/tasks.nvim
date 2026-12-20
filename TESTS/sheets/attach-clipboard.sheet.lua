@@ -9,6 +9,7 @@
 return {
   id = "tasks.attach-clipboard",
   feature = "tasks.attach-clipboard",
+  task = "tasks.nvim/performance-pruefung-luecken-schliessen-katalog-feature-shee",
   title = "tasks.nvim: :Tasks attach <id> from=clipboard asks the clipboard program of the platform for the image",
   engine = "rpc",
   sizes = { { rows = 24, cols = 120 } },

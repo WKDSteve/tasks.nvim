@@ -9,6 +9,7 @@
 return {
   id = "tasks.stale-refs",
   feature = "tasks.stale-refs",
+  task = "tasks.nvim/tasks-plan-estimate-stale-refs-blockiert-den-editor-fuer-die",
   title = "tasks.nvim: :Tasks list --stale=refs and :Tasks plan --stale=refs date the refs of the tasks with git in the background",
   engine = "rpc",
   sizes = { { rows = 30, cols = 140 } },

@@ -9,6 +9,7 @@
 return {
   id = "tasks.code-ref",
   feature = "tasks.code-ref",
+  task = "tasks.nvim/tasks-new-aus-markierung-legt-den-kontext-als-code-ref-block",
   title = "tasks.nvim: :2,3Tasks new writes the code-ref block; a private area asks before the excerpt",
   engine = "rpc",
   sizes = { { rows = 30, cols = 140 } },

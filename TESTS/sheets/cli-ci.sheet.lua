@@ -7,6 +7,7 @@
 return {
   id = "tasks.cli-ci",
   feature = "tasks.cli-ci",
+  task = "tasks.nvim/performance-pruefung-luecken-schliessen-katalog-feature-shee",
   title = "tasks.nvim: tasks ci runs the gate and lints the generated indexes in a child Neovim",
   engine = "rpc",
   perf = "cli", -- a headless way: its waiting is meant (testing.nvim docs/PERF.md)
