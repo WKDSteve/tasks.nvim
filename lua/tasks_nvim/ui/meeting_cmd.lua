@@ -144,8 +144,10 @@ function M.open_cmd(ctx)
   M.open(m, ctx.flags and ctx.flags.section or nil)
 end
 
----`:Tasks meeting new <area> <line...>`: the rest of the line is read by the quick capture (day, time, @place, ...;
----every other word is the title); the meeting is made and opened.
+---`:Tasks meeting new <area> <line...> [--prep] [--prep-title=<title>] [--overlap=ok]`: the rest of the line is read
+---by the quick capture (day, time, @place, ...; every other word is the title); the meeting is made and opened. `--prep`
+---(or `--prep-title=`) also makes the preparation task due the day before (`meeting_new` with `prep`), `--overlap=ok`
+---says the meeting may overlap another. The engine judges all three.
 ---@param ctx table
 function M.new(ctx)
   local line = table.concat(ctx.rest or {}, " ")
@@ -159,11 +161,18 @@ function M.new(ctx)
   for _, p in ipairs(proposal.problems) do
     notify.warn("not read: " .. p)
   end
+  local flags = ctx.flags or {}
+  local fields = proposal.fields
+  if flags.overlap then
+    fields = vim.tbl_extend("force", fields, { overlap = flags.overlap })
+  end
   local entry = run_op({
     op = "meeting_new",
     area = ctx.args.area,
     title = proposal.title,
-    fields = proposal.fields,
+    fields = fields,
+    prep = (flags.prep == true or flags["prep-title"] ~= nil) or nil,
+    prep_title = flags["prep-title"],
   })
   if not entry then
     return
@@ -172,8 +181,9 @@ function M.new(ctx)
   if m then
     M.open(m, "agenda")
   end
+  local prep = entry.prep and (", preparation task " .. entry.prep.id) or ""
   notify.info(
-    ("%s made%s"):format(entry.id, #proposal.assumed > 0 and " (no day given: today)" or "")
+    ("%s made%s%s"):format(entry.id, prep, #proposal.assumed > 0 and " (no day given: today)" or "")
   )
 end
 

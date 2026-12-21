@@ -278,9 +278,10 @@ return function(H)
       },
     },
     -- `:Tasks meeting` picks, opens at a section and makes a meeting from one line; the CLI sets every field (the
-    -- editor's side here is the options of its last route, `meeting close`, as for every verb of several routes)
+    -- editor's side here is the options of all its routes together). `new` takes `--prep`, `--prep-title=` and
+    -- `--overlap=ok` like the CLI; the other fields are words of the quick line there
     ["meeting"] = {
-      composer = {},
+      composer = { "section" },
       cli = {
         "absent",
         "area",
@@ -298,9 +299,6 @@ return function(H)
         "notify",
         "notify-to",
         "online",
-        "overlap",
-        "prep",
-        "prep-title",
         "quick",
         "recording",
         "slug",
@@ -351,7 +349,8 @@ return function(H)
   -- the composer side: the first word of each flat route and the names of its options
   local composer, composer_flags = {}, {}
   for _, route in ipairs(routes.routes({ flat = true })) do
-    local names, flags = {}, {}
+    -- the options of all routes of a verb together (`meeting list|open|new|close` are one verb here)
+    local names, flags = composer[route.path[1]] or {}, composer_flags[route.path[1]] or {}
     for _, flag in ipairs(route.flags or {}) do
       names[flag.name] = true
       flags[flag.name] = flag.bool and true or false

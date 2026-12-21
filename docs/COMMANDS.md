@@ -1298,6 +1298,10 @@ Full-text search over the whole vault is a job for your picker's own grep on the
 
 ### `:Tasks meeting list|open|new|close`
 
+`new` also takes `--prep` (make a preparation task in the same area, due the day before, and name it in the meeting),
+`--prep-title=<title>` (its title, without blanks; implies `--prep`) and `--overlap=ok` (the meeting may overlap
+another), the same as `tasks meeting new` headless.
+
 The meetings of the vault (`<area>/MEETINGS/`) in the editor. `list [<area>] [--section=]` is a
 `vim.ui.select` over the meetings, the planned ones from yesterday on first (the earliest first),
 then the others (the latest first); a line names day and time, status, title, place or service

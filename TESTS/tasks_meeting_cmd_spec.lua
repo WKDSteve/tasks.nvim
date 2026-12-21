@@ -68,5 +68,39 @@ return function(H)
   eq(closed.status, "done")
   eq(closed.has_result, true)
   vim.cmd("bwipeout!")
+
+  -- `new --prep --overlap=ok`: a preparation task due the day before, named in the meeting; the meeting says `overlap: ok`
+  mc.new({
+    args = { area = "lib.nvim" },
+    rest = { "2026-10-07", "14:00-15:00", "Review" },
+    flags = { prep = true, overlap = "ok" },
+  })
+  meetings.reset_cache()
+  local review = assert(meetings.find("lib.nvim/review-2026-10-07", { root = root }))
+  eq(review.overlap_ok, true)
+  eq(#review.tasks, 1, "the preparation task is named")
+  local prep = assert(require("tasks_nvim.scan").find(review.tasks[1], { root = root }))
+  eq(prep.due, "2026-10-06")
+  vim.cmd("bwipeout!")
+
+  -- `--prep-title=` alone implies `--prep`
+  mc.new({
+    args = { area = "lib.nvim" },
+    rest = { "2026-10-09", "Demo" },
+    flags = { ["prep-title"] = "Slides" },
+  })
+  meetings.reset_cache()
+  local demo = assert(meetings.find("lib.nvim/demo-2026-10-09", { root = root }))
+  eq(assert(require("tasks_nvim.scan").find(demo.tasks[1], { root = root })).title, "Slides")
+  vim.cmd("bwipeout!")
+
+  -- the command line itself reaches the handler with the flags
+  require("tasks_nvim.bindings.usrcmds").register()
+  vim.cmd("Tasks meeting new lib.nvim 2026-10-12 Plan --prep --overlap=ok")
+  meetings.reset_cache()
+  local typed = assert(meetings.find("lib.nvim/plan-2026-10-12", { root = root }))
+  eq(typed.overlap_ok, true)
+  eq(#typed.tasks, 1)
+  vim.cmd("bwipeout!")
   vim.env.TASKS_VAULT = env_was
 end

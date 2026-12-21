@@ -7,6 +7,7 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `:Tasks meeting new` takes `--prep`, `--prep-title=` and `--overlap=ok`, like the headless `meeting new`.
 - The plan view (`:Tasks plan`) opens the plan or task an entry names with `<CR>` (`keys.plan.follow`); `tasks show`
   prints `touches`; `:Tasks touches [<id>]` ticks the plans an existing task plays into in a list.
 - `tasks-export/1` (additive, capability `time_types`): six more calendar entry types, `lunch_break` (the lunch break:

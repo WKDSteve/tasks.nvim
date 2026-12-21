@@ -1930,6 +1930,24 @@ local function nested_routes()
     {
       path = { "meeting", "new" },
       args = { { name = "area", type = "TASK_AREA", desc = "Area to make the meeting in" } },
+      flags = {
+        {
+          name = "prep",
+          bool = true,
+          desc = "Also make a preparation task due the day before and name it in the meeting",
+        },
+        {
+          name = "prep-title",
+          type = "STRING",
+          desc = "Preparation task title, no blanks (implies --prep)",
+        },
+        {
+          name = "overlap",
+          type = "STRING",
+          values = { "ok" },
+          desc = "ok: the meeting may overlap another one",
+        },
+      },
       desc = 'Make a meeting from the rest of the line, read by the quick capture ("Mo 14:00-15:00 Sync @teams https://... #area/task !-15m"), and open it',
       run = function(ctx)
         require("tasks_nvim.ui.meeting_cmd").new(ctx)
