@@ -133,6 +133,11 @@ return function(H)
     eq(jump.ids("see docs/a/b.md"), {}, "a longer path is no id")
     eq(jump.resolve(wide.id, root), assert(plans.find(wide.id, { root = root })).path)
     ok(jump.resolve(id, root), "a task resolves too")
+    H.write(
+      root .. "/lib.nvim/Backlog/FEATURES/2026-11-01_shipped.md",
+      "---\ntitle: Shipped\nstatus: done\nclosed_kind: plan\n---\n\nDone.\n"
+    )
+    ok(jump.resolve("lib.nvim/shipped", root), "a finished plan resolves too")
     eq(jump.resolve("lib.nvim/nothing-here", root), nil)
 
     -- ── `:Tasks plan` maps the key; following a line opens the file in a split ──
