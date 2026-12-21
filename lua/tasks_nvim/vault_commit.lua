@@ -12,7 +12,8 @@
 ---
 --- Key responsibilities:
 ---  - the `ROADMAP/TASKS.md` of every area the paths touch below `ROADMAP/`, rendered from the commit's own staging
----    area (`index.stage_area`)
+---    area (`index.stage_area`); a `ROADMAP/TASKS.md` named as a path is rendered too, also when the tree's copy is
+---    the one in `HEAD` (a stale index that landed is mended this way)
 ---  - the `Backlog/README.md` of those areas: `HEAD`'s, plus the rows of the backlog files the commit adds (taken from
 ---    the tree's README, where `done` wrote them), minus those it removes; rows of another session's `done` stay out
 ---  - the changed series files `_Telemetry/history/*.jsonl` (generated, merged by `union`, never another's work)
@@ -22,7 +23,7 @@
 --- `git diff --cached` sees what is committed) and `commit-msg` (on the message) itself through `git hook run`; a
 --- refusal stops the commit, a hook that is not installed is skipped. A dry run runs none.
 ---
---- Not its job: pushing.
+--- Not its job: pushing (`tasks_nvim.vault_push`; `tasks commit --push` runs both).
 
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
@@ -276,6 +277,12 @@ local function build(ctx, paths, head)
       local areas, serr = index.staged_areas({ root = ctx.root })
       if not areas then
         return nil, serr
+      end
+      for _, p in ipairs(paths) do
+        local area = p:match("^([^/]+)/ROADMAP/TASKS%.md$")
+        if area and vault.has_area(ctx.root, area) and not vim.tbl_contains(areas, area) then
+          areas[#areas + 1] = area
+        end
       end
       local out = {}
       for _, area in ipairs(areas) do

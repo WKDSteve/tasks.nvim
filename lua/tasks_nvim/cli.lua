@@ -324,13 +324,15 @@ commands:
                                           staging area with a conflict; notes when the tree keeps another index file (do not `git add` that one)
                                           index without an area also writes down the figures of today when the vault
                                           keeps a series (_Telemetry/history exists); --no-history leaves that out
-  commit <path>... --message=<text> [--dry-run]
+  commit <path>... --message=<text> [--push] [--attempts=n] [--dry-run]
                                           commit only these paths of the vault (files or folders, deletions and the
                                           moves of done included) with the TASKS.md and Backlog README of the areas
                                           they touch, generated from that commit, from a staging area of its own:
                                           another session's staged files stay staged and out; signed when
                                           commit.gpgsign is set; runs the pre-commit and commit-msg hooks (a refusal
-                                          stops it; not with --dry-run); does not push
+                                          stops it; not with --dry-run); --push then pushes that commit as `push <sha>` does,
+                                          but never rebases the main checkout (sync<TAB>skipped); when the push
+                                          fails the commit stands and exit 1 names the command to try again
   push [<sha>...] [--attempts=n] [--dry-run] [--no-sync] [--with-parents]
                                           push your own commits from a throwaway worktree on origin/main: the given
                                           ones (together or not at all; one that builds on a commit origin/main does
@@ -841,7 +843,7 @@ local SPECS = {
   hook = { value = {}, flag = {} },
   push = { value = { "attempts" }, flag = { "dry-run", "no-sync", "with-parents" } },
   ["merge-driver"] = { value = {}, flag = {} },
-  commit = { value = { "message" }, flag = { "dry-run" } },
+  commit = { value = { "message", "attempts" }, flag = { "dry-run", "push" } },
   new = {
     value = {
       "created",
@@ -2323,16 +2325,64 @@ commands.path = function(ctx)
   return 0
 end
 
----`commit <path>... --message=<text> [--dry-run]`: commit only these paths of the vault, with the generated index and
+---`--attempts=<n>` of `commit --push` and `push`.
+---@param ctx Tasks.CliCtx
+---@return boolean ok
+---@return integer|nil attempts
+local function attempts_of(ctx)
+  local given = ctx.args.opt.attempts
+  local n = given and tonumber(given) or nil
+  if given and (not n or n < 1 or n % 1 ~= 0) then
+    ctx.warn("error: --attempts takes a whole number >= 1")
+    return false
+  end
+  return true, n
+end
+
+---Say what a push did: `pushed` per commit, `skipped`, the sync, notes and worktrees.
+---@param ctx Tasks.CliCtx
+---@param res Tasks.PushResult
+---@return integer code
+local function say_push(ctx, res)
+  for _, s in ipairs(res.pushed) do
+    ctx.say(("pushed\t%s\ttry %d"):format(s:sub(1, 9), res.attempt))
+  end
+  for _, sk in ipairs(res.skipped or {}) do
+    ctx.warn(("skipped\t%s\t%s (it stays local)"):format(sk.sha:sub(1, 9), sk.why))
+  end
+  ctx.say(res.sync == "synced" and "synced" or ("sync\t" .. res.sync))
+  for _, n in ipairs(res.notes) do
+    ctx.warn("note: " .. n)
+  end
+  for _, w in ipairs(res.swept or {}) do
+    ctx.say("swept\t" .. w)
+  end
+  if res.leftover then
+    ctx.warn("warn: the worktree could not be removed (remove it by hand): " .. res.leftover)
+  end
+  return res.sync:sub(1, 6) == "failed" and 1 or 0
+end
+
+---`commit <path>... --message=<text> [--push] [--dry-run]`: commit only these paths of the vault, with the generated index and
 ---Backlog README of the areas they touch, from a staging area of its own (`tasks_nvim.vault_commit`). Prints
 ---`committed`, then one `path` line per changed file, `index` per area, and a note for generated files whose copy in
----the tree differs from the committed one.
+---the tree differs from the committed one. `--push` then pushes that one commit (`tasks_nvim.vault_push`); the main
+---checkout, which other sessions work in, is never rebased for it.
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.commit = function(ctx)
   local args = ctx.args
   if #args.pos == 0 or not args.opt.message then
     ctx.warn("error: commit takes paths of the vault and --message=<text>")
+    return 2
+  end
+  local push = args.opt.push == true
+  if args.opt.attempts and not push then
+    ctx.warn("error: --attempts needs --push")
+    return 2
+  end
+  local attempts_ok, attempts = attempts_of(ctx)
+  if not attempts_ok then
     return 2
   end
   local dry = args.opt["dry-run"] == true
@@ -2369,7 +2419,26 @@ commands.commit = function(ctx)
         .. res.settle_error
     )
   end
-  return 0
+  if not push or dry then
+    return 0
+  end
+  local pushed, perr = require("tasks_nvim.vault_push").push({
+    root = ctx.eo.root,
+    shas = { res.commit },
+    attempts = attempts,
+    sync = "linked",
+  })
+  if not pushed then
+    ctx.warn(
+      ("error: the commit %s stands, but it was not pushed: %s"):format(
+        res.commit:sub(1, 9),
+        tostring(perr)
+      )
+    )
+    ctx.warn(("try again with: tasks push %s --no-sync"):format(res.commit:sub(1, 9)))
+    return 1
+  end
+  return say_push(ctx, pushed)
 end
 
 ---`push [<sha>...]`: `tasks_nvim.vault_push`. Exit 1 when nothing could be pushed (the reason on stderr), 0 otherwise
@@ -2378,9 +2447,8 @@ end
 ---@return integer code
 commands.push = function(ctx)
   local args = ctx.args
-  local attempts = args.opt.attempts and tonumber(args.opt.attempts) or nil
-  if args.opt.attempts and (not attempts or attempts < 1 or attempts % 1 ~= 0) then
-    ctx.warn("error: --attempts takes a whole number >= 1")
+  local attempts_ok, attempts = attempts_of(ctx)
+  if not attempts_ok then
     return 2
   end
   local res, err = require("tasks_nvim.vault_push").push({
@@ -2411,23 +2479,7 @@ commands.push = function(ctx)
     end
     return 0
   end
-  for _, s in ipairs(res.pushed) do
-    ctx.say(("pushed	%s	try %d"):format(s:sub(1, 9), res.attempt))
-  end
-  for _, sk in ipairs(res.skipped or {}) do
-    ctx.warn(("skipped	%s	%s (it stays local)"):format(sk.sha:sub(1, 9), sk.why))
-  end
-  ctx.say(res.sync == "synced" and "synced" or ("sync	" .. res.sync))
-  for _, n in ipairs(res.notes) do
-    ctx.warn("note: " .. n)
-  end
-  for _, w in ipairs(res.swept or {}) do
-    ctx.say("swept\t" .. w)
-  end
-  if res.leftover then
-    ctx.warn("warn: the worktree could not be removed (remove it by hand): " .. res.leftover)
-  end
-  return res.sync:sub(1, 6) == "failed" and 1 or 0
+  return say_push(ctx, res)
 end
 
 ---`merge-driver install|status`, or what git runs (`%O %A %B %P`).

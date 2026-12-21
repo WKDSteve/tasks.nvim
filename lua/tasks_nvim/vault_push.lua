@@ -589,14 +589,92 @@ local function sync_checkout(top, prefix, remote_ref, notes)
   return "synced"
 end
 
+---The patch id of each commit without the generated files of the vault (`git diff-tree -p | git patch-id`). A commit
+---that changes nothing else has none, nor has a merge or one with a binary file (its patch does not say what changed).
+---@param top string
+---@param prefix string
+---@param shas string[]
+---@return table<string, string> ids  sha -> patch id
+local function content_ids(top, prefix, shas)
+  local ids = {}
+  if #shas == 0 then
+    return ids
+  end
+  ---@param args string[]
+  ---@param stdin string
+  ---@return string
+  local function pipe(args, stdin)
+    local res =
+      vim.system(vim.list_extend({ "git", "-C", top }, args), { text = true, stdin = stdin }):wait()
+    return res.code == 0 and res.stdout or ""
+  end
+  local own = {
+    "--",
+    ".",
+    (":(top,exclude,glob)%s*/ROADMAP/TASKS.md"):format(prefix),
+    (":(top,exclude,glob)%s*/Backlog/README.md"):format(prefix),
+    (":(top,exclude,glob)%s_Telemetry/history/*.jsonl"):format(prefix),
+  }
+  local stdin = table.concat(shas, "\n") .. "\n"
+  local binary, cur = {}, nil
+  local stat =
+    pipe(vim.list_extend({ "diff-tree", "--stdin", "-r", "--no-renames", "--numstat" }, own), stdin)
+  for _, line in ipairs(lines_of(stat)) do
+    if line:match("^%x+$") then
+      cur = line
+    elseif cur and line:match("^%-\t%-\t") then
+      binary[cur] = true
+    end
+  end
+  local patches =
+    pipe(vim.list_extend({ "diff-tree", "--stdin", "-r", "--no-renames", "-p" }, own), stdin)
+  for _, line in ipairs(lines_of(pipe({ "patch-id", "--stable" }, patches))) do
+    local id, sha = line:match("^(%x+) (%x+)$")
+    if id and not binary[sha] then
+      ids[sha] = id
+    end
+  end
+  return ids
+end
+
+---Which of the local commits `shas` `remote_ref` has already apart from the generated files. `git cherry` compares the
+---whole patch, but a push renders `TASKS.md` anew, so the commit on the remote often differs from its local original
+---in that file only.
+---@param top string
+---@param prefix string
+---@param remote_ref string
+---@param shas string[]
+---@return table<string, boolean> landed
+local function landed_content(top, prefix, remote_ref, shas)
+  local landed = {}
+  local ids = content_ids(top, prefix, shas)
+  if next(ids) == nil then
+    return landed
+  end
+  local args = { "rev-list", "--no-merges", remote_ref }
+  for _, s in ipairs(shas) do
+    args[#args + 1] = "^" .. s
+  end
+  local there = {}
+  for _, id in pairs(content_ids(top, prefix, lines_of(run(top, args)))) do
+    there[id] = true
+  end
+  for sha, id in pairs(ids) do
+    landed[sha] = there[id]
+  end
+  return landed
+end
+
 ---The commits `tasks push` without a sha takes: every local commit (no merges) not on `remote_ref` whose author is
 ---the repository's `user.email`, oldest first, minus those whose patch the remote already has (the local original of
----a commit an earlier push cherry-picked: `git cherry`). The others are named in `left_out`.
+---a commit an earlier push cherry-picked: `git cherry`, or the same apart from the generated files). The others are
+---named in `left_out`.
 ---@param top string
 ---@param remote_ref string
+---@param prefix? string  the vault's folder in the repository (`rev-parse --show-prefix`)
 ---@return string[] shas
 ---@return { sha: string, why: string }[] left_out
-function M.own_commits(top, remote_ref)
+function M.own_commits(top, remote_ref, prefix)
   local me = (run(top, { "config", "user.email" })):lower()
   local landed = {}
   for line in (run(top, { "cherry", remote_ref, "HEAD" }) .. "\n"):gmatch("([^\n]*)\n") do
@@ -618,22 +696,31 @@ function M.own_commits(top, remote_ref)
       shas[#shas + 1] = sha
     end
   end
+  local there = landed_content(top, prefix or "", remote_ref, shas)
+  shas = vim.tbl_filter(function(sha)
+    if there[sha] then
+      left_out[#left_out + 1] = { sha = sha, why = "its patch is on " .. remote_ref .. " already" }
+    end
+    return not there[sha]
+  end, shas)
   return shas, left_out
 end
 
 ---The commits a push of the named `shas` takes, oldest first: the named ones in the order of history, plus, with
 ---`with_parents`, every commit they build on that `remote_ref` has neither as an ancestor nor by patch (`git
----cherry`: the local original of a commit an earlier push cherry-picked). Without `with_parents` such a predecessor
+---cherry`: the local original of a commit an earlier push cherry-picked; also when only the generated files differ,
+---because that push rendered them anew). Without `with_parents` such a predecessor
 ---is an error that names it: a pick of the named commit alone would miss its changes (a conflict, or worse, a push
 ---without them), and taking it along unasked could send another session's commit.
 ---@param top string
 ---@param remote_ref string
 ---@param shas string[]  full SHAs
 ---@param with_parents boolean
+---@param prefix? string  the vault's folder in the repository (`rev-parse --show-prefix`)
 ---@return string[]|nil list
 ---@return string|nil err
 ---@return string[]|nil taken  the predecessors taken along (`<sha> <author>: <subject>`)
-function M.chain(top, remote_ref, shas, with_parents)
+function M.chain(top, remote_ref, shas, with_parents, prefix)
   local named, landed = {}, {}
   for _, s in ipairs(shas) do
     named[s] = true
@@ -650,8 +737,15 @@ function M.chain(top, remote_ref, shas, with_parents)
   if not out then
     return nil, err
   end
+  local ahead = lines_of(out)
+  local open = vim.tbl_filter(function(sha)
+    return not named[sha] and not landed[sha]
+  end, ahead)
+  for sha in pairs(landed_content(top, prefix or "", remote_ref, open)) do
+    landed[sha] = true
+  end
   local list, missing, all = {}, {}, {}
-  for _, sha in ipairs(lines_of(out)) do
+  for _, sha in ipairs(ahead) do
     if named[sha] or not landed[sha] then
       all[#all + 1] = sha:sub(1, 9)
     end
@@ -838,8 +932,19 @@ function M.sweep(top, home, remote_ref, o)
   return removed, kept
 end
 
+---Whether `top` is a linked worktree of its clone. Its main checkout is the one other sessions work in.
+---@param top string
+---@return boolean
+local function is_linked(top)
+  local dir = git(top, { "rev-parse", "--path-format=absolute", "--git-dir" })
+  local common = git(top, { "rev-parse", "--path-format=absolute", "--git-common-dir" })
+  return dir ~= nil and common ~= nil and fsio.norm(dir):lower() ~= fsio.norm(common):lower()
+end
+
 ---Push local commits of the vault's repository to `origin/main` from a throwaway worktree.
----@param o? { root?: string, shas?: string[], attempts?: integer, remote?: string, branch?: string, sync?: boolean, pause_ms?: integer, dry_run?: boolean, with_parents?: boolean }
+---`sync`: `false` leaves the checkout as it is, `"linked"` brings it to the remote only when it is a linked worktree
+---(the main checkout holds the uncommitted files of other sessions), else it is always brought there.
+---@param o? { root?: string, shas?: string[], attempts?: integer, remote?: string, branch?: string, sync?: boolean|"linked", pause_ms?: integer, dry_run?: boolean, with_parents?: boolean }
 ---@return Tasks.PushResult|nil
 ---@return string|nil err
 function M.push(o)
@@ -870,7 +975,7 @@ function M.push(o)
       end
       list[#list + 1] = full
     end
-    local chain, cerr, taken = M.chain(top, remote_ref, list, o.with_parents == true)
+    local chain, cerr, taken = M.chain(top, remote_ref, list, o.with_parents == true, prefix)
     if not chain then
       return nil, cerr
     end
@@ -879,7 +984,7 @@ function M.push(o)
       along[#along + 1] = "took along (--with-parents): " .. t
     end
   else
-    list, left_out = M.own_commits(top, remote_ref)
+    list, left_out = M.own_commits(top, remote_ref, prefix)
   end
   local todo = {}
   for _, s in ipairs(list) do
@@ -1005,7 +1110,9 @@ function M.push(o)
   if fail then
     return nil, fail .. (res.leftover and (" (worktree left at " .. wt .. ")") or "")
   end
-  if o.sync ~= false then
+  if o.sync == "linked" and not is_linked(top) then
+    res.sync = "skipped (the main checkout is shared and stays as it is)"
+  elseif o.sync ~= false then
     run(top, { "fetch", "-q", remote, branch })
     res.sync = sync_checkout(top, prefix, remote_ref, res.notes)
     if #res.skipped > 0 and res.sync:find("^failed: conflict in ") then

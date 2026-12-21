@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks push` recognizes a local commit an earlier push landed also when the two differ in generated files only
+  (the push rendered `TASKS.md` anew); it was refused as a missing predecessor of the next commit, or taken again.
+- `tasks commit <area>/ROADMAP/TASKS.md` renders an index that is stale in `HEAD` instead of saying
+  `nothing to commit`.
 - The `inverse` of a `time_set` that moved an entry past another one of its day names the place the entry has now; it
   named the old place, so an undo changed the neighbour.
 - `move` into another area follows what `rename` follows: the `point:` of promoted tasks, the learning point arrows of
@@ -27,6 +31,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks commit <path>... --message=<text> --push [--attempts=n]` pushes the commit as `tasks push <sha>` does. The
+  main checkout is never rebased or stashed for it; when the push fails the commit stands and the message names the
+  command to try again.
 - The gaps of a day come from the engine: `gaps` of `tasks.time_entries` (`tasks-export/1`, additive, capability
   `time_gaps`) and `tasks time gaps [area]`, the stretches between two entries that no entry covers.
 - `tasks time set <area>/<YYYY-MM-DD>#<n>` changes a calendar entry (`--time`, `--end`, `--type`, `--title`, `--tags`,
