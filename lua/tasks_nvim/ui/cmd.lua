@@ -550,6 +550,9 @@ function M.plan(ctx)
         notify.error(tostring(err))
         return
       end
+      if format == "md" and (not target or target.kind == "buffer") then
+        require("tasks_nvim.ui.plan_jump").attach(vim.api.nvim_get_current_buf(), vault.root())
+      end
       notify.info(
         ("plan of %s: %d task(s), %d ready"):format(scope.title, #scope.tasks, #scope.plan.ready)
       )
@@ -2684,6 +2687,125 @@ function M.task_answer(ctx)
     )
   end
   ask(1)
+end
+
+-- ── task touches ─────────────────────────────────────────────────────────────
+
+---The plans the choice of `:Tasks touches` offers: the open plans without the task's own one, then what the task
+---already names and no open plan has (a finished plan stays ticked), sorted by id.
+---@param task Tasks.Task
+---@param root? string
+---@return { id: string, title?: string }[]
+local function touch_candidates(task, root)
+  local out, seen = {}, {}
+  for _, p in ipairs(require("tasks_nvim.plans").all({ root = root }) or {}) do
+    if p.id ~= task.plan and p.status ~= "done" then
+      out[#out + 1] = { id = p.id, title = p.title }
+      seen[p.id] = true
+    end
+  end
+  for _, id in ipairs(task.touches or {}) do
+    if not seen[id] then
+      out[#out + 1] = { id = id }
+      seen[id] = true
+    end
+  end
+  table.sort(out, function(a, b)
+    return a.id < b.id
+  end)
+  return out
+end
+
+---`:Tasks touches [<id>]`: set `touches` of an existing task by ticking plans. Each pick ticks or unticks one plan, the
+---first entry writes, leaving the list (`<Esc>`) writes nothing.
+---@param ctx table  composer context
+function M.task_touches(ctx)
+  if #ctx.rest > 0 then
+    notify.error("unexpected argument: " .. table.concat(ctx.rest, " "))
+    return
+  end
+  local id = ctx.args.id or buffer_task_id()
+  if not id then
+    notify.error("touches needs a task id (or run it in the buffer of a task)")
+    return
+  end
+  local root = vault.root()
+  local task, find_err = scan.find(id, { root = root })
+  if not task then
+    notify.error(find_err or ("no such open task: " .. id))
+    return
+  end
+  local plans = touch_candidates(task, root)
+  if #plans == 0 then
+    notify.info(("%s: there is no open plan it could play into"):format(task.id))
+    return
+  end
+  local ticked = {}
+  for _, pid in ipairs(task.touches or {}) do
+    ticked[pid] = true
+  end
+
+  local function write()
+    local ids = {}
+    for _, p in ipairs(plans) do
+      if ticked[p.id] then
+        ids[#ids + 1] = p.id
+      end
+    end
+    local refused = #ids > 0 and touches_refusal(ids, task.plan, root)
+    if refused then
+      notify.error(refused)
+      return
+    end
+    local was = vim.deepcopy(task.touches or {})
+    table.sort(was)
+    if vim.deep_equal(ids, was) then
+      notify.info(("touches of %s: unchanged"):format(task.id))
+      return
+    end
+    local res, err =
+      mutate.set(task.id, { touches = #ids > 0 and table.concat(ids, ", ") or mutate.REMOVE })
+    if not res then
+      notify.error(tostring(err))
+      return
+    end
+    if res.index_err then
+      notify.warn("task changed, but the index was not updated: " .. res.index_err)
+    end
+    if res.changed then
+      refresh_buffers(res.path)
+    end
+    notify.info(("touches of %s: %s"):format(res.id, res.changed and "changed" or "unchanged"))
+  end
+
+  local function ask()
+    local entries = { { done = true } }
+    vim.list_extend(entries, plans)
+    vim.ui.select(entries, {
+      prompt = "Touches: " .. task.id,
+      format_item = function(e)
+        if e.done then
+          return "[write]"
+        end
+        return ("[%s] %s%s"):format(
+          ticked[e.id] and "x" or " ",
+          e.id,
+          e.title and ("  " .. fsio.clean(e.title)) or ""
+        )
+      end,
+    }, function(e)
+      if not e then
+        return
+      end
+      if e.done then
+        write()
+        return
+      end
+      ticked[e.id] = not ticked[e.id] or nil
+      ask()
+    end)
+  end
+  ask()
 end
 
 -- ── task done ────────────────────────────────────────────────────────────────

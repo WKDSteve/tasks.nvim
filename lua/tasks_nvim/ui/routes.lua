@@ -984,6 +984,22 @@ local function nested_routes()
     },
 
     {
+      path = { "task", "touches" },
+      args = {
+        {
+          name = "id",
+          type = "TASK_ID",
+          optional = true,
+          desc = "Id of the task, as area/slug (none: the task of the current buffer)",
+        },
+      },
+      desc = "Tick the plans a task plays into (`touches`) in a list and write them: each pick ticks or unticks one plan, [write] writes, <Esc> writes nothing",
+      run = function(ctx)
+        cmd().task_touches(ctx)
+      end,
+    },
+
+    {
       path = { "task", "answer" },
       args = {
         {

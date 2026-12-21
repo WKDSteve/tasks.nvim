@@ -93,6 +93,8 @@ return function(H)
     -- `xp` and `reward` work on the point (and the path) in the buffer under the cursor; tasks-ops/1 `node_set` (`xp`)
     -- and `path_reward` are the headless way
     "reward",
+    -- `touches` ticks plans in a list; the CLI sets the field with `set <id> touches=...`
+    "touches",
     "xp",
   }
   local OPTIONS = {

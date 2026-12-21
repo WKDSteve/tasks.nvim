@@ -429,6 +429,14 @@ A new task whose slug another area already has turns every bare `[[slug]]` that 
 `warn: [[dep-a]] now names cascade.nvim/dep-a and lib.nvim/dep-a: wikilink-ambiguous in lib.nvim/linked (write the id
 there)`. The task is created all the same.
 
+### `:Tasks touches [<id>]`
+
+Sets [`touches`](CONTRACT.md) of an existing task in the editor: the open plans (without the task's own) are offered as a
+list, each pick ticks or unticks one, `[write]` writes the ticked ones, `<Esc>` writes nothing. A finished plan the task
+already names stays ticked in the list. Without an id it is the task of the current buffer. The engine refuses the same
+things as `set` does (the own plan, a plan twice, a plan that is none). `tasks show <id>` prints the field as `touches:`,
+and the command line sets it with `set <id> touches=...`.
+
 ### `:Tasks task answer <id> [question=<q1|#n> option=<n|clear>]`
 
 Answers a question of the `## Offene Fragen` section of an open task ([the format](CONTRACT.md#the-questions-of-a-task)). With `question=` and `option=` the answer is written
@@ -617,7 +625,8 @@ More than `blocked_by` shapes the plan, all of it optional:
   With `touches` in play the head says **Plays into:** (the plan's own `touches`) and **Touched by:** (the plans and
   open tasks whose `touches` name it, with the number of open contributions), and the tasks of other plans that name it
   stand in **Contributions from other plans**, a list of their own, never counted in the progress. A plan nobody names
-  that names none reads as before, and a `--write` block is left as it was.
+  that names none reads as before, and a `--write` block is left as it was. In the plan buffer `<CR>` on an entry opens
+  the plan or task it names (`keys.plan.follow`).
 - **`--write=<file>`** replaces only the generated block of a hand-written document:
   `<!-- GENERATED:plan scope=<name> start -->` ... `<!-- GENERATED:plan end -->`. The rest of the file keeps its bytes
   and its line endings **line by line** (a document with mixed endings is not normalised); headings inside the block

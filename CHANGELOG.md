@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The plan view (`:Tasks plan`) opens the plan or task an entry names with `<CR>` (`keys.plan.follow`); `tasks show`
+  prints `touches`; `:Tasks touches [<id>]` ticks the plans an existing task plays into in a list.
 - `tasks-export/1` (additive, capability `time_types`): six more calendar entry types, `lunch_break` (the lunch break:
   no work time), `pto`, `vacation`, `paid_absence` (these three lower the target of their day) and `unpaid` (does not);
   `break` stays the short break and now counts as work time. Categories `break` (`break`, `lunch_break`) and `absence`

@@ -55,6 +55,7 @@ local SCHEMA = {
     dashboard_input = "keymap",
     form = "keymap",
     learning = "keymap",
+    plan = "keymap",
     checklist = "keymap",
   },
 }

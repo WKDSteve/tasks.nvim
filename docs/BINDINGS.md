@@ -12,6 +12,7 @@ keymaps and no autocommands at load time (the browser preview adds a short-lived
 | `index` | `[<area>] [--all] [--check]` | (re)write `ROADMAP/TASKS.md`; `--check` writes nothing |
 | `new` | `[<area> [title...]] [kind= prio= effort= tags= category= severity= status=] [--folder]` | create a task (without arguments: the Markdown form) |
 | `set` | `<id> key=value ...` | change frontmatter |
+| `touches` | `[<id>]` | tick the plans a task plays into and write them (no id: the task of the buffer) |
 | `done` | `<id> [done_in= commits= date=] [--yes]` | finish after confirmation, move to `Backlog/` |
 | `attach` | `<id> <file> [name=]` | copy a file into the task's `assets/` (an entry of a checklist, `_list-<list>/<slug>`, takes one too) |
 | `checklist` | `[<list>]`, `new <title...>`, `add <list> <line...>` | the checklists (`_list-<slug>/`): pick or name one and it opens in a buffer of its own (keys below); make a list; add an entry (`#word` = tag) |
@@ -63,6 +64,7 @@ require("tasks_nvim").setup({
     form = { cancel = false, submit = "<C-CR>" },    -- `:Tasks new` form
     learning = { cycle = "<localleader>x" },          -- learning tree view (none by default)
     checklist = { toggle = "<Space>", promote = false }, -- checklist buffer
+    plan = { follow = "gf" },                         -- plan view (`:Tasks plan`)
   },
 })
 ```
@@ -70,8 +72,13 @@ require("tasks_nvim").setup({
 An action that is not named keeps its default. Dashboard actions: `status prio done filter sort export rescan
 backlog roadmap preview view assign move_down move_up help`, and while the AI functions are on `agent agent_run` (`gh` / `gH`:
 the task under the cursor to `:Tasks agent`, prefill / run). Form actions: `tick_space tick_enter submit cancel cancel_ctrl help icon`. Learning tree actions: `cycle promote unpromote image follow xp`. Checklist actions: `add toggle open delete promote
-indent outdent split join filter clear state refresh lists close help`. An unknown
+indent outdent split join filter clear state refresh lists close help`. Plan view action: `follow`. An unknown
 action name is reported (and listed in `:checkhealth`), never bound. The help (`g?`) lists the default keys.
+
+## Plan view (`:Tasks plan`, buffer-local)
+
+`<CR>` (`keys.plan.follow`) on a line that names a plan or task (**Plays into:**, **Touched by:**, a contribution) opens
+its file in a split; with several on one line, the one under the cursor, else a choice. The view stays open.
 
 ## Checklist (`:Tasks checklist`, buffer-local, `g?` shows them)
 

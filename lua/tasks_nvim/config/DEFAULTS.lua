@@ -53,6 +53,7 @@
 ---@field dashboard Tasks.KeyMap        Keys in the dashboard list window.
 ---@field dashboard_input Tasks.KeyMap  Keys in the dashboard input window (normal and insert mode).
 ---@field form Tasks.KeyMap             Buffer-local keys of the `:Tasks new` form.
+---@field plan Tasks.KeyMap             Buffer-local keys of the plan view (`:Tasks plan`): `follow` opens the plan or task named under the cursor.
 ---@field learning Tasks.KeyMap         Buffer-local keys of the learning tree view (`:Tasks learn`): `cycle`, `promote`, `unpromote`, `image`, `follow`, `xp`. None by default.
 ---@field checklist Tasks.KeyMap        Buffer-local keys of a checklist buffer (`:Tasks checklist`): `add`, `toggle`, `open`, `delete`, `promote`, `filter`, `clear`, `state`, `refresh`, `lists`, `close`, `help`.
 
@@ -185,6 +186,9 @@ return {
       cancel_ctrl = "<C-q>",
       help = "g?",
       icon = "<C-e>",
+    },
+    plan = {
+      follow = "<CR>",
     },
     learning = {
       cycle = false,
