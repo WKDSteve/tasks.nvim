@@ -5,6 +5,11 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Fixed
+
+- `move` into another area follows what `rename` follows: the `point:` of promoted tasks, the learning point arrows of
+  tasks and paths and a `refs:` entry that is the file's path; `preview` names them.
+
 ### Changed
 
 - A `parked` task with an open blocker (parked, unknown or in a cycle) has the plan state `parked`, no longer `stuck`:

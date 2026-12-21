@@ -11,9 +11,11 @@
 --- file back when a step fails (`rollback incomplete: <path>` names what could not be). A document that names the id
 --- is not rewritten: its generated blocks are refreshed, a hand-written mention is told in `notes`.
 ---
---- A rename (`opts.new_slug`, `tasks rename`) is the same change within one area under another slug; it also follows
---- what only an id change can leave behind: the `point:` of tasks promoted out of this one, the `-> <id>` arrows of the
---- learning points of tasks and paths, and a `refs:` entry that is the file's path. Finished tasks keep theirs.
+--- Both kinds of change also follow what an id change can leave behind: the `point:` of tasks promoted out of this one,
+--- the `-> <id>` arrows of the learning points of tasks and paths, and a `refs:` entry that is the file's path.
+--- Finished tasks keep theirs.
+---
+--- A rename (`opts.new_slug`, `tasks rename`) is the same change within one area under another slug.
 ---
 --- Not its job: `check` (which finds dangling ids after the fact), renaming a learning path.
 
@@ -222,35 +224,28 @@ function M.preview(id, to_area, opts)
       if vim.tbl_contains(t.after or {}, id) then
         out.references[#out.references + 1] = { kind = "after", id = t.id }
       end
-      local path_ref = opts.new_slug and vault_relative(root, task.path)
-      if
-        vim.tbl_contains(t.refs or {}, id)
-        or (path_ref and vim.tbl_contains(t.refs or {}, path_ref))
-      then
+      local path_ref = vault_relative(root, task.path)
+      if vim.tbl_contains(t.refs or {}, id) or vim.tbl_contains(t.refs or {}, path_ref) then
         out.references[#out.references + 1] = { kind = "refs", id = t.id }
       end
-      if opts.new_slug then
-        if type(t.point) == "string" and t.point:sub(1, #id + 1) == id .. "#" then
-          out.references[#out.references + 1] = { kind = "point", id = t.id }
-        end
+      if type(t.point) == "string" and t.point:sub(1, #id + 1) == id .. "#" then
+        out.references[#out.references + 1] = { kind = "point", id = t.id }
       end
     end
   end
-  if opts.new_slug then
-    local holders = {}
-    for _, t in ipairs(all) do
-      if t.location == "roadmap" and t.id ~= id then
-        holders[#holders + 1] = { id = t.id, path = t.path }
-      end
+  local holders = {}
+  for _, t in ipairs(all) do
+    if t.location == "roadmap" and t.id ~= id then
+      holders[#holders + 1] = { id = t.id, path = t.path }
     end
-    for _, p in ipairs(paths.all({ root = root }) or {}) do
-      holders[#holders + 1] = { id = p.id, path = p.path }
-    end
-    for _, h in ipairs(holders) do
-      local text = h.path and fsio.read(h.path)
-      if text and M.rename_arrows(text, id, new_id) then
-        out.references[#out.references + 1] = { kind = "arrow", id = h.id, path = h.path }
-      end
+  end
+  for _, p in ipairs(paths.all({ root = root }) or {}) do
+    holders[#holders + 1] = { id = p.id, path = p.path }
+  end
+  for _, h in ipairs(holders) do
+    local text = h.path and fsio.read(h.path)
+    if text and M.rename_arrows(text, id, new_id) then
+      out.references[#out.references + 1] = { kind = "arrow", id = h.id, path = h.path }
     end
   end
   local files = plans.all({ root = root }) or {}
@@ -299,18 +294,13 @@ function M.preview(id, to_area, opts)
       end
     end
   end
-  if opts.new_slug then
-    for _, t in ipairs(all) do
-      if
-        t.location ~= "roadmap"
-        and type(t.point) == "string"
-        and t.point:sub(1, #id + 1) == id .. "#"
-      then
-        out.notes[#out.notes + 1] = ("the finished task %s keeps its point: %s"):format(
-          t.id,
-          t.point
-        )
-      end
+  for _, t in ipairs(all) do
+    if
+      t.location ~= "roadmap"
+      and type(t.point) == "string"
+      and t.point:sub(1, #id + 1) == id .. "#"
+    then
+      out.notes[#out.notes + 1] = ("the finished task %s keeps its point: %s"):format(t.id, t.point)
     end
   end
   out.ok = #out.conflicts == 0
@@ -485,7 +475,7 @@ function M.move(id, to_area, opts)
           rewritten[#rewritten + 1] = { kind = ref.kind, id = ref.id }
         else
           local list = replaced(other[ref.kind], id, report.new_id)
-          if ref.kind == "refs" and opts.new_slug then
+          if ref.kind == "refs" then
             list = replaced(
               list or other.refs,
               vault_relative(root, task.path),
