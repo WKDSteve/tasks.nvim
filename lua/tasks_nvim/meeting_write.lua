@@ -49,6 +49,7 @@ M.KEYS = {
   "repeat",
   "repeat_until",
   "except",
+  "source",
 }
 
 ---The keys whose value is a list.
@@ -882,6 +883,24 @@ function M.new(area, opts)
   if not list then
     return nil, perr, { code = "invalid_argument" }
   end
+  -- an outside appointment is taken over once: a second time answers with the meeting that holds it (also a dry run)
+  local source
+  for _, kv in ipairs(list) do
+    if kv[1] == "source" and kv[2] ~= fm.REMOVE then
+      source = kv[2]
+    end
+  end
+  if source then
+    if not meetings.is_source(source) then
+      return nil, meetings.SOURCE_ERROR .. source, { code = "invalid_argument" }
+    end
+    local holder = meetings.find_source(root, source)
+    if holder then
+      return nil,
+        ("the appointment %s was taken over already: %s"):format(source, holder.id),
+        { code = "exists", details = { id = holder.id, source = source } }
+    end
+  end
   -- the frontmatter in the order of `M.KEYS`, then `created` and `updated`
   local by_key = {}
   for _, kv in ipairs(list) do
@@ -987,6 +1006,12 @@ function M.set(id, patch, opts)
   if patch.status == "done" then
     return nil,
       "a meeting is finished with meeting_close, not by status done",
+      { code = "invalid_argument" }
+  end
+  -- the mark of the appointment is written once, by `new`: a second meeting could else be given the same one
+  if patch.source ~= nil and patch.source ~= vim.NIL and patch.source ~= "" then
+    return nil,
+      "source is written by meeting_new only; it can be removed, not set",
       { code = "invalid_argument" }
   end
   local before = {}

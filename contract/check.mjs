@@ -213,6 +213,7 @@ mutate("a phase suggestion that is no kebab-case word", "result-projects", (d) =
   const failed = d.results.find((r) => r.error && r.error.details && r.error.details.suggestion);
   failed.error.details.suggestion = "Einführung";
 });
+mutate("a meeting source that names no day", "meetings", (d) => (d.items[0].source = "uid-without-day"));
 mutate("a meeting with an unknown field", "meetings", (d) => (d.items[0].surprise = 1));
 mutate("a meeting of a status nobody defined", "meetings", (d) => (d.items[0].status = "held"));
 mutate("a meeting address of a service nobody defined", "meetings", (d) => (d.items[1].online_service = "skype"));

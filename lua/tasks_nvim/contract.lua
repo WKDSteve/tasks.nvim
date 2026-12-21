@@ -127,6 +127,7 @@ M.CAPABILITIES = {
   "meeting_parse",
   "meeting_prep",
   "meeting_series",
+  "meeting_source",
   "meetings",
   "milestone",
   "milestone_new",
@@ -3647,6 +3648,8 @@ local function meeting_entry(root, m)
     has_recap = m.recap ~= nil,
     -- `overlap: ok` as the file writes it (capability `meeting_overlap_ok`)
     overlap = m.overlap_ok and "ok" or nil,
+    -- the outside appointment it was taken over from (capability `meeting_source`)
+    source = m.source,
     created = m.created,
     updated = m.updated,
     summary = clip(m.summary or "", M.LIMITS.summary),

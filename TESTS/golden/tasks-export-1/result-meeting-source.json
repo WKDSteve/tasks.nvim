@@ -1,0 +1,50 @@
+{
+  "client_op_id": "golden-meeting-source",
+  "digest": "sha256:a2adbb08ead017ea",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/jour-fixe-2026-10-21"
+      ],
+      "etag_after": "sha256:a1ea71118299546b",
+      "file": "lib.nvim/MEETINGS/jour-fixe-2026-10-21.md",
+      "id": "lib.nvim/jour-fixe-2026-10-21",
+      "n": 1,
+      "ok": true,
+      "op": "meeting_new",
+      "outcome": "created",
+      "renamed": false,
+      "slug": "jour-fixe-2026-10-21"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "exists",
+        "details": {
+          "id": "lib.nvim/jour-fixe-2026-10-21",
+          "source": "h-0123456789abcdef01234567:2026-10-21"
+        },
+        "message": "the appointment h-0123456789abcdef01234567:2026-10-21 was taken over already: lib.nvim/jour-fixe-2026-10-21",
+        "retryable": false
+      },
+      "n": 2,
+      "ok": false,
+      "op": "meeting_new",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

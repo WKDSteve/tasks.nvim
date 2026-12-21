@@ -3105,6 +3105,10 @@ export interface MeetingEntry {
    * `overlap: ok`: the meeting may share its time with another one; `check` gives no `meeting-overlap` for it and a front end draws no conflict (capability `meeting_overlap_ok`). Absent: a meeting at the same time as another one of its area is a conflict.
    */
   overlap?: "ok";
+  /**
+   * The outside appointment this meeting was taken over from, as the calendar reader keys it (`<uid>:<YYYY-MM-DD>`; capability `meeting_source`). A mark, no sync: the appointment changing changes nothing here. A second `meeting_new` with the same `source` is `exists` with `details { id, source }`.
+   */
+  source?: string;
   created?: Date;
   updated?: Date;
   summary: string;

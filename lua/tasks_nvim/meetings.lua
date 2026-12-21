@@ -502,6 +502,7 @@ end
 ---@field transcript? string      # An http(s) address, or a file below `assets/transcripts/`.
 ---@field recap? string           # The text of `## Zusammenfassung` / `## Recap`, without comments; nil when empty.
 ---@field overlap_ok? boolean       # `overlap: ok`: the meeting may share its time with another one.
+---@field source? string            # The outside appointment it was taken over from: the key of the calendar reader.
 ---@field created? string
 ---@field updated? string
 ---@field summary string
@@ -768,6 +769,13 @@ function M.parse(text, ctx)
       m[field] = value
     end
   end
+  local source = model.field_text(meta.source, "source", bad)
+  if source and M.is_source(source) then
+    m.source = source
+  elseif source then
+    bad("meeting-bad-source", M.SOURCE_ERROR .. source)
+  end
+
   local overlap = model.field_text(meta.overlap, "overlap", bad)
   if overlap == "ok" then
     m.overlap_ok = true
@@ -1011,6 +1019,36 @@ function M.all(opts)
   return out, errors
 end
 
+M.SOURCE_ERROR =
+  "source is no key of an appointment (<uid>:<YYYY-MM-DD>, letters, digits, _ . : / -): "
+
+---Whether `s` is the mark of an outside appointment: the key the calendar reader gives it (`ics_io`, `<uid>:<day>`,
+---the characters and the length of a key of a calendar entry).
+---@param s any
+---@return boolean
+function M.is_source(s)
+  if not require("tasks_nvim.time_entries").is_key(s) then
+    return false
+  end
+  local day = s:match(":(%d%d%d%d%-%d%d%-%d%d)$")
+  return day ~= nil and #s > #day + 1 and model.is_date(day)
+end
+
+---The meeting that was taken over from the appointment `source` (the first by id), or nil.
+---@param root string
+---@param source string
+---@return Tasks.Meeting|nil
+function M.find_source(root, source)
+  local list = M.all({ root = root })
+  local found
+  for _, m in ipairs(list or {}) do
+    if m.source == source and (not found or m.id < found.id) then
+      found = m
+    end
+  end
+  return found
+end
+
 ---A meeting by id.
 ---@param id string
 ---@param opts? { root?: string }
@@ -1144,6 +1182,8 @@ function M.occurrence_text(text, series, day)
     { "repeat", fm.REMOVE },
     { "repeat_until", fm.REMOVE },
     { "except", fm.REMOVE },
+    -- the appointment the series was taken over from stays with the series alone
+    { "source", fm.REMOVE },
     { "series", series.id },
   })
 end

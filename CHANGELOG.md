@@ -20,6 +20,10 @@ the version is not tagged yet (the repository is not published).
   newer), and rejects a `time-blocks/1` document or an operation naming the word. A calendar event whose category is
   `Training` or `Online_Training` now imports as that type. Task
   `tasks.nvim/zwei-zeit-typen-weiterbildung-und-online-weiterbildung`.
+- `tasks-export/1` and `tasks-ops/1` (additive, capability `meeting_source`): `meeting_new` takes `fields.source`, the
+  key of an outside appointment (`<uid>:<YYYY-MM-DD>`, as the calendar reader names it), writes it into the meeting and
+  the meeting entry carries it. A second `meeting_new` with the same `source` makes nothing and is `exists` with
+  `details { id, source }`; `meeting_set` can remove it, not set it; an occurrence of a series does not carry it.
 - `:Tasks meeting new` takes `--prep`, `--prep-title=` and `--overlap=ok`, like the headless `meeting new`.
 - The plan view (`:Tasks plan`) opens the plan or task an entry names with `<CR>` (`keys.plan.follow`); `tasks show`
   prints `touches`; `:Tasks touches [<id>]` ticks the plans an existing task plays into in a list.

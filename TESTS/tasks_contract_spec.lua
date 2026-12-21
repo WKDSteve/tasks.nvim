@@ -114,6 +114,7 @@ return function(H)
     "meeting_overlap_ok",
     "meeting_prep",
     "meeting_series",
+    "meeting_source",
     "milestone_new",
     "milestone_set",
     "move_area",

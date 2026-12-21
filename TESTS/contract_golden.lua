@@ -2393,6 +2393,22 @@ G.cases = {
     end,
   },
   {
+    -- an outside appointment taken over (capability `meeting_source`): made once, the second time refused with the
+    -- meeting that holds it, in a dry run too
+    name = "result-meeting-source",
+    method = "ops",
+    fresh = true,
+    request = function()
+      local op = {
+        op = "meeting_new",
+        area = "lib.nvim",
+        title = "Jour fixe",
+        fields = { date = "2026-10-21", source = "h-0123456789abcdef01234567:2026-10-21" },
+      }
+      return encode({ client_op_id = "golden-meeting-source", ops = { op, op } })
+    end,
+  },
+  {
     -- checklists for real (capability `checklists`): a list made and renamed (the inverses delete and put back), an
     -- entry made with `#tags` in its line (the inverse deletes), changed (the inverse puts back), deleted (the inverse
     -- makes it again), made a task of an area with its attachment (the entry is gone), a stale version a conflict, an

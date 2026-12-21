@@ -64,6 +64,7 @@
     "meeting_parse",
     "meeting_prep",
     "meeting_series",
+    "meeting_source",
     "meetings",
     "milestone",
     "milestone_new",

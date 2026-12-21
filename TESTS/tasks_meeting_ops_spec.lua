@@ -145,6 +145,70 @@ return function(H)
     "invalid_argument"
   )
 
+  -- ── meeting_new with `source`: an outside appointment is taken over once ──
+  local key = "h-0123456789abcdef01234567:2026-12-01"
+  local function take(title, dry_run, extra)
+    return one(
+      vim.tbl_extend("force", {
+        op = "meeting_new",
+        area = "lib.nvim",
+        title = title,
+        fields = { date = "2026-12-01", source = key },
+      }, extra or {}),
+      dry_run
+    )
+  end
+  local first = take("Jour fixe")
+  eq(first.ok, true, vim.inspect(first))
+  eq(file(first.id).source, key, "kept in the frontmatter")
+  for _, dry_run in ipairs({ true, false }) do
+    local refused = take("Jour fixe neu", dry_run)
+    eq(code(refused), "exists", vim.inspect(refused))
+    eq(
+      refused.error.details,
+      { id = first.id, source = key },
+      "the answer names the meeting there is"
+    )
+  end
+  local tasks_before = #(scan.area("lib.nvim", { root = root }) or {})
+  eq(code(take("Mit Vorbereitung", false, { prep = true })), "exists")
+  eq(
+    #(scan.area("lib.nvim", { root = root }) or {}),
+    tasks_before,
+    "no preparation task is left over"
+  )
+  for _, bad in ipairs({
+    "no-day",
+    "a b:2026-12-01",
+    ":2026-12-01",
+    "uid:2026-13-01",
+    ("x"):rep(120) .. ":2026-12-01",
+  }) do
+    local r = one({
+      op = "meeting_new",
+      area = "lib.nvim",
+      title = "Kaputt",
+      fields = { date = "2026-12-01", source = bad },
+    })
+    eq(code(r), "invalid_argument", bad)
+  end
+  local marked = one({ op = "meeting_set", id = first.id, patch = { source = key } })
+  eq(code(marked), "invalid_argument", "not set afterwards")
+  local unset = one({ op = "meeting_set", id = first.id, patch = { source = vim.NIL } })
+  eq(unset.ok, true, vim.inspect(unset))
+  eq(file(first.id).source, nil)
+  eq(take("Jour fixe neu").ok, true, "a removed mark frees the appointment")
+  -- an occurrence of a series carries none of the series' mark
+  local series = assert(one({
+    op = "meeting_new",
+    area = "lib.nvim",
+    title = "Serie",
+    fields = { date = "2026-12-02", ["repeat"] = "1w", source = "h-serie:2026-12-02" },
+  }))
+  local text = assert(H.read(root .. "/" .. series.file))
+  local occ = meetings.occurrence_text(text, file(series.id), "2026-12-09")
+  eq(occ:find("source:", 1, true), nil)
+
   -- ── meeting_set: a change, its inverse, done refused, a stale version ──
   local set = one({
     op = "meeting_set",
