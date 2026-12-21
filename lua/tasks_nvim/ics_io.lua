@@ -60,6 +60,11 @@ M.MAX_INTERVAL = 10000
 -- budget of the file, so that a later one is still read
 M.MAX_SERIES_STEPS = 50000
 
+---Most sections of one zone that may repeat every year (`RRULE`): they are the only ones that are worked out again
+---for each year asked for, so a zone with more is not computed. A zone export holds a few dozen at most; sections
+---that name single days are looked up, whatever their number.
+M.MAX_ZONE_RULES = 200
+
 -- The longest link of an event, in bytes
 M.MAX_LINK = 2000
 
@@ -604,11 +609,13 @@ local function read_rule(value)
   return rule
 end
 
----The observances of a `VTIMEZONE` of the file.
+---The observances of a `VTIMEZONE` of the file, or nil; with `why` when the zone is not computed.
 ---@param list table[]
 ---@return table[]|nil
+---@return string|nil why
 local function zone_of_file(list)
   local out = {}
+  local rules = 0
   for _, o in ipairs(list) do
     local start = o.props.DTSTART and read_time(o.props.DTSTART)
     local from = read_offset(o.props.TZOFFSETFROM and o.props.TZOFFSETFROM.value)
@@ -617,6 +624,12 @@ local function zone_of_file(list)
       local ob = { onset = { start.day, start.secs or 0 }, from = from, to = to }
       if o.props.RRULE then
         ob.rule = read_rule(o.props.RRULE.value)
+        if ob.rule then
+          rules = rules + 1
+          if rules > M.MAX_ZONE_RULES then
+            return nil, ("it has more than %d yearly rules"):format(M.MAX_ZONE_RULES)
+          end
+        end
       end
       for _, rd in ipairs(o.rdates or {}) do
         for _, part in ipairs(vim.split(rd, ",", { plain = true })) do
@@ -664,55 +677,124 @@ local function rule_day(rule, y)
   return dn >= first and dn or nil
 end
 
+-- A change of a zone is `{ u, off, n }`: from the instant `u` the offset is `off`; `n` is the position of its section
+-- (of two changes at one instant, the one of the earlier section counts)
+
+---@param a table
+---@param b table
+local function before_change(a, b)
+  if a[1] ~= b[1] then
+    return a[1] < b[1]
+  end
+  return a[3] > b[3]
+end
+
+---The last change of a sorted list at or before `t`, or nil.
+---@param list table[]
+---@param t integer
+---@return table|nil
+local function last_change(list, t)
+  local lo, hi = 1, #list
+  while lo <= hi do
+    local mid = math.floor((lo + hi) / 2)
+    if list[mid][1] <= t then
+      lo = mid + 1
+    else
+      hi = mid - 1
+    end
+  end
+  return list[hi]
+end
+
+---What `offset_at` looks up, built once per zone: the changes on single days, sorted, the sections that repeat and
+---the offset before the first change.
+---@param obs table[]
+---@return table
+local function index_of(obs)
+  if obs.index then
+    return obs.index
+  end
+  local index = { fixed = {}, yearly = {}, years = {}, before = 0 }
+  local earliest
+  for n, o in ipairs(obs) do
+    local function add(day, secs)
+      index.fixed[#index.fixed + 1] = { day * 86400 + secs - o.from, o.to, n }
+    end
+    local first = o.onset[1] * 86400 + o.onset[2] - o.from
+    if not earliest or first < earliest then
+      earliest, index.before = first, o.from
+    end
+    add(o.onset[1], o.onset[2])
+    for _, rd in ipairs(o.rdates or {}) do
+      add(rd[1], rd[2])
+    end
+    if o.rule then
+      index.yearly[#index.yearly + 1] = { o = o, n = n }
+    end
+  end
+  table.sort(index.fixed, before_change)
+  obs.index = index
+  return index
+end
+
+---The changes the yearly sections of a zone make in year `y`, sorted (kept for the next time).
+---@param index table
+---@param y integer
+---@return table[]
+local function year_changes(index, y)
+  local list = index.years[y]
+  if not list then
+    list = {}
+    for _, r in ipairs(index.yearly) do
+      local o = r.o
+      local dn = rule_day(o.rule, y)
+      if dn and dn >= o.onset[1] and (not o.rule["until"] or dn <= o.rule["until"]) then
+        list[#list + 1] = { dn * 86400 + o.onset[2] - o.from, o.to, r.n }
+      end
+    end
+    table.sort(list, before_change)
+    index.years[y] = list
+  end
+  return list
+end
+
 ---The offset of a zone at an instant (seconds since 1970 UTC).
 ---@param obs table[]
 ---@param t integer
 ---@return integer
 local function offset_at(obs, t)
-  local y = M.civil(math.floor(t / 86400))
-  local best, best_off, earliest, earliest_off
-  local function consider(day, secs, o)
-    local u = day * 86400 + secs - o.from
-    if u <= t and (not best or u > best) then
-      best, best_off = u, o.to
-    end
-  end
-  for _, o in ipairs(obs) do
-    local first = o.onset[1] * 86400 + o.onset[2] - o.from
-    if not earliest or first < earliest then
-      earliest, earliest_off = first, o.from
-    end
-    consider(o.onset[1], o.onset[2], o)
-    if o.rule then
-      for yy = y - 1, y do
-        local dn = rule_day(o.rule, yy)
-        if dn and dn >= o.onset[1] and (not o.rule["until"] or dn <= o.rule["until"]) then
-          consider(dn, o.onset[2], o)
-        end
+  local index = index_of(obs)
+  local best = last_change(index.fixed, t)
+  if #index.yearly > 0 then
+    local y = M.civil(math.floor(t / 86400))
+    for yy = y - 1, y do
+      local c = last_change(year_changes(index, yy), t)
+      if c and (not best or before_change(best, c)) then
+        best = c
       end
     end
-    for _, rd in ipairs(o.rdates or {}) do
-      consider(rd[1], rd[2], o)
-    end
   end
-  return best_off or earliest_off or 0
+  return best and best[2] or index.before
 end
 
 ---A resolver of zone names: the zones of the file first, then `ZONES`.
 ---@param file_zones table<string, table[]>
 ---@return fun(name: string): table[]|nil
 local function resolver(file_zones)
-  local cache = {}
+  local cache, whys = {}, {}
   return function(name)
     if cache[name] == nil then
-      local obs = file_zones[name] and zone_of_file(file_zones[name])
+      local obs
+      if file_zones[name] then
+        obs, whys[name] = zone_of_file(file_zones[name])
+      end
       if not obs and M.ZONES[name] then
         local z = M.ZONES[name]
         obs = z.make(z.off)
       end
       cache[name] = obs or false
     end
-    return cache[name] or nil
+    return cache[name] or nil, whys[name]
   end
 end
 
@@ -1302,9 +1384,13 @@ function M.to_blocks(text, opts)
     if t.utc then
       return w, false
     end
-    local obs = zone(t.tzid)
+    local obs, why = zone(t.tzid)
     if not obs then
-      return nil, false, ("the zone '%s' is not known"):format(t.tzid:gsub("%c", ""):sub(1, 64))
+      local name = t.tzid:gsub("%c", ""):sub(1, 64)
+      if why then
+        return nil, false, ("the zone '%s' is not computed: %s"):format(name, why)
+      end
+      return nil, false, ("the zone '%s' is not known"):format(name)
     end
     return to_utc(obs, w), false
   end

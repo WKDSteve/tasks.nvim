@@ -9,6 +9,8 @@ the version is not tagged yet (the repository is not published).
 
 - `move` into another area follows what `rename` follows: the `point:` of promoted tasks, the learning point arrows of
   tasks and paths and a `refs:` entry that is the file's path; `preview` names them.
+- A calendar file whose `VTIMEZONE` holds thousands of sections no longer holds the reader up for seconds: the changes of
+  a zone are sorted once and looked up. A zone with more than 200 yearly rules is not computed and said so.
 
 ### Changed
 

@@ -864,7 +864,8 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
   the reason, so the absences casedesk writes come back as such), else `note`.
 - Times with `Z` are UTC, with `TZID` in that zone (the file's `VTIMEZONE`, else the current rules of the EU, the US
   and some zones without summer time the engine knows, under their IANA and their Windows names), without either they
-  are the reader's wall time as they are. A wall time the clock skips is read forward, one that happens twice is the
+  are the reader's wall time as they are. A `VTIMEZONE` with more than 200 sections that repeat every year
+  (`ics_io.MAX_ZONE_RULES`) is not computed and said so (a known name takes the engine's rules instead). A wall time the clock skips is read forward, one that happens twice is the
   first. The zone of the document is `opts.tz`, else `X-WR-TIMEZONE`, else the zone of
   the first event that has one; a file of day-long or floating events has none.
 - Never taken: participants (`ATTENDEE`, `ORGANIZER`), the place, the text, alarms: a calendar entry is no meeting.
