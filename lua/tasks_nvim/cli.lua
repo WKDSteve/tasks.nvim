@@ -426,6 +426,11 @@ commands:
                                           finish: move to Backlog/; prints the tasks it freed and what to start
                                           next; --unblock sets the freed tasks that still say blocked to open;
                                           a routine (`repeat: 8w`) starts its next round (--last: it ends for good)
+  rename <area>/<slug> <new-slug> [--dry-run] [--no-index] [--by=<name>] [--force --note=<why>] [--commit]
+                                          give an open task another slug of its area: the file (or folder) and every
+                                          reference to the id follow (blocked_by, after, refs, point:, plan target,
+                                          milestones, meetings, learning point arrows, relative links); --dry-run lists
+                                          what would change
   reopen <area>/<slug> [--status=open|doing|blocked|parked|decision] [--commit] [--commit-message=text]
                                           bring a finished task back to ROADMAP/tasks (the id, or the name of its file
                                           in Backlog/): its row leaves Backlog/README.md, done_in and remind go, the
@@ -907,6 +912,10 @@ local SPECS = {
     flag = { "no-index", "no-next", "unblock", "last", "force", "ack", "commit", "no-plan-close" },
   },
   reopen = { value = { "status", "commit-message" }, flag = { "commit" } },
+  rename = {
+    value = { "by", "note", "commit-message" },
+    flag = { "dry-run", "no-index", "force", "commit" },
+  },
   point = { value = { "state", "reason", "result" }, flag = { "ack" } },
   -- `latest` is both: `--latest` (the configured screenshot folders) and `--latest=<folder>`.
   attach = {
@@ -4787,6 +4796,73 @@ function M.reopen_id(arg)
   return area .. "/" .. model.slug_of(file, "backlog")
 end
 
+---`tasks rename <area>/<slug> <new-slug> [--dry-run] [--no-index]`: an open task under another slug of its area, every
+---reference along (`tasks_nvim.moves`). Exit 0 renamed (or would be), 1 refused, 2 usage.
+---@param ctx Tasks.CliCtx
+---@return integer code
+function commands.rename(ctx)
+  local args, eo = ctx.args, ctx.eo
+  local id, slug = args.pos[1], args.pos[2]
+  if not id or not slug or #args.pos > 2 then
+    ctx.warn(
+      "error: usage: rename <area>/<slug> <new-slug> [--dry-run] [--no-index] [--by=<name>] [--force --note=<why>]"
+    )
+    return 2
+  end
+  local area = id:match("^([^/]+)/")
+  if not area then
+    ctx.warn("error: not an id <area>/<slug>: " .. fsio.clean(id))
+    return 2
+  end
+  local moves = require("tasks_nvim.moves")
+  local opts = {
+    root = eo.root,
+    today = eo.today,
+    new_slug = slug,
+    index = args.opt["no-index"] ~= true,
+    by = args.opt.by --[[@as string|nil]],
+    force = args.opt.force == true,
+    note = args.opt.note --[[@as string|nil]],
+  }
+  if args.opt["dry-run"] == true then
+    local report, err = moves.preview(id, area, opts)
+    if not report then
+      ctx.warn("error: " .. tostring(err))
+      return 1
+    end
+    for _, c in ipairs(report.conflicts) do
+      ctx.warn(("error: %s (%s)"):format(c.message, c.code))
+    end
+    if not report.ok then
+      return 1
+    end
+    ctx.say(("would-rename\t%s\t%s"):format(fsio.clean(report.id), fsio.clean(report.new_id)))
+    for _, r in ipairs(report.references) do
+      ctx.say(("would-change\t%s\t%s"):format(r.kind, fsio.clean(r.id or r.path or "")))
+    end
+    for _, n in ipairs(report.notes) do
+      ctx.warn("warn: " .. fsio.clean(n))
+    end
+    return 0
+  end
+  local res, err = moves.move(id, area, opts)
+  if not res then
+    ctx.warn("error: " .. tostring(err))
+    return 1
+  end
+  ctx.say(
+    ("renamed\t%s\t%s\t%s"):format(fsio.clean(res.id), fsio.clean(res.new_id), fsio.clean(res.to))
+  )
+  for _, w in ipairs(res.rewritten) do
+    ctx.say(("changed\t%s\t%s"):format(w.kind, fsio.clean(w.id or "")))
+  end
+  say_relinked(ctx, res.relinked)
+  for _, n in ipairs(res.notes or {}) do
+    ctx.warn("warn: " .. fsio.clean(n))
+  end
+  return 0
+end
+
 ---`tasks reopen <id> [--status=open|doing|blocked|parked|decision]`: a finished task back to `ROADMAP/tasks`, through
 ---the write door (`reopen` of `tasks-ops/1`): the index of its area and the milestones are brought in line there.
 ---@param ctx Tasks.CliCtx
@@ -4847,6 +4923,7 @@ end
 
 -- The other commands that write files in a shared vault: like `done`, they list or commit what they wrote (TASKS-08).
 commands.reopen = committing("reopen", commands.reopen)
+commands.rename = committing("rename", commands.rename)
 commands.new = committing("new", commands.new)
 commands["path-new"] = committing("path-new", commands["path-new"])
 commands["plan-close"] = committing("plan-close", commands["plan-close"])

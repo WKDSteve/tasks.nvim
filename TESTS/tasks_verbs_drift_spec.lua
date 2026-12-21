@@ -67,6 +67,9 @@ return function(H)
     "releases",
     -- `relink` mends the links of a vault once from a shell; done, reopen, move and folderize keep them by themselves
     "relink",
+    -- `rename` gives a task another slug from a shell; the pickers only move between areas, and tasks-ops/1 has
+    -- no op for it
+    "rename",
     -- `reports` and `report` list and read the reports and reference works for a shell or a hub; the editor opens the
     -- files themselves (tasks-desktop has the tab Documents)
     "report",

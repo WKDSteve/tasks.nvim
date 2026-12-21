@@ -1,5 +1,5 @@
 ---@module 'tasks_nvim.moves'
----@brief Moving a task to another area: the report of what the move would break (`preview`) and the move (`move`).
+---@brief Moving a task to another area, or giving it another slug: what would break (`preview`) and the change (`move`).
 ---@description
 --- A task id is `<area>/<slug>`, so moving a task changes its id, and every place that names the old id would point
 --- nowhere afterwards: the `blocked_by` and `after` of other tasks, the `target` of a plan file, a `refs:` entry that
@@ -11,7 +11,11 @@
 --- file back when a step fails (`rollback incomplete: <path>` names what could not be). A document that names the id
 --- is not rewritten: its generated blocks are refreshed, a hand-written mention is told in `notes`.
 ---
---- Not its job: `check` (which finds dangling ids after the fact).
+--- A rename (`opts.new_slug`, `tasks rename`) is the same change within one area under another slug; it also follows
+--- what only an id change can leave behind: the `point:` of tasks promoted out of this one, the `-> <id>` arrows of the
+--- learning points of tasks and paths, and a `refs:` entry that is the file's path. Finished tasks keep theirs.
+---
+--- Not its job: `check` (which finds dangling ids after the fact), renaming a learning path.
 
 local checkpoint = require("lib.nvim.checkpoint")
 local fm = require("lib.nvim.markdown.frontmatter")
@@ -19,8 +23,10 @@ local fm = require("lib.nvim.markdown.frontmatter")
 local done_flow = require("tasks_nvim.done_flow")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
+local lernbaum = require("tasks_nvim.lernbaum")
 local model = require("tasks_nvim.model")
 local mutate = require("tasks_nvim.mutate")
+local paths = require("tasks_nvim.paths")
 local plans = require("tasks_nvim.plans")
 local relink = require("tasks_nvim.relink")
 local scan = require("tasks_nvim.scan")
@@ -30,7 +36,7 @@ local wikilinks = require("tasks_nvim.wikilinks")
 local M = {}
 
 ---@class Tasks.MoveReference
----@field kind "blocked_by"|"after"|"plan_target"|"refs"|"document"|"meeting"
+---@field kind "blocked_by"|"after"|"plan_target"|"refs"|"document"|"meeting"|"milestone"|"point"|"arrow"
 ---@field id? string        # The task, plan or meeting that names the old id.
 ---@field path? string      # For a document: the file.
 
@@ -46,10 +52,59 @@ local M = {}
 ---@field references Tasks.MoveReference[]   # Places that name the old id and would dangle.
 ---@field notes string[]
 
----What moving `id` to `to_area` would do and break.
+---`body` of a file and what stands before it (the frontmatter block).
+---@param text string
+---@return string|nil head
+---@return string|nil body
+local function split_body(text)
+  local parsed = fm.parse(text)
+  if not parsed then
+    return nil, nil
+  end
+  local body = parsed.body or ""
+  return text:sub(1, #text - #body), body
+end
+
+---`text` with every arrow `-> old` of its learning points naming `new`; nil when it has none.
+---@param text string
+---@param old string
+---@param new string
+---@return string|nil
+function M.rename_arrows(text, old, new)
+  if not text:find(old, 1, true) then
+    return nil
+  end
+  local head, body = split_body(text)
+  if not head then
+    return nil
+  end
+  local tree = lernbaum.parse(body)
+  local hit = false
+  for _, node in ipairs(tree.nodes) do
+    if node.promoted == old then
+      node.promoted, node.dirty, hit = new, true, true
+    end
+  end
+  if not hit then
+    return nil
+  end
+  return head .. lernbaum.render(tree)
+end
+
+---The path of a file below the vault.
+---@param root string
+---@param path string
+---@return string
+local function vault_relative(root, path)
+  local prefix = fsio.norm(root) .. "/"
+  local p = fsio.norm(path)
+  return p:sub(1, #prefix) == prefix and p:sub(#prefix + 1) or p
+end
+
+---What moving `id` to `to_area` would do and break. With `new_slug` the task is renamed within its area.
 ---@param id string
 ---@param to_area string
----@param opts { root?: string, drafts?: table<string, Tasks.DraftTask> }  # `drafts`: a dry run's tasks that earlier `new` operations would create
+---@param opts { root?: string, new_slug?: string, drafts?: table<string, Tasks.DraftTask> }  # `drafts`: a dry run's tasks that earlier `new` operations would create
 ---@return Tasks.MovePreview|nil preview
 ---@return string|nil err
 ---@return table|nil info   # `{ code = "not_found"|"invalid_argument" }`
@@ -69,18 +124,37 @@ function M.preview(id, to_area, opts)
   if not vault.has_area(root, to_area) then
     return nil, "unknown area: " .. to_area, { code = "not_found" }
   end
-  if to_area == task.area then
+  local slug = opts.new_slug
+  if slug ~= nil then
+    local serr = vault.slug_error("slug", slug)
+    if serr then
+      return nil, serr, { code = "invalid_argument" }
+    end
+    if vault.is_reserved_name(slug) then
+      return nil,
+        ("slug '%s' is a reserved Windows device name"):format(slug),
+        { code = "invalid_argument" }
+    end
+    if to_area ~= task.area then
+      return nil, "a rename stays in its area", { code = "invalid_argument" }
+    end
+    if slug == task.slug then
+      return nil, id .. " has that slug already", { code = "invalid_argument" }
+    end
+  elseif to_area == task.area then
     return nil, id .. " is in that area already", { code = "invalid_argument" }
+  else
+    slug = task.slug
   end
-  local new_id = to_area .. "/" .. task.slug
+  local new_id = to_area .. "/" .. slug
   ---@type Tasks.MovePreview
   local out = {
     id = id,
     to_area = to_area,
     new_id = new_id,
     from = task.path,
-    to = task.folder and vault.folder_task_path(root, to_area, task.slug)
-      or vault.task_path(root, to_area, task.slug),
+    to = task.folder and vault.folder_task_path(root, to_area, slug)
+      or vault.task_path(root, to_area, slug),
     folder = task.folder,
     ok = true,
     conflicts = {},
@@ -94,7 +168,7 @@ function M.preview(id, to_area, opts)
   local function conflict(code, message)
     out.conflicts[#out.conflicts + 1] = { code = code, message = message }
   end
-  local open_path = vault.resolve_task(root, to_area, task.slug)
+  local open_path = vault.resolve_task(root, to_area, slug)
   if open_path then
     conflict("slug-taken", ("%s is an open task already"):format(new_id))
   end
@@ -102,18 +176,26 @@ function M.preview(id, to_area, opts)
   if not slugs then
     return nil, tostring(serr), { code = "io" }
   end
-  if slugs[task.slug] then
+  if slugs[slug] then
     conflict("slug-taken", ("%s is a finished task already"):format(new_id))
   end
   if plans.find(new_id, { root = root }) then
     conflict("slug-taken", ("%s is a plan already"):format(new_id))
   end
-  if vault.resolve_meeting(root, to_area, task.slug) then
+  if vault.resolve_meeting(root, to_area, slug) then
     conflict("slug-taken", ("%s is a meeting already"):format(new_id))
   end
   -- a contact keeps its place (nothing names a task from it): only its id is in the way
-  if vault.resolve_contact(root, to_area, task.slug) then
+  if vault.resolve_contact(root, to_area, slug) then
     conflict("slug-taken", ("%s is a contact already"):format(new_id))
+  end
+
+  -- a rename: also a learning path or a milestone of that name
+  if opts.new_slug and #out.conflicts == 0 and vault.has_plan_or_project(root, to_area, slug) then
+    conflict(
+      "slug-taken",
+      ("%s is taken by a plan, project, path, milestone, meeting or contact"):format(new_id)
+    )
   end
 
   -- who names the old id
@@ -140,8 +222,34 @@ function M.preview(id, to_area, opts)
       if vim.tbl_contains(t.after or {}, id) then
         out.references[#out.references + 1] = { kind = "after", id = t.id }
       end
-      if vim.tbl_contains(t.refs or {}, id) then
+      local path_ref = opts.new_slug and vault_relative(root, task.path)
+      if
+        vim.tbl_contains(t.refs or {}, id)
+        or (path_ref and vim.tbl_contains(t.refs or {}, path_ref))
+      then
         out.references[#out.references + 1] = { kind = "refs", id = t.id }
+      end
+      if opts.new_slug then
+        if type(t.point) == "string" and t.point:sub(1, #id + 1) == id .. "#" then
+          out.references[#out.references + 1] = { kind = "point", id = t.id }
+        end
+      end
+    end
+  end
+  if opts.new_slug then
+    local holders = {}
+    for _, t in ipairs(all) do
+      if t.location == "roadmap" and t.id ~= id then
+        holders[#holders + 1] = { id = t.id, path = t.path }
+      end
+    end
+    for _, p in ipairs(paths.all({ root = root }) or {}) do
+      holders[#holders + 1] = { id = p.id, path = p.path }
+    end
+    for _, h in ipairs(holders) do
+      local text = h.path and fsio.read(h.path)
+      if text and M.rename_arrows(text, id, new_id) then
+        out.references[#out.references + 1] = { kind = "arrow", id = h.id, path = h.path }
       end
     end
   end
@@ -191,6 +299,20 @@ function M.preview(id, to_area, opts)
       end
     end
   end
+  if opts.new_slug then
+    for _, t in ipairs(all) do
+      if
+        t.location ~= "roadmap"
+        and type(t.point) == "string"
+        and t.point:sub(1, #id + 1) == id .. "#"
+      then
+        out.notes[#out.notes + 1] = ("the finished task %s keeps its point: %s"):format(
+          t.id,
+          t.point
+        )
+      end
+    end
+  end
   out.ok = #out.conflicts == 0
   return out, nil
 end
@@ -232,6 +354,10 @@ end
 ---@field if_match? string         # The `etag` of the task file the caller saw.
 ---@field defer_stale_refs? boolean   # The editor: a marker block recorded with `--stale=refs` stays as it is (no `git log`).
 ---@field checkpoint_dir? string
+---@field new_slug? string         # Rename within the area (see the module header).
+---@field by? string               # Who does it, for the claim check.
+---@field force? boolean
+---@field note? string
 
 ---Move the open task `id` to `to_area`: the file (or folder) goes to the other area under the same slug, `updated` is
 ---set, every task that names the old id in `blocked_by`, `after` or `refs` and every plan whose `target` it is names the
@@ -284,14 +410,19 @@ function M.move(id, to_area, opts)
     return nil, "cannot update " .. task.path .. ": " .. tostring(uerr), { code = "io" }
   end
   -- what moves, for the relative links (`tasks_nvim.relink`): the file's own name the same files from the other area
+  local new_slug = opts.new_slug or task.slug
   local link_moves = task.folder
       and {
         {
           from = vault.task_dir(root, task.area, task.slug),
-          to = vault.task_dir(root, to_area, task.slug),
+          to = vault.task_dir(root, to_area, new_slug),
         },
       }
     or { { from = task.path, to = report.to } }
+  if task.folder and new_slug ~= task.slug then
+    -- the file inside takes the new name too (a file move wins over its folder's)
+    link_moves[#link_moves + 1] = { from = task.path, to = report.to }
+  end
   if opts.relink ~= false then
     new_text =
       relink.rewrite(new_text, fsio.dirname(task.path), fsio.dirname(report.to), link_moves)
@@ -299,7 +430,7 @@ function M.move(id, to_area, opts)
 
   -- what has to be rewritten: one patch per task, the plans, and the files the snapshot holds
   local patches, order = {}, {}
-  local plan_files, milestone_files = {}, {}
+  local plan_files, milestone_files, arrow_files = {}, {}, {}
   local rewritten = {}
   local tracked = {
     vault.index_path(root, task.area),
@@ -337,6 +468,10 @@ function M.move(id, to_area, opts)
         .. id
         .. " and is not rewritten: "
         .. tostring(ref.path)
+    elseif ref.kind == "arrow" then
+      arrow_files[#arrow_files + 1] = ref
+      tracked[#tracked + 1] = ref.path
+      rewritten[#rewritten + 1] = { kind = ref.kind, id = ref.id }
     elseif ref.kind ~= "meeting" then
       local other = scan.find(ref.id, { root = root })
       if other then
@@ -345,10 +480,22 @@ function M.move(id, to_area, opts)
           order[#order + 1] = ref.id
           tracked[#tracked + 1] = other.path
         end
-        local list = replaced(other[ref.kind], id, report.new_id)
-        if list then
-          patches[ref.id].patch[ref.kind] = list
+        if ref.kind == "point" then
+          patches[ref.id].patch.point = report.new_id .. other.point:sub(#id + 1)
           rewritten[#rewritten + 1] = { kind = ref.kind, id = ref.id }
+        else
+          local list = replaced(other[ref.kind], id, report.new_id)
+          if ref.kind == "refs" and opts.new_slug then
+            list = replaced(
+              list or other.refs,
+              vault_relative(root, task.path),
+              vault_relative(root, report.to)
+            ) or list
+          end
+          if list then
+            patches[ref.id].patch[ref.kind] = list
+            rewritten[#rewritten + 1] = { kind = ref.kind, id = ref.id }
+          end
         end
       end
     end
@@ -361,7 +508,9 @@ function M.move(id, to_area, opts)
 
   local progress = { renamed = false, created = false, removed = false }
   local src_dir = task.folder and vault.task_dir(root, task.area, task.slug) or nil
-  local dst_dir = task.folder and vault.task_dir(root, to_area, task.slug) or nil
+  local dst_dir = task.folder and vault.task_dir(root, to_area, new_slug) or nil
+  -- the task file as it lies in the moved folder before it takes the new name
+  local moved_file = task.folder and (dst_dir .. "/" .. vim.fs.basename(task.path)) or nil
 
   local function execute()
     local changed_msg = id .. " changed while it was being moved; nothing was changed, run it again"
@@ -381,6 +530,13 @@ function M.move(id, to_area, opts)
         return nil, "cannot move " .. src_dir .. ": " .. tostring(rn)
       end
       progress.renamed = true
+      if new_slug ~= task.slug then
+        local inner, ierr2 = fsio.rename(moved_file, report.to)
+        if not inner then
+          return nil, "cannot rename " .. moved_file .. ": " .. tostring(ierr2)
+        end
+        progress.inner = true
+      end
       local wrote, werr = fsio.write_atomic(report.to, new_text)
       if not wrote then
         return nil, "cannot write " .. report.to .. ": " .. tostring(werr)
@@ -443,6 +599,20 @@ function M.move(id, to_area, opts)
         end
       end
     end
+    -- after the `set`s above, which rewrite some of these files
+    for _, ref in ipairs(arrow_files) do
+      local wrote, werr = fsio.with_lock(ref.path, function()
+        local text = fsio.read(ref.path)
+        local new = text and M.rename_arrows(text, id, report.new_id)
+        if not new then
+          return true
+        end
+        return fsio.write_atomic(ref.path, new)
+      end)
+      if not wrote then
+        return nil, "cannot rewrite " .. ref.path .. ": " .. tostring(werr)
+      end
+    end
     for _, mr in ipairs(meeting_renames) do
       local wrote, werr = fsio.with_lock(mr.path, function()
         if fsio.read(mr.path) ~= mr.old then
@@ -472,6 +642,12 @@ function M.move(id, to_area, opts)
   end
   if not ok then
     local stuck = {}
+    if progress.inner then
+      local back, berr = attempt(fsio.rename, report.to, moved_file)
+      if not back then
+        stuck[#stuck + 1] = ("%s (cannot rename it back: %s)"):format(report.to, tostring(berr))
+      end
+    end
     if progress.renamed then
       local back, berr = attempt(fsio.rename, dst_dir, src_dir)
       if not back then

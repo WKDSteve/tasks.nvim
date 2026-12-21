@@ -964,6 +964,20 @@ area does the same on every run (`--no-history` leaves it out). `history backfil
 have a commit and no row from the history of the vault's repository; the progress goes to stderr, the repository is
 not touched. Details and the reasons: [ENGINE.md](ENGINE.md#the-series-of-the-figures-_telemetryhistory).
 
+### Headless: `rename <area>/<slug> <new-slug>` (a task under another slug)
+
+Gives an open task (a plain file or a folder task) another slug of the same area. Everything that names the id follows:
+`blocked_by`, `after` and `refs` (the id and the file's path) of other tasks, the `point:` of tasks promoted out of it,
+the `→ <id>` arrows of learning points in tasks and paths, the `target` of plan files, `includes:` of milestones,
+meetings, relative links and the claim. `--dry-run` lists what would change and writes nothing. A slug held by an open
+or finished task, a plan, project, path, milestone, meeting or contact is refused; a failing step puts the vault back.
+`--no-index`, `--by`, `--force --note=` and `--commit` as for `set`. A finished task and a hand-written mention in a
+document keep the old id. Renaming a learning path is not done by this command.
+
+```
+tasks rename lib.nvim/port-the-installer port-the-installer-to-rust --dry-run
+```
+
 ### Headless: `claim` and `unclaim` (reserve a task while you work on it)
 
 ```

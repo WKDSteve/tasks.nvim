@@ -14,6 +14,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks rename <area>/<slug> <new-slug> [--dry-run] [--no-index]`: an open task (file or folder) under another slug of
+  its area; `blocked_by`, `after`, `refs`, `point:`, the learning point arrows of tasks and paths, plan targets,
+  milestones, meetings, relative links and the claim follow, with a rollback. Learning paths are not renamed yet.
 - `tasks-export/1` (additive, capability `time_types`): two more calendar entry types, `training` (further training)
   and `online_training`, both of the category `work_time` and counting as work time, summed apart in `by_type`. An
   engine older than this reads such a line as a broken one (the day is not written until it is mended or the engine is
