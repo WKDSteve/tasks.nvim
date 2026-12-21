@@ -66,10 +66,10 @@ return function(H)
   for _, bad in ipairs({
     { "- 10:00-09:00 work", "time-bad-time" },
     { "- 25:00-26:00 work", "time-bad-time" },
-    { "- 09:00-10:00 standup", "time-bad-type" },
+    { "- 09:00-10:00 Standup", "time-bad-type" },
     { "- 09:00-10:00 work/vacation", "time-bad-type" },
     { "- all-day absence/party", "time-bad-type" },
-    { "- 09:00-10:00 work {colour=red}", "time-bad-attr" },
+    { "- 09:00-10:00 work {source=a!b}", "time-bad-attr" },
     { "- 09:00-10:00 work {source=demo} and more {x}", "time-bad-attr" },
   }) do
     local r, _, code = te.parse_line(bad[1])

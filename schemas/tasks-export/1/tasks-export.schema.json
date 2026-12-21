@@ -1460,7 +1460,12 @@
       "properties": { "de": { "type": "string" }, "en": { "type": "string" } }
     },
     "TimeType": {
-      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training) and `online_training` (all six count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.",
+      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training) and `online_training` (all six count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,39}$"
+    },
+    "TimeKnownType": {
+      "description": "A type the engine knows (see `TimeType`): the only ones `time_add`, `time_set` and an import take.",
       "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "training", "online_training", "break", "lunch_break", "away", "absence", "pto", "vacation", "paid_absence", "unpaid", "travel", "note"]
     },
     "TimeEntryItem": {
@@ -1708,7 +1713,7 @@
           "const": true
         },
         "type": {
-          "$ref": "#/$defs/TimeType"
+          "$ref": "#/$defs/TimeKnownType"
         },
         "reason": {
           "type": "string"

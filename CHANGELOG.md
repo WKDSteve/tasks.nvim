@@ -14,6 +14,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- A day file with a type word or an attribute the engine does not know is read and written back as it is instead of being
+  refused: the entry counts nothing, `check` warns (`time-unknown-type`, `time-unknown-attr`), `time_add` and `time_set`
+  still refuse the word. `tasks-export/1`: `TimeType` is now a word pattern (the known list is `TimeKnownType`, used by
+  `time-blocks/1`).
 - A `parked` task with an open blocker (parked, unknown or in a cycle) has the plan state `parked`, no longer `stuck`:
   `readiness.state`, the plan's `summary` and the history count it as parked (`tasks-export/1`, same schema, another
   value). `list --waiting` still lists it; the dashboard no longer counts it as blocked. A task meant to move that waits

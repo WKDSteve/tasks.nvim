@@ -1373,26 +1373,9 @@ export type TimeEntries = Head & {
   incomplete: string[];
 };
 /**
- * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training) and `online_training` (all six count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
+ * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training) and `online_training` (all six count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.
  */
-export type TimeType =
-  | "work"
-  | "meeting"
-  | "customer_call"
-  | "internal_call"
-  | "online_meeting"
-  | "training"
-  | "online_training"
-  | "break"
-  | "lunch_break"
-  | "away"
-  | "absence"
-  | "pto"
-  | "vacation"
-  | "paid_absence"
-  | "unpaid"
-  | "travel"
-  | "note";
+export type TimeType = string;
 /**
  * tasks.time_stats: the figures of the calendar entries that are no meetings of a window of days (at most 400): the sums per day, ISO week, month and year by type (`days`, `weeks`, `months`, `years`: the series for a heatmap and a trend), per tag (`tags`, the entries without a tag in the last row, which has no `tag`; an entry with two tags counts in both), per ISO weekday (`weekdays`, 1 Monday .. 7 Sunday) and per quarter hour of the day (`quarters`, 96 slots, `first`/`last`: the days whose first `work` begins or whose last `work` ends there). The times are the wall times of the day files as written; `zones` names the zones the window's days give. A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`. Capability `time_stats`.
  */
@@ -2009,6 +1992,27 @@ export type TimeIcs = Head & {
   blocks: TimeBlocks;
   report: TimeIcsReport;
 };
+/**
+ * A type the engine knows (see `TimeType`): the only ones `time_add`, `time_set` and an import take.
+ */
+export type TimeKnownType =
+  | "work"
+  | "meeting"
+  | "customer_call"
+  | "internal_call"
+  | "online_meeting"
+  | "training"
+  | "online_training"
+  | "break"
+  | "lunch_break"
+  | "away"
+  | "absence"
+  | "pto"
+  | "vacation"
+  | "paid_absence"
+  | "unpaid"
+  | "travel"
+  | "note";
 /**
  * tasks.milestones: the milestones of the vault or of an area (`<area>/ROADMAP/milestones/`), each with its progress over its members. Capability `milestones`.
  */
@@ -4012,7 +4016,7 @@ export interface TimeBlockEntry {
   start?: string;
   end?: string;
   all_day?: true;
-  type: TimeType;
+  type: TimeKnownType;
   reason?: string;
   title?: string;
   tags?: string[];

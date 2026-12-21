@@ -792,6 +792,13 @@ is mended; `check` names the line (`time-bad-line`, `time-bad-time`, `time-bad-t
 `time-date-mismatch`, `time-bad-tz`, `time-file-name`, `time-too-long`, `time-too-many`). A day whose last entry goes
 loses its file when no free text is left in it.
 
+**A type or attribute the engine does not know** (a newer engine or a vault of its own wrote it) does not make the day
+unreadable: a type that is a word (`^[a-z][a-z0-9_]{0,39}$`) is listed under that word, counts neither as work time nor
+against the target and covers no imported time; an unknown `key=value` attribute is ignored. Both are written back when
+the day is, and `check` warns (`time-unknown-type`, `time-unknown-attr`). `time_add` and `time_set` refuse such a type;
+an entry of one is changed only by giving it a known type. `time_add` of a removed entry (undo) does not bring back an
+unknown attribute.
+
 **An open entry** (`- 13:00- work: Review`, capability `time_open_entries`) is the work that is running now. On its own
 day it counts from its beginning up to now (the wall time of the machine, or the `time` a caller gives) in
 `tasks.time_entries` and `tasks.time_stats`, as `minutes` and in the quarter hours; a sum, a period row and the

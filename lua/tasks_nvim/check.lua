@@ -127,7 +127,8 @@
 ---    phone number.
 ---  - calendar entries (`<area>/TIME/<YYYY-MM-DD>.md`, `tasks_nvim.time_entries`), all errors: `time-file-name` (the
 ---    name is no day), `time-date-mismatch`, `time-bad-tz`, `time-bad-line`, `time-bad-time`, `time-bad-type`,
----    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. A broken day is not
+---    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. `time-unknown-type` and
+---    `time-unknown-attr` (warnings): a type word or attribute the engine does not know, kept when the day is written. A broken day is not
 ---    written by the engine until it is mended (a line it cannot read would be lost). `time-open-past` (warning): an
 ---    open entry (`HH:MM-`) on a day before today, which counts nothing until it is given its end. `time-open-tz`
 ---    (warning): an open entry of today in a day file with a `tz`: it counts up to now on this machine's clock, the
@@ -1229,6 +1230,32 @@ local function time_findings(findings, names, scan_opts, today)
     for _, day in ipairs(list or {}) do
       for i, msg in ipairs(day.errors) do
         add(findings, "error", day.error_codes[i] or "frontmatter-invalid", day, msg)
+      end
+      for _, e in ipairs(day.entries) do
+        if not te.is_type(e.type) then
+          add(
+            findings,
+            "warning",
+            "time-unknown-type",
+            day,
+            ("line %d: the type '%s' is not known: the entry is kept and counts nothing"):format(
+              e.line,
+              e.type
+            )
+          )
+        end
+        for _, pair in ipairs(e.extra or {}) do
+          add(
+            findings,
+            "warning",
+            "time-unknown-attr",
+            day,
+            ("line %d: the attribute '%s' is not known: it is kept"):format(
+              e.line,
+              fsio.clean(pair:match("^[^=]*"))
+            )
+          )
+        end
       end
       if model.is_date(day.date) and day.date < today then
         for _, e in ipairs(day.entries) do

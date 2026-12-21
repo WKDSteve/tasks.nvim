@@ -222,7 +222,8 @@ mutate("a meeting beginning that is no time", "meetings", (d) => (d.items[1].sta
 mutate("a meeting task that is no id", "meetings", (d) => (d.items[1].tasks = ["alpha"]));
 mutate("a notification with a field nobody defined", "meetings", (d) => (d.items[1].notify[0].when = "now"));
 mutate("a meetings page without undated", "meetings", (d) => delete d.undated);
-mutate("time figures of a type nobody defined", "time-stats", (d) => (d.totals[0].type = "overtime"));
+mutate("time figures of a type that is no word", "time-stats", (d) => (d.totals[0].type = "Over Time"));
+mutate("a calendar entry read with a type nobody defined", "time-ics", (d) => (d.blocks.entries[0].type = "overtime"));
 mutate("a time figure in hours", "time-stats", (d) => (d.days[0].work = 1.5));
 mutate("a week that is no ISO week", "time-stats", (d) => (d.weeks[0].period = "2026-1"));
 mutate("a quarter hour past the day", "time-stats", (d) => (d.quarters[0].slot = 96));

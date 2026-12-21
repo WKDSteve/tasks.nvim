@@ -324,7 +324,7 @@ function M.set(id, patch, opts)
     if not e then
       return nil, verr
     end
-    e.n = old.n
+    e.n, e.extra = old.n, old.extra
     local list = {}
     for _, x in ipairs(day.entries) do
       list[#list + 1] = x == old and e or x

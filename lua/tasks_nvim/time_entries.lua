@@ -21,7 +21,9 @@
 --- A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`: the time is `HH:MM-HH:MM` (the end
 --- after the beginning, `24:00` as an end), `HH:MM-` (an open entry: begun, not yet ended) or `all-day`; the type one
 --- of `M.TYPES`, the reason one of `M.REASONS` (only
---- for `absence`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
+--- for `absence`); a type word the engine does not know (a newer engine or a vault of its own wrote it) is read and written
+--- back as it is, but counts nothing and cannot be set (`check`: `time-unknown-type`), and so is an unknown attribute
+--- (`time-unknown-attr`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
 --- from (`source`, `key`, `certainty`) and the check sum of what it said when it came (`sum`). An entry whose text no
 --- longer has that sum was changed by hand: an import leaves it as it is (`M.merge`). Lines indented under an entry are
 --- its note. Every other line (prose, headings) is kept as it is, above the list, when the file is written.
@@ -194,6 +196,9 @@ M.CERTAINTIES = { "measured", "likely", "manual" }
 ---The word of a day-long entry.
 M.ALL_DAY = "all-day"
 
+---The longest type word a day file may hold.
+M.MAX_TYPE = 40
+
 ---Limits of a field, in characters (bytes for the note).
 M.MAX_TITLE = 300
 M.MAX_NOTE = 2000
@@ -227,6 +232,13 @@ end
 ---@return boolean
 function M.is_type(s)
   return TYPE_SET[s] == true
+end
+
+---A word that can be the name of a type: the engine reads it in a day file also when it does not know it.
+---@param s any
+---@return boolean
+function M.is_type_word(s)
+  return type(s) == "string" and #s <= M.MAX_TYPE and s:match("^[a-z][a-z0-9_]*$") ~= nil
 end
 
 ---@param s any
@@ -299,6 +311,7 @@ end
 ---@field certainty? string
 ---@field sum? string             # The check sum the entry had when it was imported.
 ---@field edited boolean          # Imported and changed since (`sum` differs).
+---@field extra? string[]         # Attributes the engine does not know (`key=value`), kept as they were.
 ---@field line integer            # Line of the file (1-based, counted from the start of the file).
 
 ---The check sum of what an entry says (time, type, reason, title, tags, note): 12 hex digits. Where it came from does
@@ -342,6 +355,7 @@ function M.entry_line(e)
   if e.sum then
     attrs[#attrs + 1] = "sum=" .. e.sum
   end
+  vim.list_extend(attrs, e.extra or {})
   if #attrs > 0 then
     line = line .. " {" .. table.concat(attrs, " ") .. "}"
   end
@@ -352,6 +366,8 @@ function M.entry_line(e)
   end
   return line
 end
+
+local KNOWN_ATTRS = { source = true, key = true, certainty = true, sum = true }
 
 ---Read one list line (without its note). A line that is no entry gives nil and why.
 ---@param line string
@@ -407,10 +423,11 @@ function M.parse_line(line)
         e.certainty = v
       elseif k == "sum" and v:match("^%x+$") then
         e.sum = v:lower()
+      elseif not KNOWN_ATTRS[k] then
+        e.extra = e.extra or {}
+        e.extra[#e.extra + 1] = pair
       else
-        return nil,
-          ("the attribute '%s' is unknown or its value is not valid"):format(k),
-          "time-bad-attr"
+        return nil, ("the value of the attribute '%s' is not valid"):format(k), "time-bad-attr"
       end
     end
   elseif after:find("[{}]") then
@@ -426,7 +443,7 @@ function M.parse_line(line)
   end
   local t, reason = kind:match("^([%w_]+)/([%w_]+)$")
   t = t or kind
-  if not M.is_type(t) then
+  if not M.is_type(t) and not M.is_type_word(t) then
     return nil,
       ("unknown type '%s' (%s)"):format(fsio.clean(t), table.concat(M.TYPES, ", ")),
       "time-bad-type"
@@ -1090,7 +1107,7 @@ function M.merge(existing, incoming, source)
         else
           res.replaced = res.replaced + 1
           local copy = vim.deepcopy(new)
-          copy.n = old.n
+          copy.n, copy.extra = old.n, old.extra
           res.entries[#res.entries + 1] = copy
         end
       else
