@@ -5,6 +5,13 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Changed
+
+- A `parked` task with an open blocker (parked, unknown or in a cycle) has the plan state `parked`, no longer `stuck`:
+  `readiness.state`, the plan's `summary` and the history count it as parked (`tasks-export/1`, same schema, another
+  value). `list --waiting` still lists it; the dashboard no longer counts it as blocked. A task meant to move that waits
+  for a parked one stays `stuck`.
+
 ### Added
 
 - `tasks-export/1` (additive, capability `time_types`): two more calendar entry types, `training` (further training)

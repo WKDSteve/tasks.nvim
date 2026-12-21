@@ -171,12 +171,13 @@ function M.filter_readiness(tasks, which, root, shared, today, by)
     end
   end
   for _, t in ipairs(tasks) do
-    local state = plan.classify(t, index)
+    local state, open_blockers = plan.classify(t, index)
     -- the earliest day to begin (`start`) has not come: not ready yet, however free of blockers it is
     local is_ready = (state == "ready" or state == "decision")
       and not model.not_started(t, today)
       and not foreign[t.id]
-    local is_waiting = state == "waiting" or state == "stuck"
+    -- an open blocker, whatever the state says: a parked task that waits is listed here too
+    local is_waiting = #open_blockers > 0
     if (which == "ready" and is_ready) or (which == "waiting" and is_waiting) then
       kept[#kept + 1] = t
     end

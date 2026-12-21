@@ -66,6 +66,9 @@ return function(H)
     T("a/freed", { status = "blocked" }),
     T("a/parked", { status = "parked" }),
     T("a/on-parked", { blocked_by = { "a/parked" } }),
+    T("a/parked-on-parked", { status = "parked", blocked_by = { "a/parked" } }),
+    T("a/parked-on-open", { status = "parked", blocked_by = { "a/free" } }),
+    T("a/parked-on-ghost", { status = "parked", blocked_by = { "a/ghost" } }),
     T("a/after-done", { blocked_by = { "a/gone-done" } }),
     T("a/after-ghost", { blocked_by = { "a/ghost" } }),
     T("a/cross", { blocked_by = { "b/other" } }),
@@ -82,6 +85,9 @@ return function(H)
   eq(state("a/freed"), "freed", "status blocked but nothing blocks it any more")
   eq(state("a/parked"), "parked")
   eq(state("a/on-parked"), "stuck", "a parked blocker waits without end")
+  eq(state("a/parked-on-parked"), "parked", "a task parked itself is parked, not stuck")
+  eq(state("a/parked-on-open"), "parked", "also behind an open blocker")
+  eq(state("a/parked-on-ghost"), "parked", "also behind an unknown one")
   eq(state("a/after-done"), "ready", "a finished blocker counts as met")
   eq(state("a/after-ghost"), "stuck", "an unknown blocker is not met")
   eq(state("a/cross"), "waiting", "a blocker in another area counts")
@@ -93,6 +99,24 @@ return function(H)
   ok(not plan.ready(idx.open["a/waits"], idx))
   ok(not plan.ready(idx.open["a/freed"], idx))
   ok(not plan.ready(idx.open["a/parked"], idx))
+
+  -- ── a parked task with open blockers is parked in the plan too, also in or behind a cycle ──
+  local shelved = {
+    T("s/base", { status = "parked" }),
+    T("s/chain", { status = "parked", blocked_by = { "s/base" } }),
+    T("s/meant", { blocked_by = { "s/chain" } }),
+    T("s/loop-a", { status = "parked", blocked_by = { "s/loop-b" } }),
+    T("s/loop-b", { blocked_by = { "s/loop-a" } }),
+    T("s/behind-loop", { status = "parked", blocked_by = { "s/loop-b" } }),
+  }
+  local pp = plan.build(shelved, index_of(shelved))
+  eq(pp.nodes["s/chain"].state, "parked")
+  eq(pp.nodes["s/chain"].open_blockers, { "s/base" }, "what it waits for stays named")
+  eq(pp.nodes["s/meant"].state, "stuck", "a task meant to move behind a parked one still is stuck")
+  eq(pp.nodes["s/loop-a"].state, "parked", "a parked member of a cycle")
+  ok(pp.nodes["s/loop-a"].in_cycle, "the cycle is still reported")
+  eq(pp.nodes["s/loop-b"].state, "stuck")
+  eq(pp.nodes["s/behind-loop"].state, "parked")
 
   -- ── scope_for: the task and everything before it, across areas ──
   local chain = {

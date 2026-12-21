@@ -154,7 +154,8 @@ with; only when the task has the block), `etag` and, for an open task, `readines
 "readiness": { "state": "ready", "stage": 0, "rank": 3, "eff_prio": 1, "leverage": 4, "open_blockers": [] }
 ```
 
-`state` is `ready`, `decision`, `waiting`, `stuck`, `freed` or `parked` (the one definition of "can be started",
+`state` is `ready`, `decision`, `waiting`, `stuck`, `freed` or `parked` (a task whose own status is `parked` is
+`parked` whatever it waits for, its `open_blockers` still name them; the one definition of "can be started",
 `tasks_nvim.plan`); `inversion`, `in_cycle` and `same_file` appear when they apply. `group` is `<status>|<eff_prio>` (`-` without
 a priority): it is the guard of `reorder` and nothing a client takes apart -- the priority of a task is `readiness.eff_prio` (missing
 when there is none), which the capability `eff_prio` promises equals the part after the bar. An engine without the capability

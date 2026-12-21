@@ -14,8 +14,9 @@
 ---
 --- "Ready" means: the status is `open`, `doing` or `decision` and no blocker is open. A finished blocker counts as
 --- met. A blocker nobody knows (neither open nor finished) counts as open and is reported (`unknown-blocker`). A task
---- whose blocker is `parked`, or sits in a cycle, is `stuck`: it waits without end. `decision` is ready too -- it is
---- the thing that waits for the human, not for another task.
+--- whose blocker is `parked`, or sits in a cycle, is `stuck`: it waits without end. A task that is `parked` itself is
+--- `parked` whatever it waits for: it was set aside, so nothing is stuck. `decision` is ready too -- it is the thing
+--- that waits for the human, not for another task.
 ---
 --- Hard edges (`blocked_by`) decide readiness, leverage and the critical path. A cycle over them is reported
 --- (members named) and taken out of the calculation; every other task is still ordered, a cycle never swallows the
@@ -261,6 +262,10 @@ end
 ---@return string[] unknown_blockers
 function M.classify(task, index)
   local open, parked, unknown = blockers_of(task, index)
+  -- Its own status first: a task set aside is not waiting for anything, its blockers stay in `open_blockers`.
+  if task.status == "parked" then
+    return "parked", open, unknown
+  end
   if #open > 0 then
     if #parked > 0 or #unknown > 0 then
       return "stuck", open, unknown
@@ -272,8 +277,6 @@ function M.classify(task, index)
     return "ready", open, unknown
   elseif status == "decision" then
     return "decision", open, unknown
-  elseif status == "parked" then
-    return "parked", open, unknown
   elseif status == "blocked" then
     return "freed", open, unknown
   end
@@ -519,7 +522,7 @@ function M.build(tasks, index)
     for _, b in ipairs(blockers_in[id]) do
       waits_on_cycle = waits_on_cycle or cyclic[b] == true
     end
-    if node.in_cycle or waits_on_cycle then
+    if (node.in_cycle or waits_on_cycle) and node.task.status ~= "parked" then
       node.state = "stuck"
     end
     node.stage = stage[id]
@@ -878,10 +881,11 @@ function M.build(tasks, index)
     plan.critical = { days = best_days, path = path, unknown = unknown }
   end
 
-  -- A parked task behind a parked one is a chain shelved on purpose: only a task meant to move is warned about.
+  -- A parked task behind a parked one is a chain shelved on purpose (its state is `parked`, never `stuck`): only a
+  -- task meant to move is warned about.
   for _, id in ipairs(plan.ids) do
     local node = plan.nodes[id]
-    if node.state == "stuck" and not node.in_cycle and node.task.status ~= "parked" then
+    if node.state == "stuck" and not node.in_cycle then
       local parked = {}
       for _, b in ipairs(node.open_blockers) do
         local blocker = index.open[b]
