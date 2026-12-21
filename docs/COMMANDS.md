@@ -1429,6 +1429,11 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 - `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
   [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
   begins an open entry (it counts up to now until it has its end).
+- `tasks time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|all-day] [--end=HH:MM]
+  [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]` changes one (`time_set`), only in what is
+  named: `tasks time set Zeit/2026-12-01#2 --end=17:30` closes an open entry, `--time=13:00-` opens a closed one
+  again. `--type=absence` without a reason drops the old reason; an empty `--title=`, `--tags=` or `--note=` removes
+  it. A changed beginning can change the place `n`: the answer names the new one.
 - `tasks time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]` removes one (`time_remove`; the place `n` as `time list`
   names it).
 - `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file

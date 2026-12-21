@@ -251,6 +251,9 @@ commands:
   time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md; types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
                                           absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note
+  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|all-day] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]
+                                          change an entry; --end closes an open one; an empty --title=, --tags=
+                                          or --note= removes it
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
   time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]
@@ -807,6 +810,9 @@ local SPECS = {
   },
   time = {
     value = {
+      "time",
+      "end",
+      "title",
       "since",
       "until",
       "area",
@@ -3408,6 +3414,21 @@ TIME_SUBS.stats = function(ctx, rest)
   return 0
 end
 
+---The time of an entry as `time add` and `time set` take it: `HH:MM-HH:MM`, `HH:MM-` (open) or `all-day`.
+---@param time string
+---@return table|nil fields  # nil: none of the three forms
+local function time_fields(time)
+  if time == "all-day" then
+    return { all_day = true }
+  end
+  local from = time:match("^([^-]+)%-$")
+  if from then
+    return { start = from, open = true }
+  end
+  local start, stop = time:match("^([^-]+)%-(.+)$")
+  return start and { start = start, ["end"] = stop } or nil
+end
+
 ---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`:
 ---`HH:MM-` begins an open entry (it ends when `time_set` gives it its end).
 TIME_SUBS.add = function(ctx, rest)
@@ -3419,14 +3440,8 @@ TIME_SUBS.add = function(ctx, rest)
     )
     return 2
   end
-  local entry = { title = title, note = opt.note }
-  if time == "all-day" then
-    entry.all_day = true
-  elseif time:match("^[^-]+%-$") then
-    entry.start, entry.open = time:sub(1, -2), true
-  else
-    entry.start, entry["end"] = time:match("^([^-]+)%-(.+)$")
-  end
+  local entry = time_fields(time) or {}
+  entry.title, entry.note = title, opt.note
   entry.type, entry.reason = kind:match("^([^/]+)/?(.*)$")
   if entry.reason == "" then
     entry.reason = nil
@@ -3441,6 +3456,82 @@ TIME_SUBS.add = function(ctx, rest)
       opt["dry-run"] == true
     )
   )
+end
+
+---The options `time set` changes an entry by, in the order the messages name them.
+local TIME_SET_OPTS = { "time", "end", "type", "title", "tags", "note" }
+
+---The patch of `time_set` the options describe; an empty `--title=`, `--tags=` or `--note=` removes the field.
+---@param opt table
+---@return table|nil patch
+---@return string|nil err
+local function time_patch(opt)
+  local patch = {}
+  if opt.time then
+    local fields = time_fields(opt.time)
+    if not fields then
+      return nil, "--time takes HH:MM-HH:MM, HH:MM- or all-day"
+    end
+    patch = fields
+  end
+  if opt["end"] then
+    if opt.time then
+      return nil, "--time and --end do not go together (--time=HH:MM-HH:MM holds the end)"
+    elseif opt["end"] == "" then
+      return nil, "--end takes HH:MM (--time=HH:MM- opens an entry again)"
+    end
+    patch["end"] = opt["end"]
+  end
+  if opt.type then
+    local kind, reason = opt.type:match("^([^/]+)/?(.*)$")
+    if not kind then
+      return nil, "--type takes <type> or absence/<reason>"
+    elseif reason ~= "" and kind ~= "absence" then
+      -- the operation drops the reason of any other type without a word
+      return nil, "only an absence has a reason"
+    end
+    patch.type, patch.reason = kind, reason ~= "" and reason or vim.NIL
+  end
+  for _, k in ipairs({ "title", "note" }) do
+    if opt[k] then
+      patch[k] = opt[k] ~= "" and opt[k] or vim.NIL
+    end
+  end
+  if opt.tags then
+    local tags = vim.split(opt.tags, ",", { plain = true, trimempty = true })
+    patch.tags = #tags > 0 and tags or vim.NIL
+  end
+  if next(patch) == nil then
+    return nil, "nothing to change (--" .. table.concat(TIME_SET_OPTS, ", --") .. ")"
+  end
+  return patch
+end
+
+---`time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|all-day] [--end=HH:MM] [--type=<type>|absence/<reason>]
+---[--title=] [--tags=a,b] [--note=] [--dry-run]`: change an entry (`time_set`); `--end` closes an open one.
+TIME_SUBS.set = function(ctx, rest)
+  if not rest[1] or #rest > 1 then
+    ctx.warn(
+      "error: usage: time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|all-day] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]"
+    )
+    return 2
+  end
+  if foreign_opts(ctx, "set") then
+    return 2
+  end
+  local patch, err = time_patch(ctx.args.opt)
+  if not patch then
+    ctx.warn("error: time set: " .. err)
+    return 2
+  end
+  local op = { op = "time_set", id = rest[1], patch = patch }
+  local code, entry = meeting_op(ctx, op, ctx.args.opt["dry-run"] == true)
+  -- another beginning can move the entry past its neighbours: the next `time set` needs its new place
+  local now = entry and entry.inverse and entry.inverse.id
+  if now and now ~= rest[1] then
+    ctx.warn("note: the entry is now " .. now)
+  end
+  return code
 end
 
 ---`time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]`
@@ -3619,12 +3710,20 @@ TIME_SUBS.read = function(ctx, rest)
   return 0
 end
 
----`tasks time list|stats|add|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
+---`tasks time list|stats|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.time = function(ctx)
   local sub = ctx.args.pos[1]
   local fn = sub and TIME_SUBS[sub]
+  if sub ~= "set" then
+    for _, k in ipairs({ "time", "end", "title" }) do
+      if ctx.args.opt[k] ~= nil then
+        ctx.warn(("error: --%s belongs to time set"):format(k))
+        return 2
+      end
+    end
+  end
   if fn then
     return fn(ctx, vim.list_slice(ctx.args.pos, 2))
   end

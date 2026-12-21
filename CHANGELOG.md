@@ -27,6 +27,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks time set <area>/<YYYY-MM-DD>#<n>` changes a calendar entry (`--time`, `--end`, `--type`, `--title`, `--tags`,
+  `--note`, `--dry-run`); `--end=HH:MM` closes an open one.
 - `tasks rename <area>/<slug> <new-slug> [--dry-run] [--no-index]`: an open task (file or folder) under another slug of
   its area; `blocked_by`, `after`, `refs`, `point:`, the learning point arrows of tasks and paths, plan targets,
   milestones, meetings, relative links and the claim follow, with a rollback. Learning paths are not renamed yet.
