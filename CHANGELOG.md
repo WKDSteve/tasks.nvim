@@ -98,6 +98,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The iCalendar reader (`tasks.time_ics`) against a calendar made to hurt: a zone rule with a sign and no number
+  (`BYDAY=+SU`) no longer ends the read with an error; `messages` holds 200 lines at most and then says how many more
+  there are (3000 day-long events of one UID gave 87 MB); the link and the key of an event are read once, not once per
+  day of its series, and a link with a long run of closing marks is cut in one pass (both took seconds to minutes).
 - `tasks push`: what a refusing pre-push hook wrote to stdout is part of the error (only stderr was kept). Task
   `tasks.nvim/tasks-push-stdout-des-pre-push-hooks-ankommen-lassen-oder`.
 - `move_area` carries the claim of the task to its new id (it stayed under the old one as `claim-orphan`, the task unguarded).

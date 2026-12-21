@@ -859,4 +859,98 @@ return function(H)
   has(r.out, "would_change")
   os.remove(plain_path)
   os.remove(json_path)
+
+  -- a calendar made to hurt: no error, a bounded report, and no work per day that an event needs once
+  local year = { from = "2026-01-01", to = "2026-12-31", tz = "Europe/Vienna" }
+  for _, by in ipairs({ "+SU", "-SU", "0SU" }) do
+    local zoned = cal({
+      {
+        "BEGIN:VTIMEZONE",
+        "TZID:Odd",
+        "BEGIN:STANDARD",
+        "DTSTART:19701025T030000",
+        "RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=" .. by,
+        "TZOFFSETFROM:+0200",
+        "TZOFFSETTO:+0100",
+        "END:STANDARD",
+        "END:VTIMEZONE",
+      },
+      {
+        "BEGIN:VEVENT",
+        "UID:odd",
+        "DTSTART;TZID=Odd:20260105T090000",
+        "DTEND;TZID=Odd:20260105T100000",
+        "END:VEVENT",
+      },
+    })
+    local fine, odd_doc = pcall(ics.to_blocks, zoned, year)
+    ok(fine, by .. ": " .. tostring(odd_doc))
+    eq(#odd_doc.entries, 1, by)
+    eq(odd_doc.entries[1].start, "09:00", by)
+  end
+  local same = {}
+  for i = 1, 3 do
+    same[i] = {
+      "BEGIN:VEVENT",
+      "UID:same",
+      "DTSTART;VALUE=DATE:20260101",
+      "DTEND;VALUE=DATE:20270101",
+      "END:VEVENT",
+    }
+  end
+  local same_doc, same_report = ics.to_blocks(cal(same), year)
+  eq(#same_doc.entries, 365)
+  eq(#same_report.messages, ics.MAX_MESSAGES + 1)
+  eq(same_report.messages[#same_report.messages], "530 more messages are not listed")
+  -- counted, not timed: the texts of an event are taken apart once, however often it repeats
+  local sha, hashed = vim.fn.sha256, 0
+  vim.fn.sha256 = function(...)
+    hashed = hashed + 1
+    return sha(...)
+  end
+  local gmatch, taken = string.gmatch, 0
+  rawset(string, "gmatch", function(s, pattern)
+    if pattern:find("[Tt][Tt][Pp][Ss]", 1, true) then
+      taken = taken + 1
+    end
+    return gmatch(s, pattern)
+  end)
+  local read_ok, daily_doc = pcall(
+    ics.to_blocks,
+    cal({
+      {
+        "BEGIN:VEVENT",
+        "UID:daily",
+        "RRULE:FREQ=DAILY",
+        "DTSTART:20260101T090000Z",
+        "DTEND:20260101T100000Z",
+        "DESCRIPTION:https://a.example/x https://zoom.us/j/1" .. string.rep(")", 2000),
+        "END:VEVENT",
+      },
+    }),
+    year
+  )
+  rawset(string, "gmatch", gmatch)
+  vim.fn.sha256 = sha
+  ok(read_ok, tostring(daily_doc))
+  eq(#daily_doc.entries, 365)
+  eq(daily_doc.entries[365].link, "https://zoom.us/j/1")
+  eq(hashed, 1, "the UID is hashed once")
+  eq(taken, 1, "the description is searched once")
+  -- a run of marks that does not end the link: quadratic work took minutes here
+  local began = vim.uv.hrtime()
+  ics.to_blocks(
+    cal({
+      {
+        "BEGIN:VEVENT",
+        "UID:marks",
+        "DTSTART:20260101T090000Z",
+        "DTEND:20260101T100000Z",
+        "DESCRIPTION:https://a" .. string.rep(")", 200000) .. "x",
+        "END:VEVENT",
+      },
+    }),
+    year
+  )
+  ok((vim.uv.hrtime() - began) / 1e9 < 20, "a long run of marks is read in one pass")
 end

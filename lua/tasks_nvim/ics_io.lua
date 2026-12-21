@@ -63,6 +63,10 @@ M.MAX_SERIES_STEPS = 50000
 -- The longest link of an event, in bytes
 M.MAX_LINK = 2000
 
+---Most lines of the report; how many more there were is said in one last line. A calendar comes from somebody else: a
+---line per occurrence would make an answer many times longer than the text.
+M.MAX_MESSAGES = 200
+
 -- The join services whose link is taken out of the place or the description of an event (with their sub-domains)
 M.LINK_HOSTS = { "teams.microsoft.com", "zoom.us" }
 
@@ -549,6 +553,10 @@ local function read_rule(value)
   end
   if p.BYDAY then
     local nth, wd = p.BYDAY:match("^([%+%-]?%d*)(%u%u)$")
+    -- a sign without a number, and the week 0, name no day
+    if nth and nth ~= "" and (tonumber(nth) or 0) == 0 then
+      return nil
+    end
     if not wd or not WEEKDAYS[wd] then
       return nil
     end
@@ -1072,16 +1080,16 @@ local function title_of(s)
 end
 
 ---The key of an event on a day: a hash of its UID, never the UID itself (a UID may hold an address).
+---Hashed once per event: a UID may be as long as the file, and a series asks for every day.
 ---@param uid string|nil
 ---@param fallback string  # What names the event when it has no UID.
----@param date string
----@return string
-local function key_of(uid, fallback, date)
+---@return string  # Without the day.
+local function key_base(uid, fallback)
   local base = uid and vim.trim(unescape(uid)) or ""
   if base == "" then
     base = fallback
   end
-  return "h-" .. vim.fn.sha256(base):sub(1, 24) .. ":" .. date
+  return "h-" .. vim.fn.sha256(base):sub(1, 24)
 end
 
 ---`url` when it is an https address that may be given out: no user part, printable ASCII, at most `M.MAX_LINK` bytes;
@@ -1129,7 +1137,12 @@ local function link_of(props)
     local cl = props[name]
     if cl then
       for token in unescape(cl.value):gmatch("[Hh][Tt][Tt][Pp][Ss]://[^%s<>\"']+") do
-        local url = link_value((token:gsub("[.,;:!?%)%]]+$", "")), M.LINK_HOSTS)
+        -- cut from the end: a pattern anchored there is tried at every character of a long run of marks
+        local last = #token
+        while last > 0 and token:find("^[.,;:!?%)%]]", last) do
+          last = last - 1
+        end
+        local url = link_value(token:sub(1, last), M.LINK_HOSTS)
         if url then
           return url
         end
@@ -1228,8 +1241,13 @@ function M.to_blocks(text, opts)
   local comp = components(lines)
   local zone = resolver(comp.zones)
   local report = { events = #comp.events, entries = 0, skipped = 0, messages = {} }
+  local unsaid = 0
   local function say(fmt, ...)
-    report.messages[#report.messages + 1] = fmt:format(...)
+    if #report.messages >= M.MAX_MESSAGES then
+      unsaid = unsaid + 1
+    else
+      report.messages[#report.messages + 1] = fmt:format(...)
+    end
   end
   if comp.too_many then
     say("more than %d events: the rest is not read", M.MAX_EVENTS)
@@ -1474,6 +1492,8 @@ function M.to_blocks(text, opts)
       local title = p.SUMMARY and title_of(p.SUMMARY.value) or ""
       local uid = p.UID and p.UID.value
       local fallback = (p.DTSTART.value or "") .. "|" .. (p.SUMMARY and p.SUMMARY.value or "")
+      -- both of the event, not of the day: asked for once, however often it repeats
+      local base, link, link_read = nil, nil, false
 
       -- how long one occurrence is: whole days when day-long, else seconds
       local problem, length, floating, by_end
@@ -1610,7 +1630,8 @@ function M.to_blocks(text, opts)
             if not win_from or (piece.day >= win_from and piece.day <= win_to) then
               wanted = wanted + 1
               local date = iso(piece.day)
-              local key = key_of(uid, fallback, date)
+              base = base or key_base(uid, fallback)
+              local key = base .. ":" .. date
               -- two occurrences on one day (a moved one onto the day of another) keep both
               if keys[key] and win_from and (series or stands_in) then
                 local i = 2
@@ -1640,7 +1661,10 @@ function M.to_blocks(text, opts)
                 else
                   keys[key] = true
                   raw.date = date
-                  raw.link = link_of(p)
+                  if not link_read then
+                    link, link_read = link_of(p), true
+                  end
+                  raw.link = link
                   entries[#entries + 1] = raw
                   made = made + 1
                   timed = timed or (not t.date and (t.utc or t.tzid) ~= nil)
@@ -1661,6 +1685,9 @@ function M.to_blocks(text, opts)
       say("more than %d entries: the rest is left out", time_entries.MAX_IMPORT)
       break
     end
+  end
+  if unsaid > 0 then
+    report.messages[#report.messages + 1] = ("%d more messages are not listed"):format(unsaid)
   end
   report.entries = #entries
   local doc = { schema = time_entries.SCHEMA, source = source, entries = entries }
