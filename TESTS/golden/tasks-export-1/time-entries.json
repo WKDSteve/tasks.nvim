@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:e05bc830adf6a7c1",
+  "digest": "sha256:51dd96a8b2a7bc52",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -206,6 +206,26 @@
       "reduces_target": false
     },
     {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Weiterbildung",
+        "en": "Training"
+      },
+      "name": "training",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Online-Weiterbildung",
+        "en": "Online training"
+      },
+      "name": "online_training",
+      "reduces_target": false
+    },
+    {
       "category": "break",
       "counts_as_work": true,
       "label": {
@@ -335,6 +355,8 @@
     "customer_call",
     "internal_call",
     "online_meeting",
+    "training",
+    "online_training",
     "break",
     "lunch_break",
     "away",

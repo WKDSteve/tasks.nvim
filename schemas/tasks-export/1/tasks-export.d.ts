@@ -1373,7 +1373,7 @@ export type TimeEntries = Head & {
   incomplete: string[];
 };
 /**
- * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting` (all four count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
+ * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training) and `online_training` (all six count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.
  */
 export type TimeType =
   | "work"
@@ -1381,6 +1381,8 @@ export type TimeType =
   | "customer_call"
   | "internal_call"
   | "online_meeting"
+  | "training"
+  | "online_training"
   | "break"
   | "lunch_break"
   | "away"

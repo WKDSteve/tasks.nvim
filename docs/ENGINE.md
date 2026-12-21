@@ -754,13 +754,13 @@ A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
 - **the time**: `HH:MM-HH:MM` (the end after the beginning; `24:00` as an end), `HH:MM-` (an **open** entry: begun,
   not ended yet) or `all-day`.
 - **the type**: `work` (proof of work time), `meeting`, `customer_call` (remote customer call), `internal_call`,
-  `online_meeting` (these four count as work time like `work`), `break` (a short break, counts as work time),
+  `online_meeting`, `training` (further training) and `online_training` (these six count as work time like `work`), `break` (a short break, counts as work time),
   `lunch_break` (does not), `away` (away from the work at hand), `absence`, `pto`, `vacation`, `paid_absence`,
   `unpaid`, `travel`, `note`. The words are English like every value of the engine; a client shows them in its language. Only an
   `absence` has a reason: `vacation`, `sick`, `holiday`, `comp_time`. A new type is one more word in
   `time_entries.TYPES` (and in the schema's enum). A type may belong to a **category** (`time_entries.CATEGORY_OF`,
-  `time_entries.category(type)`): `work_time` (Arbeitszeit) holds `work`, `meeting`, `customer_call`, `internal_call`
-  and `online_meeting`; `break` (category `break`) holds `break` and `lunch_break`; `absence` holds `absence`, `pto`,
+  `time_entries.category(type)`): `work_time` (Arbeitszeit) holds `work`, `meeting`, `customer_call`, `internal_call`,
+  `online_meeting`, `training` and `online_training`; `break` (category `break`) holds `break` and `lunch_break`; `absence` holds `absence`, `pto`,
   `vacation`, `paid_absence` and `unpaid`; `away`, `travel` and `note` have none. Whether a type counts as work time
   and whether it lowers the target are flags **per type** (`time_entries.WORK_TYPES`, `TARGET_TYPES`; `counts_as_work`
   and `reduces_target` in `time_types`), not per category, because the short `break` counts as work time and the
@@ -836,7 +836,7 @@ A day kept in another zone than the document's is refused for that day; the othe
 **Hand-made entries have priority** (decision of 2026-12-11: the tasks calendar is the truth about working time). An
 entry without `source` (made here) and an imported entry changed by hand (`edited`) are hand-made. In the sums
 (`time_stats`, the `sums`/`totals` of `time_entries`) an imported entry counts only in the part that no hand-made entry
-of the types `work`, `meeting`, `customer_call`, `internal_call`, `online_meeting`, `break`, `lunch_break`, `away` or `travel` covers, whatever the type of the hand-made entry (a break made by hand
+of the types `work`, `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training`, `online_training`, `break`, `lunch_break`, `away` or `travel` covers, whatever the type of the hand-made entry (a break made by hand
 cuts measured work); a `note`, an `absence` and a day-long entry stay as they are. No minute of a type, nor of a category (`work_time`), counts twice,
 also between two sources or two hand-made entries; of overlapping entries the one that begins earlier (hand-made first)
 keeps the minutes. The days of one date are taken together, whatever their area. Nothing is cut from a file and an

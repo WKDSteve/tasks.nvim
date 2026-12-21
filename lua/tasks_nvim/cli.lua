@@ -248,7 +248,7 @@ commands:
                                           the figures of a window (default: this month to today, by week): work and
                                           minutes per type per period, then per tag (tasks.time_stats)
   time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
-                                          add an entry to <area>/TIME/<day>.md; types: work, meeting, customer_call, internal_call, online_meeting, break, lunch_break, away,
+                                          add an entry to <area>/TIME/<day>.md; types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
                                           absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)

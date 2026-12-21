@@ -1454,8 +1454,8 @@
       "properties": { "de": { "type": "string" }, "en": { "type": "string" } }
     },
     "TimeType": {
-      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting` (all four count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.",
-      "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "break", "lunch_break", "away", "absence", "pto", "vacation", "paid_absence", "unpaid", "travel", "note"]
+      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training) and `online_training` (all six count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. The list may grow: a reader shows a word it does not know as unknown.",
+      "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "training", "online_training", "break", "lunch_break", "away", "absence", "pto", "vacation", "paid_absence", "unpaid", "travel", "note"]
     },
     "TimeEntryItem": {
       "description": "One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).",

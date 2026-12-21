@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `time_types`): two more calendar entry types, `training` (further training)
+  and `online_training`, both of the category `work_time` and counting as work time, summed apart in `by_type`. An
+  engine older than this reads such a line as a broken one (the day is not written until it is mended or the engine is
+  newer), and rejects a `time-blocks/1` document or an operation naming the word. A calendar event whose category is
+  `Training` or `Online_Training` now imports as that type. Task
+  `tasks.nvim/zwei-zeit-typen-weiterbildung-und-online-weiterbildung`.
 - `:Tasks meeting new` takes `--prep`, `--prep-title=` and `--overlap=ok`, like the headless `meeting new`.
 - The plan view (`:Tasks plan`) opens the plan or task an entry names with `<CR>` (`keys.plan.follow`); `tasks show`
   prints `touches`; `:Tasks touches [<id>]` ticks the plans an existing task plays into in a list.

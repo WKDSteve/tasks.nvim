@@ -1,5 +1,5 @@
 -- TESTS/tasks_time_types_spec.lua -- the types of work time (`meeting`, `customer_call`, `internal_call`,
--- `online_meeting`) and the category `work_time`: the line format, the table `time_entries.CATEGORY_OF`, the
+-- `online_meeting`, `training`, `online_training`) and the category `work_time`: the line format, the table `time_entries.CATEGORY_OF`, the
 -- `time_types` of the documents, the sums, `first`/`last` and the balance, the overlap rule, the iCalendar reader.
 -- Every name and time is invented.
 -- @scans-data: the folders it lists are the fixture vault in the temp folder
@@ -14,11 +14,15 @@ return function(H)
   local ics = require("tasks_nvim.ics_io")
 
   -- ── the types and the category table ──
-  eq(
-    vim.list_slice(te.TYPES, 1, 5),
-    { "work", "meeting", "customer_call", "internal_call", "online_meeting" },
-    "the new types follow work"
-  )
+  eq(vim.list_slice(te.TYPES, 1, 7), {
+    "work",
+    "meeting",
+    "customer_call",
+    "internal_call",
+    "online_meeting",
+    "training",
+    "online_training",
+  }, "the new types follow work")
   for _, t in ipairs({ "work", "meeting", "customer_call", "internal_call", "online_meeting" }) do
     ok(te.is_type(t), t)
     eq(te.category(t), "work_time", t)
@@ -27,6 +31,21 @@ return function(H)
     eq(te.category(t), nil, t .. " stays outside")
   end
   eq(te.category("nonsense"), nil)
+
+  -- ── further training: work time, shown apart, covers an imported entry like any work ──
+  for _, t in ipairs({ "training", "online_training" }) do
+    ok(te.is_type(t), t)
+    eq(te.category(t), "work_time", t)
+    ok(te.counts_as_work(t), t .. " counts as work time")
+    ok(not te.TARGET_TYPES[t], t .. " does not lower the target")
+    ok(te.COVER_TYPES[t], t .. " covers an imported entry")
+    local line = "- 09:00-10:30 " .. t .. ": Course"
+    local parsed = assert(te.parse_line(line))
+    eq(parsed.minutes, 90)
+    eq(te.entry_line(parsed), line)
+  end
+  eq(te.TYPE_LABELS.training, { de = "Weiterbildung", en = "Training" })
+  eq(te.TYPE_LABELS.online_training, { de = "Online-Weiterbildung", en = "Online training" })
 
   -- ── the line format, both ways ──
   local e = assert(te.parse_line("- 09:00-10:00 customer_call: Sync #t1"))
