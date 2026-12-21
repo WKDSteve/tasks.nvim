@@ -308,6 +308,21 @@ return function(H)
   -- where an entry came from is not changed by hand
   res = one({ op = "time_set", id = AREA .. "/2026-12-03#1", patch = { source = "x" } })
   eq(res.error.code, "invalid_argument")
+  -- moved past its neighbour, the entry has another place: the inverse names that one, else an undo changes the other
+  local moved = "2026-12-14"
+  local two = "- 08:00-09:00 work: First\n- 10:00-11:00 break: Second"
+  H.write(path_of(moved), "---\ndate: " .. moved .. "\n---\n\n" .. two .. "\n")
+  res = one({
+    op = "time_set",
+    id = AREA .. "/" .. moved .. "#1",
+    patch = { start = "12:00", ["end"] = "13:00" },
+  })
+  eq(res.id, AREA .. "/" .. moved .. "#1", "the answer names what was asked for")
+  eq(res.inverse.id, AREA .. "/" .. moved .. "#2")
+  has(H.read(path_of(moved)), "- 10:00-11:00 break: Second\n- 12:00-13:00 work: First")
+  eq(one(res.inverse).ok, true)
+  has(H.read(path_of(moved)), two)
+  vim.fn.delete(path_of(moved))
   -- a reason only for an absence
   res = one({
     op = "time_add",

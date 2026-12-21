@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The `inverse` of a `time_set` that moved an entry past another one of its day names the place the entry has now; it
+  named the old place, so an undo changed the neighbour.
 - `move` into another area follows what `rename` follows: the `point:` of promoted tasks, the learning point arrows of
   tasks and paths and a `refs:` entry that is the file's path; `preview` names them.
 - A calendar file whose `VTIMEZONE` holds thousands of sections no longer holds the reader up for seconds: the changes of

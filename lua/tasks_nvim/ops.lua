@@ -4693,7 +4693,8 @@ local function do_time_set(op, ctx)
     end
     entry.inverse = json.object({
       op = "time_set",
-      id = op.id,
+      -- the place the entry has now: another beginning can put it before or after its neighbours
+      id = r.id .. "#" .. tostring(r.n),
       patch = json.object(back),
       if_match = r.etag_after,
     })

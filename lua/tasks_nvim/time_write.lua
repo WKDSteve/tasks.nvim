@@ -28,7 +28,7 @@ local M = {}
 ---@field etag_before? string
 ---@field etag_after? string
 ---@field day Tasks.TimeDay       # The day as it was read.
----@field n? integer              # `add`: the place of the new entry in the file.
+---@field n? integer              # `add`, `set`: the place of the entry in the file written.
 ---@field before? table           # `set`: the fields the entry had.
 ---@field removed_entry? table     # `remove`: the fields of the entry removed.
 
@@ -184,6 +184,21 @@ function M.edit_day(area, date, transform, opts)
   return result, nil
 end
 
+---Where an entry of a list stands once the file is in order.
+---@param list Tasks.TimeEntry[]
+---@param e Tasks.TimeEntry
+---@return integer|nil
+local function place_of(list, e)
+  local sorted = vim.list_slice(list, 1)
+  table.sort(sorted, te.less)
+  for i, x in ipairs(sorted) do
+    if x == e then
+      return i
+    end
+  end
+  return nil
+end
+
 ---Add an entry to a day.
 ---@param area string
 ---@param date string
@@ -207,14 +222,7 @@ function M.add(area, date, raw, opts)
     local list = vim.list_slice(day.entries, 1)
     e.n = #list + 1
     list[#list + 1] = e
-    -- where the entry stands once the file is in order
-    local sorted = vim.list_slice(list, 1)
-    table.sort(sorted, te.less)
-    for i, x in ipairs(sorted) do
-      if x == e then
-        placed = i
-      end
-    end
+    placed = place_of(list, e)
     return list
   end, opts)
   if not r then
@@ -263,7 +271,7 @@ end
 ---@param id string  # `<area>/<date>#<n>`
 ---@param patch table
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
----@return (Tasks.TimeEdit|{ before: table })|nil
+---@return (Tasks.TimeEdit|{ before: table, n: integer })|nil
 ---@return string|nil
 ---@return table|nil
 function M.set(id, patch, opts)
@@ -286,7 +294,7 @@ function M.set(id, patch, opts)
       "an open entry has no end (give the end alone to close it)",
       { code = "invalid_argument" }
   end
-  local before
+  local before, placed
   ---@cast area string
   ---@cast date string
   local r, err, info = M.edit_day(area, date, function(day)
@@ -329,12 +337,13 @@ function M.set(id, patch, opts)
     for _, x in ipairs(day.entries) do
       list[#list + 1] = x == old and e or x
     end
+    placed = place_of(list, e)
     return list
   end, opts)
   if not r then
     return nil, err, info
   end
-  r.before = before
+  r.before, r.n = before, placed
   return r, nil
 end
 
