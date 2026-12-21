@@ -14,11 +14,11 @@ local SETUP = [==[
   _G.doc = _G.dir .. "/pfad.md"
   local links = {
     { "ok", "https://www.lua.org/manual/5.1/" },
-    { "gnu", "https://www.gnu.org/software/sed/manual/sed.html" },
+    { "rfc", "https://www.rfc-editor.org/rfc/rfc9110.html" },
     { "blocked", "https://stackoverflow.com/questions/1" },
     { "dead", "https://phoenixnap.com/kb/tee-command-linux" },
     { "spa", "https://help.sap.com/docs/NOT_A_PRODUCT_XYZ" },
-    { "query", "https://learn.microsoft.com/en-us/dotnet/api/system.string" },
+    { "query", "https://learn.microsoft.com/en-us/aspnet/core/" },
     { "version", "https://modelcontextprotocol.io" },
     { "sideways", "https://www.etsi.org/technologies/multi-access-edge-computing" },
   }
@@ -75,7 +75,7 @@ return {
     env = {},
     hosts = {
       "www.lua.org",
-      "www.gnu.org",
+      "www.rfc-editor.org",
       "stackoverflow.com",
       "phoenixnap.com",
       "help.sap.com",
@@ -88,14 +88,23 @@ return {
   steps = {
     { lua = SETUP, note = "a learning path with one link per verdict" },
     {
-      lua = [[_G.code, _G.out = _G.cli({ "check", "--sources", _G.doc })]],
+      lua = [[local from = (vim.uv or vim.loop).hrtime()
+        _G.code, _G.out = _G.cli({ "check", "--sources", _G.doc })
+        _G.ms = ((vim.uv or vim.loop).hrtime() - from) / 1e6]],
       timeout = 90000,
       note = "check --sources, no --write",
     },
+    {
+      measure = "_G.ms",
+      name = "check --sources over the eight links",
+      unit = "ms",
+      max = 60000,
+      note = "the run of the sheet stays below a minute",
+    },
     { expect = [[_G.read() == _G.before]], note = "the file is as it was" },
     {
-      expect = [[(_G.out:find("sources: 8 link(s) in 1 file(s): ", 1, true) and not _G.out:find("lua.org", 1, true) and not _G.out:find("gnu.org", 1, true)) or error(_G.shown())]],
-      note = "all eight asked; lua.org and gnu.org ok (only the others get a line)",
+      expect = [[(_G.out:find("sources: 8 link(s) in 1 file(s): ", 1, true) and not _G.out:find("lua.org", 1, true) and not _G.out:find("rfc-editor.org", 1, true)) or error(_G.shown())]],
+      note = "all eight asked; lua.org and rfc-editor.org ok (only the others get a line)",
     },
     {
       expect = [[_G.line_of("blocked", "stackoverflow.com") ~= nil or error(_G.shown())]],
@@ -151,7 +160,7 @@ return {
       note = "--fix --allow-version-pin",
     },
     {
-      expect = [[_G.read():find("learn.microsoft.com/en-us/dotnet/api/system.string?view=", 1, true) ~= nil]],
+      expect = [[_G.read():find("learn.microsoft.com/en-us/aspnet/core/?view=", 1, true) ~= nil]],
       note = "the query is written",
     },
     {
