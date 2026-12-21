@@ -1,5 +1,5 @@
 -- Live check: an open dashboard follows `:TasksVault switch` with the real Snacks picker (task
--- tasks.nvim/dashboard-folgt-tasksvault-switch-live-mit-dem-snacks-picker; feature tasks.nvim@c57c50f).
+-- tasks.nvim/abnahme-runde-tasks-nvim-im-echten-editor; feature tasks.nvim@c57c50f).
 -- The spec tasks_dash_follow_vault_spec only drives the lib.nvim kit picker; here it is snacks.nvim.
 -- Two fixture vaults in a temp folder (never a real vault): `main` and `other`, two tasks each. The
 -- dashboard of `main` is opened with `--prio=1` (one of its two tasks); that filter is remembered for
@@ -23,7 +23,7 @@ end)()]]
 return {
   id = "tasks.dashboard-follows-vault-switch",
   title = "tasks.nvim: the Snacks dashboard follows :TasksVault switch, with the filter of each vault",
-  task = "tasks.nvim/dashboard-folgt-tasksvault-switch-live-mit-dem-snacks-picker",
+  task = "tasks.nvim/abnahme-runde-tasks-nvim-im-echten-editor",
   engine = "rpc",
   sizes = { { rows = 30, cols = 120 } },
   requires = {
