@@ -4620,6 +4620,8 @@ local function do_time_add(op, ctx)
     if_match = op.if_match,
     dry_run = ctx.dry,
     tz = op.tz,
+    -- the day as `id` is how the inverse of `time_remove` names it: that entry is put back as it was
+    stamp = op.id == nil,
   })
   if not r then
     return time_failure(ctx, err, info)

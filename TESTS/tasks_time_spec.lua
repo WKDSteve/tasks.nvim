@@ -323,6 +323,49 @@ return function(H)
   res = one(res.inverse)
   eq(res.outcome, "created", vim.inspect(res))
   has(H.read(path_of("2026-12-03")), "- all-day absence/vacation: Ill")
+  -- an event taken over by a click (a source and a key, no sum) counts as imported until it is changed by hand
+  local function taken()
+    for _, x in
+      ipairs(call("time_entries", { since = "2026-12-03", ["until"] = "2026-12-03" }).items)
+    do
+      if x.key == "h-0a1b:2026-12-03" then
+        return x
+      end
+    end
+  end
+  res = one({
+    op = "time_add",
+    area = AREA,
+    date = "2026-12-03",
+    entry = {
+      start = "12:00",
+      ["end"] = "12:30",
+      type = "meeting",
+      title = "Planning",
+      source = "ics.outlook",
+      key = "h-0a1b:2026-12-03",
+    },
+  })
+  eq(res.outcome, "changed", vim.inspect(res))
+  eq(taken().edited, false)
+  eq(one({ op = "time_set", id = taken().id, patch = { title = "Planning, long" } }).ok, true)
+  eq(taken().edited, true)
+  eq(one({ op = "time_remove", id = taken().id }).ok, true)
+  -- put back by an undo, an entry without a sum gets none
+  res = one({
+    op = "time_add",
+    id = AREA .. "/2026-12-03",
+    entry = {
+      start = "12:00",
+      ["end"] = "12:30",
+      type = "work",
+      source = "demo",
+      key = "h-0a1b:2026-12-03",
+    },
+  })
+  eq(res.outcome, "changed", vim.inspect(res))
+  ok(not H.read(path_of("2026-12-03")):find("sum=", 1, true), "no sum of its own")
+  eq(one({ op = "time_remove", id = taken().id }).ok, true)
   -- a JSON null is a field not given
   res = one({
     op = "time_add",

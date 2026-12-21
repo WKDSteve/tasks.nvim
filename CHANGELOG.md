@@ -98,6 +98,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `time_add` with a `source` and a `key` and no `sum` gives the entry the sum of an import: without it a change by hand
+  never showed (`edited`), and the entry stayed behind the ones made by hand. The way back of `time_remove` puts an
+  entry back as it was. Task `tasks-desktop/ics-termin-im-arbeitszeitkalender-als-zeit-eintrag`.
 - The iCalendar reader (`tasks.time_ics`) against a calendar made to hurt: a zone rule with a sign and no number
   (`BYDAY=+SU`) no longer ends the read with an error; `messages` holds 200 lines at most and then says how many more
   there are (3000 day-long events of one UID gave 87 MB); the link and the key of an event are read once, not once per

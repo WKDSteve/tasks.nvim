@@ -188,7 +188,7 @@ end
 ---@param area string
 ---@param date string
 ---@param raw table  # The entry (`time_entries.validate`).
----@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string }
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string, stamp?: boolean }
 ---@return (Tasks.TimeEdit|{ n: integer })|nil
 ---@return string|nil
 ---@return table|nil
@@ -196,6 +196,11 @@ function M.add(area, date, raw, opts)
   local e, verr = te.validate(raw)
   if not e then
     return nil, verr, { code = "invalid_argument" }
+  end
+  -- An event taken over by a click names where it is from and has no sum yet: it gets the one an import gives, so that a
+  -- change by hand shows later (`edited`). An entry put back (undo) stays as it was, with or without one.
+  if opts.stamp and e.key and not e.sum then
+    e.sum = te.sum_of(e)
   end
   local placed
   local r, err, info = M.edit_day(area, date, function(day)
