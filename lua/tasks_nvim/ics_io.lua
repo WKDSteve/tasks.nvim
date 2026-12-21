@@ -533,6 +533,26 @@ local function read_offset(s)
   return sign == "-" and -v or v
 end
 
+---The numbers of a `BY` list, each once (a repeated one would only cost time); nil when a part is no number, is
+---zero or is further from zero than `max`, and when there is none.
+---@param s string
+---@param max integer
+---@return integer[]|nil
+local function numbers(s, max)
+  local out, have = {}, {}
+  for part in s:gmatch("[^,]+") do
+    local n = tonumber(part:match("^[%+%-]?%d+$"))
+    if not n or n == 0 or math.abs(n) > max then
+      return nil
+    end
+    if not have[n] then
+      have[n] = true
+      out[#out + 1] = n
+    end
+  end
+  return #out > 0 and out or nil
+end
+
 ---A yearly rule of an `RRULE`, or nil when it is one this module does not compute.
 ---@param value string
 ---@return table|nil
@@ -551,6 +571,14 @@ local function read_rule(value)
       rule["until"] = M.day_number(tonumber(y), tonumber(mo), tonumber(d))
     end
   end
+  -- a month has 31 days: the list is walked for every year of every offset that is asked for
+  local monthdays
+  if p.BYMONTHDAY then
+    monthdays = numbers(vim.trim(p.BYMONTHDAY), 31)
+    if not monthdays then
+      return nil
+    end
+  end
   if p.BYDAY then
     local nth, wd = p.BYDAY:match("^([%+%-]?%d*)(%u%u)$")
     -- a sign without a number, and the week 0, name no day
@@ -563,16 +591,13 @@ local function read_rule(value)
     rule.wd = WEEKDAYS[wd]
     if nth ~= "" then
       rule.nth = tonumber(nth)
-    elseif p.BYMONTHDAY then
-      rule.monthdays = {}
-      for md in p.BYMONTHDAY:gmatch("%-?%d+") do
-        rule.monthdays[#rule.monthdays + 1] = tonumber(md)
-      end
+    elseif monthdays then
+      rule.monthdays = monthdays
     else
       return nil
     end
-  elseif p.BYMONTHDAY and p.BYMONTHDAY:match("^%d+$") then
-    rule.monthday = tonumber(p.BYMONTHDAY)
+  elseif monthdays and #monthdays == 1 and monthdays[1] > 0 then
+    rule.monthday = monthdays[1]
   else
     return nil
   end
@@ -753,21 +778,6 @@ local function read_series(value)
     if not rule.wkst then
       return nil
     end
-  end
-  -- a list names each value once: a repeated one would only cost time
-  local function numbers(s, max)
-    local out, have = {}, {}
-    for part in s:gmatch("[^,]+") do
-      local n = tonumber(part:match("^[%+%-]?%d+$"))
-      if not n or n == 0 or math.abs(n) > max then
-        return nil
-      end
-      if not have[n] then
-        have[n] = true
-        out[#out + 1] = n
-      end
-    end
-    return #out > 0 and out or nil
   end
   if p.BYDAY then
     rule.byday = {}

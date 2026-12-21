@@ -101,6 +101,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The iCalendar reader: the `BYMONTHDAY` list of a zone rule holds days of a month (-31 to 31), each once; a rule
+  with another value is not computed. A list of 100000 values in a `VTIMEZONE` kept the engine busy for many seconds.
 - `time_add` with a `source` and a `key` and no `sum` gives the entry the sum of an import: without it a change by hand
   never showed (`edited`), and the entry stayed behind the ones made by hand. The way back of `time_remove` puts an
   entry back as it was. Task `tasks-desktop/ics-termin-im-arbeitszeitkalender-als-zeit-eintrag`.

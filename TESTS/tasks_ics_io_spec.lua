@@ -574,6 +574,35 @@ return function(H)
       }, december)
       ok(#repeated > 0)
     end
+    -- the day list of a zone rule is walked for every time that is read: it holds days of a month, each once. The
+    -- values here never fall on the weekday, so that the whole list would be walked
+    local off_days = {}
+    for i = 0, 399999 do
+      off_days[#off_days + 1] = 4 + 7 * i
+    end
+    for _, list in ipairs({ string.rep("4,", 400000) .. "4", table.concat(off_days, ",") }) do
+      local zoned = {
+        {
+          "BEGIN:VTIMEZONE",
+          "TZID:Evil",
+          "BEGIN:STANDARD",
+          "DTSTART:19700101T000000",
+          "TZOFFSETFROM:+0100",
+          "TZOFFSETTO:+0100",
+          "RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=SU;BYMONTHDAY=" .. list,
+          "END:STANDARD",
+          "END:VTIMEZONE",
+        },
+      }
+      for i = 1, 1000 do
+        zoned[#zoned + 1] = event({
+          "UID:z" .. i,
+          "DTSTART;TZID=Evil:20261201T090000",
+          "DTEND;TZID=Evil:20261201T100000",
+        })
+      end
+      ok(#timed(zoned, within({ tz = "Europe/Vienna" })) > 0)
+    end
     -- a rule that ended before the window is not walked, even when it never names a day
     local _, ended = timed({
       event({
