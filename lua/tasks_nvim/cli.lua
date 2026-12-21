@@ -248,6 +248,8 @@ commands:
   time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]
                                           the figures of a window (default: this month to today, by week): work and
                                           minutes per type per period, then per tag (tasks.time_stats)
+  time gaps [area] [--since=] [--until=] [--format=json]
+                                          the stretches between the entries of a day no entry covers (default: today)
   time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md; types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
                                           absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note
@@ -3352,6 +3354,42 @@ local function h_mm(n)
   return ("%d:%02d"):format(math.floor(n / 60), n % 60)
 end
 
+---`time gaps [area] [--since=] [--until=] [--format=json]`: the stretches between the entries of a day that no entry
+---covers (default: today), one line each: the day, from-to, the length (`gaps` of `tasks.time_entries`).
+TIME_SUBS.gaps = function(ctx, rest)
+  local opt = ctx.args.opt
+  if foreign_opts(ctx, "gaps") then
+    return 2
+  end
+  for _, k in ipairs({ "type", "tag", "source" }) do
+    if opt[k] ~= nil then
+      ctx.warn(("error: time gaps does not take --%s (every entry covers its time)"):format(k))
+      return 2
+    end
+  end
+  local since = opt.since or ctx.eo.today
+  local doc, err = contract.time_entries({
+    since = since,
+    ["until"] = opt["until"] or since,
+    area = rest[1] or opt.area,
+  }, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  for _, g in ipairs(doc.gaps) do
+    ctx.say(("%s\t%s-%s\t%s"):format(g.date, g.start, g["end"], h_mm(g.minutes)))
+  end
+  for _, p in ipairs(doc.problems) do
+    ctx.warn(("warn: %s: %s"):format(p.file, p.msg))
+  end
+  return 0
+end
+
 ---`time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]`: the figures of a window
 ---(default: the first of this month to today, by week; without `--since` the window begins on the first of the month
 ---of `--until`; a `--since` after today without `--until` is that one day; `tasks.time_stats`): a line per period
@@ -3710,7 +3748,7 @@ TIME_SUBS.read = function(ctx, rest)
   return 0
 end
 
----`tasks time list|stats|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
+---`tasks time list|stats|gaps|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.time = function(ctx)

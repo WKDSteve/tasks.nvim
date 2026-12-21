@@ -832,6 +832,59 @@ function M.resolve_open(days, today, now)
   end
 end
 
+---The time of day of a number of minutes since midnight (`24:00` for the end of the day).
+---@param n integer
+---@return string
+local function clock_of(n)
+  return ("%02d:%02d"):format(math.floor(n / 60), n % 60)
+end
+
+---@class Tasks.TimeGap
+---@field date string
+---@field start string     # `HH:MM`, the end of what came before.
+---@field end string       # `HH:MM`, the beginning of what comes next.
+---@field minutes integer  # Its length, at least 1.
+
+---The gaps of each date: the stretches between two timed entries that no entry covers, by date and beginning. The days
+---of one date are taken together, whatever their area, and every type covers (a note too: something was written down
+---for that time). Nothing before the first entry or after the last is a gap, and nothing after the beginning of an open
+---entry: it has no end yet, so what follows it is not known.
+---@param days Tasks.TimeDay[]
+---@return Tasks.TimeGap[]
+function M.gaps(days)
+  local by_date, dates = {}, {}
+  for _, day in ipairs(days) do
+    for _, e in ipairs(day.entries) do
+      if not e.all_day then
+        if not by_date[day.date] then
+          by_date[day.date] = {}
+          dates[#dates + 1] = day.date
+        end
+        table.insert(by_date[day.date], e)
+      end
+    end
+  end
+  table.sort(dates)
+  local out = {}
+  for _, date in ipairs(dates) do
+    local list = by_date[date]
+    table.sort(list, M.less)
+    local reach
+    for _, e in ipairs(list) do
+      local from = M.minutes_of(e.start) --[[@as integer]]
+      if reach and from > reach then
+        out[#out + 1] =
+          { date = date, start = clock_of(reach), ["end"] = e.start, minutes = from - reach }
+      end
+      if e.open then
+        break
+      end
+      reach = math.max(reach or 0, M.minutes_of(e["end"], true) --[[@as integer]])
+    end
+  end
+  return out
+end
+
 ---The types a hand-made entry covers and an imported one can be covered in (`apply_priority`).
 ---@type table<string, boolean>
 M.COVER_TYPES = {

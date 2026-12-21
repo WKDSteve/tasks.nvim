@@ -1364,6 +1364,10 @@ export type TimeEntries = Head & {
   truncated?: true;
   sums: TimeSum[];
   totals: TimeSum[];
+  /**
+   * The stretches between two timed entries of a date that no entry covers, by date and beginning (capability `time_gaps`; an older engine gives none): over every entry of the window and area, whatever `type`, `tag` and `source` leave out of `items`. None before the first entry of a date, after its last, or after the beginning of an open one.
+   */
+  gaps?: TimeGap[];
   problems: {
     id: string;
     file: string;
@@ -3303,6 +3307,21 @@ export interface TimeSum {
    * An open entry of today counts in here, with its minutes up to now: they grow until it has its end.
    */
   open?: true;
+}
+/**
+ * A stretch of a date between two timed calendar entries that no entry covers (capability `time_gaps`).
+ */
+export interface TimeGap {
+  date: Date;
+  /**
+   * The end of what came before.
+   */
+  start: string;
+  /**
+   * The beginning of the next entry.
+   */
+  end: string;
+  minutes: number;
 }
 /**
  * The entries of one type in a row of `tasks.time_stats` (an absence per `reason`): the minutes of the timed entries and the day-long ones as days. In `quarters` the minutes are the ones the entries cover in that quarter hour.

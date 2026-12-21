@@ -126,6 +126,8 @@ mutate("a touched_by of -1 open", "snapshot-touches", (d) => (d.plans.find((p) =
 mutate("paths_percent above 100", "snapshot-project-paths", (d) => (d.projects.find((p) => p.rollup.paths_total).rollup.paths_percent = 101));
 mutate("paths_total of 0", "snapshot-project-paths", (d) => (d.projects.find((p) => p.rollup.paths_total).rollup.paths_total = 0));
 mutate("a grouping field nobody defined", "groupings-touches", (d) => (d.fields[0].field = "touched"));
+mutate("a gap of no minute", "time-entries", (d) => (d.gaps[0].minutes = 0));
+mutate("a gap to the end of the day", "time-entries", (d) => (d.gaps[0].end = "24:00"));
 mutate("a vault id that is not a string", "snapshot", (d) => (d.vault.id = 7));
 mutate("a release state the engine does not have", "release-state", (d) => (d.items[0].state = "overdue"));
 mutate("a release suggestion that is no tag", "release-state", (d) => (d.items[1].suggest = "next"));

@@ -27,6 +27,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The gaps of a day come from the engine: `gaps` of `tasks.time_entries` (`tasks-export/1`, additive, capability
+  `time_gaps`) and `tasks time gaps [area]`, the stretches between two entries that no entry covers.
 - `tasks time set <area>/<YYYY-MM-DD>#<n>` changes a calendar entry (`--time`, `--end`, `--type`, `--title`, `--tags`,
   `--note`, `--dry-run`); `--end=HH:MM` closes an open one.
 - `tasks rename <area>/<slug> <new-slug> [--dry-run] [--no-index]`: an open task (file or folder) under another slug of

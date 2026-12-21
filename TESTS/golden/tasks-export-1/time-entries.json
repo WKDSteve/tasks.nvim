@@ -1,10 +1,24 @@
 {
-  "digest": "sha256:51dd96a8b2a7bc52",
+  "digest": "sha256:2a5a23c148d1ba18",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
     "version": "0.1.0-test"
   },
+  "gaps": [
+    {
+      "date": "2026-01-05",
+      "end": "09:00",
+      "minutes": 30,
+      "start": "08:30"
+    },
+    {
+      "date": "2026-01-05",
+      "end": "12:00",
+      "minutes": 105,
+      "start": "10:15"
+    }
+  ],
   "generated_at": "2026-01-01T00:00:00Z",
   "incomplete": [],
   "items": [

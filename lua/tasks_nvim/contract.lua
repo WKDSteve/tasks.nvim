@@ -196,6 +196,7 @@ M.CAPABILITIES = {
   "tick_step",
   "time_entries",
   "time_export_ics",
+  "time_gaps",
   "time_open_entries",
   "time_ops",
   "time_read_ics",
@@ -4157,7 +4158,9 @@ end
 ---line is listed with its `problems` (the entries that could be read stay). The revision is over the day files read
 ---(and the minute of now while an open entry of today is in it). An open entry (`open`, capability
 ---`time_open_entries`) has no `end` and counts up to now on its day, nothing on another (`time_entries.resolve_open`);
----a sum that holds one of today (its minutes grow with the clock) says `open`.
+---a sum that holds one of today (its minutes grow with the clock) says `open`. `gaps` (capability `time_gaps`) are the
+---uncovered stretches between the entries of a day (`time_entries.gaps`): over every entry of the area, whatever
+---`type`, `tag` and `source` leave out of the items.
 ---Capability `time_entries`.
 ---@param params table
 ---@param opts? { root?: string }
@@ -4200,6 +4203,7 @@ function M.time_entries(params, opts)
     local days, errors =
       te.all({ root = root, since = params.since, ["until"] = params["until"], areas = area_set })
     local rows, lines, problems = {}, {}, {}
+    local dated = {}
     local now_line = open_now(days or {}, opts)
     te.apply_priority(days or {})
     if now_line then
@@ -4216,6 +4220,7 @@ function M.time_entries(params, opts)
         })
       end
       if model.is_date(day.date) then
+        dated[#dated + 1] = day
         for _, e in ipairs(day.entries) do
           if
             (params.type == nil or e.type == params.type)
@@ -4310,6 +4315,7 @@ function M.time_entries(params, opts)
     doc.items = items
     doc.sums = vim.tbl_map(json.object, sums)
     doc.totals = vim.tbl_map(json.object, totals)
+    doc.gaps = vim.tbl_map(json.object, te.gaps(dated))
     doc.problems = problems
     doc.incomplete = vim.tbl_map(function(e)
       return redact(root, tostring(e))

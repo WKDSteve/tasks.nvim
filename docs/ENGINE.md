@@ -850,6 +850,12 @@ keeps the minutes. The days of one date are taken together, whatever their area.
 import stays idempotent: `time_entries` gives each timed entry `counted` (the minutes that count) and `covered` (true
 when none do), next to its `minutes` (its length). `time_entries.apply_priority` does it.
 
+**The gaps of a day** (`gaps` of `tasks.time_entries`, capability `time_gaps`; `tasks time gaps`) are the stretches of a
+minute or more between two timed entries that no entry covers. The days of one date are taken together, whatever their
+area, and every type covers its time, also a `note` and an unknown word. Nothing before the first entry or after the last
+is a gap, and nothing after the beginning of an open entry. `time_entries.gaps` does it. The length of a lunch break is
+no setting of the engine: `time_add` takes its times.
+
 **An iCalendar file (`.ics`) is read, never imported.** Another program's calendar is laid over the views at run time
 and nothing of it goes into the vault (decision of 2026-12-07): `tasks time import <file.ics>` and `time_import` with
 `ics` are refused (exit 2; `invalid_argument`, `details.problem` `ics_overlay_only`). `tasks_nvim.ics_io.to_blocks(text,

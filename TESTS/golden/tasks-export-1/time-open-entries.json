@@ -1,10 +1,11 @@
 {
-  "digest": "sha256:275c5f992ca0ed15",
+  "digest": "sha256:90040bbcd23b1029",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
     "version": "0.1.0-test"
   },
+  "gaps": [],
   "generated_at": "2026-01-01T00:00:00Z",
   "incomplete": [],
   "items": [
