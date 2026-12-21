@@ -213,6 +213,7 @@ end
 ---@field mark string            # The character between the brackets.
 ---@field state? string          # `open`, `learned`, `seen`, `dropped`, `blocked`; nil for an unknown mark.
 ---@field label string           # The text without arrow, reason and key, as written.
+---@field promote_raw? string    # The fields of a `{promote …}` mark of a draft (`""` without fields).
 ---@field key? string
 ---@field reason? string
 ---@field promoted? string       # The id after the arrow.
@@ -426,7 +427,9 @@ end
 
 ---Split the text after the mark into label, arrow, reason and key.
 ---@param text string
----@return { label: string, safety?: boolean, machine_raw?: string, key?: string, xp?: integer, xp_raw?: string, h_raw?: string, done_h_raw?: string, for_raw?: string, optional?: boolean, reason?: string, promoted?: string, arrow_bad?: string }
+---`{promote …}` is the mark of a draft (`path_draft`): the point becomes a task when the path is written; it is no
+---part of the label and `render` drops it from a line it rewrites.
+---@return { label: string, promote_raw?: string, safety?: boolean, machine_raw?: string, key?: string, xp?: integer, xp_raw?: string, h_raw?: string, done_h_raw?: string, for_raw?: string, optional?: boolean, reason?: string, promoted?: string, arrow_bad?: string }
 function M.split(text)
   local rest = text:gsub("%s+$", "")
   local out = {}
@@ -444,8 +447,12 @@ function M.split(text)
     local b3 = rest:match("^(.-)%s*{optional}$")
     local b4, h = rest:match("^(.-)%s*{h=([^{}]*)}$")
     local b5, dh = rest:match("^(.-)%s*{done_h=([^{}]*)}$")
+    local b9 = rest:match("^(.-)%s*{promote}$")
+    local b10, pr = rest:match("^(.-)%s*{promote%s+([^{}]*)}$")
     if before and not out.key then
       rest, out.key = before, key
+    elseif (b9 or b10) and not out.promote_raw then
+      rest, out.promote_raw = b9 or b10, pr or ""
     elseif b3 and not out.optional then
       rest, out.optional = b3, true
     elseif b6 and not out.machine_raw then
@@ -806,6 +813,7 @@ function M.parse(body)
             mark = mark,
             state = M.MARKS[mark],
             label = parts.label,
+            promote_raw = parts.promote_raw,
             key = parts.key,
             reason = parts.reason,
             promoted = parts.promoted,

@@ -24,6 +24,9 @@ the version is not tagged yet (the repository is not published).
   key of an outside appointment (`<uid>:<YYYY-MM-DD>`, as the calendar reader names it), writes it into the meeting and
   the meeting entry carries it. A second `meeting_new` with the same `source` makes nothing and is `exists` with
   `details { id, source }`; `meeting_set` can remove it, not set it; an occurrence of a series does not carry it.
+- `path-new --from=<draft.md>`: a point marked `{promote …}` (`area`, `tags`, `after`, `effort`, `actor`, `xp`) becomes
+  a task while the path is written, the arrow in the mark's place; `--dry-run` names the tasks and the indexes. A bad
+  mark refuses the whole draft. The mark is no part of a point's text.
 - `:Tasks meeting new` takes `--prep`, `--prep-title=` and `--overlap=ok`, like the headless `meeting new`.
 - The plan view (`:Tasks plan`) opens the plan or task an entry names with `<CR>` (`keys.plan.follow`); `tasks show`
   prints `touches`; `:Tasks touches [<id>]` ticks the plans an existing task plays into in a list.

@@ -8,18 +8,24 @@
 --- the findings of `check.path_file_findings` as if the file were already in place: keys, marks, XP, arrows,
 --- relative links, levels, images. Any error or warning refuses the draft before anything is written; a hint
 --- (`xp-missing`) does not. Every finding names the line of the draft and its code.
+--- A point marked `{promote …}` (`{promote effort=S tags=a,b after=<id> actor=cdx area=<area> xp=5}`, every part
+--- optional) becomes a task while the path is written (through `tasks_nvim.promote`, so arrow, `point:` and summary are
+--- the same as by hand). Every mark is judged before anything is written; the area indexes are written once each.
 --- The hint `table-ragged` is the draft's own: a row of a table in `## Notiz im Detail` (the old wording of a note) with
 --- more cells than its header, usually a pipe in code that Markdown split (`ls -l | less`).
 ---
---- Not its job (yet): promoting points of the draft to tasks, the operation of `tasks-ops/1`.
+--- Not its job (yet): the operation of `tasks-ops/1`.
 
 local check = require("tasks_nvim.check")
 local fm = require("lib.nvim.markdown.frontmatter")
 local fsio = require("tasks_nvim.fsio")
+local index = require("tasks_nvim.index")
 local mdlinks = require("tasks_nvim.mdlinks")
 local model = require("tasks_nvim.model")
+local mutate = require("tasks_nvim.mutate")
 local paths = require("tasks_nvim.paths")
 local plans = require("tasks_nvim.plans")
+local promote = require("tasks_nvim.promote")
 local scan = require("tasks_nvim.scan")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
@@ -43,6 +49,14 @@ local M = {}
 ---@field dry_run boolean
 ---@field assets string[]  # The images and badges (`assets/...`) copied from beside the draft (or, dry, that would be).
 ---@field folder boolean   # Written as a folder (`paths/<slug>/<slug>.md`): it carries `assets`.
+---@field tasks Tasks.PathDraftTask[]  # The points marked `{promote …}`, in the order of the draft (dry: that would be).
+---@field index_error? string  # The tasks are written, an index could not be regenerated.
+---@field index string[]   # The areas whose index the tasks rewrite (empty without a `{promote …}`).
+
+---@class Tasks.PathDraftTask
+---@field id string
+---@field area string
+---@field line integer     # The line of the draft.
 
 ---The lines before the body of `text` (its frontmatter block), or 0.
 ---@param text string
@@ -180,7 +194,115 @@ local function refused(code, message)
     dry_run = false,
     assets = {},
     folder = false,
+    tasks = {},
+    index = {},
   }
+end
+
+local PROMOTE_FIELDS =
+  { area = true, tags = true, after = true, effort = true, actor = true, xp = true }
+
+---The fields of a `{promote …}` mark: `k=v` words.
+---@param raw string
+---@return table<string, string>|nil fields
+---@return string|nil err
+local function promote_fields(raw)
+  local out = {}
+  for word in raw:gmatch("%S+") do
+    local k, v = word:match("^([%w_]+)=(.+)$")
+    if not k then
+      return nil, ("'%s' is no field=value"):format(word)
+    end
+    if not PROMOTE_FIELDS[k] then
+      return nil, ("unknown field '%s' (area, tags, after, effort, actor, xp)"):format(k)
+    end
+    if out[k] then
+      return nil, ("field '%s' twice"):format(k)
+    end
+    out[k] = v
+  end
+  return out
+end
+
+---What the marked points of the draft become, judged by the same rules as `promote` and `new`; nothing is written.
+---The order is the one the promotion runs in: the last point first, so a marked child goes before its marked parent.
+---@param file Tasks.PlanFile
+---@param ctx { root: string, area: string, today: string, id: string, fm_end: integer }
+---@return table[] jobs
+---@return Tasks.PathDraftFinding[] findings
+local function promote_jobs(file, ctx)
+  local jobs, findings, taken = {}, {}, { [ctx.id] = true }
+  local nodes = file.tree and file.tree.nodes or {}
+  for i = #nodes, 1, -1 do
+    local node = nodes[i]
+    if node.promote_raw then
+      local line = node.line + ctx.fm_end
+      local function fault(code, message)
+        findings[#findings + 1] = {
+          code = code,
+          severity = "error",
+          line = line,
+          message = ("line %d: %s"):format(line, message),
+        }
+      end
+      local f, ferr = promote_fields(node.promote_raw)
+      local title = promote.plain_label(node.label)
+      if not f then
+        fault("promote-bad-field", ferr --[[@as string]])
+      elseif node.promoted then
+        fault("promote-refused", "the point names a task already (" .. node.promoted .. ")")
+      elseif #node.children == 0 and node.closed then
+        fault("promote-refused", "a closed point is not promoted")
+      elseif title == "" then
+        fault("promote-refused", "the point has no text to name the task by")
+      elseif f.xp and (node.xp_own or node.xp_raw) then
+        fault("promote-bad-field", "xp is given twice ({xp=…} and in {promote …})")
+      else
+        local area = f.area or ctx.area
+        local tags = promote.task_tags(file.tags, f.tags)
+        local probe_opts = {
+          root = ctx.root,
+          title = title,
+          summary = title,
+          today = ctx.today,
+          tags = #tags > 0 and tags or nil,
+          after = f.after,
+          effort = f.effort,
+          actor = f.actor,
+          xp = f.xp,
+          dry_run = true,
+        }
+        local probe, perr = mutate.new(area, probe_opts)
+        -- an earlier point of this draft may have taken the slug: the next free number, as `new` picks it then
+        if probe and taken[probe.id] then
+          local base = probe.slug
+          probe = nil
+          for n = 2, 99 do
+            probe_opts.slug = base .. "-" .. n
+            local numbered, nerr = mutate.new(area, probe_opts)
+            if numbered and not taken[numbered.id] then
+              probe = numbered
+              break
+            end
+            perr = nerr or perr
+          end
+        end
+        if not probe then
+          fault("promote-refused", tostring(perr))
+        else
+          taken[probe.id] = true
+          jobs[#jobs + 1] = {
+            ref = "#" .. i,
+            line = line,
+            area = area,
+            id = probe.id,
+            fields = f,
+          }
+        end
+      end
+    end
+  end
+  return jobs, findings
 end
 
 ---The images of the tree and the badges of the levels (`assets/...`) of `file` that lie beside the draft, in `dir`:
@@ -333,7 +455,27 @@ function M.run(area, draft, opts)
     dry_run = opts.dry_run == true,
     assets = assets,
     folder = folder,
+    tasks = {},
+    index = {},
   }
+  local jobs, job_findings = promote_jobs(file, {
+    root = root,
+    area = area,
+    today = today,
+    id = slot.id,
+    fm_end = fm_end,
+  })
+  vim.list_extend(result.findings, job_findings)
+  local areas = {}
+  for i = #jobs, 1, -1 do
+    result.tasks[#result.tasks + 1] = { id = jobs[i].id, area = jobs[i].area, line = jobs[i].line }
+    areas[jobs[i].area] = true
+  end
+  if #jobs > 0 then
+    areas[area] = true
+    result.index = vim.tbl_keys(areas)
+    table.sort(result.index)
+  end
   for _, f in ipairs(raw) do
     result.findings[#result.findings + 1] = draft_finding(f, draft, fm_end, shift)
   end
@@ -378,6 +520,52 @@ function M.run(area, draft, opts)
       return nil, ("cannot copy %s: %s (nothing written)"):format(rel, tostring(cerr))
     end
     copied[#copied + 1] = rel
+  end
+
+  -- the marked points, the last one first (`#n` of an earlier point stays as it is)
+  local made = {}
+  for _, job in ipairs(jobs) do
+    local f = job.fields
+    local done, perr = promote.promote(slot.id, job.ref, {
+      root = root,
+      today = today,
+      area = job.area,
+      tags = f.tags,
+      after = f.after,
+      effort = f.effort,
+      actor = f.actor,
+      xp = f.xp,
+      index = false,
+    })
+    if not done then
+      -- a half-made draft is worse than none: take back what this run wrote
+      for _, file_path in ipairs(made) do
+        vim.uv.fs_unlink(file_path)
+      end
+      vim.uv.fs_unlink(target)
+      if result.folder then
+        vim.fn.delete(dir, "rf")
+      end
+      return nil,
+        ("line %d: cannot make the task %s: %s (nothing written)"):format(
+          job.line,
+          job.id,
+          tostring(perr)
+        )
+    end
+    made[#made + 1] = done.path
+    -- what was written, not what was predicted
+    for _, t in ipairs(result.tasks) do
+      if t.line == job.line then
+        t.id = done.id
+      end
+    end
+  end
+  for _, a in ipairs(result.index) do
+    local res, ierr = index.write_area(a, { root = root })
+    if not res then
+      result.index_error = ("cannot regenerate the index of %s: %s"):format(a, tostring(ierr))
+    end
   end
   result.written = true
   return result

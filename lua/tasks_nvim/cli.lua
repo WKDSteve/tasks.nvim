@@ -157,6 +157,7 @@ commands:
                                           from the path; --requires as project-new; --no-index is accepted (a new
                                           path changes no index)
   path-new <area> --from=<draft.md> [--slug=s] [--dry-run]
+       (a point `{promote effort=S tags=a,b after=id}` becomes a task with the path)
                                           the whole path from a draft file: checked as check checks a path (keys,
                                           marks, XP, arrows, links, levels, images), written only when nothing is
                                           wrong; every finding names the draft's line and its code (exit 1, nothing
@@ -1965,6 +1966,21 @@ local function path_from_draft(ctx)
     ctx.say(("%s\t%s"):format(res.written and "copied" or "would-copy", rel))
   end
   ctx.say(("%s\t%s\t%s"):format(res.written and "created" or "would-create", res.id, res.path))
+  for _, t in ipairs(res.tasks) do
+    ctx.say(
+      ("%s\t%s\tline %d"):format(
+        res.written and "created-task" or "would-create-task",
+        t.id,
+        t.line
+      )
+    )
+  end
+  for _, a in ipairs(res.index) do
+    ctx.say(("%s\t%s"):format(res.written and "indexed" or "would-index", a))
+  end
+  if res.index_error then
+    ctx.warn("warn: " .. res.index_error)
+  end
   if res.renamed then
     ctx.warn("warn: the slug was taken: the path is " .. res.id)
   end

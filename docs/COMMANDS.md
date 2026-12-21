@@ -679,6 +679,12 @@ circle is refused. `tasks path <id>` shows each requirement and what the path wa
 projects` and the generated overview of a project add `waits for <id>` (hard) or `builds on <id> (not finished)`
 (soft); `check` reports `requires-unknown` and `requires-cycle`.
 
+A point of the draft marked `{promote …}` (`- [ ] Exercise {#key} {promote effort=S tags=a,b after=<id>}`; fields
+`area`, `tags`, `after`, `effort`, `actor`, `xp`, all optional, values without blanks) is made a task while the path is
+written: the path then shows `→ <id>` where the mark was, the task's summary is the point's text. Every mark is judged
+first; one bad mark refuses the whole draft and nothing is written. `--dry-run` names the tasks and the areas whose
+index would be rewritten.
+
 Headless `path-new <area> --from=<draft.md> [--slug=s] [--dry-run]` makes a whole path from one draft file (frontmatter,
 sections, the tree, `## Level`): the slug as `path-new` gives the draft's `title`, `status: planning`, `created` and
 `updated` added when the draft leaves them out, then the checks of `check` for a path (keys, marks, XP, arrows, relative

@@ -412,5 +412,77 @@ return function(H)
   eq(code, 1)
   has(err, "unknown area")
 
+  -- ── points marked {promote}: tasks made with the path, the arrow where the mark was ──
+  local promo = draft("promo.md", {
+    "---",
+    "title: Mit Befoerderung",
+    "tags: [on-workstation]",
+    "---",
+    "",
+    "## Lernpunkte",
+    "",
+    "- [ ] Thema {#thema} {promote tags=ueb effort=M}",
+    "  - [ ] Teil A {xp=5} {promote effort=S}",
+    "  - [ ] Teil B",
+    "- [ ] Thema {promote after=lib.nvim/lua-tabellen xp=7}",
+    "",
+  })
+  local tasks_dir = root .. "/" .. A .. "/ROADMAP/tasks"
+  local index_file = root .. "/" .. A .. "/ROADMAP/TASKS.md"
+  local before_index = H.read(index_file)
+  code, out, err = run({ "path-new", A, "--from=" .. promo, "--dry-run" })
+  eq(code, 0, err)
+  -- a child is made before its parent, so the last point of the same title takes the plain slug
+  has(out, "would-create-task\t" .. A .. "/thema-2\tline 8")
+  has(out, "would-create-task\t" .. A .. "/teil-a\tline 9")
+  has(out, "would-create-task\t" .. A .. "/thema\tline 11")
+  has(out, "would-index\t" .. A)
+  eq(vim.fn.filereadable(tasks_dir .. "/thema.md"), 0, "a dry run writes no task")
+  eq(H.read(index_file), before_index, "and no index")
+
+  code, out, err = run({ "path-new", A, "--from=" .. promo })
+  eq(code, 0, err)
+  has(out, "indexed\t" .. A)
+  local ptext = assert(H.read(path_file("mit-befoerderung")))
+  lacks(ptext, "{promote")
+  has(ptext, "- [ ] Thema \226\134\146 " .. A .. "/thema-2 {#thema}")
+  has(ptext, "- [ ] Thema \226\134\146 " .. A .. "/thema {#thema-2}") -- xp lives in the task
+  local parent = assert(H.read(tasks_dir .. "/thema-2.md"))
+  has(parent, "Teil A \226\134\146 " .. A .. "/teil-a")
+  has(parent, "Teil B")
+  lacks(parent, "{promote")
+  has(parent, "on-workstation")
+  has(parent, "ueb")
+  has(parent, "effort: M")
+  local child = assert(H.read(tasks_dir .. "/teil-a.md"))
+  has(child, "xp: 5")
+  has(child, "point: " .. A .. "/thema-2#", "repointed to the parent task")
+  local other = assert(H.read(tasks_dir .. "/thema.md"))
+  has(other, "xp: 7")
+  has(other, "after: [lib.nvim/lua-tabellen]")
+  has(H.read(index_file), "teil-a")
+
+  -- ── a bad mark refuses the whole draft: no path, no task ──
+  local bad = draft("bad-promo.md", {
+    "---",
+    "title: Kaputtes Kennzeichen",
+    "---",
+    "",
+    "## Lernpunkte",
+    "",
+    "- [ ] Gut {promote}",
+    "- [ ] Falsches Feld {promote owner=x}",
+    "- [ ] Schlechter Aufwand {promote effort=riesig}",
+    "- [x] Fertig {xp=1} {promote}",
+    "",
+  })
+  code, _, err = run({ "path-new", A, "--from=" .. bad })
+  eq(code, 1)
+  has(err, "promote-bad-field\tline 8")
+  has(err, "promote-refused\tline 9")
+  has(err, "promote-refused\tline 10")
+  eq(vim.fn.filereadable(path_file("kaputtes-kennzeichen")), 0)
+  eq(vim.fn.filereadable(tasks_dir .. "/gut.md"), 0)
+
   vim.fn.delete(dir, "rf")
 end

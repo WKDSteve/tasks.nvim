@@ -232,6 +232,7 @@ end
 ---@field tags? string[]|string  # More tags; the container's machine tags come along anyway (`task_tags`).
 ---@field after? string[]|string # Ids the task comes after (`after:`), as `new` takes them.
 ---@field effort? string      # `effort:` of the task (XS..XL or days).
+---@field xp? integer|string  # `xp:` of the task (default: the point's `{xp=N}`).
 ---@field actor? string
 ---@field today? string
 ---@field if_match? string    # The `etag` of the container file the caller read.
@@ -327,7 +328,7 @@ function M.promote(container, ref, opts)
       effort = opts.effort,
       summary = summary ~= "" and summary or nil,
       -- the XP of the point go along: the task counts them from now on
-      xp = node.xp_own,
+      xp = opts.xp or node.xp_own,
       today = today,
       slug = probe.slug,
       body = task_body(c.id, key, node, moved.subtree),
