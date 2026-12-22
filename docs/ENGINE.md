@@ -1051,9 +1051,14 @@ group) for a worktime view and its statistics; the page draws the numbers, it co
   (`first`) or end (`last`) their work in it.
 - A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`; a
   file whose name is no day is named and not counted.
-- **Overlapping entries each count, as written**: `09:00-10:00 work` and `09:30-10:30 work` give `work` 120, and the
-  quarter hours 09:30 and 09:45 30 minutes of work each. The figures are the sums of the lines, not the time covered;
-  two areas with the same day are summed the same way (`first`/`last` are the earliest and the latest of both).
+- **No minute of a type or category counts twice**, as in `time_entries` (hand-made entries have priority, see
+  above): `09:00-10:00 work` and `09:30-10:30 work` give `work` 90, the first 60 and the second the 30 it adds, and
+  each quarter hour from 09:00 to 10:15 has 15 minutes of work. With `internal_call` as the second entry `work` of the
+  day is 90 too, in `by_type` 60 `work` and 30 `internal_call`. `count` stays the number of entries (2), and the tags
+  get the minutes that count. Two areas with the same day are taken together the same way: the same 90, `first` 09:00
+  and `last` 10:30. Hand-made entries of different categories each keep their minutes (with `lunch_break` as the
+  second entry: 60 and 60, so 09:30 and 09:45 hold 15 minutes of both), and so do two overlapping `note`s
+  or absences (two notes at these times: 120).
 
 A year of day files (365 files, 3650 entries) is read and counted in one call in about 0.1 s warm and 1.2 s cold
 (loading the engine included) on the author's machine; the document is about 90 KB.
