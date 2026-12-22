@@ -799,8 +799,14 @@ loses its file when no free text is left in it.
 unreadable: a type that is a word (`^[a-z][a-z0-9_]{0,39}$`) is listed under that word, counts neither as work time nor
 against the target and covers no imported time; an unknown `key=value` attribute is ignored. Both are written back when
 the day is, and `check` warns (`time-unknown-type`, `time-unknown-attr`). `time_add` and `time_set` refuse such a type;
-an entry of one is changed only by giving it a known type. `time_add` of a removed entry (undo) does not bring back an
-unknown attribute.
+an entry of one is changed only by giving it a known type.
+
+**Undo brings them back** (capability `time_restore`): the `inverse` of a `time_remove` names the unknown attributes in
+`entry.extra` (`["colour=red"]`) and marks a type word that is none of the known ones with `unknown_type: true`; the
+`inverse` of a `time_set` that changed such a type carries the same mark in its `patch`. Send an inverse back as it is and
+the line is the one it was. A new entry says neither: `time_add` takes `extra` and `unknown_type` only with the day as
+`id`, the form of an undo, and `time_set` never takes `extra` (the unknown attributes of an entry stay with it whatever is
+changed). A client that builds the undo itself from the fields it knows loses what it left out, as before.
 
 **An open entry** (`- 13:00- work: Review`, capability `time_open_entries`) is the work that is running now. On its own
 day it counts from its beginning up to now (the wall time of the machine, or the `time` a caller gives) in

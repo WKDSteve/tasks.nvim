@@ -216,12 +216,12 @@ end
 ---@param area string
 ---@param date string
 ---@param raw table  # The entry (`time_entries.validate`).
----@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string, stamp?: boolean, calendar?: string }
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string, stamp?: boolean, calendar?: string, restore?: boolean }  # `restore`: a removed entry is put back, also what the engine does not know of it (`fields_of`).
 ---@return (Tasks.TimeEdit|{ n: integer })|nil
 ---@return string|nil
 ---@return table|nil
 function M.add(area, date, raw, opts)
-  local e, verr = te.validate(raw)
+  local e, verr = te.validate(raw, { unknown_type = opts.restore, extra = opts.restore })
   if not e then
     return nil, verr, { code = "invalid_argument" }
   end
@@ -260,7 +260,8 @@ local function entry_at(day, n)
   return e, nil
 end
 
----The fields of an entry as a request gives them (the inverse of a change).
+---The fields of an entry as a request gives them (the inverse of a change). What the engine does not know of it is named
+---too: the attributes in `extra`, and `unknown_type` beside a type word that is none of `time_entries.TYPES`.
 ---@param e Tasks.TimeEntry
 ---@return table
 function M.fields_of(e)
@@ -278,13 +279,16 @@ function M.fields_of(e)
   out.note = e.note ~= "" and e.note or nil
   out.source, out.key, out.certainty, out.sum = e.source, e.key, e.certainty, e.sum
   out.path = e.path
+  out.extra = e.extra and vim.list_slice(e.extra, 1) or nil
+  out.unknown_type = not te.is_type(e.type) or nil
   return out
 end
 
 ---Change entry `n` of a day: `patch` maps fields to their new value (`vim.NIL` removes `reason`, `note`, `title`,
 ---`tags`, `path`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
 ---closes an open entry; `open = true` opens a closed one again (its end goes). The same for the other side: a `start`
----closes an open beginning, `open_start = true` opens it (the start goes).
+---closes an open beginning, `open_start = true` opens it (the start goes). A `type` the engine does not know is taken with
+---`unknown_type = true` beside it only (an undo); the unknown attributes of the entry stay whatever is changed.
 ---@param id string  # `<area>/<date>#<n>`, of study time `<area>/STUDY/<date>#<n>`
 ---@param patch table
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
@@ -307,6 +311,12 @@ function M.set(id, patch, opts)
         "where an entry came from is not changed (" .. k .. ")",
         { code = "invalid_argument" }
     end
+    if k == "extra" then
+      return nil, "unknown field 'extra'", { code = "invalid_argument" }
+    end
+  end
+  if patch.unknown_type ~= nil and patch.type == nil then
+    return nil, "unknown_type goes with type", { code = "invalid_argument" }
   end
   if patch.open == true and patch["end"] ~= nil and patch["end"] ~= vim.NIL then
     return nil,
@@ -328,6 +338,8 @@ function M.set(id, patch, opts)
     end
     before = M.fields_of(old)
     local merged = M.fields_of(old)
+    -- the attributes are not the patch's: they go to the new entry as they are, below
+    merged.extra, merged.unknown_type = nil, nil
     for k, v in pairs(patch) do
       if v == vim.NIL then
         merged[k] = nil
@@ -366,7 +378,7 @@ function M.set(id, patch, opts)
     if merged.type ~= "absence" and patch.type ~= nil then
       merged.reason = nil
     end
-    local e, verr = te.validate(merged)
+    local e, verr = te.validate(merged, { unknown_type = true })
     if not e then
       return nil, verr
     end

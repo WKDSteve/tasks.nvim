@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The undo of a removed or changed calendar entry brings back what the engine does not know of it (`tasks-ops/1`,
+  additive, capability `time_restore`): the `inverse` of `time_remove` names unknown attributes in `entry.extra` and marks
+  an unknown type word with `unknown_type`, the one of `time_set` marks the word in its `patch`. The attributes were
+  lost, and with an unknown type the undo was refused. A new entry with such a type is refused as before. Spec
+  `tasks_time_restore_spec`, golden `result-time-restore`.
 - `tasks hook install` in a repository with another tool's pre-commit hook stopped before the pre-rebase and post-merge
   hooks and `pull.rebase`: they are installed now, the other hook is still never overwritten. The check of the staged
   index runs beside it from `<git-common-dir>/hooks/pre-commit.d/tasks-nvim` where the `core.hooksPath` folder runs the

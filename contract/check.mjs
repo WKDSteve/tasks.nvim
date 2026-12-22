@@ -133,6 +133,7 @@ mutate("time per path without the study time", "time-by-path", (d) => delete d.p
 mutate("time per path of a point as a path", "time-by-path", (d) => (d.paths[0].id = "lib.nvim/rust#ownership"));
 mutate("a path in a state nobody defined", "time-by-path", (d) => (d.paths[0].state = "gone"));
 mutate("time per path in hours", "time-by-path", (d) => (d.totals.total.minutes = 1.5));
+mutate("an unknown attribute without a value", "result-time-restore", (d) => (d.results[0].inverse.entry.extra = ["colour"]));
 mutate("a linked point without its key", "result-time-point", (d) => delete d.results[0].linked.key);
 mutate("a learning path that is a point only", "time-study", (d) => (d.items[0].path = "#ownership"));
 mutate("a gap of no minute", "time-entries", (d) => (d.gaps[0].minutes = 0));

@@ -24,8 +24,8 @@
 --- with an open beginning: only its end is known) or `all-day`; the type one
 --- of `M.TYPES`, the reason one of `M.REASONS` (only
 --- for `absence`); a type word the engine does not know (a newer engine or a vault of its own wrote it) is read and written
---- back as it is, but counts nothing and cannot be set (`check`: `time-unknown-type`), and so is an unknown attribute
---- (`time-unknown-attr`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
+--- back as it is, but counts nothing and cannot be set, only put back by an undo (`check`: `time-unknown-type`), and so is
+--- an unknown attribute (`time-unknown-attr`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
 --- from (`source`, `key`, `certainty`) and the check sum of what it said when it came (`sum`). An entry whose text no
 --- longer has that sum was changed by hand: an import leaves it as it is (`M.merge`). `path=<area>/<slug>` or
 --- `path=<area>/<slug>#<key>` is the learning path, or the point of it, the time was spent on; whether it exists is a
@@ -752,10 +752,38 @@ end
 
 -- ── the exchange document and the entries of a request ──────────────────────
 
+---Take the attributes the engine does not know of an entry put back (`extra`, `key=value` each) into `e`. One that would
+---read back as something else than an unknown attribute is refused.
+---@param e table
+---@param list any
+---@return boolean|nil ok
+---@return string|nil err
+local function take_extra(e, list)
+  if type(list) ~= "table" or not vim.islist(list) then
+    return nil, "extra must be a list of key=value"
+  end
+  for _, pair in ipairs(list) do
+    local k, v
+    if type(pair) == "string" then
+      k, v = pair:match("^([%w_]+)=(%S+)$")
+    end
+    if not k or v:find("[{}]") then
+      return nil, "extra must be a list of key=value, without a blank or braces"
+    end
+    if KNOWN_ATTRS[k] or (k == "path" and not e.path and M.is_path_ref(v)) then
+      return nil, ("extra holds what the engine does not know: %s has a field of its own"):format(k)
+    end
+  end
+  e.extra = #list > 0 and vim.list_slice(list, 1) or nil
+  return true
+end
+
 ---Check one entry of a request (`time_add`, `time_set` after the patch, an entry of `time-blocks/1`) and give it in
----the form the file holds. `opts.import` asks for a `key` (an import replaces by it).
+---the form the file holds. `opts.import` asks for a `key` (an import replaces by it). `opts.unknown_type` lets
+---`unknown_type = true` through, with which `type` may be a word the engine does not know, and `opts.extra` the field
+---`extra`: both are what an undo puts back (`time_write.fields_of`), never what a new entry says.
 ---@param raw table
----@param opts? { import?: boolean, source?: string }
+---@param opts? { import?: boolean, source?: string, unknown_type?: boolean, extra?: boolean }
 ---@return table|nil entry
 ---@return string|nil err
 function M.validate(raw, opts)
@@ -788,6 +816,8 @@ function M.validate(raw, opts)
     path = true,
     open = true,
     open_start = true,
+    unknown_type = opts.unknown_type,
+    extra = opts.extra,
   }
   for k in pairs(raw) do
     if not known[k] then
@@ -854,7 +884,10 @@ function M.validate(raw, opts)
     end
     e.all_day, e.start, e["end"], e.minutes = false, raw.start, raw["end"], to - from
   end
-  if not M.is_type(raw.type) then
+  if raw.unknown_type ~= nil and raw.unknown_type ~= true then
+    return nil, "unknown_type must be true"
+  end
+  if not M.is_type(raw.type) and not (raw.unknown_type and M.is_type_word(raw.type)) then
     return nil, ("type must be one of %s"):format(table.concat(M.TYPES, ", "))
   end
   e.type = raw.type
@@ -942,6 +975,12 @@ function M.validate(raw, opts)
       return nil, "path must be a learning path <area>/<slug>, or a point of it <area>/<slug>#<key>"
     end
     e.path = raw.path
+  end
+  if raw.extra ~= nil then
+    local fine, xerr = take_extra(e, raw.extra)
+    if not fine then
+      return nil, xerr
+    end
   end
   if (e.key or e.certainty or e.sum) and not e.source then
     return nil, "key, certainty and sum belong to an entry with a source"

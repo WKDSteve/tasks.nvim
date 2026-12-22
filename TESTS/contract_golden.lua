@@ -2910,6 +2910,34 @@ G.cases = {
     end,
   },
   {
+    -- entries with a type word and an attribute the engine does not know: the way back of a removal and of a change of
+    -- the type names both (capability `time_restore`)
+    name = "result-time-restore",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      vim.fn.mkdir(root .. "/lib.nvim/TIME", "p")
+      local fh = assert(io.open(root .. "/lib.nvim/TIME/2026-01-05.md", "wb"))
+      fh:write(table.concat({
+        "---",
+        "date: 2026-01-05",
+        "---",
+        "",
+        "- 08:00-09:00 study_time: Read {colour=red}",
+        "- 09:00-10:00 study_time: Write",
+        "",
+      }, "\n"))
+      fh:close()
+      return encode({
+        client_op_id = "golden-time-restore",
+        ops = {
+          { op = "time_remove", id = "lib.nvim/2026-01-05#1" },
+          { op = "time_set", id = "lib.nvim/2026-01-05#1", patch = { type = "work" } },
+        },
+      })
+    end,
+  },
+  {
     -- time spent on learning points: one without a key gets one (the path file changes too), one that has a key keeps
     -- it, a position the path does not have is refused and nothing is written
     name = "result-time-point",

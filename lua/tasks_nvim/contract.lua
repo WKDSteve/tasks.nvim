@@ -206,6 +206,7 @@ M.CAPABILITIES = {
   "time_path",
   "time_point",
   "time_read_ics",
+  "time_restore",
   "time_stats",
   "time_study",
   "time_types",

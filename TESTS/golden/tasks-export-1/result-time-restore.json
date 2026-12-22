@@ -1,0 +1,72 @@
+{
+  "client_op_id": "golden-time-restore",
+  "digest": "sha256:8e739d9049bc2d22",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": true,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/2026-01-05"
+      ],
+      "etag_after": "sha256:069d294e59334c4c",
+      "etag_before": "sha256:be1d9ef48fa2ec04",
+      "file": "lib.nvim/TIME/2026-01-05.md",
+      "id": "lib.nvim/2026-01-05#1",
+      "inverse": {
+        "entry": {
+          "end": "09:00",
+          "extra": [
+            "colour=red"
+          ],
+          "start": "08:00",
+          "tags": [],
+          "title": "Read",
+          "type": "study_time",
+          "unknown_type": true
+        },
+        "id": "lib.nvim/2026-01-05",
+        "if_match": "sha256:069d294e59334c4c",
+        "op": "time_add"
+      },
+      "n": 1,
+      "ok": true,
+      "op": "time_remove",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/2026-01-05"
+      ],
+      "etag_after": "sha256:977f7ea0364af164",
+      "etag_before": "sha256:069d294e59334c4c",
+      "file": "lib.nvim/TIME/2026-01-05.md",
+      "id": "lib.nvim/2026-01-05#1",
+      "inverse": {
+        "id": "lib.nvim/2026-01-05#1",
+        "if_match": "sha256:977f7ea0364af164",
+        "op": "time_set",
+        "patch": {
+          "reason": null,
+          "type": "study_time",
+          "unknown_type": true
+        }
+      },
+      "n": 2,
+      "ok": true,
+      "op": "time_set",
+      "outcome": "changed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -169,6 +169,7 @@ return function(H)
     "time_ops",
     "time_path",
     "time_point",
+    "time_restore",
     "touches",
     "project_paths",
     "vault_marker",

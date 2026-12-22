@@ -2044,7 +2044,7 @@ export type TimeIcs = Head & {
   report: TimeIcsReport;
 };
 /**
- * A type the engine knows (see `TimeType`): the only ones `time_add`, `time_set` and an import take.
+ * A type the engine knows (see `TimeType`): the only ones `time_add`, `time_set` and an import take (an undo puts another word back, capability `time_restore`).
  */
 export type TimeKnownType =
   | "work"
@@ -4668,9 +4668,19 @@ export interface Inverse {
     | "entry_from_item"
     | "entry_to_item";
   /**
-   * `time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day.
+   * `time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day. `extra` and `unknown_type` are what the engine does not know of it (capability `time_restore`): send them back as they are.
    */
-  entry?: {};
+  entry?: {
+    /**
+     * The unknown attributes, `key=value` each.
+     */
+    extra?: string[];
+    /**
+     * `type` is a word the engine does not know.
+     */
+    unknown_type?: true;
+    [k: string]: unknown;
+  };
   /**
    * `node_set` that wrote XP: the XP the point had (capability `xp`).
    */

@@ -4709,6 +4709,7 @@ local function do_time_add(op, ctx)
       calendar = calendar,
       -- the day as `id` is how the inverse of `time_remove` names it: that entry is put back as it was
       stamp = op.id == nil,
+      restore = op.id ~= nil,
     })
   end)
   if not r then
@@ -4789,6 +4790,9 @@ local function do_time_set(op, ctx)
         back[k] = v
       end
     end
+    if wanted.type then
+      back.unknown_type = r.before.unknown_type
+    end
     -- a timed entry has no `all_day` to take back: its start and end make it timed again
     if back.all_day == vim.NIL then
       back.all_day = nil
@@ -4815,7 +4819,7 @@ local function do_time_set(op, ctx)
 end
 
 ---`time_remove` { id, if_match? }: remove a calendar entry (`time_write.remove`); a day without entries and prose
----loses its file. The inverse adds the entry again, with where it came from.
+---loses its file. The inverse adds the entry again, with where it came from and what the engine does not know of it.
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
