@@ -76,7 +76,7 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.plans` | Plan files, `<area>/ROADMAP/plans/<slug>.md` (or the folder form `<slug>/<slug>.md`, whose other files are assets: `assets` lists them): frontmatter `title`, `status` (planning / doing / parked / done), `areas`, `target`, `phase_order`, `gate` (`hard`), `links` (http/https), dates; no task list. `parse` / `from_file` always return a plan (a broken one carries errors), `area` / `all` / `find` read them, `members` picks the tasks that name one, `new` creates one (never overwrites), `close` finishes one like a task (moved to `Backlog/FEATURES/`, a README row, snapshot and rollback), `summary` says what a finished plan amounted to. | `parse`, `area`, `all`, `find`, `members`, `new`, `close`, `summary` |
 | `tasks_nvim.contacts_io` | Contacts as vCard (3.0, 4.0) and CSV: `parse_vcf`, `parse_csv`, `write_vcf`, `write_csv`, `import_file`, `export`; offline, see [Contacts](#contacts-contacts) |
 | `tasks_nvim.contacts` / `tasks_nvim.contact_write` | Contact files, `<area>/CONTACTS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Contacts](#contacts-contacts): `parse` (`name`, `org`, `role`, `emails`, `phones`, `tz`, `tags`, the text and the notes section), `area`/`all`/`find`, `is_email`, `is_phone`, `scrub` (takes a mail address and a phone number out of a text); `contact_write.new`/`set`/`delete`/`edit_text` under the lock of the file, on the version the caller read |
-| `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md`, see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read; `tasks_nvim.time_stats.build` counts a window ([Figures over a window](#figures-over-a-window-time_stats)) |
+| `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md` (private study time: `<area>/STUDY/`, `opts.calendar = "study"`), see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read; `tasks_nvim.time_stats.build` counts a window ([Figures over a window](#figures-over-a-window-time_stats)) |
 | `tasks_nvim.ics_io` | An iCalendar file (`VEVENT`) as a `time-blocks/1` document, see [Calendar entries](#calendar-entries-time): `to_blocks(text, opts)` (pure; `opts.tz`, `type`, `reason`, `source`), the zones of the file or the ones it knows (`ZONES`), `duration` |
 | `tasks_nvim.checklist` | Checklists, see [Checklists](#checklists-_list-): lists as folders `_list-<slug>/` (`list.md`: the name), an entry per file (`title`, `created`, `done`, `tags`, Markdown text; the folder form with `assets/`); `lists`/`list`/`list_new`/`list_set`/`list_delete`, `entries`/`entry_ids`/`find`/`filter`, `split_tags` (the `#words` of a typed line), `add`/`set`/`delete`/`promote` under the lock of the file, on the version the caller read |
 | `tasks_nvim.meetings` | Meeting files, `<area>/MEETINGS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Meetings](#meetings-meetings): a meeting is no task and names its tasks (`tasks:`); `by_task` derives the meetings of a task. `parse` / `from_file` always return a meeting (a broken one carries errors; a parse cache by mtime and size), `area` / `all` / `find` read them, `online_service` tells the service of an address, `parse_duration`, `parse_notify`, `is_tz` read the fields; a series (`repeat`) is computed into its occurrences (`occurrence_days`, `expand`), `find_any` also reads an occurrence without a file. | `parse`, `from_file`, `area`, `all`, `find`, `find_any`, `by_task`, `less`, `online_service`, `occurrence_days`, `occurrence`, `expand` |
@@ -923,6 +923,23 @@ for a program such as Outlook to subscribe to. Nothing is written into the vault
 - The UID comes from area, day, the key of the entry (else its beginning and type) and source, never its title, mixed
   with a secret kept in the git folder of the clone (without git: in the state folder), so a renamed entry stays the
   same event and a UID tells nothing about the entry. No clock is read: the same entries give the same text.
+
+#### Study time (`STUDY/`)
+
+Private study time has a calendar of its own: `<area>/STUDY/<YYYY-MM-DD>.md`, the same day files with the same lines,
+types and limits. It is **never work time**. The two calendars are never read together, and every reader and writer is
+about the work time (`TIME/`) unless it is told `calendar = "study"` (capability `time_study`):
+
+- `time_stats`, `time_export_ics`, `time_import` and `gaps` have no such choice. So study time is in no sum of work
+  time, lowers no target, leaves with no calendar export, covers no imported entry and closes no gap, whatever its type.
+- `time_entries` with `calendar = "study"` lists it with its own sums; there no type counts as work time or lowers the
+  target (`time_types`).
+- The id of a day is `<area>/STUDY/<date>`, of an entry `<area>/STUDY/<date>#<n>`. `time_set` and `time_remove` read the
+  calendar from it, so an id of one calendar never reaches an entry of the other. An older engine refuses such an id.
+- `check` reads both with the same findings.
+
+Further training that is work belongs in `TIME/` (`training`, `online_training`). Everything private lies in the one
+folder `STUDY/` of an area, so it can be taken out of a vault as a whole.
 
 #### Figures over a window (`time_stats`)
 

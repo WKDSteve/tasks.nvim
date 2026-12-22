@@ -202,6 +202,7 @@ M.CAPABILITIES = {
   "time_ops",
   "time_read_ics",
   "time_stats",
+  "time_study",
   "time_types",
   "touches",
   "vault_marker",
@@ -4164,6 +4165,9 @@ end
 ---one, of any day, says `open_start`. `gaps` (capability `time_gaps`) are the
 ---uncovered stretches between the entries of a day (`time_entries.gaps`): over every entry of the area, whatever
 ---`type`, `tag` and `source` leave out of the items.
+---`calendar = "study"` (capability `time_study`) reads the private study time (`<area>/STUDY/`) instead of the work time:
+---the document says `calendar`, its ids name it, no type counts as work time or lowers the target (`time_types`), and it
+---has no `gaps` (what lies between two hours of study is nothing left out). One read never holds both.
 ---Capability `time_entries`.
 ---@param params table
 ---@param opts? { root?: string }
@@ -4185,6 +4189,10 @@ function M.time_entries(params, opts)
   if params.type ~= nil and not te.is_type(params.type) then
     return nil, bad_argument("type must be one of " .. table.concat(te.TYPES, ", "))
   end
+  if params.calendar ~= nil and not te.is_calendar(params.calendar) then
+    return nil, bad_argument("calendar must be one of " .. table.concat(te.CALENDARS, ", "))
+  end
+  local study = params.calendar == "study"
   return fsio.read_scope(function()
     local root, rerr = vault.root(opts)
     if not root then
@@ -4203,8 +4211,13 @@ function M.time_entries(params, opts)
       end
       area_set = scope.set
     end
-    local days, errors =
-      te.all({ root = root, since = params.since, ["until"] = params["until"], areas = area_set })
+    local days, errors = te.all({
+      root = root,
+      since = params.since,
+      ["until"] = params["until"],
+      areas = area_set,
+      calendar = params.calendar,
+    })
     local rows, lines, problems = {}, {}, {}
     local dated = {}
     local now_line = open_now(days or {}, opts)
@@ -4315,15 +4328,16 @@ function M.time_entries(params, opts)
     local doc = M.head("tasks.time_entries", root)
     doc.since, doc["until"] = params.since, params["until"]
     doc.area, doc.type, doc.tag, doc.source = params.area, params.type, params.tag, params.source
+    doc.calendar = study and "study" or nil
     doc.types = vim.list_slice(te.TYPES, 1)
-    doc.time_types = vim.tbl_map(json.object, te.type_list())
+    doc.time_types = vim.tbl_map(json.object, te.type_list(params.calendar))
     doc.time_categories = vim.tbl_map(json.object, te.CATEGORIES)
     doc.reasons = vim.list_slice(te.REASONS, 1)
     doc.truncated = truncated or nil
     doc.items = items
     doc.sums = vim.tbl_map(json.object, sums)
     doc.totals = vim.tbl_map(json.object, totals)
-    doc.gaps = vim.tbl_map(json.object, te.gaps(dated))
+    doc.gaps = vim.tbl_map(json.object, study and {} or te.gaps(dated))
     doc.problems = problems
     doc.incomplete = vim.tbl_map(function(e)
       return redact(root, tostring(e))

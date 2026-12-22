@@ -8,6 +8,9 @@
 --- refused until the file is mended by hand. A day whose last entry goes keeps its file (its prose may matter); a day
 --- file without entries and prose is removed.
 ---
+--- `opts.calendar` names the calendar of a new entry (`work`, the default, or `study`); a change or removal reads it from
+--- the id. An import has no such choice: it writes the work time only.
+---
 --- Not its job: the shape of a request (`ops`), reading (`time_entries`), the documents (`contract`).
 
 local fsio = require("tasks_nvim.fsio")
@@ -18,7 +21,7 @@ local vault = require("tasks_nvim.vault")
 local M = {}
 
 ---@class Tasks.TimeEdit
----@field id string               # The day: `<area>/<date>`.
+---@field id string               # The day (`time_entries.day_id`).
 ---@field area string
 ---@field date string
 ---@field path string
@@ -37,7 +40,7 @@ local M = {}
 ---@param area string
 ---@param date string
 ---@param transform fun(day: Tasks.TimeDay): table[]|false|nil, string|nil, table|nil  # `false`: nothing to change
----@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string }
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string, calendar?: string }
 ---@return Tasks.TimeEdit|nil
 ---@return string|nil err
 ---@return table|nil info
@@ -56,21 +59,29 @@ function M.edit_day(area, date, transform, opts)
   if opts.tz ~= nil and not require("tasks_nvim.meetings").is_tz(opts.tz) then
     return nil, "tz is no time zone (Area/City or UTC)", { code = "invalid_argument" }
   end
-  local dir = vault.time_dir(root, area)
-  if fsio.is_dir(dir) and vault.leaves(root, dir) then
-    return nil, "the TIME folder of " .. area .. " leaves the vault", { code = "forbidden" }
+  if opts.calendar ~= nil and not te.is_calendar(opts.calendar) then
+    return nil,
+      "calendar must be one of " .. table.concat(te.CALENDARS, ", "),
+      { code = "invalid_argument" }
   end
-  local path = te.day_path(root, area, date)
+  local dir = te.dir(root, area, opts.calendar)
+  local folder = vim.fs.basename(dir)
+  local day_id = te.day_id(area, date, opts.calendar)
+  if fsio.is_dir(dir) and vault.leaves(root, dir) then
+    return nil,
+      "the " .. folder .. " folder of " .. area .. " leaves the vault",
+      { code = "forbidden" }
+  end
+  local path = te.day_path(root, area, date, opts.calendar)
   if fsio.is_link(path) then
     return nil,
-      area .. "/" .. date .. " is a symbolic link or junction: it is not written through",
+      day_id .. " is a symbolic link or junction: it is not written through",
       {
         code = "forbidden",
       }
   end
   local today = opts.today or model.today()
-  local result =
-    { id = area .. "/" .. date, area = area, date = date, path = path, changed = false }
+  local result = { id = day_id, area = area, date = date, path = path, changed = false }
   local function run()
     local cur = fsio.is_file(path) and fsio.read(path) or nil
     if fsio.is_file(path) and not cur then
@@ -87,7 +98,8 @@ function M.edit_day(area, date, transform, opts)
         ),
         { code = "conflict", id = result.id, expected = opts.if_match, actual = etag }
     end
-    local day = cur and te.parse(cur, { path = path, area = area, date = date })
+    local day = cur
+        and te.parse(cur, { path = path, area = area, date = date, calendar = opts.calendar })
       or {
         id = result.id,
         area = area,
@@ -153,7 +165,7 @@ function M.edit_day(area, date, transform, opts)
     end
     local made, mkerr = fsio.mkdirp(dir)
     if not made then
-      return nil, "cannot create the TIME folder of " .. area .. ": " .. tostring(mkerr)
+      return nil, "cannot create the " .. folder .. " folder of " .. area .. ": " .. tostring(mkerr)
     end
     local wrote, werr = fsio.write_atomic(path, text)
     if not wrote then
@@ -169,7 +181,8 @@ function M.edit_day(area, date, transform, opts)
     if not opts.dry_run then
       local made, mkerr = fsio.mkdirp(dir)
       if not made then
-        return nil, "cannot create the TIME folder of " .. area .. ": " .. tostring(mkerr)
+        return nil,
+          "cannot create the " .. folder .. " folder of " .. area .. ": " .. tostring(mkerr)
       end
     end
     if fsio.is_dir(dir) then
@@ -203,7 +216,7 @@ end
 ---@param area string
 ---@param date string
 ---@param raw table  # The entry (`time_entries.validate`).
----@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string, stamp?: boolean }
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string, stamp?: boolean, calendar?: string }
 ---@return (Tasks.TimeEdit|{ n: integer })|nil
 ---@return string|nil
 ---@return table|nil
@@ -271,17 +284,19 @@ end
 ---`tags`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
 ---closes an open entry; `open = true` opens a closed one again (its end goes). The same for the other side: a `start`
 ---closes an open beginning, `open_start = true` opens it (the start goes).
----@param id string  # `<area>/<date>#<n>`
+---@param id string  # `<area>/<date>#<n>`, of study time `<area>/STUDY/<date>#<n>`
 ---@param patch table
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
 ---@return (Tasks.TimeEdit|{ before: table, n: integer })|nil
 ---@return string|nil
 ---@return table|nil
 function M.set(id, patch, opts)
-  local area, date, n = te.parse_id(id)
+  local area, date, n, calendar = te.parse_id(id)
   if not area or not n then
     return nil, "id: expected <area>/<YYYY-MM-DD>#<n>", { code = "invalid_argument" }
   end
+  -- the id says which calendar the entry is in, whatever the caller gave
+  opts = vim.tbl_extend("force", opts, { calendar = calendar })
   if type(patch) ~= "table" or next(patch) == nil then
     return nil, "the patch is empty", { code = "invalid_argument" }
   end
@@ -376,10 +391,12 @@ end
 ---@return string|nil
 ---@return table|nil
 function M.remove(id, opts)
-  local area, date, n = te.parse_id(id)
+  local area, date, n, calendar = te.parse_id(id)
   if not area or not n then
     return nil, "id: expected <area>/<YYYY-MM-DD>#<n>", { code = "invalid_argument" }
   end
+  -- the id says which calendar the entry is in, whatever the caller gave
+  opts = vim.tbl_extend("force", opts, { calendar = calendar })
   local gone
   ---@cast area string
   ---@cast date string

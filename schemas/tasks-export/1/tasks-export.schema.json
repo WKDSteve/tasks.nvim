@@ -1474,8 +1474,8 @@
       "type": "object",
       "required": ["id", "day", "area", "date", "all_day", "minutes", "type", "title", "tags", "edited", "etag"],
       "properties": {
-        "id": { "type": "string", "pattern": "^[^/]+/[0-9]{4}-[0-9]{2}-[0-9]{2}#[1-9][0-9]*$" },
-        "day": { "type": "string", "description": "The day file, `<area>/<date>`." },
+        "id": { "type": "string", "pattern": "^[^/]+/(STUDY/)?[0-9]{4}-[0-9]{2}-[0-9]{2}#[1-9][0-9]*$" },
+        "day": { "type": "string", "description": "The day file, `<area>/<date>`, of study time `<area>/STUDY/<date>`." },
         "area": { "type": "string" },
         "date": { "$ref": "#/$defs/Date" },
         "all_day": { "type": "boolean" },
@@ -1541,6 +1541,10 @@
         "type": { "$ref": "#/$defs/TimeType" },
         "tag": { "type": "string" },
         "source": { "type": "string" },
+        "calendar": {
+          "const": "study",
+          "description": "The read was of the private study time (`<area>/STUDY/`, param `calendar`; capability `time_study`), which is no work time: no type of `time_types` counts as work time or lowers the target here, and `gaps` is empty. Absent for the work time."
+        },
         "types": { "type": "array", "items": { "type": "string" }, "description": "The types this engine knows, in its order." },
         "time_types": { "type": "array", "items": { "$ref": "#/$defs/TimeTypeInfo" }, "description": "The types with their category and labels, in the order of `types`: a reader shows these names and copies nothing." },
         "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types (`work_time`, `break`, `absence`)." },

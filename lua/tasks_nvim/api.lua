@@ -316,6 +316,7 @@ local methods = {
       type = "string",
       tag = "string",
       source = "string",
+      calendar = "string",
     },
     required = { "since", "until" },
     run = function(params, opts)

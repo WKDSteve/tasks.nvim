@@ -1416,8 +1416,8 @@ write door (`contact_new`, `contact_set`, `contact_delete`); an error names the 
 
 The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar entries](ENGINE.md#calendar-entries-time)):
 
-- `tasks time [list] [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--type=] [--tag=] [--source=] [--format=json]`
-  lists the entries of a window (default: today; `--until` defaults to `--since`), one line each (`id`, time, type,
+- `tasks time [list] [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--type=] [--tag=] [--source=]
+  [--calendar=work|study] [--format=json]` lists the entries of a window (default: today; `--until` defaults to `--since`), one line each (`id`, time, type,
   title, tags), then one `total` line per type with its minutes and day-long entries (`tasks.time_entries`). A day
   file with a line the engine cannot read is named on stderr.
 - `tasks time stats [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|month|year] [--format=json]`
@@ -1429,7 +1429,7 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 - `tasks time gaps [area] [--since=] [--until=] [--format=json]` prints the stretches between the entries of a day that no
   entry covers (default: today): the day, `HH:MM-HH:MM` and the length, one line each. Every type covers its time.
 - `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
-  [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
+  [--calendar=work|study] [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
   begins an open entry (it counts up to now until it has its end), `-HH:MM` adds one of which only the end is known (it
   counts nothing until it has its beginning).
 - `tasks time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM]
@@ -1442,6 +1442,11 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 - `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file
   (`time_import`): one line per day (`+added ~replaced -removed =unchanged kept n`), a `conflict:` line on stderr for
   each entry changed by hand that the import left. Exit 1 when a day failed.
+
+`--calendar=study` of `list` and `add` is the private study time (`<area>/STUDY/<day>.md`,
+[Study time](ENGINE.md#study-time-study)): `tasks time add Learning 2026-12-22 19:00-20:30 training "Rust book"
+--calendar=study`. `set` and `remove` take its id (`Learning/STUDY/2026-12-22#1`). `stats`, `gaps`, `export` and `import`
+are about the work time only and refuse the option.
 
 The write commands go through the write door (`tasks-ops/1`) like every other write.
 

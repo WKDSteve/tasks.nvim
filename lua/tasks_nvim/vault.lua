@@ -761,6 +761,15 @@ function M.time_dir(root, area)
   return root .. "/" .. area .. "/TIME"
 end
 
+---`<area>/STUDY`: the private study time of the area (optional), in day files of the same form as those of `TIME`
+---(`tasks_nvim.time_entries`, calendar `study`). It is no work time, so nothing that sums or exports `TIME` reads it.
+---@param root string
+---@param area string
+---@return string
+function M.study_dir(root, area)
+  return root .. "/" .. area .. "/STUDY"
+end
+
 ---Find a contact file on disk, whichever form it has: `CONTACTS/<slug>.md`, or `CONTACTS/<slug>/<slug>.md` once
 ---something was attached to it.
 ---@param root string

@@ -242,16 +242,17 @@ commands:
   contacts import <file> --area=<area> [--as=vcf|csv] [--delimiter=,|;|tab] [--dry-run] [--lang=de|en] [--format=json]
                                           make contacts of a vCard (3.0, 4.0) or CSV file; a mail already held is a
                                           duplicate: reported, never overwritten; what has no field is named
-  time [list] [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--format=json]
+  time [list] [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--calendar=work|study] [--format=json]
                                           the calendar entries that are no meetings (default: today), then the minutes
-                                          per type (tasks.time_entries)
+                                          per type (tasks.time_entries); --calendar=study: the private study time
   time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]
                                           the figures of a window (default: this month to today, by week): work and
                                           minutes per type per period, then per tag (tasks.time_stats)
   time gaps [area] [--since=] [--until=] [--format=json]
                                           the stretches between the entries of a day no entry covers (default: today)
-  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
-                                          add an entry to <area>/TIME/<day>.md; types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
+  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--calendar=work|study] [--dry-run]
+                                          add an entry to <area>/TIME/<day>.md, with --calendar=study to the study time
+                                          (<area>/STUDY/<day>.md, id <area>/STUDY/<day>#<n>, never work time); types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
                                           absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note
   time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]
                                           change an entry; --end closes an open one, --start an open beginning; an empty --title=, --tags=
@@ -835,6 +836,7 @@ local SPECS = {
       "reason",
       "titles",
       "out",
+      "calendar",
     },
     flag = { "dry-run" },
   },
@@ -3374,8 +3376,8 @@ local function foreign_opts(ctx, sub)
   return false
 end
 
----`time list [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--format=json]`: the entries of a window
----(default: today), one line each, then the minutes per type.
+---`time list [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--calendar=work|study] [--format=json]`: the
+---entries of a window (default: today), one line each, then the minutes per type.
 TIME_SUBS.list = function(ctx, rest)
   local opt = ctx.args.opt
   if foreign_opts(ctx, "list") then
@@ -3389,6 +3391,7 @@ TIME_SUBS.list = function(ctx, rest)
     type = opt.type,
     tag = opt.tag,
     source = opt.source,
+    calendar = opt.calendar,
   }, { root = ctx.eo.root })
   if not doc then
     ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
@@ -3537,7 +3540,7 @@ local function time_fields(time)
   return start and { start = start, ["end"] = stop } or nil
 end
 
----`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`:
+---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--calendar=work|study] [--dry-run]`:
 ---`HH:MM-` begins an open entry (it ends when `time_set` gives it its end), `-HH:MM` adds one of which only the end is
 ---known.
 TIME_SUBS.add = function(ctx, rest)
@@ -3545,7 +3548,7 @@ TIME_SUBS.add = function(ctx, rest)
   local area, date, time, kind, title = rest[1], rest[2], rest[3], rest[4], rest[5]
   if not area or not date or not time or not kind or #rest > 5 then
     ctx.warn(
-      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]'
+      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--calendar=work|study]'
     )
     return 2
   end
@@ -3561,7 +3564,7 @@ TIME_SUBS.add = function(ctx, rest)
   return (
     meeting_op(
       ctx,
-      { op = "time_add", area = area, date = date, entry = entry },
+      { op = "time_add", area = area, date = date, entry = entry, calendar = opt.calendar },
       opt["dry-run"] == true
     )
   )
@@ -3827,7 +3830,8 @@ TIME_SUBS.read = function(ctx, rest)
   return 0
 end
 
----`tasks time list|stats|gaps|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`).
+---`tasks time list|stats|gaps|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`)
+---and the private study time (`<area>/STUDY/<day>.md`: `--calendar=study` of `list` and `add`, the id for `set` and `remove`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.time = function(ctx)
@@ -3840,6 +3844,15 @@ commands.time = function(ctx)
         return 2
       end
     end
+  end
+  -- the figures, the export, the gaps and an import are about the work time only: never study time without a word
+  if ctx.args.opt.calendar ~= nil and fn and sub ~= "list" and sub ~= "add" then
+    ctx.warn(
+      ("error: time %s does not take --calendar (list and add do; an id names its calendar)"):format(
+        sub
+      )
+    )
+    return 2
   end
   if fn then
     return fn(ctx, vim.list_slice(ctx.args.pos, 2))

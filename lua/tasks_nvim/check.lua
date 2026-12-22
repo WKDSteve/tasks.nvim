@@ -129,7 +129,8 @@
 ---    `contact-id-taken` (error): a task (open or finished), plan, project, path or meeting of the area has the same
 ---    slug. A contact is checked wherever it lies (no check of the place); no message names a mail address or a
 ---    phone number.
----  - calendar entries (`<area>/TIME/<YYYY-MM-DD>.md`, `tasks_nvim.time_entries`), all errors: `time-file-name` (the
+---  - calendar entries (`<area>/TIME/<YYYY-MM-DD>.md` and the study time in `<area>/STUDY/`,
+---    `tasks_nvim.time_entries`), all errors: `time-file-name` (the
 ---    name is no day), `time-date-mismatch`, `time-bad-tz`, `time-bad-line`, `time-bad-time`, `time-bad-type`,
 ---    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. `time-unknown-type` and
 ---    `time-unknown-attr` (warnings): a type word or attribute the engine does not know, kept when the day is written. A broken day is not
@@ -1237,19 +1238,20 @@ local function contact_findings(findings, open_ids, names, scan_opts, is_finishe
   end
 end
 
----The findings of the day files of calendar entries (`<area>/TIME/`): a broken file with its own codes, every day of
+---The findings of the day files of one calendar (`<area>/TIME/`, of study time `<area>/STUDY/`): a broken file with its own codes, every day of
 ---the areas checked (a window does not apply); an open entry of a day before `today` (`time-open-past`).
 ---@param findings Tasks.Finding[]
 ---@param names string[]
 ---@param scan_opts table
 ---@param today string
-local function time_findings(findings, names, scan_opts, today)
+---@param calendar string
+local function time_findings(findings, names, scan_opts, today, calendar)
   local te = require("tasks_nvim.time_entries")
   local root = scan_opts.root
   for _, name in ipairs(names) do
-    local list, errs = te.area(name, scan_opts)
+    local list, errs = te.area(name, { root = root, calendar = calendar })
     for _, e in ipairs(type(errs) == "table" and errs or {}) do
-      add(findings, "error", "unreadable", { area = name, path = vault.time_dir(root, name) }, e)
+      add(findings, "error", "unreadable", { area = name, path = te.dir(root, name, calendar) }, e)
     end
     for _, day in ipairs(list or {}) do
       for i, msg in ipairs(day.errors) do
@@ -2858,7 +2860,9 @@ local function run_checks(opts)
   project_findings(findings, open_ids, names, scan_opts, is_finished, repos)
   meeting_findings(findings, hints, open_ids, names, scan_opts, is_finished, today, repos)
   contact_findings(findings, open_ids, names, scan_opts, is_finished)
-  time_findings(findings, names, scan_opts, today)
+  for _, calendar in ipairs(require("tasks_nvim.time_entries").CALENDARS) do
+    time_findings(findings, names, scan_opts, today, calendar)
+  end
   path_findings(findings, open_ids, names, scan_opts, is_finished, hints, repos)
   requires_findings(findings, names, scan_opts)
   competence_findings(findings, names, scan_opts)

@@ -776,6 +776,26 @@ function G.write_time(root)
   )
 end
 
+---Write the study time of the golden case `time-study` into `root`, beside work time of the same day (`G.write_time`)
+---that must not be in the document.
+---@param root string
+function G.write_study(root)
+  G.write_time(root)
+  local dir = root .. "/lib.nvim/STUDY"
+  vim.fn.mkdir(dir, "p")
+  local fh = assert(io.open(dir .. "/2026-01-05.md", "wb"))
+  fh:write(table.concat({
+    "---",
+    "date: 2026-01-05",
+    "---",
+    "",
+    "- 09:00-09:45 training: Rust book #rust",
+    "- 20:00-21:30 online_training: Course",
+    "",
+  }, "\n"))
+  fh:close()
+end
+
 ---Write the open calendar entries of the golden cases `time-open-entries` and `time-open-stats` into `root`: one begun
 ---today (`G.today`) that counts up to `G.time`, a closed one before it, and one of the day before that was never ended
 ---(it counts nothing).
@@ -1696,6 +1716,17 @@ G.cases = {
     request = function(root)
       G.write_time(root)
       return '{"params":{"since":"2026-01-01","until":"2026-01-31"}}'
+    end,
+  },
+  {
+    -- the private study time of a window (capability `time_study`): the document names its calendar and so do the ids, no
+    -- type counts as work time or lowers the target, there are no gaps, and the work time of the same day is not in it
+    name = "time-study",
+    method = "time_entries",
+    fresh = true,
+    request = function(root)
+      G.write_study(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-31","calendar":"study"}}'
     end,
   },
   {

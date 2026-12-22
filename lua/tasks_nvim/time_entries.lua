@@ -43,6 +43,12 @@
 --- changed on the version of the file the caller read (`if_match`), so a place that moved is a conflict, never a wrong
 --- entry.
 ---
+--- There are two calendars of this form (`M.CALENDARS`): `work`, the files above, and `study`, private study time in
+--- `<area>/STUDY/<YYYY-MM-DD>.md`. Study time is never work time: no reader mixes the two. Every read and write is about
+--- `work` unless its caller names `study`, so the figures (`time_stats`), the iCalendar export and an import know
+--- `TIME/` only, and in a study document no type counts as work time or lowers the target (`M.type_list`). The id of a
+--- study day is `<area>/STUDY/<date>`: it names its calendar, so it can never address an entry of the work time.
+---
 --- Pure where it can be: `parse`, `render`, `entry_line`, `sum_of`, `validate`, `merge` take and give values; `area`,
 --- `find_day`, `all` read the disk. Not its job: writing (`time_write`), the documents (`contract`), the rule check
 --- (`check`).
@@ -151,6 +157,37 @@ M.TYPE_LABELS = {
   note = { de = "Notiz", en = "Note" },
 }
 
+---The calendars: `work` (`<area>/TIME/`, the default everywhere) and `study` (`<area>/STUDY/`, private study time).
+---@type string[]
+M.CALENDARS = { "work", "study" }
+
+---@param s any
+---@return boolean
+function M.is_calendar(s)
+  return s == "work" or s == "study"
+end
+
+---The folder of a calendar in an area.
+---@param root string
+---@param area string
+---@param calendar? string  # `work` (default) or `study`
+---@return string
+function M.dir(root, area, calendar)
+  if calendar == "study" then
+    return vault.study_dir(root, area)
+  end
+  return vault.time_dir(root, area)
+end
+
+---The id of a day: `<area>/<date>`, of study time `<area>/STUDY/<date>`.
+---@param area string
+---@param date string
+---@param calendar? string
+---@return string
+function M.day_id(area, date, calendar)
+  return area .. (calendar == "study" and "/STUDY/" or "/") .. date
+end
+
 ---The category of a type, or nil.
 ---@param type_ any
 ---@return string|nil
@@ -176,16 +213,18 @@ function M.overlap_group(type_)
   return M.CATEGORY_OF[type_] or type_
 end
 
----The types with their category, flags and labels, in the order of `M.TYPES` (the `time_types` of the contract).
+---The types with their category, flags and labels, in the order of `M.TYPES` (the `time_types` of the contract). In the
+---calendar `study` no type counts as work time or lowers the target.
+---@param calendar? string
 ---@return { name: string, category?: string, counts_as_work: boolean, reduces_target: boolean, label: { de: string, en: string } }[]
-function M.type_list()
-  local out = {}
+function M.type_list(calendar)
+  local out, work = {}, calendar ~= "study"
   for _, t in ipairs(M.TYPES) do
     out[#out + 1] = {
       name = t,
       category = M.CATEGORY_OF[t],
-      counts_as_work = M.WORK_TYPES[t] == true,
-      reduces_target = M.TARGET_TYPES[t] == true,
+      counts_as_work = work and M.WORK_TYPES[t] == true,
+      reduces_target = work and M.TARGET_TYPES[t] == true,
       label = M.TYPE_LABELS[t],
     }
   end
@@ -510,8 +549,9 @@ function M.parse_line(line)
 end
 
 ---@class Tasks.TimeDay
----@field id string               # `<area>/<date>`
+---@field id string               # `<area>/<date>`, of study time `<area>/STUDY/<date>` (`M.day_id`)
 ---@field area string
+---@field calendar? "study"       # Study time; absent for the work time.
 ---@field date string
 ---@field path string
 ---@field tz? string
@@ -526,7 +566,7 @@ end
 ---Read the text of a day file. Always gives a day; a broken file carries `errors` (`valid = false`) with the line
 ---number in each message, and the entries that could be read.
 ---@param text string
----@param ctx { path: string, area: string, date: string }
+---@param ctx { path: string, area: string, date: string, calendar?: string }
 ---@return Tasks.TimeDay
 function M.parse(text, ctx)
   local errors, codes = {}, {}
@@ -536,8 +576,9 @@ function M.parse(text, ctx)
   end
   ---@type Tasks.TimeDay
   local day = {
-    id = ctx.area .. "/" .. ctx.date,
+    id = M.day_id(ctx.area, ctx.date, ctx.calendar),
     area = ctx.area,
+    calendar = ctx.calendar == "study" and "study" or nil,
     date = ctx.date,
     path = fsio.norm(ctx.path),
     entries = {},
@@ -1265,17 +1306,18 @@ end
 ---@param root string
 ---@param area string
 ---@param date string
+---@param calendar? string
 ---@return string
-function M.day_path(root, area, date)
-  return vault.time_dir(root, area) .. "/" .. date .. ".md"
+function M.day_path(root, area, date, calendar)
+  return M.dir(root, area, calendar) .. "/" .. date .. ".md"
 end
 
 ---Read the file of a day from disk. A day without a file is nil; an unreadable file or a link is a day with an error.
 ---@param path string
----@param ctx { area: string, date: string }
+---@param ctx { area: string, date: string, calendar?: string }
 ---@return Tasks.TimeDay
 function M.from_file(path, ctx)
-  local full = { path = path, area = ctx.area, date = ctx.date }
+  local full = { path = path, area = ctx.area, date = ctx.date, calendar = ctx.calendar }
   if fsio.is_link(path) then
     local d = M.parse("", full)
     d.errors = {
@@ -1300,7 +1342,7 @@ end
 
 ---The day files of an area, by day; a file whose name is no day is read too (and says so), so `check` can name it.
 ---@param area string
----@param opts? { root?: string, since?: string, ["until"]?: string }
+---@param opts? { root?: string, since?: string, ["until"]?: string, calendar?: string }
 ---@return Tasks.TimeDay[]|nil days
 ---@return string[]|string|nil errors
 function M.area(area, opts)
@@ -1312,7 +1354,7 @@ function M.area(area, opts)
   if not vault.valid_area(area) then
     return nil, "invalid area name: " .. tostring(area)
   end
-  local dir = vault.time_dir(root, area)
+  local dir = M.dir(root, area, opts.calendar)
   local out = {}
   if not fsio.is_dir(dir) then
     return out, {}
@@ -1333,14 +1375,17 @@ function M.area(area, opts)
     local inside = (opts.since == nil or date >= opts.since)
       and (opts["until"] == nil or date <= opts["until"])
     if inside or not model.is_date(date) then
-      out[#out + 1] = M.from_file(dir .. "/" .. date .. ".md", { area = area, date = date })
+      out[#out + 1] = M.from_file(
+        dir .. "/" .. date .. ".md",
+        { area = area, date = date, calendar = opts.calendar }
+      )
     end
   end
   return out, {}
 end
 
 ---The days of every area (or of the areas of `opts.areas`), by area and day.
----@param opts? { root?: string, since?: string, ["until"]?: string, areas?: table<string, boolean> }
+---@param opts? { root?: string, since?: string, ["until"]?: string, areas?: table<string, boolean>, calendar?: string }
 ---@return Tasks.TimeDay[]|nil days
 ---@return string[]|string|nil errors
 function M.all(opts)
@@ -1352,8 +1397,12 @@ function M.all(opts)
   local out, errors = {}, {}
   for _, a in ipairs(vault.areas(root)) do
     if opts.areas == nil or opts.areas[a.name] then
-      local list, errs =
-        M.area(a.name, { root = root, since = opts.since, ["until"] = opts["until"] })
+      local list, errs = M.area(a.name, {
+        root = root,
+        since = opts.since,
+        ["until"] = opts["until"],
+        calendar = opts.calendar,
+      })
       vim.list_extend(out, list or {})
       for _, e in ipairs(type(errs) == "table" and errs or {}) do
         errors[#errors + 1] = e
@@ -1363,11 +1412,13 @@ function M.all(opts)
   return out, errors
 end
 
----Split an entry id `<area>/<date>#<n>` (or a day id `<area>/<date>`).
+---Split an entry id `<area>/<date>#<n>` (or a day id `<area>/<date>`); an id of study time (`<area>/STUDY/<date>`) says
+---so in the last value.
 ---@param id any
 ---@return string|nil area
 ---@return string|nil date
 ---@return integer|nil n
+---@return string|nil calendar  # `work` or `study`
 function M.parse_id(id)
   if type(id) ~= "string" then
     return nil
@@ -1375,10 +1426,15 @@ function M.parse_id(id)
   local day, n = id:match("^(.-)#(%d+)$")
   day = day or id
   local area, date = day:match("^(.+)/(%d%d%d%d%-%d%d%-%d%d)$")
+  local calendar = "work"
+  local study = area and area:match("^(.+)/STUDY$")
+  if study then
+    area, calendar = study, "study"
+  end
   if not area or not vault.valid_area(area) or not model.is_date(date) then
     return nil
   end
-  return area, date, n and tonumber(n) or nil
+  return area, date, n and tonumber(n) or nil, calendar
 end
 
 return M

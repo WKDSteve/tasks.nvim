@@ -1342,6 +1342,10 @@ export type TimeEntries = Head & {
   tag?: string;
   source?: string;
   /**
+   * The read was of the private study time (`<area>/STUDY/`, param `calendar`; capability `time_study`), which is no work time: no type of `time_types` counts as work time or lowers the target here, and `gaps` is empty. Absent for the work time.
+   */
+  calendar?: "study";
+  /**
    * The types this engine knows, in its order.
    */
   types: string[];
@@ -3235,7 +3239,7 @@ export interface TimeCategoryInfo {
 export interface TimeEntryItem {
   id: string;
   /**
-   * The day file, `<area>/<date>`.
+   * The day file, `<area>/<date>`, of study time `<area>/STUDY/<date>`.
    */
   day: string;
   area: string;

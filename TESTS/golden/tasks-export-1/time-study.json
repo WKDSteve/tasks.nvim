@@ -1,0 +1,305 @@
+{
+  "calendar": "study",
+  "digest": "sha256:cee6a0c327464233",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "gaps": [],
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "counted": 45,
+      "date": "2026-01-05",
+      "day": "lib.nvim/STUDY/2026-01-05",
+      "edited": false,
+      "end": "09:45",
+      "etag": "sha256:b32cf14b90dd4d24",
+      "id": "lib.nvim/STUDY/2026-01-05#1",
+      "minutes": 45,
+      "start": "09:00",
+      "tags": [
+        "rust"
+      ],
+      "title": "Rust book",
+      "type": "training"
+    },
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "counted": 90,
+      "date": "2026-01-05",
+      "day": "lib.nvim/STUDY/2026-01-05",
+      "edited": false,
+      "end": "21:30",
+      "etag": "sha256:b32cf14b90dd4d24",
+      "id": "lib.nvim/STUDY/2026-01-05#2",
+      "minutes": 90,
+      "start": "20:00",
+      "tags": [],
+      "title": "Course",
+      "type": "online_training"
+    }
+  ],
+  "kind": "tasks.time_entries",
+  "plugin": "tasks.nvim",
+  "problems": [],
+  "reasons": [
+    "vacation",
+    "sick",
+    "holiday",
+    "comp_time"
+  ],
+  "rev": "rev:e6e125",
+  "schema": 1,
+  "since": "2026-01-01",
+  "sums": [
+    {
+      "count": 1,
+      "date": "2026-01-05",
+      "days": 0,
+      "minutes": 45,
+      "type": "training"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-05",
+      "days": 0,
+      "minutes": 90,
+      "type": "online_training"
+    }
+  ],
+  "time_categories": [
+    {
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work time"
+      },
+      "name": "work_time"
+    },
+    {
+      "label": {
+        "de": "Pausen",
+        "en": "Breaks"
+      },
+      "name": "break"
+    },
+    {
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence"
+    }
+  ],
+  "time_types": [
+    {
+      "category": "work_time",
+      "counts_as_work": false,
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work"
+      },
+      "name": "work",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": false,
+      "label": {
+        "de": "Meeting",
+        "en": "Meeting"
+      },
+      "name": "meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": false,
+      "label": {
+        "de": "Remote-Kundencall",
+        "en": "Remote customer call"
+      },
+      "name": "customer_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": false,
+      "label": {
+        "de": "Interner Call",
+        "en": "Internal call"
+      },
+      "name": "internal_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": false,
+      "label": {
+        "de": "Online-Meeting",
+        "en": "Online meeting"
+      },
+      "name": "online_meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": false,
+      "label": {
+        "de": "Weiterbildung",
+        "en": "Training"
+      },
+      "name": "training",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": false,
+      "label": {
+        "de": "Online-Weiterbildung",
+        "en": "Online training"
+      },
+      "name": "online_training",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": false,
+      "label": {
+        "de": "Kurze Pause",
+        "en": "Short break"
+      },
+      "name": "break",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": false,
+      "label": {
+        "de": "Mittagspause",
+        "en": "Lunch break"
+      },
+      "name": "lunch_break",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Weg",
+        "en": "Away"
+      },
+      "name": "away",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "PTO",
+        "en": "PTO"
+      },
+      "name": "pto",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Urlaub",
+        "en": "Vacation"
+      },
+      "name": "vacation",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Bezahlte Abwesenheit",
+        "en": "Paid absence"
+      },
+      "name": "paid_absence",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Unbezahlt",
+        "en": "Unpaid"
+      },
+      "name": "unpaid",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Reise",
+        "en": "Travel"
+      },
+      "name": "travel",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Notiz",
+        "en": "Note"
+      },
+      "name": "note",
+      "reduces_target": false
+    }
+  ],
+  "totals": [
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 90,
+      "type": "online_training"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 45,
+      "type": "training"
+    }
+  ],
+  "types": [
+    "work",
+    "meeting",
+    "customer_call",
+    "internal_call",
+    "online_meeting",
+    "training",
+    "online_training",
+    "break",
+    "lunch_break",
+    "away",
+    "absence",
+    "pto",
+    "vacation",
+    "paid_absence",
+    "unpaid",
+    "travel",
+    "note"
+  ],
+  "until": "2026-01-31",
+  "vault": {
+    "id": "vault"
+  }
+}

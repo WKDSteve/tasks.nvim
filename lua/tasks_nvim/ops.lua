@@ -83,9 +83,11 @@
 ---    (`contacts_io.import_text`); the entry carries its `report`, a duplicate mail is reported and never overwrites, a
 ---    dry run is the preview; no `inverse`
 ---
----  - `time_add` { area, date, entry, tz?, if_match? }, `time_set` { id, patch, if_match? }, `time_remove` { id,
+---  - `time_add` { area, date, entry, calendar?, tz?, if_match? }, `time_set` { id, patch, if_match? }, `time_remove` { id,
 ---    if_match? }: a calendar entry that is no meeting (`tasks_nvim.time_entries`, one file per day under `<area>/TIME/`;
 ---    an entry id is `<area>/<date>#<n>`, `if_match` the version of the day file); each answer has an `inverse`.
+---    `calendar = "study"` adds to the private study time (`<area>/STUDY/`, ids `<area>/STUDY/<date>#<n>`; capability
+---    `time_study`), which counts nowhere as work time; `time_set` and `time_remove` read it from the id.
 ---    `time_import` { area, doc }: the entries of a `time-blocks/1` document, by day and key; an entry changed by hand
 ---    stays (`report.conflicts`); a dry run is the preview; no `inverse`. The text of an iCalendar file (`ics`) is
 ---    refused (`details.problem` `ics_overlay_only`): another program's calendar is an overlay, never vault data
@@ -432,6 +434,7 @@ local FIELDS = {
     area = "string",
     date = "string",
     entry = "object",
+    calendar = "string",
     tz = "string",
     if_match = "string",
   },
@@ -4592,7 +4595,8 @@ local function time_entry(ctx, r, id)
   }
 end
 
----`time_add` { area, date | id, entry, tz?, if_match? }: add a calendar entry to a day (`time_write.add`); `id` is the
+---`time_add` { area, date | id, entry, calendar?, tz?, if_match? }: add a calendar entry to a day (`time_write.add`) of
+---the work time, or of the study time (`calendar = "study"`, or an id that says so); `id` is the
 ---day (`<area>/<date>`, as the inverse of `time_remove` names it); `if_match` is the version of the day file (`""`: the
 ---day has no file yet). The answer names the entry (`<area>/<date>#<n>`); the inverse is `time_remove` on the version
 ---just written.
@@ -4600,16 +4604,22 @@ end
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
 local function do_time_add(op, ctx)
-  local area, date = op.area, op.date
+  local area, date, calendar = op.area, op.date, op.calendar
   if op.id ~= nil then
-    local id_area, id_date, n = require("tasks_nvim.time_entries").parse_id(op.id)
+    local id_area, id_date, n, id_calendar = require("tasks_nvim.time_entries").parse_id(op.id)
     if not id_area or n ~= nil then
       return refuse("invalid_argument", "id: expected the day, <area>/<YYYY-MM-DD>")
     end
     if (area ~= nil and area ~= id_area) or (date ~= nil and date ~= id_date) then
       return refuse("invalid_argument", "time_add: id names another area or day than area and date")
     end
-    area, date = id_area, id_date
+    if calendar ~= nil and calendar ~= id_calendar then
+      return refuse(
+        "invalid_argument",
+        "time_add: id is a day of another calendar than calendar says"
+      )
+    end
+    area, date, calendar = id_area, id_date, id_calendar
   end
   if area == nil or date == nil or op.entry == nil then
     return refuse("invalid_argument", "time_add needs area and date (or id) and entry")
@@ -4620,6 +4630,7 @@ local function do_time_add(op, ctx)
     if_match = op.if_match,
     dry_run = ctx.dry,
     tz = op.tz,
+    calendar = calendar,
     -- the day as `id` is how the inverse of `time_remove` names it: that entry is put back as it was
     stamp = op.id == nil,
   })

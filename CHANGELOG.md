@@ -38,6 +38,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Private study time (`tasks-export/1` and `tasks-ops/1`, additive, capability `time_study`): a calendar of its own in
+  `<area>/STUDY/<YYYY-MM-DD>.md`, in the line format of the calendar entries. `time_entries` and `time_add` take
+  `calendar: "study"`, `tasks time list` and `tasks time add` `--calendar=study`; its ids are `<area>/STUDY/<date>#<n>`,
+  which `time_set`, `time_remove` and `tasks time set|remove` take. It is never work time: no sum, target, gap, calendar
+  export or import coverage of `TIME/` sees it. `check` reads it like `TIME/`. Spec `tasks_time_study_spec`, golden
+  `time-study`.
 - `tasks check` hints `effort-missing` and `value-missing` (an open, blocked or decision task without the field, counted
   per area like `actor-missing`) and `acceptance-all-ticked` (a task still open whose acceptance is ticked off
   completely). Hints only: no gate fails on them; parked tasks get none and `prio` is not asked for.

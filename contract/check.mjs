@@ -126,6 +126,8 @@ mutate("a touched_by of -1 open", "snapshot-touches", (d) => (d.plans.find((p) =
 mutate("paths_percent above 100", "snapshot-project-paths", (d) => (d.projects.find((p) => p.rollup.paths_total).rollup.paths_percent = 101));
 mutate("paths_total of 0", "snapshot-project-paths", (d) => (d.projects.find((p) => p.rollup.paths_total).rollup.paths_total = 0));
 mutate("a grouping field nobody defined", "groupings-touches", (d) => (d.fields[0].field = "touched"));
+mutate("study time that calls itself work", "time-study", (d) => (d.calendar = "work"));
+mutate("a study entry with an id of another folder", "time-study", (d) => (d.items[0].id = "lib.nvim/TIME/2026-01-05#1"));
 mutate("a gap of no minute", "time-entries", (d) => (d.gaps[0].minutes = 0));
 mutate("a gap to the end of the day", "time-entries", (d) => (d.gaps[0].end = "24:00"));
 mutate("a vault id that is not a string", "snapshot", (d) => (d.vault.id = 7));
