@@ -91,6 +91,10 @@
 ---  - `actor-cdx-waits-on-me` (warning): a task written `actor: cdx` waits on an open task that only the human
 ---    can do (`model.actor` = `me`): the AI queue holds work that cannot start
 ---  - `actor-missing` (a hint, severity `info`): an open, blocked or decision task with no `actor`; `M.count_line` counts them per area
+---  - `effort-missing`, `value-missing` (hints, severity `info`): an open, blocked or decision task with no `effort` /
+---    no `value`; counted per area like `actor-missing` (`M.COUNTED_HINTS`). A missing `prio` is never named
+---  - `acceptance-all-ticked` (a hint, severity `info`): a task that is neither done nor `parked` whose acceptance
+---    section has points and all of them are ticked (`steps.acceptance`)
 ---  - `done-in-roadmap`: `status: done` in `ROADMAP/tasks/`
 ---  - `open-in-backlog`: a task file in `Backlog/` whose status is not `done`
 ---  - `duplicate-id`: an open task and a finished one share an id
@@ -191,6 +195,7 @@ local projects = require("tasks_nvim.projects")
 local index = require("tasks_nvim.index")
 local scan = require("tasks_nvim.scan")
 local staleness = require("tasks_nvim.staleness")
+local steps = require("tasks_nvim.steps")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
 
@@ -461,6 +466,24 @@ local function finding_less(a, b)
   end
   return a.message < b.message
 end
+
+---The fields a task that waits for its turn should carry; each one missing is a hint `<key>-missing`.
+---@type { key: "actor"|"effort"|"value", message: string }[]
+local CLASSIFYING = {
+  {
+    key = "actor",
+    message = "no `actor` (cdx, me or pair): set it so the task reaches the right queue",
+  },
+  {
+    key = "effort",
+    message = "no `effort` (XS, S, M, L, XL or days): set it, an estimate will do",
+  },
+  { key = "value", message = "no `value` (1..5): set it, an estimate will do" },
+}
+
+---The hints that can be hundreds: `tasks check`, `tasks ci` and `:Tasks index --check` add one line with the count per
+---area for each (`M.count_line`); the latter two show only that line.
+M.COUNTED_HINTS = { "actor-missing", "effort-missing", "value-missing" }
 
 ---The tags that say "a part of the surface" (rule R19); the category `ux` is what says "touches the surface".
 ---@type string[]
@@ -2562,6 +2585,24 @@ local function run_checks(opts)
           )
         )
       end
+      -- every point of the acceptance is ticked and the task is still open: finished and never closed, or a point is
+      -- missing (a parked task waits on purpose)
+      if text and t.valid and t.status ~= "done" and t.status ~= "parked" then
+        local acceptance = steps.acceptance(text)
+        if acceptance.total > 0 and acceptance.ticked == acceptance.total then
+          hints[#hints + 1] = {
+            code = "acceptance-all-ticked",
+            severity = "info",
+            area = t.area,
+            path = t.path,
+            id = t.id,
+            message = ("all %d acceptance point(s) are ticked and the task is %s: finish it (`tasks done`) or add what is left"):format(
+              acceptance.total,
+              t.status
+            ),
+          }
+        end
+      end
       link_findings(findings, t, "link-missing", function(l)
         return t.folder == true and mdlinks.is_asset(l.target)
       end, text, repos)
@@ -2768,19 +2809,20 @@ local function run_checks(opts)
       end
       -- an open task nobody classified: writing no `actor` stays allowed (TASKS-09), the hint only asks for the
       -- follow-up (`tasks list --actor=none`); a parked task waits on purpose
-      if
-        t.valid
-        and (t.status == "open" or t.status == "blocked" or t.status == "decision")
-        and t.actor == nil
-      then
-        hints[#hints + 1] = {
-          code = "actor-missing",
-          severity = "info",
-          area = t.area,
-          path = t.path,
-          id = t.id,
-          message = "no `actor` (cdx, me or pair): set it so the task reaches the right queue",
-        }
+      -- (the same for `effort` and `value`; `prio` is never asked for: TASKS-09 leaves it out unless it is known)
+      if t.valid and (t.status == "open" or t.status == "blocked" or t.status == "decision") then
+        for _, field in ipairs(CLASSIFYING) do
+          if t[field.key] == nil then
+            hints[#hints + 1] = {
+              code = field.key .. "-missing",
+              severity = "info",
+              area = t.area,
+              path = t.path,
+              id = t.id,
+              message = field.message,
+            }
+          end
+        end
       end
       -- a blocker due after this task begins: a hint (the plan may still work out; capability `late_blockers`)
       for _, late in ipairs(require("tasks_nvim.late").blockers(t, open_ids)) do

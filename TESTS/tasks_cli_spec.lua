@@ -267,11 +267,14 @@ return function(H)
   )
   has(
     r.out,
-    "check: 6 finding(s) (0 error, 6 warning, 0 info, 6 hint) in 5 area(s), 4 task file(s) read"
+    "check: 6 finding(s) (0 error, 6 warning, 0 info, 11 hint) in 5 area(s), 4 task file(s) read"
   )
   -- the three fixture tasks that name no `actor` get the `actor-missing` hint, counted per area
   has(r.out, "ALL/ROADMAP/tasks/via-option.md  info actor-missing")
   has(r.out, "actor-missing: 3 task(s) in 3 area(s): ALL 1, cascade.nvim 1, lib.nvim 1")
+  -- `effort` and `value` alike (one task has an effort, the one in `doing` is not asked)
+  has(r.out, "effort-missing: 2 task(s) in 2 area(s): ALL 1, cascade.nvim 1")
+  has(r.out, "value-missing: 3 task(s) in 3 area(s): ALL 1, cascade.nvim 1, lib.nvim 1")
   F.task(H, root, "lib.nvim", "bad", F.meta("Bad", "wip"))
   r = run({ "check" })
   eq(r.code, 1)

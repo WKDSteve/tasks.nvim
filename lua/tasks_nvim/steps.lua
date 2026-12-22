@@ -479,26 +479,46 @@ function M.add_steps(text, items)
   return head .. "## Plan" .. eol .. eol .. table.concat(list, eol) .. eol, nil
 end
 
----The checklist items of the acceptance section (`## Akzeptanz` / `## Acceptance`), in order.
----@param lines string[]
----@return integer count
-local function acceptance_count(lines)
-  local inside, count, fenced = false, 0, false
-  for _, line in ipairs(lines) do
+---@class Tasks.AcceptanceSummary
+---@field points integer    # Checkboxes (`[ ]`, `[x]`) of the section, dropped ones included: what `-- Acceptance n` counts.
+---@field total integer     # Points that count (dropped ones excluded); a box with another mark (`[~]`) counts and is open.
+---@field ticked integer
+
+---The checklist of the acceptance section (`## Akzeptanz` / `## Acceptance`), its subsections and nested points
+---included, a fenced code block skipped. Several such sections are read as one.
+---@param text string
+---@return Tasks.AcceptanceSummary
+function M.acceptance(text)
+  ---@type Tasks.AcceptanceSummary
+  local out = { points = 0, total = 0, ticked = 0 }
+  if not (text:find("##%s+Akzeptanz") or text:find("##%s+Acceptance")) then
+    return out
+  end
+  local inside, fenced = false, false
+  for _, line in ipairs(vim.split(text, "\n", { plain = true })) do
     local bare = bare_of(line)
-    if bare:match("^```") or bare:match("^~~~") then
+    if bare:match("^%s*```") or bare:match("^%s*~~~") then
       fenced = not fenced
     elseif not fenced then
       if bare:match("^##%s+Akzeptanz%s*$") or bare:match("^##%s+Acceptance%s*$") then
         inside = true
       elseif bare:match("^##?%s") then
         inside = false
-      elseif inside and checkbox(bare) then
-        count = count + 1
+      elseif inside then
+        local mark, point = checkbox(bare)
+        if mark then
+          out.points = out.points + 1
+          if not is_dropped(point) then
+            out.total = out.total + 1
+            out.ticked = out.ticked + (mark ~= " " and 1 or 0)
+          end
+        elseif bare:match("^%s*[-*]%s+%[[^%s%]]%]%s") then
+          out.total = out.total + 1
+        end
       end
     end
   end
-  return count
+  return out
 end
 
 ---Acceptance points that no step refers to (`-- Akzeptanz 2, 3` / `-- Acceptance 2`): a hint, not a rule. Only
@@ -511,8 +531,7 @@ function M.uncovered_acceptance(text)
   if not summary then
     return {}
   end
-  local lines = vim.split(text, "\n", { plain = true })
-  local count = acceptance_count(lines)
+  local count = M.acceptance(text).points
   if count == 0 then
     return {}
   end

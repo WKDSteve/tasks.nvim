@@ -5716,9 +5716,11 @@ function commands.check(ctx)
   if empty_line then
     ctx.say(empty_line)
   end
-  local actor_line = check.count_line(res.hints or {}, "actor-missing")
-  if actor_line then
-    ctx.say(actor_line)
+  for _, code in ipairs(check.COUNTED_HINTS) do
+    local counted = check.count_line(res.hints or {}, code)
+    if counted then
+      ctx.say(counted)
+    end
   end
   ctx.say(
     ("check: %d finding(s) (%d error, %d warning, %d info, %d hint) in %d area(s), %d task file(s) read"):format(

@@ -151,8 +151,9 @@ return function(H)
     local out = {}
     for _, f in ipairs(res.hints) do
       eq(f.severity, "info", "a hint is info")
-      -- the fixture tasks name no `actor`: that hint is the subject of tasks_actor_missing_spec
-      if f.code ~= "actor-missing" then
+      -- the fixture tasks name no `actor`, `effort` or `value`: the subject of tasks_actor_missing_spec and
+      -- tasks_check_classify_hints_spec
+      if not vim.tbl_contains(check.COUNTED_HINTS, f.code) then
         out[#out + 1] = f.id .. ":" .. f.code
       end
     end

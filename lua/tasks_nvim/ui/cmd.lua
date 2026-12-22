@@ -1322,8 +1322,15 @@ function M.index(ctx)
     for _, f in ipairs(res.findings) do
       lines[#lines + 1] = check.format(f, root)
     end
+    -- the hints that can be hundreds as one count line each (like `tasks ci`): one line per task would push the
+    -- findings out of the message
     for _, f in ipairs(res.hints or {}) do
-      lines[#lines + 1] = check.format(f, root)
+      if not vim.tbl_contains(check.COUNTED_HINTS, f.code) then
+        lines[#lines + 1] = check.format(f, root)
+      end
+    end
+    for _, code in ipairs(check.COUNTED_HINTS) do
+      lines[#lines + 1] = check.count_line(res.hints or {}, code)
     end
     local summary = ("tasks check: %d finding(s) (%d error, %d warning, %d info, %d hint) in %d area(s), %d task file(s) read"):format(
       #res.findings,

@@ -236,8 +236,12 @@ return function(H)
       end
     end
     for _, f in ipairs(res.hints or {}) do
-      -- this spec is about the cover codes: the missing-summary hint of a task made without text is not its subject
-      if f.id == id and f.code ~= "summary-missing" and f.code ~= "actor-missing" then
+      -- this spec is about the cover codes: the hints of a task made without text and fields are not its subject
+      if
+        f.id == id
+        and f.code ~= "summary-missing"
+        and not vim.tbl_contains(check.COUNTED_HINTS, f.code)
+      then
         found[#found + 1] = f.code
       end
     end

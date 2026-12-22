@@ -35,6 +35,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks check` hints `effort-missing` and `value-missing` (an open, blocked or decision task without the field, counted
+  per area like `actor-missing`) and `acceptance-all-ticked` (a task still open whose acceptance is ticked off
+  completely). Hints only: no gate fails on them; parked tasks get none and `prio` is not asked for.
+  `:Tasks index --check` shows the counted hints as one line each, as `tasks ci` does. Spec
+  `tasks_check_classify_hints_spec`.
 - Calendar entries with an open beginning (`tasks-export/1`, additive, capability `time_open_start`): a line
   `- -HH:MM type: title` is an entry of which only the end is known. The item says `open_start` and has no `start`; it
   counts no minute, and every sum, period row and document that holds one says `open_start`. It is ordered by its end,
