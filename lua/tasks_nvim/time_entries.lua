@@ -346,6 +346,9 @@ function M.entry_line(e)
   local line = "- " .. time .. " " .. e.type .. (e.reason and ("/" .. e.reason) or "")
   if e.title and e.title ~= "" then
     line = line .. ": " .. e.title
+  elseif #(e.tags or {}) > 0 then
+    -- without the colon the tags would read as a part of the type
+    line = line .. ":"
   end
   for _, tag in ipairs(e.tags or {}) do
     line = line .. " #" .. tag
@@ -457,6 +460,13 @@ function M.parse_line(line)
   local kind, title = after:match("^([%w_]+[/%w_]*):%s*(.*)$")
   if not kind then
     kind, title = after:match("^([%w_]+[/%w_]*)%s*$"), ""
+  end
+  if not kind then
+    -- tags right after the type (`work #a #b`): what the engine wrote for an entry without a title until 2026-12-22
+    local word, rest_tags = after:match("^([%w_]+[/%w_]*)%s+(#.*)$")
+    if word and not (" " .. rest_tags):gsub("%s+#[%w_.%-]+", ""):find("%S") then
+      kind, title = word, rest_tags
+    end
   end
   if not kind then
     return nil, "expected the type after the time", "time-bad-type"

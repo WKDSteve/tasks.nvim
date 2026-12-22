@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- A calendar entry with tags and no title (`tasks time add <area> <day> 09:00-10:00 work --tags=a`) was written as
+  `work #a`, a line the engine could not read again, so the day could no longer be changed. It is written as `work: #a`,
+  and a line of the old form is read.
 - `tasks ci`: a hung `md_lint` that ran into the timeout is named as timed out, and ends the step, also when the child
   caught the signal and left on its own (Neovim 0.13 on Linux); it passed for an ordinary lint failure.
 - `tasks push` recognizes a local commit an earlier push landed also when the two differ in generated files only

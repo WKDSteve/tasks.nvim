@@ -63,8 +63,18 @@ return function(H)
   ok(a.all_day)
   eq(a.reason, "vacation")
   eq(assert(te.parse_line("- 23:00-24:00 note")).minutes, 60, "24:00 ends a day")
+  -- tags without a title: the line written reads back, and so does the one written without the colon
+  local untitled = assert(
+    te.validate({ start = "09:00", ["end"] = "10:00", type = "work", tags = { "a", "b.c" } })
+  )
+  eq(te.entry_line(untitled), "- 09:00-10:00 work: #a #b.c")
+  for _, line in ipairs({ te.entry_line(untitled), "- 09:00-10:00 work #a #b.c {source=demo}" }) do
+    local back = assert(te.parse_line(line))
+    eq({ back.type, back.title, back.tags }, { "work", "", { "a", "b.c" } }, line)
+  end
   for _, bad in ipairs({
     { "- 10:00-09:00 work", "time-bad-time" },
+    { "- 09:00-10:00 work #a and more", "time-bad-type" },
     { "- 25:00-26:00 work", "time-bad-time" },
     { "- 09:00-10:00 Standup", "time-bad-type" },
     { "- 09:00-10:00 work/vacation", "time-bad-type" },
