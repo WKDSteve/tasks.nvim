@@ -161,6 +161,7 @@ return function(H)
     "tick_step",
     "time_gaps",
     "time_open_entries",
+    "time_open_start",
     "time_types",
     "time_ops",
     "touches",

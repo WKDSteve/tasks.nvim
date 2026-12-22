@@ -198,6 +198,7 @@ M.CAPABILITIES = {
   "time_export_ics",
   "time_gaps",
   "time_open_entries",
+  "time_open_start",
   "time_ops",
   "time_read_ics",
   "time_stats",
@@ -4158,7 +4159,9 @@ end
 ---line is listed with its `problems` (the entries that could be read stay). The revision is over the day files read
 ---(and the minute of now while an open entry of today is in it). An open entry (`open`, capability
 ---`time_open_entries`) has no `end` and counts up to now on its day, nothing on another (`time_entries.resolve_open`);
----a sum that holds one of today (its minutes grow with the clock) says `open`. `gaps` (capability `time_gaps`) are the
+---a sum that holds one of today (its minutes grow with the clock) says `open`. An entry with an open beginning
+---(`open_start`, capability `time_open_start`) has no `start`, counts nothing and stands at its end; a sum that holds
+---one, of any day, says `open_start`. `gaps` (capability `time_gaps`) are the
 ---uncovered stretches between the entries of a day (`time_entries.gaps`): over every entry of the area, whatever
 ---`type`, `tag` and `source` leave out of the items.
 ---Capability `time_entries`.
@@ -4239,8 +4242,9 @@ function M.time_entries(params, opts)
       if a.e.all_day ~= b.e.all_day then
         return a.e.all_day
       end
-      if (a.e.start or "") ~= (b.e.start or "") then
-        return (a.e.start or "") < (b.e.start or "")
+      local at, bt = te.known_time(a.e) or "", te.known_time(b.e) or ""
+      if at ~= bt then
+        return at < bt
       end
       if a.day.area ~= b.day.area then
         return a.day.area < b.day.area
@@ -4264,6 +4268,7 @@ function M.time_entries(params, opts)
           start = e.start,
           ["end"] = e["end"],
           open = e.open or nil,
+          open_start = e.open_start or nil,
           minutes = e.minutes,
           counted = (not e.all_day) and e.counted or nil,
           covered = e.covered,
@@ -4293,6 +4298,9 @@ function M.time_entries(params, opts)
         s.count = s.count + 1
         if e.live then
           s.open = true
+        end
+        if e.open_start then
+          s.open_start = true
         end
         if e.all_day then
           s.days = s.days + 1
@@ -4335,6 +4343,7 @@ local function time_sum(s)
     days = s.days,
     count = s.count,
     open = s.open,
+    open_start = s.open_start,
   })
 end
 
@@ -4348,6 +4357,7 @@ local function time_category_sum(s)
     days = s.days,
     count = s.count,
     open = s.open,
+    open_start = s.open_start,
   })
 end
 
@@ -4362,6 +4372,7 @@ local function time_period(r)
     dates = r.dates,
     partial = r.partial,
     open = r.open,
+    open_start = r.open_start,
     work = r.work,
     first = r.first,
     ["last"] = r["last"],
@@ -4377,7 +4388,8 @@ end
 ---entries without a tag in one row without `tag`), and the patterns over the weekdays and the quarter hours of the day.
 ---Every period of the window is a row, also without entries. A day file with a broken line counts with the entries it
 ---could read and is named in `problems`. An open entry counts up to now on its day (`time_entries.resolve_open`); the
----document, a period and a sum that hold one of today say `open` (capability `time_open_entries`). The rules:
+---document, a period and a sum that hold one of today say `open` (capability `time_open_entries`). One with an open
+---beginning counts no minute; what holds one says `open_start` (capability `time_open_start`). The rules:
 ---`tasks_nvim.time_stats`. Capability `time_stats`.
 ---@param params table
 ---@param opts? { root?: string }
@@ -4442,6 +4454,7 @@ function M.time_stats(params, opts)
     doc.reasons = vim.list_slice(te.REASONS, 1)
     doc.zones = s.zones
     doc.open = s.open
+    doc.open_start = s.open_start
     doc.totals = vim.tbl_map(time_sum, s.totals)
     doc.by_category = vim.tbl_map(time_category_sum, s.by_category)
     doc.days = vim.tbl_map(time_period, s.days)
@@ -4913,7 +4926,7 @@ end
 ---`tasks.time_export_ics`: the calendar entries of a window of days (`from` to `to`, at most `time_entries.MAX_DAYS`
 ---days) as one iCalendar text (`ics_io.from_entries`, capability `time_export_ics`), for another program to subscribe
 ---to. Only times and titles leave: no type, no reason, no tag, no note, no person, no place. With `titles = "busy"` every title is replaced by
----`ics_io.BUSY_TITLE`. An open entry (no end) is left out and counted (`open`). The same
+---`ics_io.BUSY_TITLE`. An open entry (no end, or no beginning) is left out and counted (`open`). The same
 ---entries give the same `text`; the revision is over the day files read. `area` is an area or a group.
 ---@param params { from?: string, to?: string, area?: string, titles?: string, tz?: string }
 ---@param opts? { root?: string }

@@ -241,6 +241,9 @@ mutate("a calendar with a time past the day", "time-ics", (d) => (d.blocks.entri
 mutate("an open entry that says it is not open", "time-open-entries", (d) => (d.items[2].open = false));
 mutate("a sum that is open in words", "time-open-entries", (d) => (d.totals[1].open = "yes"));
 mutate("time figures open in words", "time-open-stats", (d) => (d.open = 1));
+mutate("an open beginning that says it is none", "time-open-start", (d) => (d.items[0].open_start = false));
+mutate("a sum with an open beginning in words", "time-open-start", (d) => (d.totals[0].open_start = "yes"));
+mutate("time figures with an open beginning in words", "time-open-start-stats", (d) => (d.open_start = 1));
 mutate("a quick proposal without a day", "meeting-parse", (d) => delete d.fields.date);
 mutate("a quick proposal with a field meeting_new does not take", "meeting-parse", (d) => (d.fields.status = "done"));
 mutate("a quick proposal with a time that is none", "meeting-parse", (d) => (d.fields.time = "25:00"));

@@ -747,12 +747,13 @@ Free text stays above the list.
 - 09:00-10:15 work: Case 100001 #sap-100001 {source=demo key=pc1:2026-12-01:1 certainty=likely sum=6f1d1f0c0c11}
 - 12:00-12:30 break
 - 13:00- work: Review, still running
+- -18:00 work: Call, begun at some time before
 ```
 
 A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
 
 - **the time**: `HH:MM-HH:MM` (the end after the beginning; `24:00` as an end), `HH:MM-` (an **open** entry: begun,
-  not ended yet) or `all-day`.
+  not ended yet), `-HH:MM` (an entry with an **open beginning**: only its end is known) or `all-day`.
 - **the type**: `work` (proof of work time), `meeting`, `customer_call` (remote customer call), `internal_call`,
   `online_meeting`, `training` (further training) and `online_training` (these six count as work time like `work`), `break` (a short break, counts as work time),
   `lunch_break` (does not), `away` (away from the work at hand), `absence`, `pto`, `vacation`, `paid_absence`,
@@ -809,6 +810,17 @@ alone is refused: open is asked for); `time_set` with an `end` closes it (its in
 `open: true` opens a closed one (its end goes), and `end` with `open: true` at once is `invalid_argument`. An import
 never brings one (`time-blocks/1` and iCalendar entries have their end), and a day-long entry is never open.
 
+**An open beginning** (`- -10:00 work: Review`, capability `time_open_start`) is the other side: the end is known, the
+beginning is not. The item says `open_start` and has an `end` and no `start`. Its length is not known, so it counts no
+minute on any day, also not today, and covers neither an imported entry nor a gap; the clock changes nothing about it.
+Every sum, period row and document that holds one says `open_start`, of any day: minutes are missing there. It stands at
+its end, in the file, in the lists and in `first`/`last` of its day; `quarters` counts no beginning of it, and a day with
+nothing but such an end at `24:00` has a `last` and no `first`. `time_add` makes one with `{ end, open_start: true }` (a
+missing start alone is refused); `time_set` with a `start` closes it (its inverse opens it again), with
+`open_start: true` opens the beginning of a closed one, and `start` with `open_start: true` at once is
+`invalid_argument`, as is an entry open at both sides. A new `end` alone moves it and leaves the beginning open. `check`
+names one of a day gone by (`time-open-past`); an import never brings one, and leaves one made by hand as it is.
+
 **The exchange document `time-blocks/1`.** Another program (casedesk's work log, a calendar export) hands entries
 over as one JSON document, `time_import` takes it and `tasks time import <file>` reads it from a file:
 
@@ -853,7 +865,8 @@ when none do), next to its `minutes` (its length). `time_entries.apply_priority`
 **The gaps of a day** (`gaps` of `tasks.time_entries`, capability `time_gaps`; `tasks time gaps`) are the stretches of a
 minute or more between two timed entries that no entry covers. The days of one date are taken together, whatever their
 area, and every type covers its time, also a `note` and an unknown word. Nothing before the first entry or after the last
-is a gap, and nothing after the beginning of an open entry. `time_entries.gaps` does it. The length of a lunch break is
+is a gap, nothing after the beginning of an open entry, and nothing before the end of an entry with an open beginning.
+`time_entries.gaps` does it. The length of a lunch break is
 no setting of the engine: `time_add` takes its times.
 
 **An iCalendar file (`.ics`) is read, never imported.** Another program's calendar is laid over the views at run time
@@ -901,8 +914,8 @@ for a program such as Outlook to subscribe to. Nothing is written into the vault
 
 - One `VEVENT` per entry: `DTSTART`, `DTEND` in UTC (from the zone of the day file, else `--tz`, else this machine's
   wall time, counted in `local_zone`; a zone the engine cannot compute gives a time without one), a day-long entry as
-  `VALUE=DATE`. An entry over midnight is two entries in the vault and two events here. An open entry (no end) is left
-  out and named by count. A time the clock skips is read forward (the entry keeps its length), one that happens twice is
+  `VALUE=DATE`. An entry over midnight is two entries in the vault and two events here. An open entry (no end, or no
+  beginning) is left out and named by count. A time the clock skips is read forward (the entry keeps its length), one that happens twice is
   the first. At most 5000 events, the rest is cut (`truncated`); a year of that many can be longer than what
   `time_read_ics` reads.
 - `SUMMARY` is the title (the type word for an entry without one): times and titles only, no category, reason, tag or

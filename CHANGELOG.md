@@ -35,6 +35,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Calendar entries with an open beginning (`tasks-export/1`, additive, capability `time_open_start`): a line
+  `- -HH:MM type: title` is an entry of which only the end is known. The item says `open_start` and has no `start`; it
+  counts no minute, and every sum, period row and document that holds one says `open_start`. It is ordered by its end,
+  which `first`/`last` of its day take too; `check` names one of a day gone by (`time-open-past`). `time_add` takes
+  `{ end, open_start: true }`, `time_set` closes it with a `start` (the inverse opens it again); `tasks time add` takes
+  `-HH:MM`, `tasks time set` has `--start=HH:MM`. An import never brings one. A reader that took `start` as always there
+  for a timed entry must look at `open_start` now. Spec `tasks_time_open_start_spec`, goldens `time-open-start`,
+  `time-open-start-stats`.
 - `tasks commit <path>... --message=<text> --push [--attempts=n]` pushes the commit as `tasks push <sha>` does. The
   main checkout is never rebased or stashed for it; when the push fails the commit stands and the message names the
   command to try again.

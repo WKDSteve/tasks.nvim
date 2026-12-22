@@ -1861,12 +1861,12 @@ end
 
 ---@class Tasks.IcsWriteReport
 ---@field events integer    # Events written.
----@field open integer      # Open entries (no end) left out.
+---@field open integer      # Open entries (no end, or no beginning) left out.
 ---@field floating integer  # Timed events written without a zone (the zone of the day is not known to the engine).
 ---@field local_zone integer  # Timed events of no named zone, written as the wall time of this machine.
 
 ---Write entries as a `VCALENDAR`. Deterministic: the same entries give the same text (no clock is read). An open
----entry (no end) is left out. Times are written in UTC: from the zone of the entry, else `opts.tz`, else the wall time
+---entry (no end, or no beginning) is left out. Times are written in UTC: from the zone of the entry, else `opts.tz`, else the wall time
 ---of this machine; a zone the engine cannot compute gives a floating time.
 ---@param items Tasks.IcsWriteItem[]
 ---@param opts? Tasks.IcsWriteOpts

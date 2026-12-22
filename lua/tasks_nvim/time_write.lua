@@ -256,6 +256,8 @@ function M.fields_of(e)
     out.all_day = true
   elseif e.open then
     out.start, out.open = e.start, true
+  elseif e.open_start then
+    out["end"], out.open_start = e["end"], true
   else
     out.start, out["end"] = e.start, e["end"]
   end
@@ -267,7 +269,8 @@ end
 
 ---Change entry `n` of a day: `patch` maps fields to their new value (`vim.NIL` removes `reason`, `note`, `title`,
 ---`tags`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
----closes an open entry; `open = true` opens a closed one again (its end goes).
+---closes an open entry; `open = true` opens a closed one again (its end goes). The same for the other side: a `start`
+---closes an open beginning, `open_start = true` opens it (the start goes).
 ---@param id string  # `<area>/<date>#<n>`
 ---@param patch table
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
@@ -294,6 +297,11 @@ function M.set(id, patch, opts)
       "an open entry has no end (give the end alone to close it)",
       { code = "invalid_argument" }
   end
+  if patch.open_start == true and patch.start ~= nil and patch.start ~= vim.NIL then
+    return nil,
+      "an entry with an open beginning has no start (give the start alone to close it)",
+      { code = "invalid_argument" }
+  end
   local before, placed
   ---@cast area string
   ---@cast date string
@@ -312,8 +320,13 @@ function M.set(id, patch, opts)
       end
     end
     if patch.all_day == true then
-      merged.start, merged["end"], merged.open = nil, nil, nil
-    elseif patch.start ~= nil or patch["end"] ~= nil or patch.open ~= nil then
+      merged.start, merged["end"], merged.open, merged.open_start = nil, nil, nil, nil
+    elseif
+      patch.start ~= nil
+      or patch["end"] ~= nil
+      or patch.open ~= nil
+      or patch.open_start ~= nil
+    then
       merged.all_day = nil
     end
     -- an end closes the entry; open again, it has none
@@ -324,6 +337,15 @@ function M.set(id, patch, opts)
     end
     if merged.open == false then
       merged.open = nil
+    end
+    -- the same for the beginning
+    if patch.open_start == true then
+      merged.start = nil
+    elseif patch.start ~= nil and patch.start ~= vim.NIL and patch.open_start == nil then
+      merged.open_start = nil
+    end
+    if merged.open_start == false then
+      merged.open_start = nil
     end
     if merged.type ~= "absence" and patch.type ~= nil then
       merged.reason = nil

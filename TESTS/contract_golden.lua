@@ -807,6 +807,32 @@ function G.write_time_open(root)
   )
 end
 
+---Write the calendar entries of the golden cases `time-open-start` and `time-open-start-stats` into `root`: two of which
+---only the end is known, one today between closed ones and one alone on the day before.
+---@param root string
+function G.write_time_open_start(root)
+  local dir = root .. "/lib.nvim/TIME"
+  vim.fn.mkdir(dir, "p")
+  local function write(path, lines)
+    local fh = assert(io.open(path, "wb"))
+    fh:write(table.concat(lines, "\n") .. "\n")
+    fh:close()
+  end
+  write(
+    dir .. "/2026-01-01.md",
+    { "---", "date: 2026-01-01", "---", "", "- -16:00 work: Call #sap-100001" }
+  )
+  write(dir .. "/2026-01-02.md", {
+    "---",
+    "date: 2026-01-02",
+    "---",
+    "",
+    "- 07:30-08:00 travel: Train",
+    "- -09:00 work: Review",
+    "- 09:30-10:00 work: Case",
+  })
+end
+
 ---Write the contacts of the golden cases `contacts` and `contact` into `root`: one with every field and a folder, one
 ---plain, one with a zone that is none (still listed, with its problem).
 ---@param root string
@@ -1753,6 +1779,28 @@ G.cases = {
     fresh = true,
     request = function(root)
       G.write_time_open(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-02"}}'
+    end,
+  },
+  {
+    -- entries with an open beginning (capability `time_open_start`): each stands at its end and counts nothing, the
+    -- sums that hold one say `open_start`, and nothing before such an end is a gap
+    name = "time-open-start",
+    method = "time_entries",
+    fresh = true,
+    request = function(root)
+      G.write_time_open_start(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-02"}}'
+    end,
+  },
+  {
+    -- the figures with open beginnings (capability `time_open_start`): no minutes, `open_start` on every row that holds
+    -- one, their ends in `first`/`last` of the day, no beginning in the quarter hours
+    name = "time-open-start-stats",
+    method = "time_stats",
+    fresh = true,
+    request = function(root)
+      G.write_time_open_start(root)
       return '{"params":{"since":"2026-01-01","until":"2026-01-02"}}'
     end,
   },

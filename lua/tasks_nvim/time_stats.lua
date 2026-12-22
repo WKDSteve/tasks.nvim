@@ -15,6 +15,9 @@
 ---   - an end `24:00` closes the day: an entry never spills into the next day (an entry over midnight is two entries);
 ---   - an open entry (`HH:MM-`) counts as far as `time_entries.resolve_open` gave it (up to now on its day, else
 ---     nothing); every row and sum that holds one of today (its minutes grow with the clock) says `open`;
+---   - an entry with an open beginning (`-HH:MM`) counts no minute, on any day; every row and sum that holds one says
+---     `open_start` (its length is missing there). In `first`/`last` of its day it stands with its end, the one time that
+---     is known; `quarters` counts no beginning of it, and a day that has only an end at 24:00 has no `first`;
 ---   - every day, week (ISO, Monday to Sunday), month and year of the window is a row, also without entries, cut to the
 ---     window (`from`, `to`, `dates`; `partial` when the period reaches beyond it);
 ---   - `work` is the minutes of the types that count as work time (`time_entries.WORK_TYPES`: the category `work_time`
@@ -122,6 +125,9 @@ local function sums(types)
     if e.live then
       s.open = true
     end
+    if e.open_start then
+      s.open_start = true
+    end
     if e.all_day then
       s.days = s.days + 1
     else
@@ -150,6 +156,9 @@ local function category_sums()
     row.count = row.count + 1
     if e.live then
       row.open = true
+    end
+    if e.open_start then
+      row.open_start = true
     end
     if e.all_day then
       row.days = row.days + 1
@@ -191,6 +200,9 @@ local function period(key, first, last, since, until_, types)
       if e.live then
         row.open = true
       end
+      if e.open_start then
+        row.open_start = true
+      end
       if te.counts_as_work(e.type) and not e.all_day then
         row.work = row.work + (e.counted or e.minutes)
       end
@@ -200,6 +212,7 @@ end
 ---@class Tasks.TimeStats
 ---@field zones string[]
 ---@field open? boolean           # An open entry of today is counted (its minutes grow, `time_entries.resolve_open`).
+---@field open_start? boolean     # An entry with an open beginning is in the window (its length is missing).
 ---@field totals table[]
 ---@field days table[]
 ---@field weeks table[]
@@ -293,7 +306,12 @@ function M.build(days, since, until_, types)
   -- the entries
   local zones, tag_rows, tag_add = {}, {}, {}
   local untagged
-  local first_of, last_of = {}, {}
+  -- `begun`: the day's first beginning that is one (not the end of an entry with an open beginning)
+  local first_of, last_of, begun = {}, {}, {}
+  local function span(date_, from, to)
+    first_of[date_] = math.min(first_of[date_] or from, from)
+    last_of[date_] = math.max(last_of[date_] or to, to)
+  end
   local function add_tag(tag, e)
     local k = tag or "\0"
     if not tag_add[k] then
@@ -325,6 +343,9 @@ function M.build(days, since, until_, types)
       for _, e in ipairs(day.entries) do
         if e.live then
           out.open = true
+        end
+        if e.open_start then
+          out.open_start = true
         end
         add_total(e)
         d.add(e)
@@ -358,13 +379,13 @@ function M.build(days, since, until_, types)
               end
             end
             if te.counts_as_work(e.type) and to > from then
-              if not first_of[day.date] or from < first_of[day.date] then
-                first_of[day.date] = from
-              end
-              if not last_of[day.date] or to > last_of[day.date] then
-                last_of[day.date] = to
-              end
+              span(day.date, from, to)
+              begun[day.date] = math.min(begun[day.date] or from, from)
             end
+          end
+          if e.open_start and te.counts_as_work(e.type) then
+            local to = te.minutes_of(e["end"], true) --[[@as integer]]
+            span(day.date, to, to)
           end
         end
       end
@@ -374,10 +395,13 @@ function M.build(days, since, until_, types)
   for _, row in ipairs(out.days) do
     local f, l = first_of[row.period], last_of[row.period]
     if f then
-      row.first, row["last"] = hhmm(f), hhmm(l)
-      local q = out.quarters[math.floor(f / 15) + 1]
-      q.first = q.first + 1
-      q = out.quarters[math.floor((l - 1) / 15) + 1]
+      -- 24:00 is an end, never a beginning
+      row.first, row["last"] = f < 1440 and hhmm(f) or nil, hhmm(l)
+      if begun[row.period] == f then
+        local q = out.quarters[math.floor(f / 15) + 1]
+        q.first = q.first + 1
+      end
+      local q = out.quarters[math.floor((l - 1) / 15) + 1]
       q["last"] = q["last"] + 1
       local wrow = out.weekdays[M.weekday(row.period)]
       wrow.worked = wrow.worked + 1

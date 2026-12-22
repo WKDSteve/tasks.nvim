@@ -135,6 +135,7 @@
     "time_export_ics",
     "time_gaps",
     "time_open_entries",
+    "time_open_start",
     "time_ops",
     "time_read_ics",
     "time_stats",

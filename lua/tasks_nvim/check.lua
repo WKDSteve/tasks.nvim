@@ -130,7 +130,8 @@
 ---    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. `time-unknown-type` and
 ---    `time-unknown-attr` (warnings): a type word or attribute the engine does not know, kept when the day is written. A broken day is not
 ---    written by the engine until it is mended (a line it cannot read would be lost). `time-open-past` (warning): an
----    open entry (`HH:MM-`) on a day before today, which counts nothing until it is given its end. `time-open-tz`
+---    open entry (`HH:MM-`, or `-HH:MM` with an open beginning) on a day before today, which counts nothing until it is
+---    given the time it lacks. `time-open-tz`
 ---    (warning): an open entry of today in a day file with a `tz`: it counts up to now on this machine's clock, the
 ---    zone of the file is not applied.
 ---  - learning paths (`<area>/ROADMAP/paths/`, `tasks_nvim.paths`): a broken path file with the codes of a plan file
@@ -1268,6 +1269,17 @@ local function time_findings(findings, names, scan_opts, today)
               ("line %d: the entry begun at %s is still open on a day gone by: it counts nothing until it has its end"):format(
                 e.line,
                 e.start
+              )
+            )
+          elseif e.open_start then
+            add(
+              findings,
+              "warning",
+              "time-open-past",
+              day,
+              ("line %d: the entry ended at %s still has no beginning on a day gone by: it counts nothing until it has its beginning"):format(
+                e.line,
+                e["end"]
               )
             )
           end

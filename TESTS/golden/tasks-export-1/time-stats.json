@@ -174,7 +174,7 @@
       "work": 0
     }
   ],
-  "digest": "sha256:d333e6bf870c5b64",
+  "digest": "sha256:e3d87515d135aa1f",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -246,7 +246,7 @@
       "code": "time-bad-time",
       "file": "lib.nvim/TIME/2026-01-06.md",
       "id": "lib.nvim/2026-01-06",
-      "msg": "line 6: the time is not HH:MM-HH:MM, HH:MM- or all-day"
+      "msg": "line 6: the time is not HH:MM-HH:MM, HH:MM-, -HH:MM or all-day"
     }
   ],
   "quarters": [

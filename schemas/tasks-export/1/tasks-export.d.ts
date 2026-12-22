@@ -1408,6 +1408,10 @@ export type TimeStats = Head & {
    * An open entry of today counts in the figures, with its minutes up to now: they grow until it has its end (capability `time_open_entries`).
    */
   open?: true;
+  /**
+   * An entry with an open beginning is in the window: its length is not known and missing in the minutes (capability `time_open_start`).
+   */
+  open_start?: true;
   totals: TimeStatsSum[];
   /**
    * The totals per category, in the order of `time_categories`.
@@ -3238,7 +3242,7 @@ export interface TimeEntryItem {
   date: Date;
   all_day: boolean;
   /**
-   * Absent for a day-long entry. The wall time of the day's `tz`, else of the reader's zone.
+   * Absent for a day-long entry and for one with an open beginning (`open_start`). The wall time of the day's `tz`, else of the reader's zone.
    */
   start?: string;
   /**
@@ -3250,7 +3254,11 @@ export interface TimeEntryItem {
    */
   open?: true;
   /**
-   * Length; 0 for a day-long entry; for an open entry the minutes up to now on its own day, else 0.
+   * An entry of which only the end is known (`- -HH:MM type: title`; capability `time_open_start`): it has an `end` and no `start`, never together with `open`. It stands at its end, counts nothing on any day (`minutes` is 0, its length is not known), and check names it when its day is gone.
+   */
+  open_start?: true;
+  /**
+   * Length; 0 for a day-long entry; for an open entry the minutes up to now on its own day, else 0; 0 for an open beginning.
    */
   minutes: number;
   /**
@@ -3307,6 +3315,10 @@ export interface TimeSum {
    * An open entry of today counts in here, with its minutes up to now: they grow until it has its end.
    */
   open?: true;
+  /**
+   * An entry with an open beginning is in here, of any day: its length is not known and missing in the minutes (capability `time_open_start`).
+   */
+  open_start?: true;
 }
 /**
  * A stretch of a date between two timed calendar entries that no entry covers (capability `time_gaps`).
@@ -3339,6 +3351,10 @@ export interface TimeStatsSum {
    * An open entry of today counts in here, with its minutes up to now: they grow until it has its end.
    */
   open?: true;
+  /**
+   * An entry with an open beginning is in here, of any day: its length is not known and missing in the minutes (capability `time_open_start`).
+   */
+  open_start?: true;
 }
 /**
  * The entries of one category (`time_categories`) in a row of `tasks.time_stats`: the minutes of the timed entries and the day-long ones as days. A type outside every category is in none.
@@ -3349,6 +3365,10 @@ export interface TimeStatsCategorySum {
   days: number;
   count: number;
   open?: true;
+  /**
+   * An entry with an open beginning is in here, of any day: its length is not known and missing in the minutes (capability `time_open_start`).
+   */
+  open_start?: true;
 }
 /**
  * A day, ISO week (`YYYY-Www`, Monday to Sunday), month (`YYYY-MM`) or year (`YYYY`) of `tasks.time_stats`, cut to the window: `from` and `to` are its days inside the window, `dates` how many, `partial` when the period reaches beyond it. Every period of the window is a row, also without entries.
@@ -3364,11 +3384,15 @@ export interface TimeStatsPeriod {
    */
   open?: true;
   /**
+   * An entry with an open beginning is in the period: its length is not known and missing in the minutes (capability `time_open_start`).
+   */
+  open_start?: true;
+  /**
    * The minutes of the types that count as work time (`time_types[].counts_as_work`).
    */
   work: number;
   /**
-   * A day only: the beginning of its first `work` entry (wall time as written).
+   * A day only: the beginning of its first `work` entry (wall time as written); an entry with an open beginning stands with its end. Absent when all the day has is such an end at 24:00.
    */
   first?: string;
   /**

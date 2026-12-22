@@ -250,11 +250,11 @@ commands:
                                           minutes per type per period, then per tag (tasks.time_stats)
   time gaps [area] [--since=] [--until=] [--format=json]
                                           the stretches between the entries of a day no entry covers (default: today)
-  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
+  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md; types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
                                           absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note
-  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|all-day] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]
-                                          change an entry; --end closes an open one; an empty --title=, --tags=
+  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]
+                                          change an entry; --end closes an open one, --start an open beginning; an empty --title=, --tags=
                                           or --note= removes it
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
@@ -816,6 +816,7 @@ local SPECS = {
   time = {
     value = {
       "time",
+      "start",
       "end",
       "title",
       "since",
@@ -3398,7 +3399,7 @@ TIME_SUBS.list = function(ctx, rest)
     return 0
   end
   for _, e in ipairs(doc.items) do
-    local time = e.all_day and "all-day" or (e.start .. "-" .. (e["end"] or ""))
+    local time = e.all_day and "all-day" or ((e.start or "") .. "-" .. (e["end"] or ""))
     local kind = e.type .. (e.reason and ("/" .. e.reason) or "")
     ctx.say(("%s\t%s\t%s\t%s\t%s"):format(e.id, time, kind, e.title, table.concat(e.tags, ",")))
   end
@@ -3516,9 +3517,10 @@ TIME_SUBS.stats = function(ctx, rest)
   return 0
 end
 
----The time of an entry as `time add` and `time set` take it: `HH:MM-HH:MM`, `HH:MM-` (open) or `all-day`.
+---The time of an entry as `time add` and `time set` take it: `HH:MM-HH:MM`, `HH:MM-` (open), `-HH:MM` (open
+---beginning) or `all-day`.
 ---@param time string
----@return table|nil fields  # nil: none of the three forms
+---@return table|nil fields  # nil: none of the four forms
 local function time_fields(time)
   if time == "all-day" then
     return { all_day = true }
@@ -3527,18 +3529,23 @@ local function time_fields(time)
   if from then
     return { start = from, open = true }
   end
+  local to = time:match("^%-([^-]+)$")
+  if to then
+    return { ["end"] = to, open_start = true }
+  end
   local start, stop = time:match("^([^-]+)%-(.+)$")
   return start and { start = start, ["end"] = stop } or nil
 end
 
----`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`:
----`HH:MM-` begins an open entry (it ends when `time_set` gives it its end).
+---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--dry-run]`:
+---`HH:MM-` begins an open entry (it ends when `time_set` gives it its end), `-HH:MM` adds one of which only the end is
+---known.
 TIME_SUBS.add = function(ctx, rest)
   local opt = ctx.args.opt
   local area, date, time, kind, title = rest[1], rest[2], rest[3], rest[4], rest[5]
   if not area or not date or not time or not kind or #rest > 5 then
     ctx.warn(
-      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]'
+      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]'
     )
     return 2
   end
@@ -3561,7 +3568,7 @@ TIME_SUBS.add = function(ctx, rest)
 end
 
 ---The options `time set` changes an entry by, in the order the messages name them.
-local TIME_SET_OPTS = { "time", "end", "type", "title", "tags", "note" }
+local TIME_SET_OPTS = { "time", "start", "end", "type", "title", "tags", "note" }
 
 ---The patch of `time_set` the options describe; an empty `--title=`, `--tags=` or `--note=` removes the field.
 ---@param opt table
@@ -3572,9 +3579,17 @@ local function time_patch(opt)
   if opt.time then
     local fields = time_fields(opt.time)
     if not fields then
-      return nil, "--time takes HH:MM-HH:MM, HH:MM- or all-day"
+      return nil, "--time takes HH:MM-HH:MM, HH:MM-, -HH:MM or all-day"
     end
     patch = fields
+  end
+  if opt.start then
+    if opt.time then
+      return nil, "--time and --start do not go together (--time=HH:MM-HH:MM holds the start)"
+    elseif opt.start == "" then
+      return nil, "--start takes HH:MM (--time=-HH:MM opens the beginning again)"
+    end
+    patch.start = opt.start
   end
   if opt["end"] then
     if opt.time then
@@ -3609,12 +3624,12 @@ local function time_patch(opt)
   return patch
 end
 
----`time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|all-day] [--end=HH:MM] [--type=<type>|absence/<reason>]
----[--title=] [--tags=a,b] [--note=] [--dry-run]`: change an entry (`time_set`); `--end` closes an open one.
+---`time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>]
+---[--title=] [--tags=a,b] [--note=] [--dry-run]`: change an entry (`time_set`); `--end` closes an open one, `--start` an open beginning.
 TIME_SUBS.set = function(ctx, rest)
   if not rest[1] or #rest > 1 then
     ctx.warn(
-      "error: usage: time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|all-day] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]"
+      "error: usage: time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]"
     )
     return 2
   end
@@ -3742,7 +3757,7 @@ TIME_SUBS.export = function(ctx, rest)
     ctx.warn("warn: " .. p.file .. ": " .. p.msg)
   end
   if doc.open > 0 then
-    ctx.warn(("warn: %d open entries (no end) left out"):format(doc.open))
+    ctx.warn(("warn: %d open entries (no end or no beginning) left out"):format(doc.open))
   end
   if opt.format == "json" then
     ctx.out(vim.json.encode(doc) .. "\n")
@@ -3819,7 +3834,7 @@ commands.time = function(ctx)
   local sub = ctx.args.pos[1]
   local fn = sub and TIME_SUBS[sub]
   if sub ~= "set" then
-    for _, k in ipairs({ "time", "end", "title" }) do
+    for _, k in ipairs({ "time", "start", "end", "title" }) do
       if ctx.args.opt[k] ~= nil then
         ctx.warn(("error: --%s belongs to time set"):format(k))
         return 2

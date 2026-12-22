@@ -1,6 +1,6 @@
 {
   "count": 4,
-  "digest": "sha256:f2110733785acd00",
+  "digest": "sha256:dcdae0b2874d98cb",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -19,7 +19,7 @@
       "code": "time-bad-time",
       "file": "lib.nvim/TIME/2026-01-06.md",
       "id": "lib.nvim/2026-01-06",
-      "msg": "line 6: the time is not HH:MM-HH:MM, HH:MM- or all-day"
+      "msg": "line 6: the time is not HH:MM-HH:MM, HH:MM-, -HH:MM or all-day"
     }
   ],
   "rev": "rev:e66604",
