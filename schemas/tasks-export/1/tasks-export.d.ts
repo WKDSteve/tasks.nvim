@@ -10,6 +10,7 @@ export type TasksExport =
   | Order
   | NamedLists
   | Bodies
+  | MeetingBodies
   | Estimate
   | PlanFor
   | PlanCompare
@@ -548,6 +549,45 @@ export type Bodies = Head & {
   items: {
     id: string;
     etag: Etag;
+    /**
+     * The file after the frontmatter, untrusted text.
+     */
+    body: string;
+    body_truncated: boolean;
+  }[];
+  /**
+   * Absent on the last page; where to go on when a page ended early (it holds as many bytes as a page may).
+   */
+  next_offset?: number;
+  incomplete: string[];
+};
+/**
+ * tasks.meeting_bodies (capability `meeting_bodies`): the text of the meeting files, a page at a time by id, for a reader that searches it. A computed occurrence of a series has no file and is none of them; the engine reads no transcript, it names the file. The `rev` is over all meetings.
+ */
+export type MeetingBodies = Head & {
+  kind: "tasks.meeting_bodies";
+  rev: Rev;
+  digest: Digest;
+  total: number;
+  offset: number;
+  limit: number;
+  items: {
+    id: string;
+    etag: Etag;
+    title: string;
+    date?: Date;
+    /**
+     * The file below the vault.
+     */
+    file: string;
+    /**
+     * The meeting is a folder: its transcript is below it.
+     */
+    folder?: true;
+    /**
+     * The transcript as `tasks.meetings` names it: an address, or a file below `assets/transcripts/` of the meeting folder.
+     */
+    transcript?: string;
     /**
      * The file after the frontmatter, untrusted text.
      */

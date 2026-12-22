@@ -5,6 +5,11 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Added
+
+- `meeting_bodies` (`tasks.meeting_bodies`), additive to `tasks-export/1`: the text of the meeting files, a page at a
+  time, with title, day and the place of the transcript, for a reader that searches it. Capability `meeting_bodies`.
+
 ### Fixed
 
 - The undo of a removed or changed calendar entry brings back what the engine does not know of it (`tasks-ops/1`,

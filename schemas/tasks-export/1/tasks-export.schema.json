@@ -23,6 +23,9 @@
       "$ref": "#/$defs/Bodies"
     },
     {
+      "$ref": "#/$defs/MeetingBodies"
+    },
+    {
       "$ref": "#/$defs/Estimate"
     },
     {
@@ -4842,6 +4845,101 @@
               },
               "etag": {
                 "$ref": "#/$defs/Etag"
+              },
+              "body": {
+                "type": "string",
+                "description": "The file after the frontmatter, untrusted text."
+              },
+              "body_truncated": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "next_offset": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Absent on the last page; where to go on when a page ended early (it holds as many bytes as a page may)."
+        },
+        "incomplete": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "MeetingBodies": {
+      "description": "tasks.meeting_bodies (capability `meeting_bodies`): the text of the meeting files, a page at a time by id, for a reader that searches it. A computed occurrence of a series has no file and is none of them; the engine reads no transcript, it names the file. The `rev` is over all meetings.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Head"
+        }
+      ],
+      "type": "object",
+      "required": [
+        "kind",
+        "rev",
+        "digest",
+        "total",
+        "offset",
+        "limit",
+        "items",
+        "incomplete"
+      ],
+      "properties": {
+        "kind": {
+          "const": "tasks.meeting_bodies"
+        },
+        "rev": {
+          "$ref": "#/$defs/Rev"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "etag", "title", "file", "body", "body_truncated"],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "etag": {
+                "$ref": "#/$defs/Etag"
+              },
+              "title": {
+                "type": "string"
+              },
+              "date": {
+                "$ref": "#/$defs/Date"
+              },
+              "file": {
+                "type": "string",
+                "description": "The file below the vault."
+              },
+              "folder": {
+                "const": true,
+                "description": "The meeting is a folder: its transcript is below it."
+              },
+              "transcript": {
+                "type": "string",
+                "description": "The transcript as `tasks.meetings` names it: an address, or a file below `assets/transcripts/` of the meeting folder."
               },
               "body": {
                 "type": "string",

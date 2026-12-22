@@ -1,0 +1,43 @@
+{
+  "digest": "sha256:89398a1c6bb3bb23",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "body": "\n## Ergebnis\n\nWe ship it.\n",
+      "body_truncated": false,
+      "date": "2026-01-12",
+      "etag": "sha256:d5328148aa34d5f1",
+      "file": "lib.nvim/MEETINGS/call/call.md",
+      "folder": true,
+      "id": "lib.nvim/call",
+      "title": "The call",
+      "transcript": "assets/transcripts/call.vtt"
+    },
+    {
+      "body": "\nThe start.\n\n## Ergebnis\nAgreed.\n",
+      "body_truncated": false,
+      "date": "2026-01-05",
+      "etag": "sha256:23c2175b75f6a5a8",
+      "file": "lib.nvim/MEETINGS/kickoff.md",
+      "id": "lib.nvim/kickoff",
+      "title": "Kickoff"
+    }
+  ],
+  "kind": "tasks.meeting_bodies",
+  "limit": 2,
+  "next_offset": 2,
+  "offset": 0,
+  "plugin": "tasks.nvim",
+  "rev": "rev:867956",
+  "schema": 1,
+  "total": 5,
+  "vault": {
+    "id": "vault"
+  }
+}

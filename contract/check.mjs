@@ -331,6 +331,8 @@ mutate("a plan comparison with a forecast of no weeks", "plancompare", (d) => (d
 mutate("a plan comparison with a prio of zero", "plancompare", (d) => (d.plans[0].prio = 0));
 mutate("a plan comparison with a value that lacks its sum", "plancompare", (d) => delete d.plans[0].value.sum);
 mutate("a plan comparison with a due day that is no date", "plancompare", (d) => (d.plans[0].target_due = "soon"));
+mutate("a meeting text without its title", "meeting-bodies", (d) => delete d.items[0].title);
+mutate("a meeting text with a field nobody defined", "meeting-bodies", (d) => (d.items[0].path = "x"));
 mutate("a body without its etag", "bodies-page", (d) => delete d.items[0].etag);
 mutate("a body page with a field nobody defined", "bodies-page", (d) => (d.items[0].path = "x"));
 mutate("a ci state nobody defined", "task-finished", (d) => (d.task.ci = "yellow"));

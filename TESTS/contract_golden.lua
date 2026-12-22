@@ -2195,6 +2195,23 @@ G.cases = {
       },
     }),
   },
+  {
+    -- the text of the meeting files with the place of a transcript (capability `meeting_bodies`), a page of them
+    name = "meeting-bodies",
+    method = "meeting_bodies",
+    fresh = true,
+    request = function(root)
+      G.write_meetings(root)
+      local dir = root .. "/lib.nvim/MEETINGS/call"
+      vim.fn.mkdir(dir .. "/assets/transcripts", "p")
+      local fh = assert(io.open(dir .. "/call.md", "wb"))
+      fh:write(
+        "---\ntitle: The call\nstatus: done\ndate: 2026-01-12\ntranscript: assets/transcripts/call.vtt\n---\n\n## Ergebnis\n\nWe ship it.\n"
+      )
+      fh:close()
+      return '{"params":{"limit":2}}'
+    end,
+  },
   { name = "bodies-page", method = "bodies", request = '{"params":{"limit":3,"offset":1}}' },
   {
     name = "estimate",

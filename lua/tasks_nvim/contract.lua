@@ -121,6 +121,7 @@ M.CAPABILITIES = {
   "lists",
   "meeting",
   "meeting_agenda_proposals",
+  "meeting_bodies",
   "meeting_call_files",
   "meeting_ops",
   "meeting_overlap_ok",
@@ -3819,6 +3820,86 @@ function M.meetings(params, opts)
     doc.incomplete = vim.tbl_map(function(e)
       return redact(root, tostring(e))
     end, incomplete)
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+---`tasks.meeting_bodies` (capability `meeting_bodies`): the text of every meeting file, for a reader that searches it, by
+---id and a page at a time like `bodies` (the page ends early when it holds `BODIES_PAGE_BYTES`). An item has what a hit
+---shows (`title`, `date`), the text after the frontmatter (cut to `LIMITS.body_bytes`) and where the transcript of the
+---call is (`file`, `folder`, `transcript`; capability `meeting_call_files`): the engine reads no transcript. A computed
+---occurrence of a series has no file and no text of its own. The revision is over all meetings.
+---@param params? { offset?: integer, limit?: integer }
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.meeting_bodies(params, opts)
+  params = params or {}
+  local limit = params.limit or M.BODIES_MAX_ITEMS
+  local offset = params.offset or 0
+  if
+    type(limit) ~= "number"
+    or limit < 1
+    or limit > M.BODIES_MAX_ITEMS
+    or limit ~= math.floor(limit)
+  then
+    return nil, bad_argument(("limit must be 1..%d"):format(M.BODIES_MAX_ITEMS))
+  end
+  if type(offset) ~= "number" or offset < 0 or offset ~= math.floor(offset) then
+    return nil, bad_argument("offset must be a whole number of 0 or more")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local all, errors = meetings.all({ root = root })
+    -- a file that cannot be read has no version tag: it is not an item (the contract wants a tag)
+    local list = vim.tbl_filter(function(m)
+      return m.etag ~= nil
+    end, all or {})
+    table.sort(list, function(a, b)
+      return a.id < b.id
+    end)
+    local items, lines, bytes, last = {}, {}, 0, offset
+    for _, m in ipairs(list) do
+      lines[#lines + 1] = m.id .. "\t" .. m.etag
+    end
+    for i = offset + 1, math.min(offset + limit, #list) do
+      local m = list[i]
+      local body = m.body or ""
+      local truncated = #body > M.LIMITS.body_bytes
+      if truncated then
+        body = body:sub(1, M.LIMITS.body_bytes)
+      end
+      if #items > 0 and bytes + #body > M.BODIES_PAGE_BYTES then
+        break
+      end
+      bytes = bytes + #body
+      last = i
+      items[#items + 1] = json.object({
+        id = m.id,
+        etag = m.etag,
+        title = m.title,
+        date = m.date,
+        file = relative(root, m.path) or vim.fs.basename(m.path),
+        folder = m.folder and true or nil,
+        transcript = m.transcript,
+        body = body,
+        body_truncated = truncated,
+      })
+    end
+    local doc = M.head("tasks.meeting_bodies", root)
+    doc.total = #list
+    doc.offset = offset
+    doc.limit = limit
+    doc.items = json.memo(items)
+    if last < #list then
+      doc.next_offset = last
+    end
+    doc.incomplete = vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, type(errors) == "table" and errors or {})
     return seal(doc, builder.rev_of(lines)), nil
   end)
 end

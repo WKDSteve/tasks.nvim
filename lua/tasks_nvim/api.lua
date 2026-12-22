@@ -120,6 +120,12 @@ local methods = {
       return contract.bodies(params, opts)
     end,
   },
+  meeting_bodies = {
+    params = { limit = "integer", offset = "integer" },
+    run = function(params, opts)
+      return contract.meeting_bodies(params, opts)
+    end,
+  },
   estimate = {
     params = { ids = "string_list", assume = "object_list" },
     run = function(params, opts)
