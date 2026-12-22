@@ -90,18 +90,33 @@ return function(H)
 
   -- ── a stand-in of ai-desktop on a port of its own ──────────────────────────
   -- `answer(req)` gives status and body (strings only: it runs in a callback of libuv).
-  local function fake_desktop(answer)
+  -- A connection has two ends that close it: the client's end of data and the written answer, in either order. `log`
+  -- (the fourth value) says what came, and `closed` for each close. `end_first` holds the written answer back until the
+  -- end of data was handled: the order that is rare on its own.
+  local function fake_desktop(answer, end_first)
     local server = vim.uv.new_tcp()
     server:bind("127.0.0.1", 0)
     local port = server:getsockname().port
-    local seen = {}
+    local seen, log = {}, {}
     server:listen(16, function()
       local client = vim.uv.new_tcp()
       server:accept(client)
       local buf = ""
+      local ended, held = false, nil
+      local function close(cause)
+        log[#log + 1] = cause
+        if not client:is_closing() then
+          client:close()
+          log[#log + 1] = "closed"
+        end
+      end
       client:read_start(function(_, data)
         if not data then
-          client:close()
+          ended = true
+          close("end of data")
+          if held then
+            held()
+          end
           return
         end
         buf = buf .. data
@@ -127,14 +142,21 @@ return function(H)
             text
           ),
           function()
-            client:close()
+            local function written()
+              close("written")
+            end
+            if end_first and not ended then
+              held = written
+            else
+              written()
+            end
           end
         )
       end)
     end)
     return port, seen, function()
       server:close()
-    end
+    end, log
   end
 
   local HEALTH = '{"status":"ready","app":"ai-desktop","version":"1","instance":"inst-1"}'
@@ -145,6 +167,30 @@ return function(H)
     end
     return 201, CREATED
   end
+
+  -- The stand-in closes each connection once, whichever of the two comes first.
+  local function closes_of(end_first)
+    local port, _, stop, log = fake_desktop(standard, end_first)
+    local client = vim.uv.new_tcp()
+    local got_end = false
+    client:connect("127.0.0.1", port, function()
+      client:read_start(function(_, data)
+        got_end = got_end or data == nil
+      end)
+      client:write("GET /health HTTP/1.1\r\n\r\n")
+      if end_first then
+        client:shutdown()
+      end
+    end)
+    vim.wait(5000, function()
+      return got_end and #log >= (end_first and 3 or 2)
+    end)
+    client:close()
+    stop()
+    return log
+  end
+  eq(closes_of(true), { "end of data", "closed", "written" }, "the end of data first")
+  eq(closes_of(false), { "written", "closed" }, "the written answer first")
 
   local function hand_over(port, payload, extra)
     local result, err, done = nil, nil, false
