@@ -100,6 +100,15 @@ return function(H)
   eq(code, 1)
   has(text, "timed out")
   ok(fatal)
+  local plain124 = { code = 124, signal = 0, stdout = "own words", stderr = "" }
+  code, text, fatal = ci.interpret(plain124, 1500, 1500)
+  eq(code, 1, "a child that caught the signal of the timeout (Neovim 0.13) timed out all the same")
+  has(text, "timed out")
+  ok(fatal)
+  code, text, fatal = ci.interpret(plain124, 1500, 1499)
+  eq(code, 124, "a child that exits with 124 before the time is up did not time out")
+  eq(text, "own words")
+  ok(not fatal)
   code, text, fatal = ci.interpret({ code = 0, signal = 0, stdout = "OK a\n", stderr = "" }, 1500)
   eq(code, 0)
   eq(text, "OK a\n")
@@ -129,6 +138,16 @@ return function(H)
   eq(res.code, 1)
   eq(res.failed, { "md_lint" })
   has(table.concat(res.lines, "\n"), "timed out")
+
+  -- the whole way with a linter that leaves with 124 at once: its own words are shown, no timeout is claimed
+  H.write(
+    root .. "/TOOLS/scripts/md_lint.lua",
+    "io.stdout:write('left on its own')\nio.stdout:flush()\nos.exit(124)\n"
+  )
+  res = ci.run({ root = root, timeout_ms = 60000, trust_vault_lint = true })
+  eq(res.failed, { "md_lint" })
+  has(table.concat(res.lines, "\n"), "left on its own")
+  ok(not table.concat(res.lines, "\n"):find("timed out", 1, true))
 
   -- a fatal run stops the chunk loop: 45 indexes are two chunks, the hung linter is tried once
   local calls = 0

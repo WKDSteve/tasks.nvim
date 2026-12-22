@@ -67,17 +67,20 @@ local function lint_timeout_ms()
 end
 
 ---Turn what `vim.system():wait()` reports into the gate's exit code and output. A child that was
----killed (a signal reads as exit code 0 on POSIX) or that ran into the timeout (`vim.system`
----answers 124 and signal 9, with nothing printed) is a failure with a reason, never a pass.
+---killed (a signal reads as exit code 0 on POSIX) or that ran into the timeout is a failure with a reason, never a
+---pass. `vim.system` answers 124 for a timeout, with the signal that ended the child, or with signal 0 when the child
+---caught it and left on its own (Neovim 0.13 does on SIGTERM). A child can also exit with 124 itself: without a signal
+---only the time that went by tells the two apart.
 ---@param res { code: integer, signal?: integer, stdout?: string, stderr?: string }
 ---@param timeout_ms integer
+---@param elapsed_ms? number  how long the call took, from before the child was started
 ---@return integer code
 ---@return string output
 ---@return boolean fatal  the run did not finish on its own: the next chunk would hang or die too
-function M.interpret(res, timeout_ms)
+function M.interpret(res, timeout_ms, elapsed_ms)
   local text = (res.stdout or "") .. (res.stderr or "")
   local signal = res.signal or 0
-  if res.code == 124 and signal ~= 0 then
+  if res.code == 124 and (signal ~= 0 or (elapsed_ms or 0) >= timeout_ms) then
     return 1, ("timed out after %d s and was killed"):format(math.floor(timeout_ms / 1000)), true
   end
   if signal ~= 0 then
@@ -96,13 +99,14 @@ end
 local function child_lint(files, md_lint, nvim, timeout_ms)
   local cmd = { nvim, "--headless", "-u", "NONE", "-l", md_lint }
   vim.list_extend(cmd, files)
+  local started = vim.uv.hrtime()
   local ok, res = pcall(function()
     return vim.system(cmd, { text = true }):wait(timeout_ms)
   end)
   if not ok then
     return 1, "cannot start Neovim: " .. tostring(res), true
   end
-  return M.interpret(res, timeout_ms)
+  return M.interpret(res, timeout_ms, (vim.uv.hrtime() - started) / 1e6)
 end
 
 ---The command line of the engine, for a fix the gate names (from the vault root).

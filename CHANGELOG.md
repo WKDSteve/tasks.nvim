@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks ci`: a hung `md_lint` that ran into the timeout is named as timed out, and ends the step, also when the child
+  caught the signal and left on its own (Neovim 0.13 on Linux); it passed for an ordinary lint failure.
 - `tasks push` recognizes a local commit an earlier push landed also when the two differ in generated files only
   (the push rendered `TASKS.md` anew); it was refused as a missing predecessor of the next commit, or taken again.
 - `tasks commit <area>/ROADMAP/TASKS.md` renders an index that is stale in `HEAD` instead of saying
