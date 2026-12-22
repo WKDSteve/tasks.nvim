@@ -40,6 +40,7 @@ sessions that run without an editor. Nothing is stored anywhere but in the files
 - [Configuration](#configuration)
 - [Headless](#headless)
 - [In a tree view](#in-a-tree-view)
+- [For other plugins: the event `TasksChanged`](#for-other-plugins-the-event-taskschanged)
 - [For other plugins: task ids in any text](#for-other-plugins-task-ids-in-any-text)
 - [Documentation](#documentation)
 - [Tests](#tests)
@@ -316,6 +317,31 @@ writes an index (a task created, finished, moved) and, through one file watcher 
 is open, when the CLI, another Neovim or a `git pull` does. An index that is out of date shows an out-of-date
 number (`:Tasks check` reports it, `:Tasks index` writes it). The task files of an area are read when its node in
 the view is opened.
+
+## For other plugins: the event `TasksChanged`
+
+After this Neovim wrote or removed the index of an area (`<area>/ROADMAP/TASKS.md`: a task created, changed, finished,
+moved), tasks.nvim fires `User TasksChanged`. A statusline or a tree reads again when it hears it instead of polling.
+
+```lua
+vim.api.nvim_create_autocmd("User", {
+  pattern = "TasksChanged",
+  callback = function(ev)
+    -- ev.data = { vault = "E:/vault", areas = { "lib.nvim" }, slugs = { ["lib.nvim"] = { "alpha" } } }
+  end,
+})
+```
+
+| `data` | |
+| --- | --- |
+| `vault` | The vault folder. |
+| `areas` | The areas whose index changed, sorted. |
+| `slugs` | Per area the slugs whose row in the index came, went or changed, sorted; empty when only the text around the rows did. |
+
+The event comes after the file is on disk, on the main loop, once for everything written in one go: read again once per
+event, not once per slug. An autocommand that raises does not fail the write. It is sent after `setup()` was called, so
+never by the headless CLI, and only for writes of this Neovim: what the CLI, another Neovim or a `git pull` writes is
+not announced. A change that no index row shows (the body of a task) is none either.
 
 ## For other plugins: task ids in any text
 

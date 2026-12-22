@@ -54,6 +54,9 @@ function M.setup(opts)
       end
     end)
   end
+  -- `User TasksChanged` after an index was written: only an editor calls `setup`, so the CLI and the engine of the
+  -- hub stay silent.
+  require("tasks_nvim.events").enable()
   -- The one autocommand of the plugin is opt-in: in a task buffer, ticking the last step asks to finish the task.
   if config.get().steps.ask_finish then
     vim.schedule(function()

@@ -49,6 +49,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `User TasksChanged` after this Neovim wrote or removed the index of an area, with the vault, the areas and per area
+  the slugs whose row changed: a statusline or a tree reads again instead of polling. One event for everything written
+  in one tick, after the write, only after `setup()` (never headless). Spec `tasks_changed_event_spec`.
 - Time on a learning point that has no key (`tasks-export/1` and `tasks-ops/1`, additive, capability `time_point`):
   `time_add` and `time_set` take `point` (a key or `#<position>`) beside `path`, `tasks time add|set` `--point=`; a
   point without `{#key}` gets one, the way a promotion gives it, and the entry names it. Path file and day file change

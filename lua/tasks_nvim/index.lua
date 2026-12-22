@@ -17,6 +17,7 @@
 ---
 --- Not its job: finding tasks (`scan`) or any UI around the result.
 
+local events = require("tasks_nvim.events")
 local fsio = require("tasks_nvim.fsio")
 local model = require("tasks_nvim.model")
 local scan = require("tasks_nvim.scan")
@@ -513,10 +514,13 @@ end
 
 ---@param root string
 ---@param result Tasks.IndexResult
-local function announce(root, result)
+---@param before string|nil  the index text before, nil: there was no file
+---@param after string|nil   the index text now, nil: the file is gone
+local function announce(root, result, before, after)
   for _, fn in pairs(write_listeners) do
     pcall(fn, root, result)
   end
+  events.note(root, result.area, before, after)
 end
 
 ---`action` is `written`, `removed`, `unchanged`, or (check mode) `stale` with a
@@ -588,7 +592,7 @@ function M.write_area(area, opts)
         return nil, "cannot remove " .. path .. ": " .. tostring(err)
       end
       result.action = "removed"
-      announce(root, result)
+      announce(root, result, current, nil)
     end
     return result
   end
@@ -620,7 +624,7 @@ function M.write_area(area, opts)
     return nil, "cannot write " .. path .. ": " .. tostring(err)
   end
   result.action = "written"
-  announce(root, result)
+  announce(root, result, current, text)
   return result
 end
 
