@@ -44,6 +44,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Time on a learning point that has no key (`tasks-export/1` and `tasks-ops/1`, additive, capability `time_point`):
+  `time_add` and `time_set` take `point` (a key or `#<position>`) beside `path`, `tasks time add|set` `--point=`; a
+  point without `{#key}` gets one, the way a promotion gives it, and the entry names it. Path file and day file change
+  together or not at all; `path_if_match` is the version of the path file, `linked` in the answer the point. A key made
+  of a text of digits alone is `punkt-<digits>` now, also for a promotion: `#1984` is a position. Spec
+  `tasks_time_point_spec`, golden `result-time-point`.
 - A project of learning paths says so: `project_kind: learning` in its file, written by `project-new --template=learning`
   and `project_new`, changed with `set <project> project_kind=`. `tasks-export/1` (additive, capability `project_kind`)
   carries it in `snapshot.projects[]`; `check` says `project-bad-kind` (error) for another value and hints

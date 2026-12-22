@@ -141,14 +141,16 @@ function M.plain_label(label)
   return vim.trim((s:gsub("%s+", " ")))
 end
 
----A key that is free in the tree, from a title.
+---A key that is free in the tree, from a title. Never digits alone: a reference of digits is a position.
 ---@param tree Tasks.LernTree
 ---@param title string
 ---@return string
-local function free_key(tree, title)
+function M.free_key(tree, title)
   local base = mutate.slugify(title, 48)
   if base == "" or not lernbaum.valid_key(base) then
     base = "punkt"
+  elseif base:match("^%d+$") then
+    base = "punkt-" .. base
   end
   local key, n = base, 1
   while tree.by_key[key] do
@@ -293,7 +295,7 @@ function M.promote(container, ref, opts)
         "the learning point has no text to name the task by: give a title",
         { code = "invalid_argument" }
     end
-    local key = node.key or free_key(tree, title)
+    local key = node.key or M.free_key(tree, title)
     local point = c.id .. "#" .. key
     local summary = M.plain_label(node.label)
     local tags = M.task_tags(c.tags, opts.tags)

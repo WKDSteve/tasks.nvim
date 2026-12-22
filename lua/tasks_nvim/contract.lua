@@ -204,6 +204,7 @@ M.CAPABILITIES = {
   "time_open_start",
   "time_ops",
   "time_path",
+  "time_point",
   "time_read_ics",
   "time_stats",
   "time_study",

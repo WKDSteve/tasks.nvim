@@ -88,7 +88,9 @@
 ---    an entry id is `<area>/<date>#<n>`, `if_match` the version of the day file); each answer has an `inverse`.
 ---    `calendar = "study"` adds to the private study time (`<area>/STUDY/`, ids `<area>/STUDY/<date>#<n>`; capability
 ---    `time_study`), which counts nowhere as work time; `time_set` and `time_remove` read it from the id. `path` of an
----    entry is the learning path, or the point of it, the time was spent on (capability `time_path`).
+---    entry is the learning path, or the point of it, the time was spent on (capability `time_path`). With `point` (its
+---    key or `#<position>`, beside a `path` without a key) the engine names the point, and gives it a key when it has
+---    none; `path_if_match` is the version of the path file (capability `time_point`).
 ---    `time_import` { area, doc }: the entries of a `time-blocks/1` document, by day and key; an entry changed by hand
 ---    stays (`report.conflicts`); a dry run is the preview; no `inverse`. The text of an iCalendar file (`ics`) is
 ---    refused (`details.problem` `ics_overlay_only`): another program's calendar is an overlay, never vault data
@@ -438,8 +440,16 @@ local FIELDS = {
     calendar = "string",
     tz = "string",
     if_match = "string",
+    point = "string",
+    path_if_match = "string",
   },
-  time_set = { id = "string", patch = "object", if_match = "string" },
+  time_set = {
+    id = "string",
+    patch = "object",
+    if_match = "string",
+    point = "string",
+    path_if_match = "string",
+  },
   time_remove = { id = "string", if_match = "string" },
   time_import = {
     area = "string",
@@ -4596,11 +4606,75 @@ local function time_entry(ctx, r, id)
   }
 end
 
----`time_add` { area, date | id, entry, calendar?, tz?, if_match? }: add a calendar entry to a day (`time_write.add`) of
+---Write a calendar entry whose `path` names a learning path, and `op.point` the point of it: the point gets a key when it
+---has none, and the entry names it (`paths.link_point`: both files or neither). Without `op.point` just the write.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@param fields table  # The entry or the patch of the request; it stays as it is.
+---@param write fun(fields: table, dry_run: boolean): Tasks.TimeEdit|nil, string|nil, table|nil
+---@return table|nil r
+---@return string|nil err
+---@return table|nil info
+---@return table|nil linked  # `linked` of the answer.
+local function with_point(op, ctx, fields, write)
+  if op.point == nil then
+    if op.path_if_match ~= nil then
+      return nil, "path_if_match goes with point", { code = "invalid_argument" }
+    end
+    return write(fields, ctx.dry)
+  end
+  local ref = point_ref(op.point)
+  if not ref or has_control(op.point) then
+    return nil, "point: expected a key or #<position>", { code = "invalid_argument" }
+  end
+  local path = fields.path
+  if not require("tasks_nvim.time_entries").is_path_ref(path) or path:find("#", 1, true) then
+    return nil,
+      "point needs path, the learning path as <area>/<slug> without a key",
+      { code = "invalid_argument" }
+  end
+  local r
+  local link, err, info = require("tasks_nvim.paths").link_point(path, ref, {
+    root = ctx.root,
+    today = ctx.today,
+    if_match = op.path_if_match,
+    dry_run = ctx.dry,
+  }, function(path_ref, dry_run)
+    local werr, winfo
+    r, werr, winfo = write(vim.tbl_extend("force", fields, { path = path_ref }), dry_run)
+    return r ~= nil, werr, winfo
+  end)
+  if not link then
+    return nil, err, info
+  end
+  return r,
+    nil,
+    nil,
+    json.object({
+      id = link.id,
+      key = link.key,
+      line = link.line,
+      changed = link.changed,
+      etag_after = not ctx.dry and link.etag_after or nil,
+    })
+end
+
+---Put what `with_point` did to the path file into the answer.
+---@param ctx Tasks.OpsCtx
+---@param entry table
+---@param linked table|nil
+local function add_linked(ctx, entry, linked)
+  entry.linked = linked
+  if linked and linked.changed and not ctx.dry then
+    entry.changed_ids[#entry.changed_ids + 1] = linked.id
+  end
+end
+
+---`time_add` { area, date | id, entry, calendar?, tz?, if_match?, point?, path_if_match? }: add a calendar entry to a day (`time_write.add`) of
 ---the work time, or of the study time (`calendar = "study"`, or an id that says so); `id` is the
 ---day (`<area>/<date>`, as the inverse of `time_remove` names it); `if_match` is the version of the day file (`""`: the
 ---day has no file yet). The answer names the entry (`<area>/<date>#<n>`); the inverse is `time_remove` on the version
----just written.
+---just written. With `point` see `with_point`; the inverse leaves the key in the path (another entry may name it by then).
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -4625,21 +4699,24 @@ local function do_time_add(op, ctx)
   if area == nil or date == nil or op.entry == nil then
     return refuse("invalid_argument", "time_add needs area and date (or id) and entry")
   end
-  local r, err, info = require("tasks_nvim.time_write").add(area, date, op.entry, {
-    root = ctx.root,
-    today = ctx.today,
-    if_match = op.if_match,
-    dry_run = ctx.dry,
-    tz = op.tz,
-    calendar = calendar,
-    -- the day as `id` is how the inverse of `time_remove` names it: that entry is put back as it was
-    stamp = op.id == nil,
-  })
+  local r, err, info, linked = with_point(op, ctx, op.entry, function(fields, dry_run)
+    return require("tasks_nvim.time_write").add(area, date, fields, {
+      root = ctx.root,
+      today = ctx.today,
+      if_match = op.if_match,
+      dry_run = dry_run,
+      tz = op.tz,
+      calendar = calendar,
+      -- the day as `id` is how the inverse of `time_remove` names it: that entry is put back as it was
+      stamp = op.id == nil,
+    })
+  end)
   if not r then
     return time_failure(ctx, err, info)
   end
   local id = r.id .. "#" .. tostring(r.n)
   local entry = time_entry(ctx, r, id)
+  add_linked(ctx, entry, linked)
   entry.created = true
   if r.changed and not ctx.dry and r.etag_after then
     entry.inverse = json.object({ op = "time_remove", id = id, if_match = r.etag_after })
@@ -4662,8 +4739,8 @@ local TIME_PATCH_KEYS = {
   "path",
 }
 
----`time_set` { id, patch, if_match? }: change a calendar entry (`time_write.set`); an imported entry changed this way
----counts as changed by hand. The answer has an `inverse`.
+---`time_set` { id, patch, if_match?, point?, path_if_match? }: change a calendar entry (`time_write.set`); an imported
+---entry changed this way counts as changed by hand. With `point` see `with_point`. The answer has an `inverse`.
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -4671,16 +4748,19 @@ local function do_time_set(op, ctx)
   if op.id == nil or op.patch == nil then
     return refuse("invalid_argument", "time_set needs id and patch")
   end
-  local r, err, info = require("tasks_nvim.time_write").set(op.id, op.patch, {
-    root = ctx.root,
-    today = ctx.today,
-    if_match = op.if_match,
-    dry_run = ctx.dry,
-  })
+  local r, err, info, linked = with_point(op, ctx, op.patch, function(fields, dry_run)
+    return require("tasks_nvim.time_write").set(op.id, fields, {
+      root = ctx.root,
+      today = ctx.today,
+      if_match = op.if_match,
+      dry_run = dry_run,
+    })
+  end)
   if not r then
     return time_failure(ctx, err, info)
   end
   local entry = time_entry(ctx, r, op.id)
+  add_linked(ctx, entry, linked)
   if r.changed and not ctx.dry and r.etag_after then
     -- the keys the patch named; the time as a whole when it named a part of it, and the reason with the type
     local wanted = {}

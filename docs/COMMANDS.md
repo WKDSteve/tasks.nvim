@@ -1439,14 +1439,18 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 - `tasks time gaps [area] [--since=] [--until=] [--format=json]` prints the stretches between the entries of a day that no
   entry covers (default: today): the day, `HH:MM-HH:MM` and the length, one line each. Every type covers its time.
 - `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
-  [--path=<area>/<slug>(#<key>)] [--calendar=work|study] [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
+  [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--calendar=work|study] [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
   begins an open entry (it counts up to now until it has its end), `-HH:MM` adds one of which only the end is known (it
   counts nothing until it has its beginning).
 - `tasks time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM]
-  [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]` changes one (`time_set`), only in what is
+  [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--point=<key|#n>] [--dry-run]` changes one (`time_set`), only in what is
   named: `tasks time set Zeit/2026-12-01#2 --end=17:30` closes an open entry, `--start=16:00` an open
   beginning, `--time=13:00-` opens a closed one again. `--type=absence` without a reason drops the old reason; an empty `--title=`, `--tags=`, `--note=` or
   `--path=` removes it. A changed beginning can change the place `n`: the answer names the new one.
+- `--point=<key|#n>` of `add` and `set`, beside a `--path=` without `#<key>`, names a point of that learning path by its
+  key or its position. A point without a key gets one, and a `note:` line on stderr says which
+  ([Time and learning paths](ENGINE.md#time-and-learning-paths)): `tasks time add Learning 2026-12-22 19:00-20:00
+  training --calendar=study --path=Learning/rust-basics --point=#3`.
 - `tasks time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]` removes one (`time_remove`; the place `n` as `time list`
   names it).
 - `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file

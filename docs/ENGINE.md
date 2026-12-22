@@ -998,6 +998,18 @@ An entry of either calendar can name the learning path it was spent on, or one p
 
 - `time_add` and `time_set` take it as `path` (`null` removes it), `tasks time add|set` as `--path=`; `time_entries`
   lists it. Only its form is checked there.
+- **A point without a key gets one** (capability `time_point`): `time_add` and `time_set` take `point`, the key or the
+  position (`#3`, counted over all points from 1) of a learning point, beside a `path` without a key; `tasks time
+  add|set` take `--point=`. A point that has a key keeps it, one without gets a free one made of its text, the same way a
+  promotion gives it, and the entry names it. The path must be open (`not_found` else). `path_if_match` is the version
+  of the path file the position was read from: a caller that shows the tree sends it, because another change can move the
+  points.
+- Then two files change, the path and the day. Both are judged before either is written; the path is written first,
+  and when the day cannot be written after all, the path gets its old text back (when even that fails, the error says so).
+  So an entry never names a key that is not there. Both changes are made on the files as they are at that moment;
+  `if_match` and `path_if_match` refuse a file that changed since the caller read it (`conflict`).
+- **Undo**: the `inverse` takes the entry back (`time_remove`, or `time_set` with the old `path`) and leaves the key in the
+  learning path. It changes nothing about the point, another entry may name it by then, and a second link finds it.
 - `check` warns `time-path-dangling` when no open or finished path has the id, or the open path has no point of that key.
   The day file stays readable and the entry counts as before. A `path=` of another form is kept as an unknown attribute
   (`time-unknown-attr`).

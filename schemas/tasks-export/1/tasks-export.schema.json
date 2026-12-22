@@ -6759,6 +6759,19 @@
           },
           "additionalProperties": false
         },
+        "linked": {
+          "description": "`time_add`, `time_set` with `point`: the learning point the entry names now (capability `time_point`). `changed`: the point got its key by this operation (a dry run: would get it), so the path file changed too and `changed_ids` names the path.",
+          "type": "object",
+          "required": ["id", "key", "line", "changed"],
+          "properties": {
+            "id": { "type": "string", "description": "The learning path, `<area>/<slug>`." },
+            "key": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+            "line": { "type": "integer", "minimum": 1, "description": "The line of the point in the text below the frontmatter." },
+            "changed": { "type": "boolean" },
+            "etag_after": { "$ref": "#/$defs/Etag", "description": "The version of the path file now; absent in a dry run." }
+          },
+          "additionalProperties": false
+        },
         "progress": {
           "description": "`node_set`: the progress of the path after the change.",
           "$ref": "#/$defs/PathProgress"

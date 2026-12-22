@@ -283,10 +283,11 @@ end
 ---task is a tree like a path's (a promoted point brings its subtree there).
 ---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, task_ok?: boolean }
 ---@param change fun(body: string, result: table): string|nil, string|nil, table|nil
+---@param after? fun(result: table): boolean|nil, string|nil, table|nil  # A second write that belongs to this one: called under the lock once the text is on disk (also when it did not change), never in a dry run. When it fails the old text comes back.
 ---@return table|nil result  # `id`, `path`, `etag_before`, `etag_after`, `changed` and what `change` put in it.
 ---@return string|nil err
 ---@return table|nil info
-local function edit_body(id, opts, change)
+local function edit_body(id, opts, change, after)
   local root, rerr = vault.root(opts)
   if not root then
     return nil, rerr
@@ -342,12 +343,34 @@ local function edit_body(id, opts, change)
     end
     result.etag_after = fsio.etag(text)
     result.changed = text ~= cur
-    if opts.dry_run or not result.changed then
+    if opts.dry_run then
       return true
     end
-    local wrote, wr_err = fsio.write_atomic(file.path, text)
-    if not wrote then
-      return nil, "cannot write " .. file.path .. ": " .. tostring(wr_err)
+    if result.changed then
+      local wrote, wr_err = fsio.write_atomic(file.path, text)
+      if not wrote then
+        return nil, "cannot write " .. file.path .. ": " .. tostring(wr_err)
+      end
+    end
+    if after then
+      -- a raise must not leave the first write alone either
+      local ran, done, aerr, ainfo = pcall(after, result)
+      if not ran then
+        done, aerr, ainfo = nil, tostring(done), nil
+      end
+      if not done then
+        if result.changed then
+          local back, back_err = fsio.write_atomic(file.path, cur)
+          if not back then
+            aerr = ("%s; and %s keeps the change made for it (cannot write it back: %s)"):format(
+              tostring(aerr),
+              file.id,
+              tostring(back_err)
+            )
+          end
+        end
+        return nil, aerr, ainfo
+      end
     end
     return true
   end)
@@ -355,6 +378,63 @@ local function edit_body(id, opts, change)
     return nil, werr, winfo
   end
   return result, nil
+end
+
+---Name a learning point of an open path by its key for something that is written elsewhere (a calendar entry), and give
+---the point one first when it has none (`promote.free_key`, from its text). `write(path_ref, dry_run)` makes the other
+---write with `<area>/<slug>#<key>`. All of it happens under the lock of the path file, in this order: the point is looked
+---up, `write` is asked as a dry run, the key is written, `write` writes. So nothing changes when either of the two would be
+---refused, and a `write` that fails after all takes the key back.
+---@param id string
+---@param ref string|integer  # A key, or the position of the point.
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---@param write fun(path_ref: string, dry_run: boolean): boolean|nil, string|nil, table|nil
+---@return { id: string, path: string, key: string, line: integer, etag_before: string, etag_after: string, changed: boolean }|nil result
+---@return string|nil err
+---@return table|nil info
+function M.link_point(id, ref, opts, write)
+  local path_ref
+  return edit_body(id, opts, function(body, result)
+    local function bad(msg)
+      return nil, msg, { code = "invalid_argument" }
+    end
+    local tree = lernbaum.parse(body)
+    local node = lernbaum.node(tree, ref)
+    if not node then
+      local shown = type(ref) == "number" and ("#" .. ref) or tostring(ref)
+      return nil, ("no learning point %s in %s"):format(shown, id), { code = "not_found" }
+    end
+    local new_body = body
+    if node.key then
+      if tree.by_key[node.key] ~= node then
+        return bad(
+          ("the key {#%s} on line %d of the body of %s names no point alone: mend it first"):format(
+            node.key,
+            node.line,
+            id
+          )
+        )
+      end
+    else
+      local promote = require("tasks_nvim.promote")
+      node.key = promote.free_key(tree, promote.plain_label(node.label))
+      node.dirty = true
+      new_body = lernbaum.render(tree)
+      local written = lernbaum.parse(new_body).by_key[node.key]
+      if not written or written.line ~= node.line then
+        return bad(("the line of the learning point cannot take a key: %s"):format(node.label))
+      end
+    end
+    result.key, result.line = node.key, node.line
+    path_ref = result.id .. "#" .. node.key
+    local fine, err, info = write(path_ref, true)
+    if not fine then
+      return nil, err, info
+    end
+    return new_body
+  end, function()
+    return write(path_ref, false)
+  end)
 end
 
 ---Write the schedule of an open path (`## Zeitplan`, `tasks_nvim.path_schedule`) from its tree: the points with

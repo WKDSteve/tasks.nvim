@@ -4380,6 +4380,25 @@ export interface ResultEntry {
      */
     xp?: number;
   };
+  /**
+   * `time_add`, `time_set` with `point`: the learning point the entry names now (capability `time_point`). `changed`: the point got its key by this operation (a dry run: would get it), so the path file changed too and `changed_ids` names the path.
+   */
+  linked?: {
+    /**
+     * The learning path, `<area>/<slug>`.
+     */
+    id: string;
+    key: string;
+    /**
+     * The line of the point in the text below the frontmatter.
+     */
+    line: number;
+    changed: boolean;
+    /**
+     * The version of a file: `sha256:` and 16 hex digits of the hash of its bytes.
+     */
+    etag_after?: string;
+  };
   progress?: PathProgress3;
   /**
    * `path_reward`: the level as it is now (capability `path_reward`).

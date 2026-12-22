@@ -1,0 +1,84 @@
+{
+  "client_op_id": "golden-time-point",
+  "digest": "sha256:bb3525112c8a302c",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/STUDY/2026-01-05",
+        "lib.nvim/rust"
+      ],
+      "created": true,
+      "etag_after": "sha256:07aa6398d0f45cfe",
+      "file": "lib.nvim/STUDY/2026-01-05.md",
+      "id": "lib.nvim/STUDY/2026-01-05#1",
+      "inverse": {
+        "id": "lib.nvim/STUDY/2026-01-05#1",
+        "if_match": "sha256:07aa6398d0f45cfe",
+        "op": "time_remove"
+      },
+      "linked": {
+        "changed": true,
+        "etag_after": "sha256:a04142e19adb7dba",
+        "id": "lib.nvim/rust",
+        "key": "traits-and-generics",
+        "line": 5
+      },
+      "n": 1,
+      "ok": true,
+      "op": "time_add",
+      "outcome": "created"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/STUDY/2026-01-05"
+      ],
+      "created": true,
+      "etag_after": "sha256:3c65575572efc77d",
+      "etag_before": "sha256:07aa6398d0f45cfe",
+      "file": "lib.nvim/STUDY/2026-01-05.md",
+      "id": "lib.nvim/STUDY/2026-01-05#2",
+      "inverse": {
+        "id": "lib.nvim/STUDY/2026-01-05#2",
+        "if_match": "sha256:3c65575572efc77d",
+        "op": "time_remove"
+      },
+      "linked": {
+        "changed": false,
+        "etag_after": "sha256:a04142e19adb7dba",
+        "id": "lib.nvim/rust",
+        "key": "ownership",
+        "line": 4
+      },
+      "n": 2,
+      "ok": true,
+      "op": "time_add",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "not_found",
+        "message": "no learning point #9 in lib.nvim/rust",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "time_add",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

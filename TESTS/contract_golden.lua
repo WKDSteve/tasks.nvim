@@ -2910,6 +2910,49 @@ G.cases = {
     end,
   },
   {
+    -- time spent on learning points: one without a key gets one (the path file changes too), one that has a key keeps
+    -- it, a position the path does not have is refused and nothing is written
+    name = "result-time-point",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      vim.fn.mkdir(root .. "/lib.nvim/ROADMAP/paths", "p")
+      local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/paths/rust.md", "wb"))
+      fh:write(table.concat({
+        "---",
+        "title: Rust",
+        "status: doing",
+        "areas: [lib.nvim]",
+        "---",
+        "",
+        "## Lernpunkte",
+        "",
+        "- [ ] Ownership {#ownership}",
+        "- [ ] Traits and generics",
+        "",
+      }, "\n"))
+      fh:close()
+      local function add(from, to, point)
+        return {
+          op = "time_add",
+          calendar = "study",
+          area = "lib.nvim",
+          date = "2026-01-05",
+          entry = { start = from, ["end"] = to, type = "training", path = "lib.nvim/rust" },
+          point = point,
+        }
+      end
+      return encode({
+        client_op_id = "golden-time-point",
+        ops = {
+          add("19:00", "20:00", "#2"),
+          add("20:00", "21:00", "ownership"),
+          add("21:00", "22:00", "#9"),
+        },
+      })
+    end,
+  },
+  {
     -- an iCalendar text is refused (another program's calendar is an overlay, never vault data): `invalid_argument`
     -- with `details.problem` `ics_overlay_only`, and nothing is written
     name = "result-time-import-ics",

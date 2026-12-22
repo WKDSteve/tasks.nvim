@@ -253,12 +253,14 @@ commands:
                                           work time, from the private study time, and the sum (tasks.time_by_path)
   time gaps [area] [--since=] [--until=] [--format=json]
                                           the stretches between the entries of a day no entry covers (default: today)
-  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--calendar=work|study] [--dry-run]
+  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--calendar=work|study] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md, with --calendar=study to the study time
                                           (<area>/STUDY/<day>.md, id <area>/STUDY/<day>#<n>, never work time); types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
                                           absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note;
-                                          --path: the learning path, or its point, the time was spent on
-  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]
+                                          --path: the learning path, or its point, the time was spent on; --point
+                                          beside a --path without #<key> names the point by key or position (#3) and
+                                          gives it a key when it has none
+  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--point=<key|#n>] [--dry-run]
                                           change an entry; --end closes an open one, --start an open beginning; an empty --title=, --tags=,
                                           --note= or --path= removes it
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
@@ -847,6 +849,7 @@ local SPECS = {
       "out",
       "calendar",
       "path",
+      "point",
     },
     flag = { "dry-run" },
   },
@@ -3645,7 +3648,24 @@ local function time_fields(time)
   return start and { start = start, ["end"] = stop } or nil
 end
 
----`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--calendar=work|study] [--dry-run]`:
+---Name the point `--point` was, when it got its key by this command.
+---@param ctx Tasks.CliCtx
+---@param entry table|nil
+local function say_linked(ctx, entry)
+  local linked = entry and entry.linked
+  if linked and linked.changed then
+    ctx.warn(
+      ("note: the learning point on line %d %s the key: %s#%s"):format(
+        linked.line,
+        ctx.args.opt["dry-run"] == true and "would get" or "got",
+        linked.id,
+        linked.key
+      )
+    )
+  end
+end
+
+---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--calendar=work|study] [--dry-run]`:
 ---`HH:MM-` begins an open entry (it ends when `time_set` gives it its end), `-HH:MM` adds one of which only the end is
 ---known.
 TIME_SUBS.add = function(ctx, rest)
@@ -3653,7 +3673,7 @@ TIME_SUBS.add = function(ctx, rest)
   local area, date, time, kind, title = rest[1], rest[2], rest[3], rest[4], rest[5]
   if not area or not date or not time or not kind or #rest > 5 then
     ctx.warn(
-      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--calendar=work|study]'
+      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--calendar=work|study]'
     )
     return 2
   end
@@ -3666,13 +3686,16 @@ TIME_SUBS.add = function(ctx, rest)
   if type(opt.tags) == "string" and opt.tags ~= "" then
     entry.tags = vim.split(opt.tags, ",", { plain = true, trimempty = true })
   end
-  return (
-    meeting_op(
-      ctx,
-      { op = "time_add", area = area, date = date, entry = entry, calendar = opt.calendar },
-      opt["dry-run"] == true
-    )
-  )
+  local code, done = meeting_op(ctx, {
+    op = "time_add",
+    area = area,
+    date = date,
+    entry = entry,
+    calendar = opt.calendar,
+    point = opt.point,
+  }, opt["dry-run"] == true)
+  say_linked(ctx, done)
+  return code
 end
 
 ---The options `time set` changes an entry by, in the order the messages name them.
@@ -3733,11 +3756,11 @@ local function time_patch(opt)
 end
 
 ---`time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>]
----[--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]`: change an entry (`time_set`); `--end` closes an open one, `--start` an open beginning.
+---[--title=] [--tags=a,b] [--note=] [--path=] [--point=<key|#n>] [--dry-run]`: change an entry (`time_set`); `--end` closes an open one, `--start` an open beginning.
 TIME_SUBS.set = function(ctx, rest)
   if not rest[1] or #rest > 1 then
     ctx.warn(
-      "error: usage: time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]"
+      "error: usage: time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--point=<key|#n>] [--dry-run]"
     )
     return 2
   end
@@ -3749,8 +3772,9 @@ TIME_SUBS.set = function(ctx, rest)
     ctx.warn("error: time set: " .. err)
     return 2
   end
-  local op = { op = "time_set", id = rest[1], patch = patch }
+  local op = { op = "time_set", id = rest[1], patch = patch, point = ctx.args.opt.point }
   local code, entry = meeting_op(ctx, op, ctx.args.opt["dry-run"] == true)
+  say_linked(ctx, entry)
   -- another beginning can move the entry past its neighbours: the next `time set` needs its new place
   local now = entry and entry.inverse and entry.inverse.id
   if now and now ~= rest[1] then
@@ -3955,6 +3979,10 @@ commands.time = function(ctx)
   end
   if ctx.args.opt.path ~= nil and sub ~= "add" and sub ~= "set" then
     ctx.warn("error: --path belongs to time add and time set")
+    return 2
+  end
+  if ctx.args.opt.point ~= nil and sub ~= "add" and sub ~= "set" then
+    ctx.warn("error: --point belongs to time add and time set")
     return 2
   end
   -- the figures, the gaps and an import are about the work time only: never study time without a word;
