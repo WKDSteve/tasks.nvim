@@ -75,7 +75,7 @@ return function(H)
     -- checkout stays as it was and the output says to rebase by hand
     local next_one = add_task(root, "cascade.nvim", "next")
     local head_before = git(root, { "rev-parse", "HEAD" })
-    code, said = run(root, { "push" })
+    code, said = run(root, { "push", "--sync" })
     eq(code, 0, "a skipped commit is no failed push: " .. said)
     ok(
       said:find("pushed\t", 1, true),

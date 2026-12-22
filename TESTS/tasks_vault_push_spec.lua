@@ -48,7 +48,7 @@ return function(H)
       F.text(F.meta("Other (edited)", "open"))
     )
 
-    local code, said = run(root, { "push" })
+    local code, said = run(root, { "push", "--sync" })
     eq(code, 0, "push: " .. said)
     ok(said:find("pushed\t", 1, true), "names the pushed commits: " .. said)
     ok(said:find("synced", 1, true), "and the sync: " .. said)
@@ -89,7 +89,7 @@ return function(H)
     eq(select(2, worktrees:gsub("worktree ", "")), 1, "the throwaway worktree is gone")
 
     -- nothing left: says so
-    code, said = run(root, { "push" })
+    code, said = run(root, { "push", "--sync" })
     eq(code, 0, "second push")
     ok(said:find("nothing to push", 1, true), "nothing to push: " .. said)
   end

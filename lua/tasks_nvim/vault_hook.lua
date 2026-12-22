@@ -16,7 +16,7 @@
 ---  - the pre-rebase hook (`rebase_script`, installed and reported beside it): in the main checkout
 ---    (`--git-dir` = `--git-common-dir`) `git rebase` and a `git pull --rebase` that has to rebase end with exit 1 and
 ---    point to `tasks push` and a worktree of one's own (GIT-05: other sessions' uncommitted files live there); in a
----    linked worktree they run as before, and so does the sync of `tasks push` (`TASKS_PUSH_SYNC`). `install` sets
+---    linked worktree they run as before, and so does `tasks push --sync` (`TASKS_PUSH_SYNC`). `install` sets
 ---    `pull.rebase=true` when it is not set to a rebase, so a plain `git pull` takes that way too.
 ---    Its limit: a pull that can fast-forward does not rebase (git merges `--ff-only`, with `--autostash` too), so no
 ---    pre-rebase hook runs for it.
@@ -41,7 +41,7 @@ M.REBASE_MARK = "# tasks.nvim pre-rebase hook (tasks hook install)"
 ---The second line of the post-merge hook this module writes.
 M.MERGE_MARK = "# tasks.nvim post-merge hook (tasks hook install)"
 
----Set by `tasks push` for its own rebase of the shared checkout (the sync after the push): the pre-rebase hook lets it
+---Set by `tasks push` for its own rebase of the shared checkout (the sync after the push, `--sync`): the pre-rebase hook lets it
 ---through.
 M.SYNC_ENV = "TASKS_PUSH_SYNC"
 

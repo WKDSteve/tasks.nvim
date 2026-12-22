@@ -20,6 +20,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- `tasks push` no longer rebases the main checkout of a shared vault, which holds the uncommitted files of other
+  sessions: it prints `sync<TAB>skipped`, and `--sync` asks for the rebase. A linked worktree is synced as before.
 - A day file with a type word or an attribute the engine does not know is read and written back as it is instead of being
   refused: the entry counts nothing, `check` warns (`time-unknown-type`, `time-unknown-attr`), `time_add` and `time_set`
   still refuse the word. `tasks-export/1`: `TimeType` is now a word pattern (the known list is `TimeKnownType`, used by

@@ -333,7 +333,7 @@ commands:
                                           stops it; not with --dry-run); --push then pushes that commit as `push <sha>` does,
                                           but never rebases the main checkout (sync<TAB>skipped); when the push
                                           fails the commit stands and exit 1 names the command to try again
-  push [<sha>...] [--attempts=n] [--dry-run] [--no-sync] [--with-parents]
+  push [<sha>...] [--attempts=n] [--dry-run] [--sync|--no-sync] [--with-parents]
                                           push your own commits from a throwaway worktree on origin/main: the given
                                           ones (together or not at all; one that builds on a commit origin/main does
                                           not have is refused with the missing ones and the command that names them,
@@ -345,7 +345,8 @@ commands:
                                           Backlog/README.md, history jsonl) is solved by rendering/union, one in a
                                           task file field by field (updated: the later date), any other conflict
                                           names the file and the fields both sides changed; a rejected push starts again (default 5 times);
-                                          then the shared checkout is rebased onto origin/main (--no-sync leaves it);
+                                          then a linked worktree is rebased onto origin/main; the main checkout, which other
+                                          sessions work in, only with --sync (--no-sync leaves both);
                                           never --no-verify. Prints `pushed <sha>`, `synced` and notes
   merge-driver install|status             git's merge driver for the generated TASKS.md (merge.tasks-index.driver, plus
                                           the lines in the vault's .gitattributes): a conflict in it is none; the
@@ -841,7 +842,7 @@ local SPECS = {
   rule = { value = { "format" }, flag = {} },
   index = { value = {}, flag = { "check", "all", "staged", "no-history" } },
   hook = { value = {}, flag = {} },
-  push = { value = { "attempts" }, flag = { "dry-run", "no-sync", "with-parents" } },
+  push = { value = { "attempts" }, flag = { "dry-run", "sync", "no-sync", "with-parents" } },
   ["merge-driver"] = { value = {}, flag = {} },
   commit = { value = { "message", "attempts" }, flag = { "dry-run", "push" } },
   new = {
@@ -2442,7 +2443,8 @@ commands.commit = function(ctx)
 end
 
 ---`push [<sha>...]`: `tasks_nvim.vault_push`. Exit 1 when nothing could be pushed (the reason on stderr), 0 otherwise
----(also when there was nothing to push).
+---(also when there was nothing to push). Afterwards a linked worktree is brought to the remote; the main checkout, which
+---other sessions work in, only with `--sync`.
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.push = function(ctx)
@@ -2451,12 +2453,22 @@ commands.push = function(ctx)
   if not attempts_ok then
     return 2
   end
+  if args.opt.sync and args.opt["no-sync"] then
+    ctx.warn("error: --sync and --no-sync exclude each other")
+    return 2
+  end
+  local sync = "linked"
+  if args.opt.sync then
+    sync = true
+  elseif args.opt["no-sync"] then
+    sync = false
+  end
   local res, err = require("tasks_nvim.vault_push").push({
     root = ctx.eo.root,
     shas = args.pos,
     attempts = attempts,
     dry_run = args.opt["dry-run"] == true,
-    sync = args.opt["no-sync"] ~= true,
+    sync = sync,
     with_parents = args.opt["with-parents"] == true,
   })
   if not res then

@@ -17,9 +17,10 @@
 ---  3. render the index of every area the commits touch; a changed `TASKS.md` is committed (`tasks: refresh index`)
 ---  4. `git push origin HEAD:main`; when the remote moved (rejected), fetch and start again, up to
 ---     `ATTEMPTS` times; any other refusal (the hook) ends it with git's words
----  5. bring the shared checkout to `origin/main` (`git rebase --autostash`): the pushed commits drop out, the
----     uncommitted files of other sessions stay; a generated file that conflicts with the stash is rendered anew
----     and the stash is dropped once everything else in it is in the tree
+---  5. bring the checkout to `origin/main` (`git rebase --autostash`): the pushed commits drop out, uncommitted
+---     files stay; a generated file that conflicts with the stash is rendered anew and the stash is dropped once
+---     everything else in it is in the tree. The command does so in a linked worktree; in the main checkout, which
+---     holds the uncommitted files of other sessions, only with `--sync`
 ---  6. remove the worktree with `git worktree remove` (tried a few times: on Windows a file another program holds
 ---     open is often free a moment later); when that fails the path is reported, never `rm -rf`; then take away
 ---     what earlier pushes left behind, as far as it is safe (`M.sweep`)

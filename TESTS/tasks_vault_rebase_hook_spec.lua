@@ -103,8 +103,8 @@ return function(H)
   eq(wcode, 0, "a rebase in a worktree runs: " .. werr)
   git(root, { "worktree", "remove", "--force", wt })
 
-  -- The sync of `tasks push` rebases the shared checkout: the hook lets it through (TASKS_PUSH_SYNC).
-  code, said = run(root, { "push" })
+  -- `tasks push --sync` rebases the shared checkout: the hook lets it through (TASKS_PUSH_SYNC).
+  code, said = run(root, { "push", "--sync" })
   eq(code, 0, "push: " .. said)
   ok(said:find("\nsynced", 1, true), "the shared checkout is synced: " .. said)
   eq(
