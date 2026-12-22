@@ -40,7 +40,7 @@ return function(H)
   local linked = H.tmpdir() .. "/linked"
   local _, wcode = git(root, { "worktree", "add", "-q", "-b", "own", linked, "origin/main" })
   eq(wcode, 0, "a linked worktree")
-  git(other, { "pull", "-q", "--rebase" })
+  eq(select(2, git(other, { "pull", "-q", "--rebase" })), 0, "the other session catches up")
   add_task(other, "cascade.nvim", "elsewhere")
   eq(select(2, git(other, { "push", "-q", "origin", "main" })), 0, "the remote moves")
   add_task(linked, "lib.nvim", "from-linked")

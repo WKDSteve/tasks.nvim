@@ -56,7 +56,12 @@ return function(H)
     eq(select(2, R.git(root, { "push", "-q", "origin", "main" })), 0, "seed push")
     R.git(root, { "branch", "--set-upstream-to=origin/main" })
     local other = H.tmpdir() .. "/other"
-    eq(select(2, R.git(H.tmpdir(), { "clone", "-q", bare, other })), 0, "second session")
+    -- set for the checkout already: with autocrlf=true (a Windows runner) every file would count as changed later
+    eq(
+      select(2, R.git(H.tmpdir(), { "clone", "-q", "-c", "core.autocrlf=false", bare, other })),
+      0,
+      "second session"
+    )
     R.configure(other)
     require("tasks_nvim.vault").configure({
       extra_areas = { "ALL", "nvim-config", "docmap-desktop", "migrate.nvim" },
