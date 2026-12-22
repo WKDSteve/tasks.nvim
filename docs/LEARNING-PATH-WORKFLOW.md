@@ -29,7 +29,7 @@ Worked examples (read one before you start): `tricentis-vault/Learning/ROADMAP/p
 | One topic, one sitting, one result | a **task** with `## Lernpunkte` | no path needed (`LP-01`) |
 | One topic with many sources, stages and a result | a **learning path** | progress over many points, no done date |
 | Work that orders the learning (phases, effort) | a **plan** (`plan-new --template=learning`) | plans hold work, paths hold knowledge |
-| Several paths towards one aim | a **project** (`project-new --template=learning`) | a curriculum |
+| Several paths towards one aim | a **project** (`project-new --template=learning`) | a curriculum; `project_kind: learning` in its file marks it as one |
 | A competence you want to raise | a **competence** file, named in the path (`competence:`) | links learning to the matrix |
 
 No path without a goal: a `target` or a competence goal in the first paragraph (`LP-01`).

@@ -125,6 +125,7 @@ mutate("touched_by without open", "snapshot-touches", (d) => delete d.plans.find
 mutate("a touched_by of -1 open", "snapshot-touches", (d) => (d.plans.find((p) => p.touched_by).touched_by.open = -1));
 mutate("paths_percent above 100", "snapshot-project-paths", (d) => (d.projects.find((p) => p.rollup.paths_total).rollup.paths_percent = 101));
 mutate("paths_total of 0", "snapshot-project-paths", (d) => (d.projects.find((p) => p.rollup.paths_total).rollup.paths_total = 0));
+mutate("a project_kind nobody defined", "snapshot-project-paths", (d) => (d.projects.find((p) => p.project_kind).project_kind = "work"));
 mutate("a grouping field nobody defined", "groupings-touches", (d) => (d.fields[0].field = "touched"));
 mutate("study time that calls itself work", "time-study", (d) => (d.calendar = "work"));
 mutate("a study entry with an id of another folder", "time-study", (d) => (d.items[0].id = "lib.nvim/TIME/2026-01-05#1"));

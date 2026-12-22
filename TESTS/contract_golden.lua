@@ -222,7 +222,7 @@ local function write_requires(root)
   )
 end
 
----A project with learning paths for the golden case `snapshot-project-paths` (capability `project_paths`): one path
+---A learning project for the golden case `snapshot-project-paths` (capabilities `project_paths`, `project_kind`): one path
 ---half way, one finished into the Backlog, and a project without any.
 ---@param root string
 local function write_project_paths(root)
@@ -234,7 +234,7 @@ local function write_project_paths(root)
   end
   put(
     root .. "/lib.nvim/ROADMAP/projects/elektronik.md",
-    "---\ntitle: Elektronik\nstatus: doing\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nLernen.\n"
+    "---\ntitle: Elektronik\nstatus: doing\nproject_kind: learning\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nLernen.\n"
   )
   put(
     root .. "/lib.nvim/ROADMAP/projects/leer.md",

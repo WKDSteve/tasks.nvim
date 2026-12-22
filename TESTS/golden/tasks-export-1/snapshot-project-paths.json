@@ -46,7 +46,7 @@
     "listed": 14,
     "unlisted": 2
   },
-  "digest": "sha256:59289c09894d4482",
+  "digest": "sha256:13c015b1e3dad3b0",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -159,10 +159,11 @@
   "projects": [
     {
       "areas": [],
-      "etag": "sha256:ddac31886498b535",
+      "etag": "sha256:5d9e782854c2427a",
       "id": "lib.nvim/elektronik",
       "phase_order": [],
       "plans": [],
+      "project_kind": "learning",
       "rollup": {
         "days_open": 0,
         "own_open": 0,
@@ -251,7 +252,7 @@
       "title": "Old and done"
     }
   ],
-  "rev": "rev:4d4220",
+  "rev": "rev:486de9",
   "schema": 1,
   "tasks": [
     {

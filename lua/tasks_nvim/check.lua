@@ -83,7 +83,9 @@
 ---    task names a project nobody wrote, a plan has a `phase:` but no project, a task has both `plan:` and `project:`;
 ---    `plan-project-done`, `plan-project-phase`, `project-done`, `project-phase`, `project-area`, `project-gate-soft`,
 ---    `project-target-unknown` (warnings); a broken project file is reported with its own codes (`project-bad-status`,
----    `project-bad-area`, `project-nested`, ...)
+---    `project-bad-area`, `project-bad-kind`, `project-nested`, ...)
+---  - `project-kind-missing` (info): learning paths name a project that has no plan, open or finished, and does not say
+---    `project_kind: learning`: a view cannot tell it from a project of work
 ---  - `wikilink-dangling`, `wikilink-ambiguous` (errors): a bare `[[slug]]` in `blocked_by`, `after` or `plan` (or
 ---    in the `target` of a plan file) names no task or plan, or one in several areas (the candidates are named); a wikilink that resolves is checked as its id
 ---    with the codes above
@@ -2151,6 +2153,24 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
   end
   -- a finished project only: a finished task, plan or path shares the Backlog but is no project
   local finished_project = projects.finished_lookup(scan_opts.root, "project")
+  -- the projects with a plan, open or finished; the Backlogs are read only when a project asks for it
+  local with_plans
+  local function has_plans(id)
+    if not with_plans then
+      with_plans = {}
+      for _, p in ipairs(plan_files) do
+        if p.project then
+          with_plans[p.project] = true
+        end
+      end
+      for _, item in ipairs(projects.finished_items(scan_opts)) do
+        if item.project and projects.finished_kind(item) == "plan" then
+          with_plans[item.project] = true
+        end
+      end
+    end
+    return with_plans[id] == true
+  end
   local by_id = {}
   for _, file in ipairs(project_files) do
     by_id[file.id] = file
@@ -2186,6 +2206,23 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
             "learning paths name this project, but the file has no section '## Lernpfade' for their table (projects --of=<id> --write=<file>)"
           )
         end
+      end
+      -- learning paths and no plan: a curriculum that does not say so (`project_kind`); a broken value has its own error
+      if
+        with_paths[file.id]
+        and not file.project_kind
+        and not vim.tbl_contains(file.error_codes, "project-bad-kind")
+        and not has_plans(file.id)
+      then
+        add(
+          findings,
+          "info",
+          "project-kind-missing",
+          file,
+          ("learning paths and no plan: if it is a learning project, say so (set %s project_kind=learning)"):format(
+            file.id
+          )
+        )
       end
       -- a project being worked on with no open plan and no own open task does not finish by itself either
       if file.status == "doing" and not busy[file.id] then

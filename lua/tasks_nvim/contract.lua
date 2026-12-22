@@ -166,6 +166,7 @@ M.CAPABILITIES = {
   "plan_new",
   "plan_set",
   "project_close",
+  "project_kind",
   "project_new",
   "project_paths",
   "project_set",
@@ -970,6 +971,8 @@ local function project_entries(view)
       status = f.status,
       areas = vim.list_slice(f.areas, 1),
       target = f.target,
+      -- capability `project_kind`: only a project of learning paths says so, the others read as before
+      project_kind = f.project_kind,
       phase_order = vim.list_slice(f.phase_order, 1),
       gate = f.gate,
       release = release_of(f),

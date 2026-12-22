@@ -38,6 +38,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A project of learning paths says so: `project_kind: learning` in its file, written by `project-new --template=learning`
+  and `project_new`, changed with `set <project> project_kind=`. `tasks-export/1` (additive, capability `project_kind`)
+  carries it in `snapshot.projects[]`; `check` says `project-bad-kind` (error) for another value and hints
+  `project-kind-missing` (info) at a project with learning paths, no plan and no mark. Task
+  `tasks.nvim/lernprojekt-im-frontmatter-kennzeichnen-kind-learning`.
 - The recorded time per learning path (`tasks-export/1`, additive, capability `time_by_path`): the read method
   `time_by_path` { since, until, area? } gives `tasks.time_by_path`, per path and per point the time from the work time
   (`work`), from the private study time (`study`) and the sum (`total`). `total` is always `work` plus `study`; minutes

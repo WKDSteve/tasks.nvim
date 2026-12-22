@@ -46,7 +46,7 @@
 ---    file under `ROADMAP/projects/` (the same as `plan_new`, without `project` and `phase`; `template: "learning"`
 ---    writes a curriculum of learning paths with the generated block of its paths)
 ---  - `plan_set` / `project_set` { id, patch, if_match? }: change the frontmatter of an open plan or project file (`title`,
----    `status`, `areas`, `target`, `phase_order`, `gate`; a plan also `project`, `phase`); `null` or an empty value removes a
+---    `status`, `areas`, `target`, `phase_order`, `gate`; a plan also `project`, `phase`; a project also `project_kind`); `null` or an empty value removes a
 ---    key; the change is judged as the file would read afterwards, a fault it brings refuses it with `problems`; the answer
 ---    has an `inverse`. A plan is finished with `plan_close`, not by `status: done`
 ---  - `path_set` { id, patch, if_match? }: the same for a learning path (`title`, `status`, `areas`, `target`, `project`,

@@ -13,7 +13,9 @@
 --- `phase` (a stage of that project's `phase_order`).
 ---
 --- A project file has the same shape (`parse` with `kind = "project"`); it has no `project:` or `phase:` itself: the
---- levels are fixed (project, plan, task), a project in a project is a mistake (`project-nested`).
+--- levels are fixed (project, plan, task), a project in a project is a mistake (`project-nested`). A project of learning
+--- paths (a curriculum) says so with `project_kind: learning`; without the key it is a project of work. The key is not
+--- `kind`: a finished project lies in the Backlog and is read there like a task, whose `kind` has its own words.
 ---
 --- A plan is finished like a task (rule R6, moved to `Backlog/FEATURES/` with a row in the Backlog README) when its
 --- last member task is done: `close` does it. Plans are optional: without a plan file and without `plan:` the world
@@ -33,6 +35,10 @@ local M = {}
 
 ---@type string[]
 M.STATUSES = { "planning", "doing", "parked", "done" }
+
+---The words of `project_kind` (a project file only); a project without the key is a project of work.
+---@type string[]
+M.PROJECT_KINDS = { "learning" }
 
 ---@class Tasks.PlanFile
 ---@field id string                   # `<area>/<slug>`.
@@ -54,6 +60,7 @@ M.STATUSES = { "planning", "doing", "parked", "done" }
 ---@field project? string             # A plan only: the project it belongs to (an id; a wikilink in the file is read as its id).
 ---@field project_raw? string         # `project` as the file writes it (an id or a wikilink).
 ---@field phase? string               # A plan only: its stage in the project's `phase_order`.
+---@field project_kind? "learning"    # A project only: a curriculum of learning paths (absent: a project of work).
 ---@field phase_order string[]
 ---@field links string[]              # Web addresses (`links:`, http/https); an entry that is none is `bad-link`.
 ---@field tags string[]               # `tags:`; a path's `on-workstation` / `not-on-workstation` goes to the tasks `promote` makes of it.
@@ -82,6 +89,16 @@ M.STATUSES = { "planning", "doing", "parked", "done" }
 ---@return boolean
 function M.is_status(s)
   return vim.tbl_contains(M.STATUSES, s)
+end
+
+---Why a value is no `project_kind`.
+---@param value any
+---@return string
+local function project_kind_error(value)
+  return ("unknown project_kind '%s' (expected %s, or no such key for a project of work)"):format(
+    fsio.clean(tostring(value)),
+    table.concat(M.PROJECT_KINDS, ", ")
+  )
 end
 
 ---Read one plan file's text. Always returns a plan; a broken file carries `errors` (`valid = false`). A bare
@@ -225,6 +242,14 @@ function M.parse(text, ctx)
     if file_kind == "project" then
       if meta.project ~= nil or meta.phase ~= nil then
         bad("project-nested", "a project is not part of another project: no project: or phase:")
+      end
+      local project_kind = model.field_text(meta.project_kind, "project_kind", bad)
+      if project_kind then
+        if vim.tbl_contains(M.PROJECT_KINDS, project_kind) then
+          plan.project_kind = project_kind
+        else
+          bad("project-bad-kind", project_kind_error(project_kind))
+        end
       end
     else
       if project then
@@ -972,6 +997,9 @@ local function new_impl(area, opts)
   end
 
   local pairs_ = { { "title", title }, { "status", status } }
+  if file_kind == "project" and opts.template == "learning" then
+    pairs_[#pairs_ + 1] = { "project_kind", "learning" }
+  end
   if #areas > 0 then
     pairs_[#pairs_ + 1] = { "areas", areas }
   end
@@ -1143,6 +1171,7 @@ M.SET_KEYS = {
   project = {
     "title",
     "status",
+    "project_kind",
     "areas",
     "target",
     "phase_order",
@@ -1358,6 +1387,11 @@ local function set_impl(id, patch, opts)
         return nil, gerr, { code = "invalid_argument" }
       end
       pairs_[#pairs_ + 1] = { key, gate }
+    elseif key == "project_kind" then
+      if not vim.tbl_contains(M.PROJECT_KINDS, value) then
+        return nil, project_kind_error(value), { code = "invalid_argument" }
+      end
+      pairs_[#pairs_ + 1] = { key, value }
     elseif key == "icon" or key == "cover" then
       local stored, ierr = (key == "icon" and mutate.icon_field or mutate.cover_field)(value)
       if stored == nil then

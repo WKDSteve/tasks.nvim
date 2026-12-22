@@ -775,6 +775,10 @@ verb to run.
 project already in place (`<!-- GENERATED:plan scope=<slug> overview=<id> start -->`; `projects --of=<id>
 --write=<the project file>` fills it with the table of its paths), `## Takt`, `## Definition of done` and
 `## Entscheidungen`. It proposes no stages (a curriculum is ordered by its paths); `--phases` still sets some.
+It also writes `project_kind: learning` into the frontmatter, so that a view can tell a learning project from a project
+of work (no key). Mark an older one with `set <project> project_kind=learning`, take the mark away with
+`project_kind=`; `check` hints `project-kind-missing` (info) at a project with learning paths, no plan and no mark.
+A project of work that also has learning paths keeps no mark.
 The overview block renews itself: a learning path that comes (`path-new --project=`), changes (`set <path> project=`,
 `status=`, ...) or ends (`path-close`) rewrites the block in the project file of the path, of the old and the new project
 alike, without `chain.marker_docs`. A block that cannot be refreshed is a `note:` on stderr, the change stays; a project

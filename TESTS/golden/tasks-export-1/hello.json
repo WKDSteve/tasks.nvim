@@ -103,6 +103,7 @@
     "plan_new",
     "plan_set",
     "project_close",
+    "project_kind",
     "project_new",
     "project_paths",
     "project_set",

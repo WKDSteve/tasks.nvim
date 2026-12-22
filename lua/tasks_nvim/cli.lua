@@ -403,7 +403,8 @@ commands:
                                           (status: tasks reopen); an id
                                           of a learning path, plan or project (no open task of that id) changes its
                                           file: title status areas target project links icon cover tags (a path),
-                                          phase_order gate phase (a plan), release (a plan or project:
+                                          phase_order gate phase (a plan), project_kind=learning (a project of
+                                          learning paths), release (a plan or project:
                                           <repo>@<major|minor|patch|vX.Y.Z>,..), as path_set / plan_set / project_set
   waits [<area>] [--format=tsv|json]      what the parked tasks wait for: per `waits_for` key the number of tasks
                                           and their areas, then the parked ones without a reason and the total

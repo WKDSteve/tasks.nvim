@@ -305,6 +305,10 @@ export type Snapshot = Head & {
     status?: "planning" | "doing" | "parked" | "done";
     areas: string[];
     target?: string;
+    /**
+     * Capability `project_kind`: a project of learning paths (a curriculum); absent for a project of work.
+     */
+    project_kind?: "learning";
     phase_order: string[];
     gate?: "hard";
     release?: Release;

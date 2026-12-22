@@ -142,6 +142,7 @@ return function(H)
     "plan_links",
     "plan_set",
     "project_close",
+    "project_kind",
     "project_new",
     "project_set",
     "projects",
