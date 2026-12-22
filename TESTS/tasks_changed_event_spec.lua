@@ -101,6 +101,12 @@ return function(H)
     eq(#got, 4, "and the next event still comes")
     eq(got[4].slugs, { ["lib.nvim"] = { "evt-five" } })
 
+    -- a title that ends in a backslash: the renderer doubles it, so one stands in front of the closing bracket
+    F.task(H, root, "lib.nvim", "evt-slash", F.meta("Path C:\\", "open"))
+    write("lib.nvim")
+    settle()
+    eq(got[5].slugs, { ["lib.nvim"] = { "evt-slash" } })
+
     -- a folder task, an escaped slug, CRLF, no index before or after
     local row = "| open | 1 | S | [T](tasks/%s.md) | x |"
     eq(

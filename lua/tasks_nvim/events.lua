@@ -41,8 +41,8 @@ local pending = {}
 local function rows(text)
   local out = {}
   for line in (text or ""):gmatch("[^\r\n]+") do
-    -- the first unescaped `](tasks/`: brackets in a title are escaped by the renderer
-    local target = line:sub(1, 2) == "| " and line:match("^|.-[^\\]%]%(tasks/([^)]*)%.md%) |")
+    -- the first link that ends its cell: a `|` in a title is escaped, so `) |` cannot stand in one
+    local target = line:sub(1, 2) == "| " and line:match("^|.-%]%(tasks/([^)]*)%.md%) |")
     if target then
       local slug = target:match("[^/]*$"):gsub("%%(%x%x)", function(hex)
         return string.char(tonumber(hex, 16))
