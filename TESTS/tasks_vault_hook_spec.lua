@@ -40,6 +40,10 @@ return function(H)
 
   eq(select(2, git({ "init", "-q" })), 0, "git init")
   git({ "config", "core.autocrlf", "false" })
+  -- pinned to the repository's own hooks folder: a global one that runs pre-commit.d moves the hook there
+  -- (TESTS/tasks_vault_hook_beside_spec.lua)
+  local common = vim.trim(git({ "rev-parse", "--path-format=absolute", "--git-common-dir" }))
+  git({ "config", "core.hooksPath", common .. "/hooks" })
   F.task(H, root, "lib.nvim", "one", F.meta("One", "open"))
   ok(index.write_area("lib.nvim", { root = root }), "seed index")
   git({ "add", "." })

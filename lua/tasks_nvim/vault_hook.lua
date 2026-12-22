@@ -12,6 +12,11 @@
 ---  - `script`: the hook's text, with the vault's place in its repository and this checkout as fallback
 ---  - `install`: write it to `<git-common-dir>/hooks/pre-commit` (shared by every linked worktree); a pre-commit hook
 ---    that is not this one is never overwritten
+---  - beside another pre-commit hook: git runs one file per hook, so where something runs the files of
+---    `<git-common-dir>/hooks/pre-commit.d` too (the global hooks folder of `setup-claude-code`, or another pre-commit
+---    hook that starts with a call of it), the check goes there (`EXTRA`) and `pre-commit` stays free for another tool,
+---    whichever comes first. Where nothing does, another hook makes the state `foreign`; the other hooks and
+---    `pull.rebase` do not depend on it and are installed all the same
 ---  - `status`: `installed`, `outdated`, `absent` or `foreign`
 ---  - the pre-rebase hook (`rebase_script`, installed and reported beside it): in the main checkout
 ---    (`--git-dir` = `--git-common-dir`) `git rebase` and a `git pull --rebase` that has to rebase end with exit 1 and
@@ -34,6 +39,15 @@ local M = {}
 
 ---The second line of every hook this module writes: what tells it apart from somebody else's hook.
 M.MARK = "# tasks.nvim pre-commit hook (tasks hook install)"
+
+---The folder whose files run beside the pre-commit hook, where something runs them.
+local EXTRA_DIR = "pre-commit.d"
+
+---The check beside another pre-commit hook, below the hooks folder.
+M.EXTRA = EXTRA_DIR .. "/tasks-nvim"
+
+---What another pre-commit hook needs as its first command to run the check.
+M.CALL = '"$(git rev-parse --git-common-dir)/hooks/' .. M.EXTRA .. '" || exit 1'
 
 ---The second line of the pre-rebase hook this module writes.
 M.REBASE_MARK = "# tasks.nvim pre-rebase hook (tasks hook install)"
@@ -183,9 +197,29 @@ local function file_state(path, mark, want)
   return fsio.lf(text) == want and "installed" or "outdated"
 end
 
+---Whether the hook file `path` runs the files of `pre-commit.d` (a comment does not count).
+---@param path string
+---@param first boolean  only as its first command: what follows an `exec` or `exit` never runs
+---@return boolean
+local function runs_extras(path, first)
+  if not fsio.is_file(path) then
+    return false
+  end
+  for line in vim.gsplit(fsio.lf(fsio.read(path) or ""), "\n", { plain = true }) do
+    if line:find("%S") and not line:find("^%s*#") then
+      if line:find(EXTRA_DIR, 1, true) then
+        return true
+      elseif first then
+        return false
+      end
+    end
+  end
+  return false
+end
+
 ---Where the hook of the vault `root` goes, and the vault's folder in its repository.
 ---@param root string
----@return { path: string, rebase_path: string, merge_path: string, prefix: string, hooks_path: string|nil, pull_rebase: string|nil }|nil
+---@return { path: string, extra_path: string, extras_run: boolean, rebase_path: string, merge_path: string, prefix: string, hooks_path: string|nil, pull_rebase: string|nil }|nil
 ---@return string|nil err
 local function locate(root)
   local common, cerr = git(root, { "rev-parse", "--path-format=absolute", "--git-common-dir" })
@@ -195,8 +229,21 @@ local function locate(root)
   local prefix = git(root, { "rev-parse", "--show-prefix" }) or ""
   local hooks_path = git(root, { "config", "core.hooksPath" })
   local pull_rebase = git(root, { "config", "pull.rebase" })
+  local own = fsio.norm(common) .. "/hooks/pre-commit"
+  local extras_run = runs_extras(own, true)
+  if not extras_run and hooks_path and hooks_path ~= "" then
+    -- the folder git takes hooks from (`~` expanded; a relative one counts from the top level)
+    local top = git(root, { "rev-parse", "--show-toplevel" }) or root
+    local active = git(top, { "rev-parse", "--path-format=absolute", "--git-path", "hooks" })
+    local global = active and fsio.norm(active) .. "/pre-commit"
+    if global and vim.uv.fs_realpath(global) ~= vim.uv.fs_realpath(own) then
+      extras_run = runs_extras(global, false)
+    end
+  end
   return {
-    path = fsio.norm(common) .. "/hooks/pre-commit",
+    path = own,
+    extra_path = fsio.norm(common) .. "/hooks/" .. M.EXTRA,
+    extras_run = extras_run,
     rebase_path = fsio.norm(common) .. "/hooks/pre-rebase",
     merge_path = fsio.norm(common) .. "/hooks/post-merge",
     prefix = prefix,
@@ -207,7 +254,11 @@ end
 
 ---@class Tasks.HookStatus
 ---@field state "installed"|"outdated"|"absent"|"foreign"
----@field path string               # the hook file
+---@field path string               # the hook file (below `pre-commit.d` where its files run)
+---@field other? string             # another tool's pre-commit hook, left alone
+---@field extra { state: "installed"|"outdated"|"absent"|"foreign", path: string }  # the check in `pre-commit.d`
+---@field extras_run boolean        # the files of `pre-commit.d` run at a commit
+---@field replaced? string          # this module's own `pre-commit`, which `install` moves to `pre-commit.d`
 ---@field hooks_path? string        # `core.hooksPath` when set: that folder must hand over to `path`
 ---@field rebase { state: "installed"|"outdated"|"absent"|"foreign", path: string }  # the pre-rebase hook
 ---@field merge { state: "installed"|"outdated"|"absent"|"foreign", path: string }  # the post-merge hook
@@ -227,10 +278,29 @@ function M.status(opts)
   if not where then
     return nil, lerr
   end
+  local want = M.script(where.prefix, plugin_root())
+  local path, state = where.path, file_state(where.path, M.MARK, want)
+  local extra = { path = where.extra_path, state = file_state(where.extra_path, M.MARK, want) }
+  local other = state == "foreign" and where.path or nil
+  local replaced
+  if where.extras_run then
+    if state == "installed" or state == "outdated" then
+      -- the check runs from the old place; the slot is for other tools
+      replaced = where.path
+      state = extra.state == "foreign" and "foreign" or "outdated"
+    else
+      state = extra.state
+    end
+    path = where.extra_path
+  end
   return {
-    path = where.path,
+    path = path,
+    other = other,
+    extra = extra,
+    extras_run = where.extras_run,
+    replaced = replaced,
     hooks_path = where.hooks_path,
-    state = file_state(where.path, M.MARK, M.script(where.prefix, plugin_root())),
+    state = state,
     rebase = {
       path = where.rebase_path,
       state = file_state(where.rebase_path, M.REBASE_MARK, M.rebase_script()),
@@ -260,8 +330,8 @@ local function write_hook(path, text)
 end
 
 ---Write the hooks (or bring older ones of this module up to date) and set `pull.rebase=true` when a pull would not
----rebase. Another pre-commit hook is an error, another pre-rebase or post-merge hook is left alone (its state says
----`foreign`).
+---rebase. Another hook is left alone (its state says `foreign`) and keeps none of the others from being installed. The
+---check is written to `pre-commit.d` beside another pre-commit hook also when nothing runs it yet: `M.CALL` needs it.
 ---@param opts? { root?: string }
 ---@return Tasks.HookStatus|nil status  the states are what they were before; `pull_rebase_set` when it was set now
 ---@return string|nil err
@@ -270,18 +340,23 @@ function M.install(opts)
   if not status then
     return nil, err
   end
-  if status.state == "foreign" then
-    return nil,
-      ("%s is another pre-commit hook: not overwritten; add `tasks index --staged --check` to it by hand"):format(
-        status.path
-      )
-  end
   local root = vault.root(opts) --[[@as string]]
   local where = locate(root) --[[@as table]]
-  if status.state ~= "installed" then
-    local ok, werr = write_hook(where.path, M.script(where.prefix, plugin_root()))
+  local target = where.path
+  local current = status.state
+  if status.extras_run or status.other then
+    target, current = where.extra_path, status.extra.state
+  end
+  if current == "absent" or current == "outdated" then
+    local ok, werr = write_hook(target, M.script(where.prefix, plugin_root()))
     if not ok then
       return nil, werr
+    end
+  end
+  if status.replaced and current ~= "foreign" then
+    local ok, uerr = vim.uv.fs_unlink(status.replaced)
+    if not ok then
+      return nil, "cannot remove " .. status.replaced .. ": " .. tostring(uerr)
     end
   end
   if status.rebase.state == "absent" or status.rebase.state == "outdated" then

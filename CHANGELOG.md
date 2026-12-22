@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks hook install` in a repository with another tool's pre-commit hook stopped before the pre-rebase and post-merge
+  hooks and `pull.rebase`: they are installed now, the other hook is still never overwritten. The check of the staged
+  index runs beside it from `<git-common-dir>/hooks/pre-commit.d/tasks-nvim` where the `core.hooksPath` folder runs the
+  files of `pre-commit.d` (an own `pre-commit` of an earlier install moves there, so the slot stays free for the other
+  tool); elsewhere `install` exits 1 as before and names the line that runs it as the first command of that hook (the
+  old hint did not work behind an `exec`). Spec `tasks_vault_hook_beside_spec`.
 - A calendar entry with tags and no title (`tasks time add <area> <day> 09:00-10:00 work --tags=a`) was written as
   `work #a`, a line the engine could not read again, so the day could no longer be changed. It is written as `work: #a`,
   and a line of the old form is read.

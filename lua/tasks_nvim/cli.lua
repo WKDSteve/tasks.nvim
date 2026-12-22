@@ -362,7 +362,9 @@ commands:
   merge-driver %O %A %B %P                what git runs: three-way merge by lines, ours kept when that conflicts
   hook install|status                     the vault's pre-commit hook (<git-common-dir>/hooks/pre-commit): refuses a
                                           commit whose staged TASKS.md is stale (index --staged --check); never
-                                          overwrites another pre-commit hook. Beside it the pre-rebase hook: in the
+                                          overwrites another pre-commit hook: where the files of hooks/pre-commit.d
+                                          run too (global hooks folder, or a call in that hook) the check goes there,
+                                          else exit 1 with the line to add. Beside it the pre-rebase hook: in the
                                           shared checkout (not a linked worktree) git rebase and a pull that rebases
                                           are refused with a pointer to tasks push (a fast-forward pull does not
                                           rebase and is not caught: a post-merge hook warns after it); install sets
@@ -2554,8 +2556,8 @@ end
 
 ---`hook install|status`: the vault's pre-commit hook (`tasks_nvim.vault_hook`). `status` prints the state
 ---(`installed`, `outdated`, `absent`, `foreign`) and the file, exit 1 unless installed; `install` writes it, exit 1
----when another pre-commit hook is in the way. Lines `pre-rebase` and `post-merge` do the same for those hooks (another
----one is left alone with a warning), a line `pull.rebase` says when `install` set it or a pull would merge.
+---when another pre-commit hook is in the way and nothing runs the check beside it. Lines `pre-rebase` and `post-merge`
+---do the same for those hooks (another one is left alone with a warning), a line `pull.rebase` says when `install` set it or a pull would merge.
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.hook = function(ctx)
@@ -2577,8 +2579,8 @@ commands.hook = function(ctx)
   end
   local state = res.state --[[@as string]]
   if sub == "install" then
-    state = res.state == "installed" and "unchanged"
-      or (res.state == "outdated" and "updated" or "installed")
+    state = ({ installed = "unchanged", outdated = "updated", absent = "installed" })[state]
+      or state
   end
   ctx.say(("%s\t%s"):format(state, res.path))
   -- the pre-rebase hook of the shared checkout, and the setting that makes `git pull` rebase (a merge pull it misses)
@@ -2602,6 +2604,25 @@ commands.hook = function(ctx)
         res.pull_rebase or "unset"
       )
     )
+  end
+  if res.extras_run and res.extra.state == "foreign" then
+    ctx.warn(
+      ("warn: %s is not a hook of tasks.nvim: not overwritten; move it away and run tasks hook install again"):format(
+        res.extra.path
+      )
+    )
+  elseif res.state == "foreign" then
+    ctx.warn(
+      ("warn: %s is another pre-commit hook: not overwritten; the staged index is not checked. After tasks hook install it is once this is the first command of that hook: %s"):format(
+        res.other,
+        vault_hook.CALL
+      )
+    )
+    ctx.warn(
+      "warn: or let the core.hooksPath folder run the files of <git-common-dir>/hooks/pre-commit.d after pre-commit, then run tasks hook install again"
+    )
+  elseif res.other then
+    ctx.warn(("note: %s is another pre-commit hook: it runs beside this one"):format(res.other))
   end
   if res.rebase.state == "foreign" then
     ctx.warn(
@@ -2635,7 +2656,7 @@ commands.hook = function(ctx)
   then
     return 1
   end
-  return 0
+  return res.state == "foreign" and 1 or 0
 end
 
 ---`relink [<area>] [--dry-run]`: mend the dead relative links (`relink.repair`). One line per link: `relinked` (or
