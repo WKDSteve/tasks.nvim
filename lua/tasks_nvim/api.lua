@@ -330,6 +330,7 @@ local methods = {
       area = "string",
       titles = "string",
       tz = "string",
+      calendar = "string",
     },
     required = { "from", "to" },
     run = function(params, opts)

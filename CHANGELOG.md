@@ -43,6 +43,12 @@ the version is not tagged yet (the repository is not published).
   carries it in `snapshot.projects[]`; `check` says `project-bad-kind` (error) for another value and hints
   `project-kind-missing` (info) at a project with learning paths, no plan and no mark. Task
   `tasks.nvim/lernprojekt-im-frontmatter-kennzeichnen-kind-learning`.
+- Calendars beside the work time as iCalendar files (`tasks-export/1`, additive, capability `time_export_calendars`):
+  `time_export_ics` and `tasks time export` take `calendar`: `study` (the private study time), `meetings` or `tasks` (the
+  open tasks with a date: `due` as a whole day, `remind` with `remind_at` as a short event). Each is a calendar of its
+  own with a name, a `PRODID` and UIDs of its own; times and titles only. Without `calendar`, or with `work`, the text is
+  the work time byte for byte as before, and study time is never in it. Specs `tasks_ics_calendars_spec`, goldens
+  `time-export-ics-meetings`, `time-export-ics-tasks`.
 - The recorded time per learning path (`tasks-export/1`, additive, capability `time_by_path`): the read method
   `time_by_path` { since, until, area? } gives `tasks.time_by_path`, per path and per point the time from the work time
   (`work`), from the private study time (`study`) and the sum (`total`). `total` is always `work` plus `study`; minutes

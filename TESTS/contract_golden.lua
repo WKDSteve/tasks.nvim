@@ -1813,6 +1813,37 @@ G.cases = {
     end,
   },
   {
+    -- the meetings of a window as a calendar of their own (capability `time_export_calendars`): one with a zone, one over
+    -- two days, a broken one named and left out
+    name = "time-export-ics-meetings",
+    method = "time_export_ics",
+    fresh = true,
+    request = function(root)
+      G.write_meetings(root)
+      vim.fn.mkdir(root .. "/.git", "p")
+      vim.fn.writefile({ "0123456789abcdef0123456789abcdef" }, root .. "/.git/tasks-ics-salt", "b")
+      return '{"params":{"from":"2026-01-01","to":"2026-01-31","calendar":"meetings","titles":"busy"}}'
+    end,
+  },
+  {
+    -- the open tasks with a date (capability `time_export_calendars`): the due day as a whole day, the reminder with an
+    -- hour as a short event
+    name = "time-export-ics-tasks",
+    method = "time_export_ics",
+    fresh = true,
+    request = function(root)
+      local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/tasks/hand-in.md", "wb"))
+      fh:write(
+        "---\ntitle: Hand it in\nstatus: open\ndue: 2026-01-20\nremind: 2026-01-19\n"
+          .. 'remind_at: "09:00"\ncreated: 2026-01-01\n---\n\nText.\n'
+      )
+      fh:close()
+      vim.fn.mkdir(root .. "/.git", "p")
+      vim.fn.writefile({ "0123456789abcdef0123456789abcdef" }, root .. "/.git/tasks-ics-salt", "b")
+      return '{"params":{"from":"2026-01-01","to":"2026-01-31","calendar":"tasks","tz":"Europe/Vienna"}}'
+    end,
+  },
+  {
     -- another program's calendar read for an overlay (capability `time_read_ics`): a series with an excepted day and an
     -- event over midnight in a window, nothing written
     name = "time-ics",

@@ -134,6 +134,7 @@
     "tick_step",
     "time_by_path",
     "time_entries",
+    "time_export_calendars",
     "time_export_ics",
     "time_gaps",
     "time_open_entries",

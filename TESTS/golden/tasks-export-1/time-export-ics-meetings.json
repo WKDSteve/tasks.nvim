@@ -1,0 +1,41 @@
+{
+  "calendar": "meetings",
+  "count": 2,
+  "digest": "sha256:50e0669573b53ed3",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "floating": 0,
+  "from": "2026-01-01",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.time_export_ics",
+  "local_zone": 0,
+  "open": 0,
+  "plugin": "tasks.nvim",
+  "problems": [
+    {
+      "code": "meeting-bad-status",
+      "file": "lib.nvim/MEETINGS/old-word.md",
+      "id": "lib.nvim/old-word",
+      "msg": "unknown meeting status 'held' (expected planned, done, cancelled)"
+    },
+    {
+      "code": "meeting-bad-date",
+      "file": "lib.nvim/MEETINGS/someday.md",
+      "id": "lib.nvim/someday",
+      "msg": "date is missing"
+    }
+  ],
+  "rev": "rev:92e904",
+  "schema": 1,
+  "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//tasks.nvim//meetings//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:tasks: Meetings\r\nBEGIN:VEVENT\r\nUID:64c9ab5bc76809ba14d870d3651370e9@tasks.nvim\r\nDTSTAMP:20260105T000000Z\r\nDTSTART;VALUE=DATE:20260105\r\nDTEND;VALUE=DATE:20260107\r\nSUMMARY:Beschäftigt\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:a26799d8dc66ab6c76e951dbc09b9ac0@tasks.nvim\r\nDTSTAMP:20260112T000000Z\r\nDTSTART:20260112T130000Z\r\nDTEND:20260112T143000Z\r\nSUMMARY:Beschäftigt\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "titles": "busy",
+  "truncated": false,
+  "until": "2026-01-31",
+  "vault": {
+    "id": "vault"
+  }
+}

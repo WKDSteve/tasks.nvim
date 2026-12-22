@@ -1953,7 +1953,7 @@
       "unevaluatedProperties": false
     },
     "TimeExportIcs": {
-      "description": "tasks.time_export_ics: the calendar entries of a window of days as one iCalendar text (capability `time_export_ics`), for another program to subscribe to: times and titles only, no note, person or place. `count` events written, `open` entries without an end left out, `floating` events whose zone the engine cannot compute (written without one). The same entries give the same `text`.",
+      "description": "tasks.time_export_ics: one calendar of a window of days (the calendar entries of the work time, or the one `calendar` names) as one iCalendar text (capability `time_export_ics`), for another program to subscribe to: times and titles only, no note, person or place. `count` events written, `open` entries without an end left out, `floating` events whose zone the engine cannot compute (written without one). The same entries give the same `text`.",
       "allOf": [
         {
           "$ref": "#/$defs/Head"
@@ -1994,6 +1994,14 @@
         },
         "area": {
           "type": "string"
+        },
+        "calendar": {
+          "enum": [
+            "study",
+            "meetings",
+            "tasks"
+          ],
+          "description": "Which calendar the text is (param `calendar`, capability `time_export_calendars`): the private study time, the meetings or the open tasks with a date. Absent for the work time. A text never holds two of them."
         },
         "titles": {
           "enum": [

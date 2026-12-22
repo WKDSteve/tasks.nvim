@@ -1,0 +1,28 @@
+{
+  "calendar": "tasks",
+  "count": 2,
+  "digest": "sha256:be5499b9a284ad5b",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "floating": 0,
+  "from": "2026-01-01",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.time_export_ics",
+  "local_zone": 0,
+  "open": 0,
+  "plugin": "tasks.nvim",
+  "problems": [],
+  "rev": "rev:6f7075",
+  "schema": 1,
+  "text": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//tasks.nvim//tasks//EN\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:tasks: Aufgaben\r\nBEGIN:VEVENT\r\nUID:e6bf2ca2dbdb56edd48e3a1cdd4fc8ca@tasks.nvim\r\nDTSTAMP:20260119T000000Z\r\nDTSTART:20260119T080000Z\r\nDTEND:20260119T081500Z\r\nSUMMARY:Hand it in\r\nTRANSP:TRANSPARENT\r\nX-MICROSOFT-CDO-BUSYSTATUS:FREE\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:bf94177c767e57dce413cfad7cffab8e@tasks.nvim\r\nDTSTAMP:20260120T000000Z\r\nDTSTART;VALUE=DATE:20260120\r\nDTEND;VALUE=DATE:20260121\r\nSUMMARY:Hand it in\r\nTRANSP:TRANSPARENT\r\nX-MICROSOFT-CDO-BUSYSTATUS:FREE\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+  "titles": "full",
+  "truncated": false,
+  "until": "2026-01-31",
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -1452,11 +1452,17 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 - `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file
   (`time_import`): one line per day (`+added ~replaced -removed =unchanged kept n`), a `conflict:` line on stderr for
   each entry changed by hand that the import left. Exit 1 when a day failed.
+- `tasks time export [area] --from= --to= [--calendar=work|study|meetings|tasks] [--titles=full|busy] [--tz=]
+  [--out=<file>] [--format=json]` writes one calendar of the window as an iCalendar file (`time_export_ics`,
+  [what is in each](ENGINE.md#out-as-an-icalendar-file-time_export_ics)): the work time without a choice, the private
+  study time, the meetings, or the open tasks with a date. `--titles=busy` writes one word as every title. A calendar per
+  file: `tasks time export --calendar=meetings --from=2026-12-01 --to=2027-02-28 --out=meetings.ics`.
 
 `--calendar=study` of `list` and `add` is the private study time (`<area>/STUDY/<day>.md`,
 [Study time](ENGINE.md#study-time-study)): `tasks time add Learning 2026-12-22 19:00-20:30 training "Rust book"
---calendar=study`. `set` and `remove` take its id (`Learning/STUDY/2026-12-22#1`). `stats`, `gaps`, `export` and `import`
-are about the work time only and refuse the option; `paths` reads both and keeps them apart.
+--calendar=study`. `set` and `remove` take its id (`Learning/STUDY/2026-12-22#1`). `export` writes it
+only when it is named. `stats`, `gaps` and `import` are about the work time only and refuse the option; `paths` reads
+both and keeps them apart.
 
 `--path=` of `add` and `set` names the learning path the time was spent on, or one point of it by its key:
 `--path=Learning/rust-basics#ownership` ([Time and learning paths](ENGINE.md#time-and-learning-paths)). `time list`

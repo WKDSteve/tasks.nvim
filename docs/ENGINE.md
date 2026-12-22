@@ -910,9 +910,46 @@ opts)` is the pure reader for the overlay: it makes a `time-blocks/1` document o
 
 #### Out as an iCalendar file (`time_export_ics`)
 
-`tasks time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>]` and the method `time_export_ics`
-write the entries of a window as one `VCALENDAR` (`tasks_nvim.ics_io.from_entries`, the counterpart of `to_blocks`),
-for a program such as Outlook to subscribe to. Nothing is written into the vault; `--out` replaces the file atomically.
+`tasks time export [area] --from= --to= [--calendar=work|study|meetings|tasks] [--titles=full|busy] [--tz=]
+[--out=<file>]` and the method `time_export_ics` write one calendar of a window as one `VCALENDAR`
+(`tasks_nvim.ics_io.from_entries`, the counterpart of `to_blocks`), for a program such as Outlook to subscribe to.
+Nothing is written into the vault; `--out` replaces the file atomically.
+
+`calendar` (capability `time_export_calendars`) says which one, so each can be shown and hidden on its own there; a file
+never holds two of them:
+
+| `calendar` | What is in it | Name (`X-WR-CALNAME`) | `PRODID` |
+| --- | --- | --- | --- |
+| `work` (default) | the calendar entries of `TIME/` | none | `-//tasks.nvim//time entries//EN` |
+| `study` | the private [study time](#study-time-study) (`STUDY/`) | `tasks: Lernzeit` | `-//tasks.nvim//study time//EN` |
+| `meetings` | the [meetings](#meetings-meetings), a series as its occurrences | `tasks: Meetings` | `-//tasks.nvim//meetings//EN` |
+| `tasks` | the open tasks with a date | `tasks: Aufgaben` | `-//tasks.nvim//tasks//EN` |
+
+The work time is byte for byte what it was before there were others, so it has no name in the file: a program lists it by
+its file, its address or the name the person gives it.
+
+**Meetings.** Beginning and end, over midnight and over several days as one event, an all-day one as `VALUE=DATE`. The
+zone is that of the meeting (`tz`), else `--tz`, else this machine's. One without an end is 30 minutes long, as
+tasks-desktop draws it: a calendar has no use for an event without a length. A `cancelled` meeting or occurrence is not
+written, so it disappears from a subscribed calendar; a `done` one stays, it took place. A broken file is left out and
+named in `problems` (the broken part may be the status). The invitation of a single meeting, with place, address and
+people, is another thing and made by the hub of tasks-desktop (`meeting/ics`).
+
+**Tasks.** Two dates of an open task (also a parked or blocked one) go out, each as an event with the title of the task:
+
+- `due` as a whole day: a deadline has no hour;
+- `remind` with `remind_at` as an event of 15 minutes at that time (an event of no length is refused by some programs and
+  invisible in others). A reminder without an hour is left out: it means "some time that day" and would fill the row of
+  the day-long events beside the deadlines.
+
+Not written: `start`, which says from when on a task can be begun and is no appointment (as a bar up to `due` it would
+cover weeks). Both kinds are marked as free (`TRANSP:TRANSPARENT`, for Outlook `X-MICROSOFT-CDO-BUSYSTATUS:FREE`), since a
+deadline blocks no time for others, and none carries an alarm: the reminder itself comes from the hub. A finished task
+leaves the calendar with both dates, also when a reminder was set on it as it was finished. Of a routine only the
+open round is there; the next one is written when this one is done, on a day nobody knows yet. An overdue task stays on
+its day. A date that cannot be read is named in `problems`.
+
+What holds for all of them:
 
 - One `VEVENT` per entry: `DTSTART`, `DTEND` in UTC (from the zone of the day file, else `--tz`, else this machine's
   wall time, counted in `local_zone`; a zone the engine cannot compute gives a time without one), a day-long entry as
@@ -924,7 +961,11 @@ for a program such as Outlook to subscribe to. Nothing is written into the vault
   note, so the reader gives the entry back as a `note`. `--titles=busy` writes `Beschäftigt` as every title.
 - The UID comes from area, day, the key of the entry (else its beginning and type) and source, never its title, mixed
   with a secret kept in the git folder of the clone (without git: in the state folder), so a renamed entry stays the
-  same event and a UID tells nothing about the entry. No clock is read: the same entries give the same text.
+  same event and a UID tells nothing about the entry. That of a meeting or a task comes from its id, so it is the same
+  event also after it was moved; an entry of `TIME/` or `STUDY/` without a key has no id, and a new beginning makes a new
+  event. The calendar is part of the UID (but for the work time): none is in two calendars. No clock is read: the same
+  files give the same text.
+- `--titles=busy` hides the titles, not which calendar it is: the name and the `PRODID` say so.
 
 #### Study time (`STUDY/`)
 
@@ -933,8 +974,10 @@ types and limits. It is **never work time**. Only the [time per learning path](#
 calendars, and keeps them apart; every other reader and writer is
 about the work time (`TIME/`) unless it is told `calendar = "study"` (capability `time_study`):
 
-- `time_stats`, `time_export_ics`, `time_import` and `gaps` have no such choice. So study time is in no sum of work
-  time, lowers no target, leaves with no calendar export, covers no imported entry and closes no gap, whatever its type.
+- `time_stats`, `time_import` and `gaps` have no such choice. So study time is in no sum of work time, lowers no target,
+  covers no imported entry and closes no gap, whatever its type.
+- `time_export_ics` writes it only as a [calendar of its own](#out-as-an-icalendar-file-time_export_ics), when exactly
+  that one is asked for (`calendar = "study"`). It is never in the calendar of the work time, nor in any other.
 - `time_entries` with `calendar = "study"` lists it with its own sums; there no type counts as work time or lowers the
   target (`time_types`).
 - The id of a day is `<area>/STUDY/<date>`, of an entry `<area>/STUDY/<date>#<n>`. `time_set` and `time_remove` read the
