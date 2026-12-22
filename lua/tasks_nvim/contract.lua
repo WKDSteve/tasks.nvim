@@ -196,6 +196,7 @@ M.CAPABILITIES = {
   "tick_step",
   "time_by_path",
   "time_entries",
+  "time_export_calendars",
   "time_export_ics",
   "time_gaps",
   "time_open_entries",
@@ -5068,12 +5069,215 @@ local function ics_salt(root)
   return nil, "the secret of the calendar export cannot be written"
 end
 
----`tasks.time_export_ics`: the calendar entries of a window of days (`from` to `to`, at most `time_entries.MAX_DAYS`
----days) as one iCalendar text (`ics_io.from_entries`, capability `time_export_ics`), for another program to subscribe
----to. Only times and titles leave: no type, no reason, no tag, no note, no person, no place. With `titles = "busy"` every title is replaced by
----`ics_io.BUSY_TITLE`. An open entry (no end, or no beginning) is left out and counted (`open`). The same
----entries give the same `text`; the revision is over the day files read. `area` is an area or a group.
----@param params { from?: string, to?: string, area?: string, titles?: string, tz?: string }
+---How long the calendar of the meetings makes one that names no end, in minutes: what tasks-desktop draws it as.
+M.ICS_MEETING_MINUTES = 30
+
+---How long a reminder is in the calendar of the tasks, in minutes: an event of no length is refused or drawn as nothing.
+M.ICS_REMINDER_MINUTES = 15
+
+---The day and the time `minutes` after `time` on `date`.
+---@param date string
+---@param time string
+---@param minutes integer
+---@return string date
+---@return string time
+local function minutes_after(date, time, minutes)
+  local h, m = time:match("^(%d%d):(%d%d)$")
+  local total = tonumber(h) * 60 + tonumber(m) + minutes
+  return model.add_days(date, math.floor(total / 1440)), --[[@as string]]
+    ("%02d:%02d"):format(math.floor(total % 1440 / 60), total % 60)
+end
+
+---What one calendar of `time_export_ics` is made of: the items for `ics_io.from_entries`, the lines of the revision,
+---the broken files and the folders that were not read.
+---@class Tasks.IcsExportSource
+---@field items Tasks.IcsWriteItem[]
+---@field lines string[]
+---@field problems table[]
+---@field errors string[]
+
+---The day files of the work time or, with `calendar = "study"`, of the private study time: never both.
+---@param root string
+---@param params { from: string, to: string }
+---@param area_set? table<string, boolean>
+---@param calendar "work"|"study"
+---@return Tasks.IcsExportSource
+local function ics_entries(root, params, area_set, calendar)
+  local days, errors = require("tasks_nvim.time_entries").all({
+    root = root,
+    since = params.from,
+    ["until"] = params.to,
+    areas = area_set,
+    calendar = calendar,
+  })
+  local items, lines, problems = {}, {}, {}
+  for _, day in ipairs(days or {}) do
+    lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
+    for i, msg in ipairs(day.errors) do
+      problems[#problems + 1] = json.object({
+        id = day.id,
+        file = relative(root, day.path) or vim.fs.basename(day.path),
+        code = day.error_codes[i] or "invalid",
+        msg = redact(root, msg),
+      })
+    end
+    if model.is_date(day.date) then
+      for n, e in ipairs(day.entries) do
+        items[#items + 1] = {
+          n = n,
+          source = e.source,
+          area = day.area,
+          date = day.date,
+          tz = day.tz,
+          start = e.start,
+          ["end"] = e["end"],
+          all_day = e.all_day,
+          type = e.type,
+          reason = e.reason,
+          title = e.title,
+          tags = e.tags,
+          key = e.key,
+        }
+      end
+    end
+  end
+  return {
+    items = items,
+    lines = lines,
+    problems = problems,
+    errors = type(errors) == "table" and errors or {},
+  }
+end
+
+---The meetings whose days touch the window, a series as its occurrences. A cancelled one is not there; one whose file
+---is broken is named instead of guessed at (its status may be the broken part).
+---@param root string
+---@param params { from: string, to: string }
+---@param area_set? table<string, boolean>
+---@return Tasks.IcsExportSource
+local function ics_meetings(root, params, area_set)
+  local all, errors = meetings.all({ root = root })
+  local wanted = vim.tbl_filter(function(m)
+    return area_set == nil or area_set[m.area] == true
+  end, all or {})
+  local expanded, notes = meetings.expand(root, wanted, params.from, params.to)
+  local items, lines, problems = {}, {}, {}
+  for _, m in ipairs(expanded) do
+    local touches = m.date and m.date <= params.to and (m.ends or m.date):sub(1, 10) >= params.from
+    if not m.valid then
+      -- a series that cannot be reckoned may have an occurrence in any window
+      if touches or not m.date or m.repeat_every then
+        for i, msg in ipairs(m.errors) do
+          problems[#problems + 1] = json.object({
+            id = m.id,
+            file = relative(root, m.path) or vim.fs.basename(m.path),
+            code = m.error_codes[i] or "invalid",
+            msg = redact(root, msg),
+          })
+        end
+      end
+    elseif touches and m.status ~= "cancelled" then
+      local item = {
+        n = 0,
+        uid = m.id,
+        area = m.area,
+        date = m.date,
+        tz = m.tz,
+        type = "meeting",
+        title = m.title,
+      }
+      if m.all_day then
+        item.all_day = true
+        item.end_date = m.ends
+      else
+        item.start = m.time
+        if m.duration_min then
+          item.end_date, item["end"] = m.ends:sub(1, 10), m.ends:sub(12)
+        else
+          item.end_date, item["end"] = minutes_after(m.date, m.time, M.ICS_MEETING_MINUTES)
+        end
+      end
+      items[#items + 1] = item
+      lines[#lines + 1] = m.id .. "\t" .. (m.etag or "")
+    end
+  end
+  return {
+    items = items,
+    lines = lines,
+    problems = problems,
+    errors = vim.list_extend(vim.list_slice(type(errors) == "table" and errors or {}, 1), notes),
+  }
+end
+
+---The fields of a task the calendar of the tasks reads.
+local ICS_TASK_FIELDS = { "due", "remind", "remind_at" }
+
+---The open tasks with a date in the window: `due` as a whole day, a reminder that names its hour (`remind` with
+---`remind_at`) as a short event. Neither takes time of the day. Not there: `start` (the day from which on a task can be
+---begun is no appointment), a reminder without an hour, a finished task, the rounds of a routine that do not exist yet.
+---@param root string
+---@param params { from: string, to: string }
+---@param area_set? table<string, boolean>
+---@return Tasks.IcsExportSource
+local function ics_tasks(root, params, area_set)
+  local open, _, errors = scan.open_tasks({ root = root, only = area_set })
+  local items, lines, problems = {}, {}, {}
+  local function within(date)
+    return model.is_date(date) and date >= params.from and date <= params.to
+  end
+  for _, t in ipairs(open or {}) do
+    for i, msg in ipairs(t.errors) do
+      for _, field in ipairs(ICS_TASK_FIELDS) do
+        if msg:sub(1, #field + 1) == field .. " " then
+          problems[#problems + 1] = json.object({
+            id = t.id,
+            file = relative(root, t.path) or vim.fs.basename(t.path),
+            code = t.error_codes[i] or "invalid",
+            msg = redact(root, msg),
+          })
+        end
+      end
+    end
+    if within(t.due) then
+      items[#items + 1] = {
+        n = 0,
+        uid = t.id .. "|due",
+        area = t.area,
+        date = t.due,
+        all_day = true,
+        type = "task",
+        title = t.title,
+        free = true,
+      }
+    end
+    if within(t.remind) and model.is_time(t.remind_at) then
+      local end_date, end_time = minutes_after(t.remind, t.remind_at, M.ICS_REMINDER_MINUTES)
+      items[#items + 1] = {
+        n = 0,
+        uid = t.id .. "|remind",
+        area = t.area,
+        date = t.remind,
+        start = t.remind_at,
+        ["end"] = end_time,
+        end_date = end_date,
+        type = "task",
+        title = t.title,
+        free = true,
+      }
+    end
+  end
+  return { items = items, lines = lines, problems = problems, errors = errors or {} }
+end
+
+---`tasks.time_export_ics`: one calendar of a window of days (`from` to `to`, at most `time_entries.MAX_DAYS` days) as
+---one iCalendar text (`ics_io.from_entries`, capability `time_export_ics`), for another program to subscribe to.
+---`calendar` (capability `time_export_calendars`) says which: `work` (the default, the calendar entries of the work
+---time), `study` (the private study time), `meetings` or `tasks` (the open tasks with a date); an answer never holds two
+---of them. Only times and titles leave: no type, no reason, no tag, no note, no person, no place, no link. With
+---`titles = "busy"` every title is replaced by `ics_io.BUSY_TITLE`. An open entry (no end, or no beginning) is left out
+---and counted (`open`). The same files give the same `text`; the revision is over the files read and the text. `area` is
+---an area or a group.
+---@param params { from?: string, to?: string, area?: string, titles?: string, tz?: string, calendar?: string }
 ---@param opts? { root?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -5097,6 +5301,11 @@ function M.time_export_ics(params, opts)
   if params.tz ~= nil and not meetings.is_tz(params.tz) then
     return nil, bad_argument("tz is no time zone (Area/City or UTC)")
   end
+  local ics_io = require("tasks_nvim.ics_io")
+  local calendar = params.calendar or "work"
+  if not vim.tbl_contains(ics_io.EXPORTS, calendar) then
+    return nil, bad_argument("calendar must be one of " .. table.concat(ics_io.EXPORTS, ", "))
+  end
   return fsio.read_scope(function()
     local root, rerr = vault.root(opts)
     if not root then
@@ -5115,39 +5324,15 @@ function M.time_export_ics(params, opts)
       end
       area_set = scope.set
     end
-    local days, errors =
-      te.all({ root = root, since = params.from, ["until"] = params.to, areas = area_set })
-    local items, lines, problems, truncated = {}, {}, {}, false
-    for _, day in ipairs(days or {}) do
-      lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
-      for i, msg in ipairs(day.errors) do
-        problems[#problems + 1] = json.object({
-          id = day.id,
-          file = relative(root, day.path) or vim.fs.basename(day.path),
-          code = day.error_codes[i] or "invalid",
-          msg = redact(root, msg),
-        })
-      end
-      if model.is_date(day.date) then
-        for n, e in ipairs(day.entries) do
-          items[#items + 1] = {
-            n = n,
-            source = e.source,
-            area = day.area,
-            date = day.date,
-            tz = day.tz,
-            start = e.start,
-            ["end"] = e["end"],
-            all_day = e.all_day,
-            type = e.type,
-            reason = e.reason,
-            title = e.title,
-            tags = e.tags,
-            key = e.key,
-          }
-        end
-      end
+    local read
+    if calendar == "meetings" then
+      read = ics_meetings(root, params, area_set)
+    elseif calendar == "tasks" then
+      read = ics_tasks(root, params, area_set)
+    else
+      read = ics_entries(root, params, area_set, calendar)
     end
+    local items, lines, truncated = read.items, read.lines, false
     table.sort(items, function(a, b)
       if a.date ~= b.date then
         return a.date < b.date
@@ -5159,7 +5344,7 @@ function M.time_export_ics(params, opts)
         return a.area < b.area
       end
       -- every further field, so that two calls give the same order and with it the same UIDs
-      for _, k in ipairs({ "end", "type", "title", "source", "key" }) do
+      for _, k in ipairs({ "end", "type", "title", "source", "key", "uid" }) do
         local x, y = a[k] or "", b[k] or ""
         if x ~= y then
           return x < y
@@ -5179,7 +5364,8 @@ function M.time_export_ics(params, opts)
         return nil, { code = "io_error", message = serr, retryable = false }
       end
     end
-    local text, report = require("tasks_nvim.ics_io").from_entries(items, {
+    local text, report = ics_io.from_entries(items, {
+      calendar = calendar,
       titles = titles,
       tz = params.tz,
       salt = salt,
@@ -5188,6 +5374,7 @@ function M.time_export_ics(params, opts)
     doc.from = params.from
     doc["until"] = params.to
     doc.area = params.area
+    doc.calendar = calendar ~= "work" and calendar or nil
     doc.titles = titles
     doc.count = report.events
     doc.open = report.open
@@ -5195,10 +5382,10 @@ function M.time_export_ics(params, opts)
     doc.local_zone = report.local_zone
     doc.truncated = truncated
     doc.text = text
-    doc.problems = json.array(problems)
+    doc.problems = json.array(read.problems)
     doc.incomplete = json.array(vim.tbl_map(function(e)
       return redact(root, tostring(e))
-    end, type(errors) == "table" and errors or {}))
+    end, read.errors))
     -- the revision tells the texts apart, also those of the same days (titles, zone)
     lines[#lines + 1] = vim.fn.sha256(text)
     return seal(doc, builder.rev_of(lines)), nil

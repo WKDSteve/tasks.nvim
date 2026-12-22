@@ -1989,7 +1989,7 @@ export type Competences = Head & {
   incomplete: string[];
 };
 /**
- * tasks.time_export_ics: the calendar entries of a window of days as one iCalendar text (capability `time_export_ics`), for another program to subscribe to: times and titles only, no note, person or place. `count` events written, `open` entries without an end left out, `floating` events whose zone the engine cannot compute (written without one). The same entries give the same `text`.
+ * tasks.time_export_ics: one calendar of a window of days (the calendar entries of the work time, or the one `calendar` names) as one iCalendar text (capability `time_export_ics`), for another program to subscribe to: times and titles only, no note, person or place. `count` events written, `open` entries without an end left out, `floating` events whose zone the engine cannot compute (written without one). The same entries give the same `text`.
  */
 export type TimeExportIcs = Head & {
   kind: "tasks.time_export_ics";
@@ -1998,6 +1998,10 @@ export type TimeExportIcs = Head & {
   from: Date;
   until: Date;
   area?: string;
+  /**
+   * Which calendar the text is (param `calendar`, capability `time_export_calendars`): the private study time, the meetings or the open tasks with a date. Absent for the work time. A text never holds two of them.
+   */
+  calendar?: "study" | "meetings" | "tasks";
   /**
    * `busy`: every title is replaced by one word and no category is written.
    */

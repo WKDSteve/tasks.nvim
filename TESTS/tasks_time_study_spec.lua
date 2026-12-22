@@ -105,14 +105,10 @@ return function(H)
     contract.time_entries(vim.tbl_extend("force", WINDOW, { calendar = "work" }), { root = root }).rev,
     after.entries.rev
   )
-  -- neither the figures nor the export can be asked for study time
-  for method, params in pairs({
-    time_stats = { since = DAY, ["until"] = DAY, calendar = "study" },
-    time_export_ics = { from = DAY, to = DAY, calendar = "study" },
-  }) do
-    local doc = call(method, params)
-    eq(doc.code, "invalid_argument", method .. " must refuse a calendar")
-  end
+  -- the figures cannot be asked for study time; the export can, by name and as a calendar of its own
+  -- (`tasks_ics_calendars_spec`)
+  local figures_of_study = call("time_stats", { since = DAY, ["until"] = DAY, calendar = "study" })
+  eq(figures_of_study.code, "invalid_argument", "time_stats must refuse a calendar")
 
   -- ── an import: neither covered by study time nor written there ──
   local study_text = H.read(path("STUDY"))
@@ -285,7 +281,7 @@ return function(H)
   code, _, err = tasks({ "time", "set", "lib.nvim/STUDY/2026-12-08#1", "--end=19:30" })
   eq(code, 0, err)
   has(H.read(path("STUDY", "2026-12-08")), "- 18:00-19:30 training: Go tour")
-  for _, sub in ipairs({ "stats", "gaps", "set", "remove", "import", "export", "read" }) do
+  for _, sub in ipairs({ "stats", "gaps", "set", "remove", "import", "read" }) do
     code, _, err = tasks({ "time", sub, "--calendar=study" })
     eq(code, 2, sub)
     has(err, "does not take --calendar", sub)

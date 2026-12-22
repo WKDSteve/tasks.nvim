@@ -159,6 +159,7 @@ return function(H)
     "task_delete",
     "task_finished",
     "tick_step",
+    "time_export_calendars",
     "time_gaps",
     "time_open_entries",
     "time_open_start",

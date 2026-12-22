@@ -1805,6 +1805,22 @@ end
 ---What a title is replaced by with `titles = "busy"`.
 M.BUSY_TITLE = "Beschäftigt"
 
+---The calendars an export can be, each a file of its own: the work time (what is written without a choice), the private
+---study time, the meetings, the tasks with a date.
+---@type string[]
+M.EXPORTS = { "work", "study", "meetings", "tasks" }
+
+---What tells the calendars apart: `product` is the end of the `PRODID` (a program that replaces a file of ours reads
+---from it which calendar the file holds), `name` what another program lists the calendar as. The work time has no name:
+---its text stays what subscribers have had from the beginning.
+---@type table<string, { product: string, name?: string }>
+M.EXPORT_HEADS = {
+  work = { product = "time entries" },
+  study = { product = "study time", name = "tasks: Lernzeit" },
+  meetings = { product = "meetings", name = "tasks: Meetings" },
+  tasks = { product = "tasks", name = "tasks: Aufgaben" },
+}
+
 ---A `TEXT` value: backslash, semicolon, comma and line breaks escaped, other control characters taken as blanks.
 ---@param s string
 ---@return string
@@ -1853,8 +1869,12 @@ end
 ---@field key? string
 ---@field tz? string        # The zone of the day.
 ---@field source? string
+---@field end_date? string  # The day `end` is on, of a day-long entry its last day; absent: `date`.
+---@field uid? string       # What the event is known by (an id); absent: made of the fields of a calendar entry.
+---@field free? boolean     # The event takes no time: a calendar shows its owner as free.
 
 ---@class Tasks.IcsWriteOpts
+---@field calendar? string       # One of `EXPORTS`, default `work`: the head, and a part of every UID.
 ---@field titles? "full"|"busy"  # Default `full`.
 ---@field tz? string             # The zone of the items that name none.
 ---@field salt? string           # Mixed into every UID, so that nobody can guess what an entry is from its UID.
@@ -1875,33 +1895,45 @@ end
 function M.from_entries(items, opts)
   opts = opts or {}
   local busy = opts.titles == "busy"
+  local calendar = opts.calendar or "work"
+  local head = M.EXPORT_HEADS[calendar]
+  -- no seed holds a line break, so two calendars never give the same UID; the work time keeps the UIDs it has always had
+  local space = calendar == "work" and "" or (calendar .. "\n")
   local zone = resolver({})
   local report = { events = 0, open = 0, floating = 0, local_zone = 0 }
   local lines = {
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//tasks.nvim//time entries//EN",
+    "PRODID:-//tasks.nvim//" .. head.product .. "//EN",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
   }
+  if head.name then
+    lines[#lines + 1] = "X-WR-CALNAME:" .. escape(head.name)
+  end
+  local function number_of(date)
+    local y, mo, d = date:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
+    return y and M.day_number(tonumber(y), tonumber(mo), tonumber(d))
+  end
   local used = {}
   for _, e in ipairs(items) do
-    local y, mo, d = e.date:match("^(%d%d%d%d)%-(%d%d)%-(%d%d)$")
-    local day = y and M.day_number(tonumber(y), tonumber(mo), tonumber(d))
+    local day = number_of(e.date)
+    local last = e.end_date and number_of(e.end_date) or day
     if not day then -- luacheck: ignore 542
     elseif not e.all_day and not (e.start and e["end"]) then
       report.open = report.open + 1
     else
       -- the key of the entry, else its beginning and type: never its title, so a renamed entry stays the same event
       -- and `busy` gives nothing away
-      local seed = table.concat({
-        e.area,
-        e.date,
-        e.key or (e.all_day and ("all-day|" .. e.type) or (e.start .. "|" .. e.type)),
-        e.source or "",
-      }, "|")
+      local seed = e.uid
+        or table.concat({
+          e.area,
+          e.date,
+          e.key or (e.all_day and ("all-day|" .. e.type) or (e.start .. "|" .. e.type)),
+          e.source or "",
+        }, "|")
       used[seed] = (used[seed] or 0) + 1
-      local uid = vim.fn.sha256((opts.salt or "") .. "\n" .. seed):sub(1, 32)
+      local uid = vim.fn.sha256((opts.salt or "") .. "\n" .. space .. seed):sub(1, 32)
       if used[seed] > 1 then
         uid = uid .. "-" .. used[seed]
       end
@@ -1911,7 +1943,7 @@ function M.from_entries(items, opts)
       lines[#lines + 1] = "DTSTAMP:" .. basic_day(day) .. "T000000Z"
       if e.all_day then
         lines[#lines + 1] = "DTSTART;VALUE=DATE:" .. basic_day(day)
-        lines[#lines + 1] = "DTEND;VALUE=DATE:" .. basic_day(day + 1)
+        lines[#lines + 1] = "DTEND;VALUE=DATE:" .. basic_day(last + 1)
       else
         local name = e.tz or opts.tz
         local obs = name and zone(name)
@@ -1924,14 +1956,15 @@ function M.from_entries(items, opts)
         for i, hhmm in ipairs({ e.start, e["end"] }) do
           local h, mi = hhmm:match("^(%d%d):(%d%d)$")
           h, mi = tonumber(h), tonumber(mi)
-          walls[i] = day * 86400 + h * 3600 + mi * 60
+          local on = i == 2 and last or day
+          walls[i] = on * 86400 + h * 3600 + mi * 60
           if obs then
             instants[i] = to_utc(obs, walls[i])
           elseif name then
             instants[i] = walls[i]
           else
             -- no zone named: the wall time of this machine, as the calendar shows it
-            local cy, cm, cd = M.civil(day)
+            local cy, cm, cd = M.civil(on)
             local u = os.time({ year = cy, month = cm, day = cd, hour = h, min = mi, sec = 0 })
             local back = os.date("!*t", u)
             instants[i] = M.day_number(back.year, back.month, back.day) * 86400
@@ -1949,6 +1982,11 @@ function M.from_entries(items, opts)
       end
       local title = e.title ~= "" and e.title or e.type
       lines[#lines + 1] = "SUMMARY:" .. escape(busy and M.BUSY_TITLE or title)
+      if e.free then
+        lines[#lines + 1] = "TRANSP:TRANSPARENT"
+        -- the same for Outlook, which shows a day-long event by its own field
+        lines[#lines + 1] = "X-MICROSOFT-CDO-BUSYSTATUS:FREE"
+      end
       lines[#lines + 1] = "END:VEVENT"
       report.events = report.events + 1
     end

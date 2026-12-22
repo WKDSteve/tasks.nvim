@@ -263,9 +263,11 @@ commands:
                                           --note= or --path= removes it
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
-  time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]
-                                          the entries of the window as an iCalendar file (tasks.time_export_ics):
-                                          titles only, or all of them as busy; open entries are left out
+  time export [area] --from= --to= [--calendar=work|study|meetings|tasks] [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]
+                                          one calendar of the window as an iCalendar file (tasks.time_export_ics):
+                                          the work time (default), the private study time, the meetings or the open
+                                          tasks with a date (due, a reminder with an hour); titles only, or all of
+                                          them as busy; open entries are left out
   time read <file.ics> [--from=] [--to=] [--tz=] [--type=] [--reason=] [--source=] [--format=json]
                                           the entries of an iCalendar file, nothing written (tasks.time_ics); --from
                                           and --to give the days and read a repeating event in them
@@ -3812,8 +3814,9 @@ TIME_SUBS.import = function(ctx, rest)
   return rep.failed > 0 and 1 or 0
 end
 
----`time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]`: the calendar entries
----of a window as an iCalendar file (`tasks.time_export_ics`); stdout has the bytes `--out` writes.
+---`time export [area] --from= --to= [--calendar=work|study|meetings|tasks] [--titles=full|busy] [--tz=] [--out=<file>]
+---[--format=json]`: one calendar of a window as an iCalendar file (`tasks.time_export_ics`), the work time without a
+---choice; stdout has the bytes `--out` writes.
 TIME_SUBS.export = function(ctx, rest)
   local opt = ctx.args.opt
   if opt.format == "json" and opt.out then
@@ -3822,7 +3825,7 @@ TIME_SUBS.export = function(ctx, rest)
   end
   if #rest > 1 or not opt.from or not opt.to then
     ctx.warn(
-      "error: usage: time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]"
+      "error: usage: time export [area] --from= --to= [--calendar=work|study|meetings|tasks] [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]"
     )
     return 2
   end
@@ -3832,6 +3835,7 @@ TIME_SUBS.export = function(ctx, rest)
     area = rest[1],
     titles = opt.titles,
     tz = opt.tz,
+    calendar = opt.calendar,
   }, { root = ctx.eo.root })
   if not doc then
     ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
@@ -3912,7 +3916,8 @@ TIME_SUBS.read = function(ctx, rest)
 end
 
 ---`tasks time list|stats|paths|gaps|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`)
----and the private study time (`<area>/STUDY/<day>.md`: `--calendar=study` of `list` and `add`, the id for `set` and `remove`).
+---and the private study time (`<area>/STUDY/<day>.md`: `--calendar=study` of `list`, `add` and `export`, the id for `set` and
+---`remove`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.time = function(ctx)
@@ -3930,11 +3935,15 @@ commands.time = function(ctx)
     ctx.warn("error: --path belongs to time add and time set")
     return 2
   end
-  -- the figures, the export, the gaps and an import are about the work time only: never study time without a word;
+  -- the figures, the gaps and an import are about the work time only: never study time without a word;
   -- `paths` always reads both and keeps them apart
-  if ctx.args.opt.calendar ~= nil and fn and sub ~= "list" and sub ~= "add" then
+  if
+    ctx.args.opt.calendar ~= nil
+    and fn
+    and not vim.tbl_contains({ "list", "add", "export" }, sub)
+  then
     ctx.warn(
-      ("error: time %s does not take --calendar (list and add do; an id names its calendar)"):format(
+      ("error: time %s does not take --calendar (list, add and export do; an id names its calendar)"):format(
         sub
       )
     )

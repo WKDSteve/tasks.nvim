@@ -241,6 +241,8 @@ mutate("a day-long entry without its id", "time-stats", (d) => delete d.days[2].
 mutate("time figures without quarters", "time-stats", (d) => delete d.quarters);
 mutate("a calendar export that is no calendar", "time-export-ics", (d) => (d.text = "hello"));
 mutate("a calendar export with a title choice nobody defined", "time-export-ics", (d) => (d.titles = "none"));
+mutate("a calendar export of the work time by name", "time-export-ics-tasks", (d) => (d.calendar = "work"));
+mutate("a calendar export of a calendar nobody defined", "time-export-ics-meetings", (d) => (d.calendar = "all"));
 mutate("a calendar export without its count of open entries", "time-export-ics", (d) => delete d.open);
 mutate("a calendar entry read without a key", "time-ics", (d) => delete d.blocks.entries[0].key);
 mutate("a calendar report without what was left out", "time-ics", (d) => delete d.report.skipped);
