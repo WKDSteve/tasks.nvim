@@ -87,7 +87,8 @@
 ---    if_match? }: a calendar entry that is no meeting (`tasks_nvim.time_entries`, one file per day under `<area>/TIME/`;
 ---    an entry id is `<area>/<date>#<n>`, `if_match` the version of the day file); each answer has an `inverse`.
 ---    `calendar = "study"` adds to the private study time (`<area>/STUDY/`, ids `<area>/STUDY/<date>#<n>`; capability
----    `time_study`), which counts nowhere as work time; `time_set` and `time_remove` read it from the id.
+---    `time_study`), which counts nowhere as work time; `time_set` and `time_remove` read it from the id. `path` of an
+---    entry is the learning path, or the point of it, the time was spent on (capability `time_path`).
 ---    `time_import` { area, doc }: the entries of a `time-blocks/1` document, by day and key; an entry changed by hand
 ---    stays (`report.conflicts`); a dry run is the preview; no `inverse`. The text of an iCalendar file (`ics`) is
 ---    refused (`details.problem` `ics_overlay_only`): another program's calendar is an overlay, never vault data
@@ -4647,8 +4648,19 @@ local function do_time_add(op, ctx)
 end
 
 ---The fields of an entry that a change sets: what a request gives, without where it came from.
-local TIME_PATCH_KEYS =
-  { "all_day", "start", "end", "open", "open_start", "type", "reason", "title", "tags", "note" }
+local TIME_PATCH_KEYS = {
+  "all_day",
+  "start",
+  "end",
+  "open",
+  "open_start",
+  "type",
+  "reason",
+  "title",
+  "tags",
+  "note",
+  "path",
+}
 
 ---`time_set` { id, patch, if_match? }: change a calendar entry (`time_write.set`); an imported entry changed this way
 ---counts as changed by hand. The answer has an `inverse`.

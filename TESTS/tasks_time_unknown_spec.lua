@@ -22,7 +22,7 @@ return function(H)
       "date: 2026-11-30",
       "---",
       "",
-      "- 08:00-09:00 study_time: Read #x {source=demo key=k1 certainty=manual path=lib.nvim/way#a}",
+      "- 08:00-09:00 study_time: Read #x {source=demo key=k1 certainty=manual way=lib.nvim/way#a}",
       "  a note",
       "- 09:00-10:00 work {colour=red}",
       "- 10:00-11:00 work {source=demo key=k2}",
@@ -34,7 +34,7 @@ return function(H)
   ok(day.valid, vim.inspect(day.errors))
   eq(#day.entries, 3)
   eq(day.entries[1].type, "study_time")
-  eq(day.entries[1].extra, { "path=lib.nvim/way#a" })
+  eq(day.entries[1].extra, { "way=lib.nvim/way#a" })
 
   -- counts nothing: no work time, no target, covers no import
   eq(te.counts_as_work("study_time"), false)
@@ -54,7 +54,7 @@ return function(H)
   local text = H.read(path)
   has(
     text,
-    "- 08:00-09:00 study_time: Read #x {source=demo key=k1 certainty=manual path=lib.nvim/way#a}"
+    "- 08:00-09:00 study_time: Read #x {source=demo key=k1 certainty=manual way=lib.nvim/way#a}"
   )
   has(text, "  a note")
   has(text, "- 09:00-10:00 work {colour=red}")
@@ -77,11 +77,11 @@ return function(H)
 
   -- an import that replaces an entry keeps its attribute
   local merged = te.merge(
-    { { n = 1, source = "demo", key = "k9", type = "work", sum = "aa", extra = { "path=a/b" } } },
+    { { n = 1, source = "demo", key = "k9", type = "work", sum = "aa", extra = { "way=a/b" } } },
     { { source = "demo", key = "k9", type = "work", sum = "bb" } },
     "demo"
   )
-  eq(merged.entries[1].extra, { "path=a/b" })
+  eq(merged.entries[1].extra, { "way=a/b" })
 
   -- check warns, without an error
   local findings = assert(check.run({ root = root, areas = { A }, today = F.TODAY }))

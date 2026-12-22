@@ -27,8 +27,10 @@
 --- back as it is, but counts nothing and cannot be set (`check`: `time-unknown-type`), and so is an unknown attribute
 --- (`time-unknown-attr`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
 --- from (`source`, `key`, `certainty`) and the check sum of what it said when it came (`sum`). An entry whose text no
---- longer has that sum was changed by hand: an import leaves it as it is (`M.merge`). Lines indented under an entry are
---- its note. Every other line (prose, headings) is kept as it is, above the list, when the file is written.
+--- longer has that sum was changed by hand: an import leaves it as it is (`M.merge`). `path=<area>/<slug>` or
+--- `path=<area>/<slug>#<key>` is the learning path, or the point of it, the time was spent on; whether it exists is a
+--- finding of `check` (`time-path-dangling`), never of the reader, and a value of another form is an unknown attribute. Lines
+--- indented under an entry are its note. Every other line (prose, headings) is kept as it is, above the list, when the file is written.
 ---
 --- An open entry (`open = true`, no `end`) counts on its own day from its beginning up to now (`M.resolve_open`, the
 --- wall time of the machine or the caller's), on any other day nothing: a day gone by that still holds one is a finding
@@ -252,6 +254,7 @@ M.MAX_TAGS = 20
 M.MAX_TAG = 60
 M.MAX_KEY = 120
 M.MAX_SOURCE = 40
+M.MAX_PATH = 300
 
 ---Most entries of one day, and of one import.
 M.MAX_DAY = 500
@@ -320,6 +323,21 @@ function M.is_key(s)
   return type(s) == "string" and #s >= 1 and #s <= M.MAX_KEY and s:match("^[%w_.:/%-]+$") ~= nil
 end
 
+---The learning path an entry names, `<area>/<slug>`, or one point of it, `<area>/<slug>#<key>` (the form only: whether it
+---exists is a matter of `check`).
+---@param s any
+---@return boolean
+function M.is_path_ref(s)
+  if type(s) ~= "string" or #s > M.MAX_PATH then
+    return false
+  end
+  if s:find("#", 1, true) and not model.parse_point(s) then
+    return false
+  end
+  local area, slug = vault.parse_id((s:gsub("#.*$", "")))
+  return area ~= nil and slug ~= nil
+end
+
 ---Minutes since midnight of `HH:MM` (`24:00` is 1440 when `as_end`), or nil.
 ---@param s any
 ---@param as_end? boolean
@@ -357,12 +375,14 @@ end
 ---@field key? string
 ---@field certainty? string
 ---@field sum? string             # The check sum the entry had when it was imported.
+---@field path? string            # The learning path (`<area>/<slug>`) or point (`<area>/<slug>#<key>`) it was spent on.
 ---@field edited boolean          # Imported and changed since (`sum` differs).
 ---@field extra? string[]         # Attributes the engine does not know (`key=value`), kept as they were.
 ---@field line integer            # Line of the file (1-based, counted from the start of the file).
 
 ---The check sum of what an entry says (time, type, reason, title, tags, note): 12 hex digits. Where it came from does
----not count, so an entry with the same text from another key has the same sum.
+---not count, so an entry with the same text from another key has the same sum. A learning path counts only when there is one:
+---the sum of every entry without is what it was before entries could name one.
 ---@param e table
 ---@return string
 function M.sum_of(e)
@@ -374,6 +394,10 @@ function M.sum_of(e)
     table.concat(e.tags or {}, ","),
     e.note or "",
   }
+  if e.path then
+    -- no note can hold this byte (`M.validate`), so no note reads like a path
+    parts[#parts + 1] = "\31path=" .. e.path
+  end
   return fsio.sha256(table.concat(parts, "\n")):sub(1, 12)
 end
 
@@ -404,6 +428,9 @@ function M.entry_line(e)
   end
   if e.sum then
     attrs[#attrs + 1] = "sum=" .. e.sum
+  end
+  if e.path then
+    attrs[#attrs + 1] = "path=" .. e.path
   end
   vim.list_extend(attrs, e.extra or {})
   if #attrs > 0 then
@@ -485,6 +512,8 @@ function M.parse_line(line)
         e.certainty = v
       elseif k == "sum" and v:match("^%x+$") then
         e.sum = v:lower()
+      elseif k == "path" and not e.path and M.is_path_ref(v) then
+        e.path = v
       elseif not KNOWN_ATTRS[k] then
         e.extra = e.extra or {}
         e.extra[#e.extra + 1] = pair
@@ -756,6 +785,7 @@ function M.validate(raw, opts)
     key = true,
     certainty = true,
     sum = true,
+    path = true,
     open = true,
     open_start = true,
   }
@@ -906,6 +936,12 @@ function M.validate(raw, opts)
       return nil, "sum must be hex digits"
     end
     e.sum = raw.sum:lower()
+  end
+  if raw.path ~= nil then
+    if not M.is_path_ref(raw.path) then
+      return nil, "path must be a learning path <area>/<slug>, or a point of it <area>/<slug>#<key>"
+    end
+    e.path = raw.path
   end
   if (e.key or e.certainty or e.sum) and not e.source then
     return nil, "key, certainty and sum belong to an entry with a source"

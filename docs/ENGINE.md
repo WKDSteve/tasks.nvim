@@ -941,6 +941,24 @@ about the work time (`TIME/`) unless it is told `calendar = "study"` (capability
 Further training that is work belongs in `TIME/` (`training`, `online_training`). Everything private lies in the one
 folder `STUDY/` of an area, so it can be taken out of a vault as a whole.
 
+#### Time and learning paths
+
+An entry of either calendar can name the learning path it was spent on, or one point of it by its key (capability
+`time_path`), as the attribute `path` in the braces:
+
+```markdown
+- 19:00-20:30 training: Rust book {path=Learning/rust-basics#ownership}
+```
+
+- `time_add` and `time_set` take it as `path` (`null` removes it), `tasks time add|set` as `--path=`; `time_entries`
+  lists it. Only its form is checked there.
+- `check` warns `time-path-dangling` when no open or finished path has the id, or the open path has no point of that key.
+  The day file stays readable and the entry counts as before. A `path=` of another form is kept as an unknown attribute
+  (`time-unknown-attr`).
+- The check sum of an entry (`sum`) takes the path in only when there is one, so the sums of all older entries hold. An
+  imported entry given a path counts as changed by hand: the next import leaves it, and the path with it.
+- The iCalendar export never names it. The hours noted at a point (`{done_h=N}`) are not touched.
+
 #### Figures over a window (`time_stats`)
 
 `tasks_nvim.time_stats` (pure) and the read method `time_stats` (`tasks.time_stats`, capability `time_stats`;

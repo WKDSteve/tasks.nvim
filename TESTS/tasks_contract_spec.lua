@@ -165,6 +165,7 @@ return function(H)
     "time_study",
     "time_types",
     "time_ops",
+    "time_path",
     "touches",
     "project_paths",
     "vault_marker",

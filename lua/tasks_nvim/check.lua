@@ -134,7 +134,9 @@
 ---    name is no day), `time-date-mismatch`, `time-bad-tz`, `time-bad-line`, `time-bad-time`, `time-bad-type`,
 ---    `time-bad-attr`, `time-too-long`, `time-too-many`; each line message names its line. `time-unknown-type` and
 ---    `time-unknown-attr` (warnings): a type word or attribute the engine does not know, kept when the day is written. A broken day is not
----    written by the engine until it is mended (a line it cannot read would be lost). `time-open-past` (warning): an
+---    written by the engine until it is mended (a line it cannot read would be lost). `time-path-dangling` (warning): the learning
+---    path an entry names (`path=`) does not exist, open or finished, or the open path has no point of that key; the entry
+---    counts as before. `time-open-past` (warning): an
 ---    open entry (`HH:MM-`, or `-HH:MM` with an open beginning) on a day before today, which counts nothing until it is
 ---    given the time it lacks. `time-open-tz`
 ---    (warning): an open entry of today in a day file with a `tz`: it counts up to now on this machine's clock, the
@@ -1238,6 +1240,32 @@ local function contact_findings(findings, open_ids, names, scan_opts, is_finishe
   end
 end
 
+---Tells why the learning path (`<area>/<slug>`) or point (`<area>/<slug>#<key>`) a calendar entry names is none, or nil.
+---Each path is read once. A finished path is no fault, and its points are not looked up: its tree lies in the Backlog.
+---An open path whose tree cannot be read has findings of its own, not one per entry.
+---@param scan_opts table
+---@param is_finished fun(id: string): boolean
+---@return fun(ref: string): string|nil
+local function path_fault_of(scan_opts, is_finished)
+  local paths_mod = require("tasks_nvim.paths")
+  local trees = {}
+  return function(ref)
+    local id, key = ref:match("^([^#]+)#?(.*)$")
+    if trees[id] == nil then
+      local p = paths_mod.find(id, scan_opts)
+      trees[id] = p and { by_key = p.tree and p.tree.by_key } or false
+    end
+    local tree = trees[id]
+    if not tree then
+      return not is_finished(id) and "no learning path of that id" or nil
+    end
+    if key ~= "" and tree.by_key and not tree.by_key[key] then
+      return "the learning path has no point {#" .. key .. "}"
+    end
+    return nil
+  end
+end
+
 ---The findings of the day files of one calendar (`<area>/TIME/`, of study time `<area>/STUDY/`): a broken file with its own codes, every day of
 ---the areas checked (a window does not apply); an open entry of a day before `today` (`time-open-past`).
 ---@param findings Tasks.Finding[]
@@ -1245,7 +1273,8 @@ end
 ---@param scan_opts table
 ---@param today string
 ---@param calendar string
-local function time_findings(findings, names, scan_opts, today, calendar)
+---@param path_fault fun(ref: string): string|nil  # Why the learning path or point an entry names is none.
+local function time_findings(findings, names, scan_opts, today, calendar, path_fault)
   local te = require("tasks_nvim.time_entries")
   local root = scan_opts.root
   for _, name in ipairs(names) do
@@ -1270,16 +1299,27 @@ local function time_findings(findings, names, scan_opts, today, calendar)
             )
           )
         end
+        local fault = e.path and path_fault(e.path)
+        if fault then
+          add(
+            findings,
+            "warning",
+            "time-path-dangling",
+            day,
+            ("line %d: path %s: %s"):format(e.line, e.path, fault)
+          )
+        end
         for _, pair in ipairs(e.extra or {}) do
           add(
             findings,
             "warning",
             "time-unknown-attr",
             day,
-            ("line %d: the attribute '%s' is not known: it is kept"):format(
-              e.line,
-              fsio.clean(pair:match("^[^=]*"))
-            )
+            (
+              pair:match("^path=")
+                and "line %d: the attribute '%s' names no learning path (<area>/<slug> or <area>/<slug>#<key>, once): it is kept"
+              or "line %d: the attribute '%s' is not known: it is kept"
+            ):format(e.line, fsio.clean(pair:match("^[^=]*")))
           )
         end
       end
@@ -2860,8 +2900,9 @@ local function run_checks(opts)
   project_findings(findings, open_ids, names, scan_opts, is_finished, repos)
   meeting_findings(findings, hints, open_ids, names, scan_opts, is_finished, today, repos)
   contact_findings(findings, open_ids, names, scan_opts, is_finished)
+  local path_fault = path_fault_of(scan_opts, is_finished)
   for _, calendar in ipairs(require("tasks_nvim.time_entries").CALENDARS) do
-    time_findings(findings, names, scan_opts, today, calendar)
+    time_findings(findings, names, scan_opts, today, calendar, path_fault)
   end
   path_findings(findings, open_ids, names, scan_opts, is_finished, hints, repos)
   requires_findings(findings, names, scan_opts)

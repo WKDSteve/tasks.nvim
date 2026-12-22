@@ -1429,14 +1429,14 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 - `tasks time gaps [area] [--since=] [--until=] [--format=json]` prints the stretches between the entries of a day that no
   entry covers (default: today): the day, `HH:MM-HH:MM` and the length, one line each. Every type covers its time.
 - `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
-  [--calendar=work|study] [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
+  [--path=<area>/<slug>(#<key>)] [--calendar=work|study] [--dry-run]` adds an entry (`time_add`): `tasks time add Zeit 2026-12-01 all-day absence/vacation Urlaub`; `HH:MM-`
   begins an open entry (it counts up to now until it has its end), `-HH:MM` adds one of which only the end is known (it
   counts nothing until it has its beginning).
 - `tasks time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM]
-  [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]` changes one (`time_set`), only in what is
+  [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]` changes one (`time_set`), only in what is
   named: `tasks time set Zeit/2026-12-01#2 --end=17:30` closes an open entry, `--start=16:00` an open
-  beginning, `--time=13:00-` opens a closed one again. `--type=absence` without a reason drops the old reason; an empty `--title=`, `--tags=` or `--note=` removes
-  it. A changed beginning can change the place `n`: the answer names the new one.
+  beginning, `--time=13:00-` opens a closed one again. `--type=absence` without a reason drops the old reason; an empty `--title=`, `--tags=`, `--note=` or
+  `--path=` removes it. A changed beginning can change the place `n`: the answer names the new one.
 - `tasks time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]` removes one (`time_remove`; the place `n` as `time list`
   names it).
 - `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file
@@ -1447,6 +1447,10 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 [Study time](ENGINE.md#study-time-study)): `tasks time add Learning 2026-12-22 19:00-20:30 training "Rust book"
 --calendar=study`. `set` and `remove` take its id (`Learning/STUDY/2026-12-22#1`). `stats`, `gaps`, `export` and `import`
 are about the work time only and refuse the option.
+
+`--path=` of `add` and `set` names the learning path the time was spent on, or one point of it by its key:
+`--path=Learning/rust-basics#ownership` ([Time and learning paths](ENGINE.md#time-and-learning-paths)). `time list`
+shows it as a sixth column of a line that has one.
 
 The write commands go through the write door (`tasks-ops/1`) like every other write.
 

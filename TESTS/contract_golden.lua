@@ -789,8 +789,8 @@ function G.write_study(root)
     "date: 2026-01-05",
     "---",
     "",
-    "- 09:00-09:45 training: Rust book #rust",
-    "- 20:00-21:30 online_training: Course",
+    "- 09:00-09:45 training: Rust book #rust {path=lib.nvim/rust#ownership}",
+    "- 20:00-21:30 online_training: Course {path=lib.nvim/rust}",
     "",
   }, "\n"))
   fh:close()
@@ -1720,7 +1720,8 @@ G.cases = {
   },
   {
     -- the private study time of a window (capability `time_study`): the document names its calendar and so do the ids, no
-    -- type counts as work time or lowers the target, there are no gaps, and the work time of the same day is not in it
+    -- type counts as work time or lowers the target, there are no gaps, and the work time of the same day is not in it;
+    -- the entries name a learning path and a point of it (capability `time_path`)
     name = "time-study",
     method = "time_entries",
     fresh = true,

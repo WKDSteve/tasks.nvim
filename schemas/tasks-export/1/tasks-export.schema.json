@@ -1494,6 +1494,11 @@
         "source": { "type": "string", "description": "Where an imported entry came from (`time_import`); absent for an entry made here." },
         "key": { "type": "string", "description": "The key of the entry at its source: an import replaces by it." },
         "certainty": { "enum": ["measured", "likely", "manual"] },
+        "path": {
+          "type": "string",
+          "pattern": "^[^/#]+/[a-z0-9-]+(#[a-z0-9-]+)?$",
+          "description": "The learning path the time was spent on, `<area>/<slug>`, or one point of it, `<area>/<slug>#<key>` (capability `time_path`). It may name a path that is gone: `check` says so."
+        },
         "edited": { "type": "boolean", "description": "Imported and changed by hand since: an import leaves it as it is." },
         "tz": { "type": "string", "description": "The zone of the day file, when it names one." },
         "etag": { "$ref": "#/$defs/Etag" }

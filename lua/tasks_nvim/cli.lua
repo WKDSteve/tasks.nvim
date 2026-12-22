@@ -250,13 +250,14 @@ commands:
                                           minutes per type per period, then per tag (tasks.time_stats)
   time gaps [area] [--since=] [--until=] [--format=json]
                                           the stretches between the entries of a day no entry covers (default: today)
-  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--calendar=work|study] [--dry-run]
+  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--calendar=work|study] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md, with --calendar=study to the study time
                                           (<area>/STUDY/<day>.md, id <area>/STUDY/<day>#<n>, never work time); types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, break, lunch_break, away,
-                                          absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note
-  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]
-                                          change an entry; --end closes an open one, --start an open beginning; an empty --title=, --tags=
-                                          or --note= removes it
+                                          absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note;
+                                          --path: the learning path, or its point, the time was spent on
+  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]
+                                          change an entry; --end closes an open one, --start an open beginning; an empty --title=, --tags=,
+                                          --note= or --path= removes it
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
   time export [area] --from= --to= [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]
@@ -837,6 +838,7 @@ local SPECS = {
       "titles",
       "out",
       "calendar",
+      "path",
     },
     flag = { "dry-run" },
   },
@@ -3404,7 +3406,11 @@ TIME_SUBS.list = function(ctx, rest)
   for _, e in ipairs(doc.items) do
     local time = e.all_day and "all-day" or ((e.start or "") .. "-" .. (e["end"] or ""))
     local kind = e.type .. (e.reason and ("/" .. e.reason) or "")
-    ctx.say(("%s\t%s\t%s\t%s\t%s"):format(e.id, time, kind, e.title, table.concat(e.tags, ",")))
+    -- the learning path is a column of its own, only on a line that has one
+    local path = e.path and ("\t" .. e.path) or ""
+    ctx.say(
+      ("%s\t%s\t%s\t%s\t%s%s"):format(e.id, time, kind, e.title, table.concat(e.tags, ","), path)
+    )
   end
   for _, s in ipairs(doc.totals) do
     ctx.say(("total\t%s\t%d min\t%d day(s)"):format(s.type, s.minutes, s.days))
@@ -3540,7 +3546,7 @@ local function time_fields(time)
   return start and { start = start, ["end"] = stop } or nil
 end
 
----`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--calendar=work|study] [--dry-run]`:
+---`time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--calendar=work|study] [--dry-run]`:
 ---`HH:MM-` begins an open entry (it ends when `time_set` gives it its end), `-HH:MM` adds one of which only the end is
 ---known.
 TIME_SUBS.add = function(ctx, rest)
@@ -3548,12 +3554,12 @@ TIME_SUBS.add = function(ctx, rest)
   local area, date, time, kind, title = rest[1], rest[2], rest[3], rest[4], rest[5]
   if not area or not date or not time or not kind or #rest > 5 then
     ctx.warn(
-      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--calendar=work|study]'
+      'error: usage: time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--calendar=work|study]'
     )
     return 2
   end
   local entry = time_fields(time) or {}
-  entry.title, entry.note = title, opt.note
+  entry.title, entry.note, entry.path = title, opt.note, opt.path
   entry.type, entry.reason = kind:match("^([^/]+)/?(.*)$")
   if entry.reason == "" then
     entry.reason = nil
@@ -3571,9 +3577,9 @@ TIME_SUBS.add = function(ctx, rest)
 end
 
 ---The options `time set` changes an entry by, in the order the messages name them.
-local TIME_SET_OPTS = { "time", "start", "end", "type", "title", "tags", "note" }
+local TIME_SET_OPTS = { "time", "start", "end", "type", "title", "tags", "note", "path" }
 
----The patch of `time_set` the options describe; an empty `--title=`, `--tags=` or `--note=` removes the field.
+---The patch of `time_set` the options describe; an empty `--title=`, `--tags=`, `--note=` or `--path=` removes the field.
 ---@param opt table
 ---@return table|nil patch
 ---@return string|nil err
@@ -3612,7 +3618,7 @@ local function time_patch(opt)
     end
     patch.type, patch.reason = kind, reason ~= "" and reason or vim.NIL
   end
-  for _, k in ipairs({ "title", "note" }) do
+  for _, k in ipairs({ "title", "note", "path" }) do
     if opt[k] then
       patch[k] = opt[k] ~= "" and opt[k] or vim.NIL
     end
@@ -3628,11 +3634,11 @@ local function time_patch(opt)
 end
 
 ---`time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>]
----[--title=] [--tags=a,b] [--note=] [--dry-run]`: change an entry (`time_set`); `--end` closes an open one, `--start` an open beginning.
+---[--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]`: change an entry (`time_set`); `--end` closes an open one, `--start` an open beginning.
 TIME_SUBS.set = function(ctx, rest)
   if not rest[1] or #rest > 1 then
     ctx.warn(
-      "error: usage: time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--dry-run]"
+      "error: usage: time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--dry-run]"
     )
     return 2
   end
@@ -3844,6 +3850,10 @@ commands.time = function(ctx)
         return 2
       end
     end
+  end
+  if ctx.args.opt.path ~= nil and sub ~= "add" and sub ~= "set" then
+    ctx.warn("error: --path belongs to time add and time set")
+    return 2
   end
   -- the figures, the export, the gaps and an import are about the work time only: never study time without a word
   if ctx.args.opt.calendar ~= nil and fn and sub ~= "list" and sub ~= "add" then

@@ -38,6 +38,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A calendar entry can name the learning path it was spent on, or a point of it (`tasks-export/1` and `tasks-ops/1`,
+  additive, capability `time_path`): `{path=<area>/<slug>#<key>}` in the day file of either calendar, `path` in
+  `time_entries`, `time_add` and `time_set`, `--path=` of `tasks time add|set`. `check` warns `time-path-dangling` when
+  the path or the point does not exist. Day files and check sums without a path stay as they were. An engine before
+  the unknown attributes (see Changed) refuses a day file with one. Spec `tasks_time_path_spec`.
 - Private study time (`tasks-export/1` and `tasks-ops/1`, additive, capability `time_study`): a calendar of its own in
   `<area>/STUDY/<YYYY-MM-DD>.md`, in the line format of the calendar entries. `time_entries` and `time_add` take
   `calendar: "study"`, `tasks time list` and `tasks time add` `--calendar=study`; its ids are `<area>/STUDY/<date>#<n>`,

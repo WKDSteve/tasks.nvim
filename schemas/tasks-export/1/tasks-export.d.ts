@@ -3294,6 +3294,10 @@ export interface TimeEntryItem {
   key?: string;
   certainty?: "measured" | "likely" | "manual";
   /**
+   * The learning path the time was spent on, `<area>/<slug>`, or one point of it, `<area>/<slug>#<key>` (capability `time_path`). It may name a path that is gone: `check` says so.
+   */
+  path?: string;
+  /**
    * Imported and changed by hand since: an import leaves it as it is.
    */
   edited: boolean;

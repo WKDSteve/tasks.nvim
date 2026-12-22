@@ -277,11 +277,12 @@ function M.fields_of(e)
   out.reason = e.reason
   out.note = e.note ~= "" and e.note or nil
   out.source, out.key, out.certainty, out.sum = e.source, e.key, e.certainty, e.sum
+  out.path = e.path
   return out
 end
 
 ---Change entry `n` of a day: `patch` maps fields to their new value (`vim.NIL` removes `reason`, `note`, `title`,
----`tags`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
+---`tags`, `path`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
 ---closes an open entry; `open = true` opens a closed one again (its end goes). The same for the other side: a `start`
 ---closes an open beginning, `open_start = true` opens it (the start goes).
 ---@param id string  # `<area>/<date>#<n>`, of study time `<area>/STUDY/<date>#<n>`
