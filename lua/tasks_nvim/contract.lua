@@ -194,6 +194,7 @@ M.CAPABILITIES = {
   "task_finished",
   "task_tree",
   "tick_step",
+  "time_by_path",
   "time_entries",
   "time_export_ics",
   "time_gaps",
@@ -4509,6 +4510,134 @@ function M.time_stats(params, opts)
     doc.incomplete = vim.tbl_map(function(e)
       return redact(root, tostring(e))
     end, type(errors) == "table" and errors or {})
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+---A row of `time_by_path` as the document carries it: the sums of the two calendars and their sum.
+---@param r Tasks.TimeByPathRow
+---@return table
+local function path_time_row(r)
+  return {
+    work = json.object(r.work),
+    study = json.object(r.study),
+    total = json.object(r.total),
+    overlap = r.overlap,
+  }
+end
+
+---`tasks.time_by_path`: the recorded time per learning path over a window of days (`since` to `until`, both given, at
+---most `time_entries.MAX_DAYS` days; `area` an area or a group, of the day files, not of the paths), and per point:
+---from the work time (`work`), from the private study time (`study`) and the sum (`total`). The one read that holds both
+---calendars, so it keeps them apart in every row; `time_stats` stays about the work time. The rules:
+---`tasks_nvim.time_by_path`. A path says its `state`: `open`, `done` (its points are not looked up: its tree lies in the
+---Backlog) or `missing`; a point the open path does not have says `missing`. The hours noted by hand (`{done_h=N}`) are
+---not in here: `tasks.path` has them. The revision is over the day files read, the minute of now while an open entry of
+---today is in the window, and what is said of the paths. Capability `time_by_path`.
+---@param params table
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.time_by_path(params, opts)
+  local te = require("tasks_nvim.time_entries")
+  params = params or {}
+  if not model.is_date(params.since) or not model.is_date(params["until"]) then
+    return nil, bad_argument("since and until must be days (YYYY-MM-DD)")
+  end
+  if params.since > params["until"] then
+    return nil, bad_argument("since is after until")
+  end
+  local span = model.days_between(params.since, params["until"])
+  if span and span + 1 > te.MAX_DAYS then
+    return nil, bad_argument(("a window holds %d days at most"):format(te.MAX_DAYS))
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local area_set
+    if params.area ~= nil then
+      local scope = vault.area_scope(root, params.area)
+      if not scope then
+        return nil,
+          {
+            code = "not_found",
+            message = "unknown area: " .. tostring(params.area),
+            retryable = false,
+          }
+      end
+      area_set = scope.set
+    end
+    -- one clock for both calendars: read apart, an open entry of each could count to another minute
+    local moment = os.time()
+    local clock = {
+      today = opts and opts.today or tostring(os.date("%Y-%m-%d", moment)),
+      time = opts and opts.time or tostring(os.date("%H:%M", moment)),
+    }
+    local days, lines, problems, incomplete = {}, {}, {}, {}
+    for _, calendar in ipairs(te.CALENDARS) do
+      local list, errors = te.all({
+        root = root,
+        since = params.since,
+        ["until"] = params["until"],
+        areas = area_set,
+        calendar = calendar,
+      })
+      list = list or {}
+      days[calendar] = list
+      local now_line = open_now(list, clock)
+      if now_line then
+        lines[#lines + 1] = calendar .. "\t" .. now_line
+      end
+      for _, day in ipairs(list) do
+        lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
+        for i, msg in ipairs(day.errors) do
+          problems[#problems + 1] = json.object({
+            id = day.id,
+            file = relative(root, day.path) or vim.fs.basename(day.path),
+            code = day.error_codes[i] or "invalid",
+            msg = redact(root, msg),
+          })
+        end
+      end
+      for _, e in ipairs(type(errors) == "table" and errors or {}) do
+        incomplete[#incomplete + 1] = redact(root, tostring(e))
+      end
+    end
+    local s = require("tasks_nvim.time_by_path").build(days, params.since, params["until"])
+    local doc = M.head("tasks.time_by_path", root)
+    doc.since, doc["until"], doc.area = params.since, params["until"], params.area
+    doc.totals = json.object(path_time_row(s.totals))
+    local paths_mod = require("tasks_nvim.paths")
+    local resolver = require("tasks_nvim.wikilinks").resolver(root)
+    doc.paths = vim.tbl_map(function(r)
+      local f = paths_mod.find(r.id, { root = root, link_resolver = resolver })
+      local finished = not f and scan.find_done(r.id, { root = root }) or nil
+      local by_key = f and f.tree and f.tree.by_key
+      local row = path_time_row(r)
+      row.id = r.id
+      row.state = f and "open" or finished and "done" or "missing"
+      local title = f and f.title or finished and finished.title
+      row.title = title and clip(title, M.LIMITS.title) or nil
+      lines[#lines + 1] = ("path\t%s\t%s\t%s"):format(r.id, row.state, row.title or "")
+      row.points = vim.tbl_map(function(p)
+        local point = path_time_row(p)
+        point.key = p.key
+        if p.key and by_key then
+          local node = by_key[p.key]
+          point.label = node and clip(node.label, M.LIMITS.title) or nil
+          point.missing = not node or nil
+          lines[#lines + 1] = ("point\t%s\t%s"):format(p.key, node and point.label or "\0")
+        end
+        return json.object(point)
+      end, r.points)
+      row.points_truncated = r.points_truncated
+      return json.object(row)
+    end, s.paths)
+    doc.truncated = s.truncated
+    doc.problems = problems
+    doc.incomplete = incomplete
     return seal(doc, builder.rev_of(lines)), nil
   end)
 end

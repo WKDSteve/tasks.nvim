@@ -131,6 +131,7 @@
     "task_finished",
     "task_tree",
     "tick_step",
+    "time_by_path",
     "time_entries",
     "time_export_ics",
     "time_gaps",

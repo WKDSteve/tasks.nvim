@@ -796,6 +796,50 @@ function G.write_study(root)
   fh:close()
 end
 
+---Write the time of the golden case `time-by-path` into `root`: work and study time at one path (at a point, at one that
+---is gone, at none; 15 minutes in both calendars at once) and work time at a path that does not exist.
+---@param root string
+function G.write_time_by_path(root)
+  local function write(path, lines)
+    vim.fn.mkdir(vim.fs.dirname(root .. "/lib.nvim/" .. path), "p")
+    local fh = assert(io.open(root .. "/lib.nvim/" .. path, "wb"))
+    fh:write(table.concat(lines, "\n"))
+    fh:close()
+  end
+  write("ROADMAP/paths/rust.md", {
+    "---",
+    "title: Rust",
+    "status: doing",
+    "areas: [lib.nvim]",
+    "---",
+    "",
+    "## Lernpunkte",
+    "",
+    "- [ ] Ownership {#ownership}",
+    "",
+  })
+  write("TIME/2026-01-05.md", {
+    "---",
+    "date: 2026-01-05",
+    "---",
+    "",
+    "- 09:00-10:00 training: Course {path=lib.nvim/rust#ownership}",
+    "- 11:00-11:30 training {path=lib.nvim/gone}",
+    "- 13:00-15:00 work: No path",
+    "",
+  })
+  write("STUDY/2026-01-05.md", {
+    "---",
+    "date: 2026-01-05",
+    "---",
+    "",
+    "- all-day training {path=lib.nvim/rust}",
+    "- 09:45-10:30 training: Book {path=lib.nvim/rust#ownership}",
+    "- 20:00-20:20 training {path=lib.nvim/rust#dropped}",
+    "",
+  })
+end
+
 ---Write the open calendar entries of the golden cases `time-open-entries` and `time-open-stats` into `root`: one begun
 ---today (`G.today`) that counts up to `G.time`, a closed one before it, and one of the day before that was never ended
 ---(it counts nothing).
@@ -1728,6 +1772,18 @@ G.cases = {
     request = function(root)
       G.write_study(root)
       return '{"params":{"since":"2026-01-01","until":"2026-01-31","calendar":"study"}}'
+    end,
+  },
+  {
+    -- the time per learning path (capability `time_by_path`): work and study apart and as a sum, the minutes in both at
+    -- once in `overlap`, a point that is gone and a path that does not exist kept as `missing`, the time without a
+    -- point last
+    name = "time-by-path",
+    method = "time_by_path",
+    fresh = true,
+    request = function(root)
+      G.write_time_by_path(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-31"}}'
     end,
   },
   {

@@ -1,0 +1,161 @@
+{
+  "digest": "sha256:018f6e5eca9d0700",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.time_by_path",
+  "paths": [
+    {
+      "id": "lib.nvim/rust",
+      "overlap": 15,
+      "points": [
+        {
+          "key": "ownership",
+          "label": "Ownership",
+          "overlap": 15,
+          "study": {
+            "count": 1,
+            "days": 0,
+            "minutes": 45
+          },
+          "total": {
+            "count": 2,
+            "days": 0,
+            "minutes": 105
+          },
+          "work": {
+            "count": 1,
+            "days": 0,
+            "minutes": 60
+          }
+        },
+        {
+          "key": "dropped",
+          "missing": true,
+          "overlap": 0,
+          "study": {
+            "count": 1,
+            "days": 0,
+            "minutes": 20
+          },
+          "total": {
+            "count": 1,
+            "days": 0,
+            "minutes": 20
+          },
+          "work": {
+            "count": 0,
+            "days": 0,
+            "minutes": 0
+          }
+        },
+        {
+          "overlap": 0,
+          "study": {
+            "count": 1,
+            "days": 1,
+            "minutes": 0
+          },
+          "total": {
+            "count": 1,
+            "days": 1,
+            "minutes": 0
+          },
+          "work": {
+            "count": 0,
+            "days": 0,
+            "minutes": 0
+          }
+        }
+      ],
+      "state": "open",
+      "study": {
+        "count": 3,
+        "days": 1,
+        "minutes": 65
+      },
+      "title": "Rust",
+      "total": {
+        "count": 4,
+        "days": 1,
+        "minutes": 125
+      },
+      "work": {
+        "count": 1,
+        "days": 0,
+        "minutes": 60
+      }
+    },
+    {
+      "id": "lib.nvim/gone",
+      "overlap": 0,
+      "points": [
+        {
+          "overlap": 0,
+          "study": {
+            "count": 0,
+            "days": 0,
+            "minutes": 0
+          },
+          "total": {
+            "count": 1,
+            "days": 0,
+            "minutes": 30
+          },
+          "work": {
+            "count": 1,
+            "days": 0,
+            "minutes": 30
+          }
+        }
+      ],
+      "state": "missing",
+      "study": {
+        "count": 0,
+        "days": 0,
+        "minutes": 0
+      },
+      "total": {
+        "count": 1,
+        "days": 0,
+        "minutes": 30
+      },
+      "work": {
+        "count": 1,
+        "days": 0,
+        "minutes": 30
+      }
+    }
+  ],
+  "plugin": "tasks.nvim",
+  "problems": [],
+  "rev": "rev:35b9b6",
+  "schema": 1,
+  "since": "2026-01-01",
+  "totals": {
+    "overlap": 15,
+    "study": {
+      "count": 3,
+      "days": 1,
+      "minutes": 65
+    },
+    "total": {
+      "count": 5,
+      "days": 1,
+      "minutes": 155
+    },
+    "work": {
+      "count": 2,
+      "days": 0,
+      "minutes": 90
+    }
+  },
+  "until": "2026-01-31",
+  "vault": {
+    "id": "vault"
+  }
+}

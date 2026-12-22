@@ -927,7 +927,8 @@ for a program such as Outlook to subscribe to. Nothing is written into the vault
 #### Study time (`STUDY/`)
 
 Private study time has a calendar of its own: `<area>/STUDY/<YYYY-MM-DD>.md`, the same day files with the same lines,
-types and limits. It is **never work time**. The two calendars are never read together, and every reader and writer is
+types and limits. It is **never work time**. Only the [time per learning path](#time-per-learning-path-time_by_path) reads both
+calendars, and keeps them apart; every other reader and writer is
 about the work time (`TIME/`) unless it is told `calendar = "study"` (capability `time_study`):
 
 - `time_stats`, `time_export_ics`, `time_import` and `gaps` have no such choice. So study time is in no sum of work
@@ -958,6 +959,27 @@ An entry of either calendar can name the learning path it was spent on, or one p
 - The check sum of an entry (`sum`) takes the path in only when there is one, so the sums of all older entries hold. An
   imported entry given a path counts as changed by hand: the next import leaves it, and the path with it.
 - The iCalendar export never names it. The hours noted at a point (`{done_h=N}`) are not touched.
+
+#### Time per learning path (`time_by_path`)
+
+`tasks_nvim.time_by_path` (pure) and the read method `time_by_path` (`tasks.time_by_path`, capability `time_by_path`;
+`tasks time paths`) count the entries that name a learning path, per path and per point, over a window of days (as
+`time_stats`: at most 400, `area` that of the day files):
+
+- `work` is the time from `TIME/`, `study` the time from `STUDY/`, whatever the type of the entry: a `work` entry in
+  `STUDY/` stays study time. `total` is the sum of the two. `time_stats` is as it was and knows no study time.
+- Inside each calendar the entries count as in `time_stats`: hand-made before imported and no minute of a type or
+  category twice (an entry without a path takes its minutes too), a day-long entry is a day and no minutes, an open entry
+  counts up to now on its day and nothing on another (`open`), an open beginning counts nothing (`open_start`), an entry
+  never leaves its day and only the days of the window count.
+- **An entry in each calendar at the same time counts in both, so twice in `total`**, and `overlap` says how many minutes
+  those are. The same minute cannot be work and private, so one of the two entries is wrong, and the engine cannot know
+  which; cutting one would let study time change a figure of the work time or the other way round, and `total` would no
+  longer be the sum of the two figures beside it. A reader that wants the time covered takes `total` minus `overlap`.
+- Nothing is lost: the time of an entry that names no point is in the last point row, which has no `key`; a point the
+  open path does not have (any more) and a path that does not exist keep their rows and say so (`missing`). The points
+  of a finished path are not looked up.
+- The hours noted by hand (`{done_h=N}`) are another figure, shown beside this one, never mixed with it.
 
 #### Figures over a window (`time_stats`)
 

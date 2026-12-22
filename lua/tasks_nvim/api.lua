@@ -351,6 +351,17 @@ local methods = {
       return contract.time_read_ics(params, opts)
     end,
   },
+  time_by_path = {
+    params = {
+      since = "string",
+      ["until"] = "string",
+      area = "string",
+    },
+    required = { "since", "until" },
+    run = function(params, opts)
+      return contract.time_by_path(params, opts)
+    end,
+  },
   time_stats = {
     params = {
       since = "string",

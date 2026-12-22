@@ -1426,6 +1426,12 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
   `tasks.time_stats`): one line per period (`period`, `from..to`, `work H:MM`, the minutes per type, a day-long entry
   as `<n>d`, an absence per reason), then one `tag` line per tag with its minutes (`(none)` for the entries without a
   tag). `--format=json` prints the whole document (also the weekdays and the quarter hours of the day).
+- `tasks time paths [area] [--since=] [--until=] [--format=json]` prints the time per learning path over a window (the
+  window as for `time stats`; `tasks.time_by_path`): a line `path`, the id, `work H:MM`, `study H:MM` (the private study
+  time), `total H:MM`, the title; below it a line `point` per point with time (`(no point)`: time at the path itself);
+  last the line `total`. A day-long entry is `+<n>d`, `(overlap H:MM)` are minutes recorded in both calendars at once (in
+  the total twice), `(missing)` is a path or point that does not exist. It always reads both calendars and takes no
+  `--calendar`.
 - `tasks time gaps [area] [--since=] [--until=] [--format=json]` prints the stretches between the entries of a day that no
   entry covers (default: today): the day, `HH:MM-HH:MM` and the length, one line each. Every type covers its time.
 - `tasks time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=]
@@ -1446,7 +1452,7 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
 `--calendar=study` of `list` and `add` is the private study time (`<area>/STUDY/<day>.md`,
 [Study time](ENGINE.md#study-time-study)): `tasks time add Learning 2026-12-22 19:00-20:30 training "Rust book"
 --calendar=study`. `set` and `remove` take its id (`Learning/STUDY/2026-12-22#1`). `stats`, `gaps`, `export` and `import`
-are about the work time only and refuse the option.
+are about the work time only and refuse the option; `paths` reads both and keeps them apart.
 
 `--path=` of `add` and `set` names the learning path the time was spent on, or one point of it by its key:
 `--path=Learning/rust-basics#ownership` ([Time and learning paths](ENGINE.md#time-and-learning-paths)). `time list`

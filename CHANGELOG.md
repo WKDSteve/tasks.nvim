@@ -38,6 +38,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The recorded time per learning path (`tasks-export/1`, additive, capability `time_by_path`): the read method
+  `time_by_path` { since, until, area? } gives `tasks.time_by_path`, per path and per point the time from the work time
+  (`work`), from the private study time (`study`) and the sum (`total`). `total` is always `work` plus `study`; minutes
+  recorded in both calendars at once are named in `overlap`. Time at a path without a point, at a point or at a path that
+  does not exist keeps a row of its own. `time_stats` and the hours noted by hand (`done_h`) are untouched.
+  `tasks time paths` prints it. Spec `tasks_time_by_path_spec`, golden `time-by-path`.
 - A calendar entry can name the learning path it was spent on, or a point of it (`tasks-export/1` and `tasks-ops/1`,
   additive, capability `time_path`): `{path=<area>/<slug>#<key>}` in the day file of either calendar, `path` in
   `time_entries`, `time_add` and `time_set`, `--path=` of `tasks time add|set`. `check` warns `time-path-dangling` when

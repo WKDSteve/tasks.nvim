@@ -36,6 +36,7 @@ export type TasksExport =
   | ContactsExport
   | TimeEntries
   | TimeStats
+  | TimeByPath
   | Reports
   | ReportDocument
   | RuleDocument
@@ -1456,6 +1457,36 @@ export type TimeStats = Head & {
     last: number;
     by_type: TimeStatsSum[];
   }[];
+  problems: {
+    id: string;
+    file: string;
+    code: string;
+    msg: string;
+  }[];
+  incomplete: string[];
+};
+/**
+ * tasks.time_by_path: the recorded time per learning path over a window of days (at most 400) and per point of it, from the work time and from the private study time apart, and their sum. Only entries that name a path (`path`, capability `time_path`) are in it, whatever their type: the calendar an entry stands in decides between `work` and `study`. The hours noted by hand at the points (`{done_h=N}`) are not in it, `tasks.path` has them. Capability `time_by_path`.
+ */
+export type TimeByPath = Head & {
+  kind: "tasks.time_by_path";
+  rev: Rev;
+  digest: Digest;
+  since: Date;
+  until: Date;
+  /**
+   * The area (or group) of the day files read; the paths may be of any area.
+   */
+  area?: string;
+  totals: TimeByPathTotals;
+  /**
+   * Most minutes first, then most days, then by id.
+   */
+  paths: TimeByPathRow[];
+  /**
+   * More than 500 paths: the ones with the least time are left out (`totals` counts them).
+   */
+  truncated?: true;
   problems: {
     id: string;
     file: string;
@@ -3422,6 +3453,81 @@ export interface TimeStatsPeriod {
     reason?: string;
     title: string;
   }[];
+}
+/**
+ * The time of every entry of the window that names a learning path, also of the paths a truncated list leaves out.
+ */
+export interface TimeByPathTotals {
+  work: TimeByPathSum;
+  study: TimeByPathSum;
+  total: TimeByPathSum;
+  overlap: number;
+}
+/**
+ * Recorded time in a row of `tasks.time_by_path`: the minutes that count of the timed entries (as in `tasks.time_stats`) and the day-long ones as days.
+ */
+export interface TimeByPathSum {
+  minutes: number;
+  /**
+   * The day-long entries; they never count as minutes.
+   */
+  days: number;
+  /**
+   * The entries, also those that count no minute.
+   */
+  count: number;
+  /**
+   * An open entry of today counts in here, with its minutes up to now: they grow until it has its end.
+   */
+  open?: true;
+  /**
+   * An entry with an open beginning is in here, of any day: its length is not known and missing in the minutes.
+   */
+  open_start?: true;
+}
+/**
+ * The recorded time of one learning path: `work` from the work time (`<area>/TIME/`), `study` from the private study time (`<area>/STUDY/`), `total` always the sum of the two. `overlap` are the minutes the path has in both calendars at the same time: they are in `total` twice.
+ */
+export interface TimeByPathRow {
+  id: string;
+  /**
+   * `done`: finished, its points are not looked up. `missing`: no learning path of that id; its time counts as before.
+   */
+  state: "open" | "done" | "missing";
+  /**
+   * Absent for a missing path.
+   */
+  title?: string;
+  work: TimeByPathSum;
+  study: TimeByPathSum;
+  total: TimeByPathSum;
+  overlap: number;
+  /**
+   * The points with time, most minutes first, then the time without a point. Their sums add up to those of the path.
+   */
+  points: TimeByPathPoint[];
+  /**
+   * More than 500 points: the ones with the least time are left out.
+   */
+  points_truncated?: true;
+}
+/**
+ * The recorded time at one point of a learning path; the row without `key` (the last one) is the time at the path that names no point.
+ */
+export interface TimeByPathPoint {
+  key?: string;
+  /**
+   * The text of the point; absent when it does not exist and when the path is not open.
+   */
+  label?: string;
+  /**
+   * The open path has no point of that key (any more). Its time counts as before.
+   */
+  missing?: true;
+  work: TimeByPathSum;
+  study: TimeByPathSum;
+  total: TimeByPathSum;
+  overlap: number;
 }
 /**
  * A report (`<area>/ROADMAP/reports/`) or reference work (`<area>/ROADMAP/nachschlagewerke/`). A file that does not follow the form is listed all the same.

@@ -101,6 +101,9 @@
       "$ref": "#/$defs/TimeStats"
     },
     {
+      "$ref": "#/$defs/TimeByPath"
+    },
+    {
       "$ref": "#/$defs/Reports"
     },
     {
@@ -1627,6 +1630,96 @@
         }
       },
       "additionalProperties": false
+    },
+    "TimeByPathSum": {
+      "description": "Recorded time in a row of `tasks.time_by_path`: the minutes that count of the timed entries (as in `tasks.time_stats`) and the day-long ones as days.",
+      "type": "object",
+      "required": ["minutes", "days", "count"],
+      "properties": {
+        "minutes": { "type": "integer", "minimum": 0 },
+        "days": { "type": "integer", "minimum": 0, "description": "The day-long entries; they never count as minutes." },
+        "count": { "type": "integer", "minimum": 0, "description": "The entries, also those that count no minute." },
+        "open": { "const": true, "description": "An open entry of today counts in here, with its minutes up to now: they grow until it has its end." },
+        "open_start": { "const": true, "description": "An entry with an open beginning is in here, of any day: its length is not known and missing in the minutes." }
+      },
+      "additionalProperties": false
+    },
+    "TimeByPathTotals": {
+      "description": "The time of every entry of the window that names a learning path, also of the paths a truncated list leaves out.",
+      "type": "object",
+      "required": ["work", "study", "total", "overlap"],
+      "properties": {
+        "work": { "$ref": "#/$defs/TimeByPathSum" },
+        "study": { "$ref": "#/$defs/TimeByPathSum" },
+        "total": { "$ref": "#/$defs/TimeByPathSum" },
+        "overlap": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "TimeByPathPoint": {
+      "description": "The recorded time at one point of a learning path; the row without `key` (the last one) is the time at the path that names no point.",
+      "type": "object",
+      "required": ["work", "study", "total", "overlap"],
+      "properties": {
+        "key": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "description": "The text of the point; absent when it does not exist and when the path is not open." },
+        "missing": { "const": true, "description": "The open path has no point of that key (any more). Its time counts as before." },
+        "work": { "$ref": "#/$defs/TimeByPathSum" },
+        "study": { "$ref": "#/$defs/TimeByPathSum" },
+        "total": { "$ref": "#/$defs/TimeByPathSum" },
+        "overlap": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "TimeByPathRow": {
+      "description": "The recorded time of one learning path: `work` from the work time (`<area>/TIME/`), `study` from the private study time (`<area>/STUDY/`), `total` always the sum of the two. `overlap` are the minutes the path has in both calendars at the same time: they are in `total` twice.",
+      "type": "object",
+      "required": ["id", "state", "work", "study", "total", "overlap", "points"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[^/#]+/[^/#]+$" },
+        "state": { "enum": ["open", "done", "missing"], "description": "`done`: finished, its points are not looked up. `missing`: no learning path of that id; its time counts as before." },
+        "title": { "type": "string", "description": "Absent for a missing path." },
+        "work": { "$ref": "#/$defs/TimeByPathSum" },
+        "study": { "$ref": "#/$defs/TimeByPathSum" },
+        "total": { "$ref": "#/$defs/TimeByPathSum" },
+        "overlap": { "type": "integer", "minimum": 0 },
+        "points": { "type": "array", "items": { "$ref": "#/$defs/TimeByPathPoint" }, "description": "The points with time, most minutes first, then the time without a point. Their sums add up to those of the path." },
+        "points_truncated": { "const": true, "description": "More than 500 points: the ones with the least time are left out." }
+      },
+      "additionalProperties": false
+    },
+    "TimeByPath": {
+      "description": "tasks.time_by_path: the recorded time per learning path over a window of days (at most 400) and per point of it, from the work time and from the private study time apart, and their sum. Only entries that name a path (`path`, capability `time_path`) are in it, whatever their type: the calendar an entry stands in decides between `work` and `study`. The hours noted by hand at the points (`{done_h=N}`) are not in it, `tasks.path` has them. Capability `time_by_path`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "since", "until", "totals", "paths", "problems", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.time_by_path" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "since": { "$ref": "#/$defs/Date" },
+        "until": { "$ref": "#/$defs/Date" },
+        "area": { "type": "string", "description": "The area (or group) of the day files read; the paths may be of any area." },
+        "totals": { "$ref": "#/$defs/TimeByPathTotals" },
+        "paths": { "type": "array", "items": { "$ref": "#/$defs/TimeByPathRow" }, "description": "Most minutes first, then most days, then by id." },
+        "truncated": { "const": true, "description": "More than 500 paths: the ones with the least time are left out (`totals` counts them)." },
+        "problems": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "file", "code", "msg"],
+            "properties": {
+              "id": { "type": "string" },
+              "file": { "type": "string" },
+              "code": { "type": "string" },
+              "msg": { "type": "string" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "incomplete": { "type": "array", "items": { "type": "string" } }
+      },
+      "unevaluatedProperties": false
     },
     "TimeStats": {
       "description": "tasks.time_stats: the figures of the calendar entries that are no meetings of a window of days (at most 400): the sums per day, ISO week, month and year by type (`days`, `weeks`, `months`, `years`: the series for a heatmap and a trend), per tag (`tags`, the entries without a tag in the last row, which has no `tag`; an entry with two tags counts in both), per ISO weekday (`weekdays`, 1 Monday .. 7 Sunday) and per quarter hour of the day (`quarters`, 96 slots, `first`/`last`: the days whose first `work` begins or whose last `work` ends there). The times are the wall times of the day files as written; `zones` names the zones the window's days give. A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`. Capability `time_stats`.",

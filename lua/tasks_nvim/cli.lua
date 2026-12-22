@@ -248,6 +248,9 @@ commands:
   time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]
                                           the figures of a window (default: this month to today, by week): work and
                                           minutes per type per period, then per tag (tasks.time_stats)
+  time paths [area] [--since=] [--until=] [--format=json]
+                                          the time per learning path and point (default: this month to today): from the
+                                          work time, from the private study time, and the sum (tasks.time_by_path)
   time gaps [area] [--since=] [--until=] [--format=json]
                                           the stretches between the entries of a day no entry covers (default: today)
   time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--calendar=work|study] [--dry-run]
@@ -3464,6 +3467,87 @@ TIME_SUBS.gaps = function(ctx, rest)
   return 0
 end
 
+---The window of the figures: the first of this month to today; without `--since` it begins on the first of the month of
+---`--until`; a `--since` after today without `--until` is that one day.
+---@param ctx Tasks.CliCtx
+---@return string since
+---@return string until_
+local function figures_window(ctx)
+  local opt = ctx.args.opt
+  local since, until_ = opt.since, opt["until"]
+  if since == nil then
+    -- the first of the month the window ends in (of today when --until is not given either)
+    local last = type(until_) == "string" and until_ or ctx.eo.today
+    since = last:sub(1, 8) .. "01"
+  end
+  if until_ == nil then
+    -- a window that begins after today (a month planned ahead) ends on its first day unless --until says more
+    until_ = (type(since) == "string" and since > ctx.eo.today) and since or ctx.eo.today
+  end
+  return since, until_
+end
+
+---`time paths [area] [--since=] [--until=] [--format=json]`: the time per learning path (`tasks.time_by_path`, the window
+---as in `time stats`): a line per path, each followed by its points when it has time at one, then the sum. The columns:
+---what it is, the id, the work, the study time, the sum (the minutes recorded in both calendars at once named), the title.
+TIME_SUBS.paths = function(ctx, rest)
+  local opt = ctx.args.opt
+  if foreign_opts(ctx, "paths") then
+    return 2
+  end
+  for _, k in ipairs({ "type", "tag", "source", "by" }) do
+    if opt[k] ~= nil then
+      ctx.warn(("error: time paths does not take --%s"):format(k))
+      return 2
+    end
+  end
+  local since, until_ = figures_window(ctx)
+  local doc, err = contract.time_by_path(
+    { since = since, ["until"] = until_, area = rest[1] or opt.area },
+    { root = ctx.eo.root }
+  )
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  local function time(s)
+    return h_mm(s.minutes) .. (s.days > 0 and ("+%dd"):format(s.days) or "")
+  end
+  local function line(kind, id, r, title)
+    local both = r.overlap > 0 and (" (overlap %s)"):format(h_mm(r.overlap)) or ""
+    ctx.say(
+      ("%s\t%s\twork %s\tstudy %s\ttotal %s%s\t%s"):format(
+        kind,
+        id,
+        time(r.work),
+        time(r.study),
+        time(r.total),
+        both,
+        title
+      )
+    )
+  end
+  for _, p in ipairs(doc.paths) do
+    line("path", p.id, p, p.state == "missing" and "(missing)" or p.title or "")
+    -- the row without a key alone says nothing the path's line does not
+    if #p.points > 1 or (p.points[1] and p.points[1].key) then
+      for _, n in ipairs(p.points) do
+        local title = not n.key and "(no point)" or n.missing and "(missing)" or n.label or ""
+        line("point", n.key and (p.id .. "#" .. n.key) or p.id, n, title)
+      end
+    end
+  end
+  line("total", "", doc.totals, "")
+  for _, p in ipairs(doc.problems) do
+    ctx.warn(("warn: %s: %s"):format(p.file, p.msg))
+  end
+  return 0
+end
+
 ---`time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]`: the figures of a window
 ---(default: the first of this month to today, by week; without `--since` the window begins on the first of the month
 ---of `--until`; a `--since` after today without `--until` is that one day; `tasks.time_stats`): a line per period
@@ -3479,16 +3563,7 @@ TIME_SUBS.stats = function(ctx, rest)
     ctx.warn("error: --by must be day, week, month or year")
     return 2
   end
-  local since, until_ = opt.since, opt["until"]
-  if since == nil then
-    -- the first of the month the window ends in (of today when --until is not given either)
-    local last = type(until_) == "string" and until_ or ctx.eo.today
-    since = last:sub(1, 8) .. "01"
-  end
-  if until_ == nil then
-    -- a window that begins after today (a month planned ahead) ends on its first day unless --until says more
-    until_ = (type(since) == "string" and since > ctx.eo.today) and since or ctx.eo.today
-  end
+  local since, until_ = figures_window(ctx)
   local doc, err = contract.time_stats({
     since = since,
     ["until"] = until_,
@@ -3836,7 +3911,7 @@ TIME_SUBS.read = function(ctx, rest)
   return 0
 end
 
----`tasks time list|stats|gaps|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`)
+---`tasks time list|stats|paths|gaps|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`)
 ---and the private study time (`<area>/STUDY/<day>.md`: `--calendar=study` of `list` and `add`, the id for `set` and `remove`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
@@ -3855,7 +3930,8 @@ commands.time = function(ctx)
     ctx.warn("error: --path belongs to time add and time set")
     return 2
   end
-  -- the figures, the export, the gaps and an import are about the work time only: never study time without a word
+  -- the figures, the export, the gaps and an import are about the work time only: never study time without a word;
+  -- `paths` always reads both and keeps them apart
   if ctx.args.opt.calendar ~= nil and fn and sub ~= "list" and sub ~= "add" then
     ctx.warn(
       ("error: time %s does not take --calendar (list and add do; an id names its calendar)"):format(
