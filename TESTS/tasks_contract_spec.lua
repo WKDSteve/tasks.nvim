@@ -106,6 +106,7 @@ return function(H)
     "finished_window",
     "finished_window_dates",
     "started",
+    "history_dimensions",
     "icon",
     "if_match",
     "meeting_agenda_proposals",

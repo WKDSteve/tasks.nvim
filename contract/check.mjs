@@ -292,6 +292,10 @@ mutate("a draft finding of a severity nobody knows", "result-path-from-draft", (
 mutate("a draft answer with a field nobody listed", "result-path-from-draft", (d) => (d.results[0].draft.path = "C:/x"));
 mutate("a draft task whose id is no id", "result-path-from-draft", (d) => (d.results[0].draft.tasks[0].id = "tabellen"));
 mutate("a draft answer without its tasks", "result-path-from-draft-dry", (d) => delete d.results[0].draft.tasks);
+mutate("a history point with a kind nobody knows", "history-dimensions", (d) => (d.points[3].by_kind.epic = 1));
+mutate("a history point with a negative count by prio", "history-dimensions", (d) => (d.points[3].by_prio["1"] = -1));
+mutate("a history point with some figures by field but not all", "history-dimensions", (d) => delete d.points[3].by_severity);
+mutate("a history point with figures by field and no open", "history-dimensions", (d) => delete d.points[0].open);
 mutate("an inverse of a contact that is no operation", "result-contacts", (d) => (d.results[0].inverse.op = "contact_rename"));
 mutate("a participant whose contact is no id", "meeting-participants", (d) => (d.participants[0].contact = "rick"));
 mutate("a participant with one candidate", "meeting-participants", (d) => (d.participants[1].contact_candidates = ["lib.nvim/anna-muster"]));

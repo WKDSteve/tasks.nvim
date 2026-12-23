@@ -105,6 +105,7 @@ M.CAPABILITIES = {
   "groupings",
   "hello",
   "history",
+  "history_dimensions",
   "icon",
   "if_match",
   "intent",
@@ -3212,6 +3213,11 @@ function M.history(params, opts)
         point.open = level.open
         point.by_status = json.object(vim.deepcopy(level.status))
         point.by_state = json.object(vim.deepcopy(level.state))
+        if level.dims then
+          for _, d in ipairs(history.DIMENSIONS) do
+            point[d.key] = json.object(vim.deepcopy(level.dims[d.key]))
+          end
+        end
         point.with_effort = level.with_effort
         point.with_value = level.with_value
         point.effort_days = days_sum(level.days)

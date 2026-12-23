@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:39c97d9fa721c3d3",
+  "digest": "sha256:87cf9df49a586217",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -11,7 +11,7 @@
     "_Telemetry/history/2026-01.jsonl:2: no JSON object"
   ],
   "kind": "tasks.history",
-  "last": "2026-01-01",
+  "last": "2026-02-03",
   "plugin": "tasks.nvim",
   "points": [
     {

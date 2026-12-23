@@ -7,6 +7,13 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `history_dimensions`): a row of the series `_Telemetry/history` and a point of
+  `tasks.history` also count the open tasks by `by_kind`, `by_prio`, `by_actor`, `by_effort` (`XS`..`XL`, `days`),
+  `by_value` and `by_severity`, `none` for a task without the field, so a front end can follow every field of "Aufteilen
+  nach". Older rows stay readable: a point has the figures only when every row it sums has them (never made-up zeros),
+  and the first record after the update writes a new row per area. An engine older than this reads such a row as a
+  broken line. Spec `tasks_history_spec`. Task
+  `tasks.nvim/verlaufsreihe-zaehlt-auch-je-art-prioritaet-wer-aufwand-groe`; the app side is a task of tasks-desktop.
 - `tasks-ops/1` (additive, capability `path_from_draft`): the operation `path_from_draft` { area, text, slug? } makes a
   learning path from the text of a draft, what `tasks path-new --from` does, so tasks-desktop and the web variant can offer
   it. A draft with findings is an answer (`outcome` `blocked`, `draft.findings` with line, code, severity, message), never

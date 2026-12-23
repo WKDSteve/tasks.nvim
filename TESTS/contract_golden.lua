@@ -2294,6 +2294,12 @@ G.cases = {
     method = "history",
     request = '{"params":{"area":"lib.nvim","since":"2025-12-22","until":"2026-01-04","resolution":"week"}}',
   },
+  -- the figures by field (capability `history_dimensions`): a day whose rows are not all new has none, the day after has all
+  {
+    name = "history-dimensions",
+    method = "history",
+    request = '{"params":{"since":"2026-02-01","until":"2026-02-04"}}',
+  },
   -- what happened per day and per week (capability `activity`): made, finished, balance, effort and lead time over the
   -- turn of the year of the fixture; the shipped feature was made after it was finished (a lead time that is missing)
   {

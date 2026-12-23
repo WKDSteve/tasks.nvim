@@ -15,6 +15,10 @@
 --- figures of the plan head, so a tile and its curve mean the same number); zero counts are left out. `days` is the
 --- sum of the written efforts, `value` the sum of the written values. `src` is `git` for a row that was filled in
 --- from the history of the repository (`tasks_nvim.history_backfill`).
+--- A later row also counts the open tasks by `by_kind`, `by_prio`, `by_actor`, `by_effort` (`XS`..`XL`, `days` for a
+--- written number of days), `by_value` and `by_severity`; a task without the field counts under `none` (`actor` is the
+--- derived one of `model.actor`). A row without them (written by an older engine) has no such figures: the reader
+--- keeps that apart, never as zeros (`M.DIMENSIONS`).
 ---
 --- Rules:
 ---  - a row is written only when the figures of its area changed since the last row, and at most one row per day and
@@ -48,6 +52,82 @@ M.ROW_VERSION = 1
 ---@type string[]
 M.STATES = { "ready", "decision", "waiting", "stuck", "freed", "parked" }
 
+---The figures of a row that count the open tasks by a field: the name of the row key, the words it may hold (`none`
+---too), and the word a task counts under. Free fields (category, scope, tag, plan, phase, project) are left out: too
+---many words for one row a day.
+---@class Tasks.HistoryDimension
+---@field key string
+---@field words string[]
+---@field of fun(t: Tasks.Task): string
+
+local EFFORT_SIZE = {}
+for _, e in ipairs(model.EFFORTS) do
+  EFFORT_SIZE[e] = true
+end
+
+---@param t Tasks.Task
+---@return string
+local function effort_word(t)
+  local e = t.effort
+  if not model.is_effort(e) then
+    return "none"
+  end
+  return EFFORT_SIZE[e] and e or "days"
+end
+
+---@type Tasks.HistoryDimension[]
+M.DIMENSIONS = {
+  {
+    key = "by_kind",
+    words = vim.list_extend(vim.list_slice(model.KINDS, 1), { "none" }),
+    of = function(t)
+      return model.is_kind(t.kind) and t.kind or "none"
+    end,
+  },
+  {
+    key = "by_prio",
+    words = { "1", "2", "3", "none" },
+    of = function(t)
+      return t.prio and tostring(t.prio) or "none"
+    end,
+  },
+  {
+    key = "by_actor",
+    words = vim.list_extend(vim.list_slice(model.ACTORS, 1), { "none" }),
+    of = function(t)
+      return model.actor(t) or "none"
+    end,
+  },
+  {
+    key = "by_effort",
+    words = vim.list_extend(vim.list_slice(model.EFFORTS, 1), { "days", "none" }),
+    of = effort_word,
+  },
+  {
+    key = "by_value",
+    words = { "1", "2", "3", "4", "5", "none" },
+    of = function(t)
+      return t.value and tostring(t.value) or "none"
+    end,
+  },
+  {
+    key = "by_severity",
+    words = vim.list_extend(vim.list_slice(model.SEVERITIES, 1), { "none" }),
+    of = function(t)
+      return model.is_severity(t.severity) and t.severity or "none"
+    end,
+  },
+}
+
+local DIM_SETS = {}
+for _, d in ipairs(M.DIMENSIONS) do
+  local set = {}
+  for _, w in ipairs(d.words) do
+    set[w] = true
+  end
+  DIM_SETS[d.key] = set
+end
+
 ---Longest line the reader takes for a row (a row of every status and state is below 400 bytes).
 M.MAX_LINE = 2048
 
@@ -65,6 +145,7 @@ local MAX_NUMBER = 1e9
 ---@field with_value integer
 ---@field days number                     # sum of the written efforts
 ---@field value integer                   # sum of the written values
+---@field dims? table<string, table<string, integer>>  # `by_kind` ... `by_severity` (`M.DIMENSIONS`); absent: unknown
 
 ---@class Tasks.HistoryRow : Tasks.HistoryFigures
 ---@field day string     # `YYYY-MM-DD`
@@ -89,6 +170,13 @@ local function empty()
   end
   for _, s in ipairs(M.STATES) do
     f.state[s] = 0
+  end
+  f.dims = {}
+  for _, d in ipairs(M.DIMENSIONS) do
+    f.dims[d.key] = {}
+    for _, w in ipairs(d.words) do
+      f.dims[d.key][w] = 0
+    end
   end
   return f
 end
@@ -115,6 +203,17 @@ local function add(a, b)
   end
   for k, n in pairs(b.state) do
     a.state[k] = (a.state[k] or 0) + n
+  end
+  -- the figures by field: only when every row that is summed has them (unknown is never 0)
+  if b.dims == nil then
+    a.dims = nil
+    a.no_dims = true
+  elseif a.dims and not a.no_dims then
+    for key, words in pairs(b.dims) do
+      for w, n in pairs(words) do
+        a.dims[key][w] = (a.dims[key][w] or 0) + n
+      end
+    end
   end
 end
 
@@ -148,6 +247,19 @@ local function same(f, g)
       return false
     end
   end
+  -- a row of an older engine has no figures by field: the first record after the update writes them
+  if (f.dims == nil) ~= (g.dims == nil) then
+    return false
+  end
+  if f.dims then
+    for _, d in ipairs(M.DIMENSIONS) do
+      for _, w in ipairs(d.words) do
+        if (f.dims[d.key][w] or 0) ~= (g.dims[d.key][w] or 0) then
+          return false
+        end
+      end
+    end
+  end
   return true
 end
 
@@ -175,6 +287,10 @@ function M.figures(view)
     local node = view.plan.nodes[t.id]
     if node and STATE_SET[node.state] then
       f.state[node.state] = f.state[node.state] + 1
+    end
+    for _, d in ipairs(M.DIMENSIONS) do
+      local word = d.of(t)
+      f.dims[d.key][word] = f.dims[d.key][word] + 1
     end
     local days = model.effort_days(t.effort)
     if days then
@@ -279,7 +395,27 @@ function M.parse_row(line)
   if raw.src ~= nil and raw.src ~= "git" then
     return nil, "unknown src"
   end
+  -- the figures by field: all of them or none (a row of an older engine has none)
+  local dims
+  for _, d in ipairs(M.DIMENSIONS) do
+    if raw[d.key] ~= nil then
+      local c, cerr = counts(raw[d.key], DIM_SETS[d.key], d.key)
+      if not c then
+        return nil, cerr
+      end
+      dims = dims or {}
+      dims[d.key] = c
+    end
+  end
+  if dims then
+    for _, d in ipairs(M.DIMENSIONS) do
+      if dims[d.key] == nil then
+        return nil, d.key .. " is missing (a row has all the figures by field or none)"
+      end
+    end
+  end
   return {
+    dims = dims,
     day = raw.day,
     area = raw.area,
     at = raw.at,
@@ -307,7 +443,7 @@ function M.encode_row(row)
     end
     return json.object(out)
   end
-  return json.encode(json.object({
+  local fields = {
     v = M.ROW_VERSION,
     day = row.day,
     area = row.area,
@@ -320,7 +456,13 @@ function M.encode_row(row)
     with_value = row.with_value,
     days = round2(row.days),
     value = row.value,
-  }))
+  }
+  for _, d in ipairs(M.DIMENSIONS) do
+    if row.dims then
+      fields[d.key] = nonzero(row.dims[d.key])
+    end
+  end
+  return json.encode(json.object(fields))
 end
 
 ---The folder of the series.
@@ -670,6 +812,7 @@ function M.levels(rows, since, until_, areas)
         add(sum, row)
       end
       sum.days = round2(sum.days)
+      sum.no_dims = nil
       out.by_day[day] = sum
     end
     day = model.add_days(day, 1)

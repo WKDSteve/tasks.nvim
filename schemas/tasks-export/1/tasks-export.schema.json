@@ -5757,7 +5757,7 @@
       "unevaluatedProperties": false
     },
     "HistoryPoint": {
-      "description": "One day (or one week, named by its Monday) of `tasks.history`. `done` and `created` are what the files say about the day and are always there. The level (`open` and the fields beside it) is the sum over the areas of the last row each of them has up to that day: absent before the first row (unknown, never 0), all of it or none. `recorded` is false for a level that was carried over (no row of the areas asked for was written on that day).",
+      "description": "One day (or one week, named by its Monday) of `tasks.history`. `done` and `created` are what the files say about the day and are always there. The level (`open` and the fields beside it) is the sum over the areas of the last row each of them has up to that day: absent before the first row (unknown, never 0), all of it or none. The figures by field (`by_kind` ... `by_severity`, capability `history_dimensions`) are there only when every row that is summed has them: a row of an older engine has none, and then the point has none (never zeros made up). `recorded` is false for a level that was carried over (no row of the areas asked for was written on that day).",
       "type": "object",
       "required": [
         "day",
@@ -5836,6 +5836,72 @@
           },
           "additionalProperties": false
         },
+        "by_kind": {
+          "description": "Open tasks by `kind`; one without the field counts under `none` (capability `history_dimensions`).",
+          "type": "object",
+          "propertyNames": {
+            "enum": ["feature", "task", "bug", "idea", "research", "none"]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "by_prio": {
+          "description": "Open tasks by `prio`.",
+          "type": "object",
+          "propertyNames": {
+            "enum": ["1", "2", "3", "none"]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "by_actor": {
+          "description": "Open tasks by who does them (`actor`, derived as `model.actor` does: a decision or `needs-user` is `me`).",
+          "type": "object",
+          "propertyNames": {
+            "enum": ["cdx", "me", "pair", "none"]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "by_effort": {
+          "description": "Open tasks by the size of their `effort`; `days` is a written number of days.",
+          "type": "object",
+          "propertyNames": {
+            "enum": ["XS", "S", "M", "L", "XL", "days", "none"]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "by_value": {
+          "description": "Open tasks by `value`.",
+          "type": "object",
+          "propertyNames": {
+            "enum": ["1", "2", "3", "4", "5", "none"]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "by_severity": {
+          "description": "Open tasks by `severity`.",
+          "type": "object",
+          "propertyNames": {
+            "enum": ["low", "medium", "high", "critical", "none"]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
         "with_effort": {
           "type": "integer",
           "minimum": 0,
@@ -5871,6 +5937,30 @@
         ],
         "by_state": [
           "open"
+        ],
+        "by_kind": [
+          "open",
+          "by_prio", "by_actor", "by_effort", "by_value", "by_severity"
+        ],
+        "by_prio": [
+          "open",
+          "by_kind", "by_actor", "by_effort", "by_value", "by_severity"
+        ],
+        "by_actor": [
+          "open",
+          "by_kind", "by_prio", "by_effort", "by_value", "by_severity"
+        ],
+        "by_effort": [
+          "open",
+          "by_kind", "by_prio", "by_actor", "by_value", "by_severity"
+        ],
+        "by_value": [
+          "open",
+          "by_kind", "by_prio", "by_actor", "by_effort", "by_severity"
+        ],
+        "by_severity": [
+          "open",
+          "by_kind", "by_prio", "by_actor", "by_effort", "by_value"
         ]
       },
       "additionalProperties": false

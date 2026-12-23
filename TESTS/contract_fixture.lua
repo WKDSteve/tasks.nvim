@@ -258,6 +258,17 @@ function M.build(H)
     }, "\n")
   )
 
+  -- the figures by field (capability `history_dimensions`): lib.nvim writes them on 2026-02-02 and cascade.nvim a day
+  -- later, so the point of the first day has none (cascade.nvim's last row is older and has none: never zeros made up)
+  H.write(
+    root .. "/_Telemetry/history/2026-02.jsonl",
+    table.concat({
+      '{"area":"lib.nvim","at":"2026-02-02T08:00:00Z","by_actor":{"cdx":4,"me":1,"none":1},"by_effort":{"M":2,"S":1,"days":1,"none":2},"by_kind":{"bug":1,"feature":3,"none":2},"by_prio":{"1":1,"3":2,"none":3},"by_severity":{"high":1,"none":5},"by_value":{"3":2,"5":1,"none":3},"day":"2026-02-02","days":5,"open":6,"state":{"decision":1,"ready":3,"stuck":1,"waiting":1},"status":{"blocked":1,"decision":1,"doing":1,"open":3},"v":1,"value":12,"with_effort":3,"with_value":4}',
+      '{"area":"cascade.nvim","at":"2026-02-03T08:00:00Z","by_actor":{"none":1},"by_effort":{"none":1},"by_kind":{"task":1},"by_prio":{"2":1},"by_severity":{"none":1},"by_value":{"none":1},"day":"2026-02-03","days":0,"open":1,"state":{"parked":1},"status":{"parked":1},"v":1,"value":0,"with_effort":0,"with_value":0}',
+      "",
+    }, "\n")
+  )
+
   -- saved views: one per way to draw, and one that is no view (a display nobody knows), which the document names as a problem
   vim.fn.mkdir(root .. "/lib.nvim/ROADMAP/views", "p")
   local function view(slug, head)

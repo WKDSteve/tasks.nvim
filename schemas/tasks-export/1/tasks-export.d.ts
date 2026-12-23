@@ -2948,7 +2948,7 @@ export interface FinishedStats {
   }[];
 }
 /**
- * One day (or one week, named by its Monday) of `tasks.history`. `done` and `created` are what the files say about the day and are always there. The level (`open` and the fields beside it) is the sum over the areas of the last row each of them has up to that day: absent before the first row (unknown, never 0), all of it or none. `recorded` is false for a level that was carried over (no row of the areas asked for was written on that day).
+ * One day (or one week, named by its Monday) of `tasks.history`. `done` and `created` are what the files say about the day and are always there. The level (`open` and the fields beside it) is the sum over the areas of the last row each of them has up to that day: absent before the first row (unknown, never 0), all of it or none. The figures by field (`by_kind` ... `by_severity`, capability `history_dimensions`) are there only when every row that is summed has them: a row of an older engine has none, and then the point has none (never zeros made up). `recorded` is false for a level that was carried over (no row of the areas asked for was written on that day).
  */
 export interface HistoryPoint {
   day: Date;
@@ -2978,6 +2978,42 @@ export interface HistoryPoint {
     stuck: number;
     freed: number;
     parked: number;
+  };
+  /**
+   * Open tasks by `kind`; one without the field counts under `none` (capability `history_dimensions`).
+   */
+  by_kind?: {
+    [k: string]: number;
+  };
+  /**
+   * Open tasks by `prio`.
+   */
+  by_prio?: {
+    [k: string]: number;
+  };
+  /**
+   * Open tasks by who does them (`actor`, derived as `model.actor` does: a decision or `needs-user` is `me`).
+   */
+  by_actor?: {
+    [k: string]: number;
+  };
+  /**
+   * Open tasks by the size of their `effort`; `days` is a written number of days.
+   */
+  by_effort?: {
+    [k: string]: number;
+  };
+  /**
+   * Open tasks by `value`.
+   */
+  by_value?: {
+    [k: string]: number;
+  };
+  /**
+   * Open tasks by `severity`.
+   */
+  by_severity?: {
+    [k: string]: number;
   };
   /**
    * Open tasks that carry an effort.

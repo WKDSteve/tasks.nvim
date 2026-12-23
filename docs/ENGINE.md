@@ -460,6 +460,10 @@ every machine its own series with its own gaps; reading the history of the repos
 
 `status` counts by `status:`, `state` by readiness (the figures of the plan head), zero counts are left out; `days`
 and `value` are the sums of the written efforts and values, `with_effort` and `with_value` how many tasks carry one.
+A row also holds `by_kind`, `by_prio`, `by_actor`, `by_effort` (`XS`..`XL`, `days`), `by_value` and `by_severity`: the open
+tasks counted by that field, `none` for a task without it, zero counts left out; a row has all six or none (a row of an
+older engine has none, and the first record after the update writes a row with them for every area, as the figures
+changed). A summed level has them only when every row it sums has them.
 `at` is when the row was written (UTC), `src: "git"` marks a row filled in from the repository. No path of this
 machine is in a row.
 

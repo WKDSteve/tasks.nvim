@@ -566,4 +566,86 @@ return function(H)
   eq(cmd.code, 0, cmd.err)
   -- the day whose commit changed no figure has no row, so it is counted again (and again writes nothing)
   has(cmd.out, "backfill\t1 day(s)\t0 row(s) (dry run)\t2026-03-05..2026-03-05\t3 day(s) with rows")
+
+  -- ── the figures by field (`by_kind` ... `by_severity`, capability `history_dimensions`) ──
+  local dv = F.vault(H)
+  task(dv, "lib.nvim", "a", "open", {
+    { "kind", "bug" },
+    { "prio", "1" },
+    { "actor", "cdx" },
+    { "effort", "S" },
+    { "value", "4" },
+    { "severity", "high" },
+  })
+  task(dv, "lib.nvim", "b", "decision", { { "effort", "2d" } })
+  task(dv, "lib.nvim", "c", "open")
+  local dim = history.figures(view_of(dv))["lib.nvim"].dims
+  eq(dim.by_kind.bug, 1, "a bug")
+  eq(dim.by_kind.none, 2, "a task without a kind counts under none")
+  eq(dim.by_prio["1"], 1, "prio 1")
+  eq(dim.by_prio.none, 2)
+  eq(
+    { dim.by_actor.cdx, dim.by_actor.me, dim.by_actor.none },
+    { 1, 1, 1 },
+    "a decision is `me`, as model.actor says"
+  )
+  eq(
+    { dim.by_effort.S, dim.by_effort.days, dim.by_effort.none },
+    { 1, 1, 1 },
+    "a size, a number of days, none"
+  )
+  eq(dim.by_value["4"], 1)
+  eq(dim.by_severity.high, 1)
+  local total = 0
+  for _, n in pairs(dim.by_kind) do
+    total = total + n
+  end
+  eq(total, 3, "every open task is counted once per field")
+
+  -- a row keeps them (zero counts left out) and reads them back_dv; a row of an older engine has none
+  local recorded_dv =
+    history.record(view_of(dv), { today = "2026-03-02", at = "2026-03-02T08:00:00Z" })
+  ok(recorded_dv, "recorded")
+  local line = lines(dv, "2026-03.jsonl")[1]
+  has(line, '"by_kind":{"bug":1,"none":2}')
+  lacks(line, '"feature":0')
+  local back_dv = history.read(dv)
+  eq(back_dv.rows[1].dims.by_kind.bug, 1, "read back_dv")
+  local old =
+    '{"area":"lib.nvim","at":"2026-03-01T08:00:00Z","day":"2026-03-01","days":0,"open":1,"state":{},"status":{"open":1},"v":1,"value":0,"with_effort":0,"with_value":0}'
+  eq(history.parse_row(old).dims, nil, "an old row has no figures by field")
+  local _, why = history.parse_row(line:gsub('"by_prio":{[^}]*},', ""))
+  has(why, "by_prio is missing", "all of them or none")
+  local _, why2 = history.parse_row((line:gsub('"bug":1', '"epic":1')))
+  has(why2, "unknown word", "a word the engine does not know")
+
+  -- a change of a field alone writes a new row; the same figures do not
+  eq(
+    history.record(view_of(dv), { today = "2026-03-02", at = "2026-03-02T09:00:00Z" }).rows,
+    0,
+    "unchanged"
+  )
+  task(dv, "lib.nvim", "c", "open", { { "kind", "task" } })
+  eq(
+    history.record(view_of(dv), { today = "2026-03-03", at = "2026-03-03T09:00:00Z" }).rows,
+    1,
+    "a kind changed: a row"
+  )
+
+  -- the document: the point has them when every summed row has them; with a row of an older engine it has none
+  local mixed = F.vault(H)
+  task(mixed, "lib.nvim", "a", "open")
+  task(mixed, "cascade.nvim", "x", "open")
+  H.write(
+    mixed .. "/_Telemetry/history/2026-03.jsonl",
+    old:gsub("lib.nvim", "cascade.nvim") .. "\n"
+  )
+  history.record(view_of(mixed), { today = "2026-03-05", at = "2026-03-05T08:00:00Z" })
+  -- the old row of cascade.nvim differs (no figures): both areas get a row on the 5th, so every row has them
+  local doc5 = call(mixed, { since = "2026-03-01", ["until"] = "2026-03-05" }, "2026-03-05")
+  local p1, p5 = doc5.points[1], doc5.points[5]
+  eq(p1.by_kind, nil, "the first day is the old row alone: no figures by field, no zeros made up")
+  eq(p1.open, 1)
+  eq(p5.by_kind.none, 2, "the day all rows have them")
+  eq(p5.by_status.open, 2)
 end
