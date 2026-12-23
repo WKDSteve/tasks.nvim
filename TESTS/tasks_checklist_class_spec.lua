@@ -110,4 +110,77 @@ return function(H)
   for _, m in ipairs(bad) do
     has(m, "none of public, internal, private")
   end
+
+  -- a broken `list.md` is never "no key" (an open list for a client that gates on the class): it reads as an empty
+  -- class and `check` warns; only a missing file or a cleanly read head without the key is `internal`
+  local function raw_list(slug, text)
+    H.write(root .. "/_list-" .. slug .. "/list.md", text)
+  end
+  raw_list("kaputt-offen", "---\ntitle: x\nclass: private\n")
+  raw_list("grossschrift", "---\ntitle: x\nClass: private\n---\n")
+  raw_list("eingerueckt", "---\ntitle: x\n class: private\n---\n")
+  raw_list("bom-crlf", "\239\187\191---\r\ntitle: x\r\nclass: private\r\n---\r\n")
+  raw_list("bom-crlf-ohne", "\239\187\191---\r\ntitle: x\r\n---\r\n")
+  raw_list("ohne-kopf", "no frontmatter at all\n")
+  raw_list("nicht-lesbar", "---\ntitle: x\nclass: public\n---\n")
+  local fsio = require("tasks_nvim.fsio")
+  local plain_read = fsio.read
+  fsio.read = function(path, known)
+    if path:find("_list-nicht-lesbar", 1, true) then
+      return nil, "stub: not readable"
+    end
+    return plain_read(path, known)
+  end
+  local lists_by_id = {}
+  local lists_ok, lists_err = pcall(function()
+    for _, l in ipairs(require("tasks_nvim.checklist").lists(root)) do
+      lists_by_id[l.id] = l
+    end
+  end)
+  fsio.read = plain_read
+  ok(lists_ok, tostring(lists_err))
+  eq(
+    lists_by_id["_list-kaputt-offen"].class,
+    "",
+    "a head without its end is no `private`, no `internal`"
+  )
+  eq(lists_by_id["_list-grossschrift"].class, "", "`Class:` is a broken key, not a missing one")
+  eq(lists_by_id["_list-eingerueckt"].class, "", "` class:` is a broken key, not a missing one")
+  eq(lists_by_id["_list-bom-crlf"].class, "private", "a BOM and CRLF read like plain text")
+  eq(
+    lists_by_id["_list-bom-crlf-ohne"].class,
+    "internal",
+    "a clean head without the key is internal"
+  )
+  eq(
+    lists_by_id["_list-ohne-kopf"].class,
+    "internal",
+    "a file without a head says nothing: internal"
+  )
+  eq(lists_by_id["_list-nicht-lesbar"].class, "", "an unreadable file is not an open list")
+  for _, id in ipairs({
+    "_list-kaputt-offen",
+    "_list-grossschrift",
+    "_list-eingerueckt",
+    "_list-nicht-lesbar",
+  }) do
+    eq(lists_by_id[id].class_set, true, id .. ": the key must be taken as there")
+  end
+  local broken = {}
+  fsio.read = function(path, known)
+    if path:find("_list-nicht-lesbar", 1, true) then
+      return nil, "stub: not readable"
+    end
+    return plain_read(path, known)
+  end
+  local run_ok, run_err = pcall(function()
+    for _, f in ipairs(assert(check.run({ root = root })).findings) do
+      if f.code == "checklist-bad-class" then
+        broken[#broken + 1] = f.message
+      end
+    end
+  end)
+  fsio.read = plain_read
+  ok(run_ok, tostring(run_err))
+  eq(#broken, 7, "the three of before and the four broken ones: " .. vim.inspect(broken))
 end

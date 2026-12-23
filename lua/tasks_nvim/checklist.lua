@@ -180,27 +180,45 @@ end
 ---never writes it; a value outside this list is a warning of `check`, not a refusal.
 M.CLASSES = { "public", "internal", "private" }
 
----The class of a list as its `list.md` says it: the raw text of the key (also empty or unknown), `internal` when the key
----is missing. Nothing is made prettier: a client that gates on it must see what the file says.
+---The class of a list as its `list.md` says it: the raw text of the key (also empty or unknown), `internal` only when
+---`list.md` is missing or was read cleanly and the key is really not in it. A file that cannot be read, a frontmatter
+---without its end, and a line that looks like the key but is not read as one (`Class: private`, ` class: private`)
+---are never "missing": a client that gates on the class must not take such a list for an open one, so they read as an
+---empty class (the key is there, its value is not usable) and `check` warns. Nothing is made prettier.
 ---@param text string
----@param meta table
+---@param parsed table|nil  # `fm.parse(text)`
+---@param unreadable boolean|nil  # the file is there but could not be read
 ---@return string class
----@return boolean set  # the key is in the file
-local function class_of(text, meta)
+---@return boolean set  # the key is in the file (or must be taken as being there)
+local function class_of(text, parsed, unreadable)
+  if unreadable then
+    return "", true
+  end
+  if parsed == nil or parsed.unterminated then
+    return "", true
+  end
+  local meta = parsed.has_block and parsed.meta or {}
   local v = meta.class
   if v ~= nil and v ~= vim.NIL then
+    if type(v) == "table" then
+      return "", true
+    end
     return type(v) == "string" and v or tostring(v), true
   end
-  -- an empty value (`class:`) reads as no value: the key is still there
-  for n, line in ipairs(vim.split(fsio.lf(text), "\n", { plain = true })) do
-    if n == 1 then
-      if not line:match("^%-%-%-%s*$") then
+  if text == "" or not parsed.has_block then
+    return "internal", false
+  end
+  -- the head of the file: any line that names a class but did not become `meta.class` is a broken key
+  for n, line in
+    ipairs(vim.split((fsio.lf(text):gsub("^\239\187\191", "")), "\n", { plain = true }))
+  do
+    if n > 1 then
+      if line:match("^%-%-%-%s*$") then
         break
       end
-    elseif line:match("^%-%-%-%s*$") then
-      break
-    elseif line:match("^class%s*:") then
-      return "", true
+      if line:match("^%s*[Cc][Ll][Aa][Ss][Ss]%s*:") or line:match("^%s*class%s*$") then
+        return "", true
+      end
     end
   end
   return "internal", false
@@ -210,13 +228,14 @@ end
 ---@param root string
 ---@param slug string
 ---@param text string
+---@param unreadable? boolean  # the file is there but could not be read (`class` is then empty, not `internal`)
 ---@return Tasks.Checklist
-local function parse_list(root, slug, text)
+local function parse_list(root, slug, text, unreadable)
   local parsed = fm.parse(text)
   local meta = parsed and parsed.has_block and parsed.meta or {}
   local title = type(meta.title) == "string" and vim.trim(meta.title) or ""
   local id = M.PREFIX .. slug
-  local class, class_set = class_of(text, meta)
+  local class, class_set = class_of(text, parsed, unreadable)
   return {
     id = id,
     slug = slug,
@@ -246,8 +265,14 @@ function M.list(root, id)
     return nil, "no list " .. id, { code = "not_found" }
   end
   local file = dir .. "/" .. M.LIST_FILE
-  local text = fsio.is_file(file) and fsio.read(file) or ""
-  return parse_list(root, slug, text or ""), nil
+  local text = ""
+  local unreadable = false
+  if fsio.is_file(file) then
+    local read = fsio.read(file)
+    unreadable = read == nil
+    text = read or ""
+  end
+  return parse_list(root, slug, text, unreadable), nil
 end
 
 ---Every list of the vault, by title (case folded), then id.

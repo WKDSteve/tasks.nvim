@@ -637,7 +637,7 @@ _list-support/20261125-204107-sap-ticket.md            an entry
 _list-support/20261125-204107-sap-ticket/<same>.md     an entry with attachments (assets/images/..., assets/boards/...)
 ```
 
-The list may carry `class:` in `list.md` (`public`, `internal` or `private`; capability `checklist_class`). It is read as written, a missing key reads as `internal`, and no operation writes it (`checklist_new` leaves it out; `checklist_set` and `entry_*` keep it). `check` warns `checklist-bad-class` about any other value.
+The list may carry `class:` in `list.md` (`public`, `internal` or `private`; capability `checklist_class`). It is read as written, a missing key reads as `internal` only when `list.md` is missing or was read cleanly (a file that cannot be read, a head without its closing `---`, and a line like `Class: private` or ` class: private` read as an empty class, never as `internal`), and no operation writes it (`checklist_new` leaves it out; `checklist_set` and `entry_*` keep it). `check` warns `checklist-bad-class` about any other value.
 
 An entry is one file: frontmatter `title`, `created` (`YYYY-MM-DDTHH:MM:SSZ`), `rank` (a number, its place in the
 list's own order; absent on a new entry), `done` (the day it was ticked), `tags`, `updated`; below it free Markdown (text, code, tables, images). One file per
