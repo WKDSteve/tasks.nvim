@@ -19,7 +19,8 @@ the version is not tagged yet (the repository is not published).
   `TOOLS/abnahme-merge`; members and target must share their machine tag, the points go into `## Akzeptanz`, cycles are
   refused, a `search-repos` line per member names the test sheets to look for): acceptance word for word with its origin, waiting tasks repointed, members finished with
   `done_in` and no plan closed, a note in every touched plan; everything judged before the first write, `--force` only
-  with `--note=`, the same call continues one that stopped. Spec `tasks_merge_spec`. Task
+  with `--note=`, the same call continues one that stopped (with the plan notes the first one owed; a member whose
+  acceptance changed since is refused instead of finished). Boxes count with every list marker (`*`, `+`, `1.`). Spec `tasks_merge_spec`. Task
   `tasks.nvim/tasks-merge-abnahmen-in-eine-sammel-runde-als-eingebauter`.
 - `tasks-export/1` (additive, capability `check_etag`): a `tasks.check` finding about an open task carries its `etag`, the
   version the `snapshot` of the same `rev` lists, so a client can tell whether the finding still holds without having

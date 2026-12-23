@@ -12,8 +12,9 @@
 -- Two phases: `plan` reads the vault and judges EVERYTHING (nothing is written, so a refusal leaves the vault as it
 -- was), `apply` then writes in an order that keeps one rule at every moment: a member is only finished after its
 -- acceptance stands in the target. A run that stops half way is continued by calling the same command again: members
--- already in the target are not added twice, members already finished into it are skipped, a target made by the first
--- call is found again by its title and its `Herkunft` lines.
+-- already in the target are not added twice, members already finished into it are skipped (their plans still get the
+-- note), a target made by the first call is found again by its title and its `Herkunft` lines. A member whose acceptance
+-- is no longer the one in the target is refused: finishing it would lose the change.
 -- @scans-data: reads the task files of the vault it is given
 
 local M = {}
@@ -66,17 +67,94 @@ local function bucket(days)
   return "XL"
 end
 
+---The mark of a line that is a box (`- [ ]`, also with `*`, `+`, `1.` or `1)`), with the text on both sides of it.
+---@param line string
+---@return string|nil mark  # " ", "x", "X" or "-"
+---@return string|nil before
+---@return string|nil after
+local function box_of(line)
+  local before, mark, after = line:match("^(%s*[-*+]%s+%[)([ xX%-])(%].*)$")
+  if not before then
+    before, mark, after = line:match("^(%s*%d+[.)]%s+%[)([ xX%-])(%].*)$")
+  end
+  return mark, before, after
+end
+
 ---The acceptance of a member as written: its `## Akzeptanz` when that holds a box, else one box made of its summary.
 ---@param t Tasks.Task
 ---@param text string
 ---@return string
 local function acceptance_of(t, text)
   local a = sections.get(text, "## Akzeptanz") or ""
-  if not a:find("^%s*%- %[[ xX%-]%]") and not a:find("\n%s*%- %[[ xX%-]%]") then
-    local line = t.summary ~= "" and t.summary or t.title
-    return "- [ ] " .. line
+  for line in (a .. "\n"):gmatch("([^\n]*)\n") do
+    if box_of(line) then
+      return a
+    end
   end
-  return a
+  return "- [ ] " .. (t.summary ~= "" and t.summary or t.title)
+end
+
+---The lines of an acceptance that say something, without the white space at their end.
+---@param text string
+---@return string[]
+local function said_lines(text)
+  local out = {}
+  for line in (fsio.lf(text) .. "\n"):gmatch("([^\n]*)\n") do
+    line = line:gsub("%s+$", "")
+    if line ~= "" then
+      out[#out + 1] = line
+    end
+  end
+  return out
+end
+
+---What stands in `text` under the `Herkunft` line of the member `id`: its lines up to the block of the next member or
+---the next section. nil when it has no such line.
+---@param text string
+---@param id string
+---@return string[]|nil
+local function block_of(text, id)
+  local origin = ("Herkunft: `%s`"):format(id)
+  local out
+  for _, line in ipairs(said_lines(text)) do
+    if out then
+      if line:match("^## ") then
+        return out
+      elseif line:match("^Herkunft: `") then
+        -- the heading above it belongs to that member
+        if (out[#out] or ""):match("^### ") then
+          out[#out] = nil
+        end
+        return out
+      end
+      out[#out + 1] = line
+    elseif vim.startswith(line, origin) then
+      out = {}
+    end
+  end
+  return out
+end
+
+---Whether the block of a member in the target still says what the member says. A box the target has ticked or dropped
+---is work on the round, no change of the member; a box the member has ticked is one.
+---@param own string  # the acceptance of the member
+---@param block string[]
+---@return boolean
+local function same_acceptance(own, block)
+  local lines = said_lines(own)
+  if #lines ~= #block then
+    return false
+  end
+  for i, line in ipairs(lines) do
+    if line ~= block[i] then
+      local mark, before, after = box_of(line)
+      local _, their_before, their_after = box_of(block[i])
+      if mark ~= " " or before ~= their_before or after ~= their_after then
+        return false
+      end
+    end
+  end
+  return true
 end
 
 ---Count the boxes of an acceptance text.
@@ -87,9 +165,10 @@ local function boxes(text)
   local a = sections.get(text, "## Akzeptanz") or ""
   local open, done = 0, 0
   for line in (a .. "\n"):gmatch("([^\n]*)\n") do
-    if line:match("^%s*%- %[ %]") then
+    local mark = box_of(line)
+    if mark == " " then
       open = open + 1
-    elseif line:match("^%s*%- %[[xX]%]") then
+    elseif mark == "x" or mark == "X" then
       done = done + 1
     end
   end
@@ -342,27 +421,40 @@ function M.insert_note(text, note)
     .. (tail ~= "" and ("\n" .. tail) or "")
 end
 
----The folder name of a finished file of a member that went into `target`: nothing is read but its frontmatter.
+---The finished task `id` when it went into `target`.
 ---@param root string
 ---@param id string
 ---@param target string
----@return boolean
+---@return Tasks.Task|nil
 local function merged_into(root, id, target)
-  local area, slug = id:match("^([^/]+)/(.+)$")
-  if not area then
-    return false
-  end
   local want = M.DONE_IN:format(target)
-  for _, dir in ipairs({ "TASKS", "FEATURES" }) do
-    local pattern = ("%s/%s/Backlog/%s/*_%s.md"):format(root, area, dir, slug)
-    for _, file in ipairs(vim.fn.glob(pattern, false, true)) do
-      local text = fsio.read(file)
-      if text and text:find(want, 1, true) then
-        return true
+  for _, t in ipairs(scan.find_done_all(id, { root = root })) do
+    if (t.done_in or ""):find(want, 1, true) then
+      return t
+    end
+  end
+  return nil
+end
+
+---Those of `ids` no note of the plan names as taken over by `target` yet.
+---@param text string  # the plan
+---@param target string|nil  # nil: a collection that is still to be made
+---@param ids string[]
+---@return string[]
+local function not_noted(text, target, ids)
+  local taken = ""
+  if target then
+    local marker = ("`%s` übernimmt "):format(target)
+    for line in (text .. "\n"):gmatch("([^\n]*)\n") do
+      local _, stop = line:find(marker, 1, true)
+      if stop then
+        taken = taken .. line:sub(stop + 1) .. "\n"
       end
     end
   end
-  return false
+  return vim.tbl_filter(function(id)
+    return not taken:find(("`%s`"):format(id), 1, true)
+  end, ids)
 end
 
 ---The operation that makes a new collection (its fields come from the members, its body holds their acceptance).
@@ -542,13 +634,12 @@ function M.plan(opts)
 
   -- the members
   local members = {}
+  local finished = {} ---@type table<string, Tasks.Task>  # those an earlier call finished into the target
   for _, id in ipairs(ids) do
     local t = by_id[id]
     if not t then
-      if
-        opts.target and merged_into(root, id, opts.target)
-        or (target_task and merged_into(root, id, target_task.id))
-      then
+      finished[id] = target_task and merged_into(root, id, target_task.id) or nil
+      if finished[id] then
         plan.skipped[#plan.skipped + 1] = id
       else
         refuse(id, "no open task")
@@ -604,6 +695,23 @@ function M.plan(opts)
             vim.trim(note)
           )
         end
+        -- its acceptance stands in the target already: finished now, a later change of it would be lost
+        local block = target_text and block_of(target_text, id)
+        if block and not same_acceptance(acceptance_of(t, text), block) then
+          if not force then
+            refuse(
+              id,
+              ("its acceptance is not the one that stands in %s (changed since): make both the same, or delete its block there and it is added again (--force --note= keeps the one there)"):format(
+                target_task.id
+              )
+            )
+          else
+            plan.overrides[#plan.overrides + 1] = ("Akzeptanz von %s weicht vom Stand hier ab, der Stand hier gilt: %s"):format(
+              id,
+              vim.trim(note)
+            )
+          end
+        end
         members[#members + 1] = { task = t, text = text }
       end
     end
@@ -612,7 +720,8 @@ function M.plan(opts)
   -- a plan must keep an open task: the collection (when it belongs to the plan) or one that is not merged
   local target_plan = target_task and target_task.plan or nil
   local common_plan, common_phase
-  if opts.new and #members > 0 then
+  -- (a round an earlier call made has its plan already: the members left over do not decide it)
+  if opts.new and not target_task and #members > 0 then
     common_plan, common_phase = members[1].task.plan, members[1].task.phase
     for _, m in ipairs(members) do
       if m.task.plan ~= common_plan then
@@ -826,20 +935,27 @@ function M.plan(opts)
     end
   end
 
-  -- the notes of the plans
-  for _, p in ipairs(plan_order) do
-    local ids_of_plan = {}
-    for _, m in ipairs(per_plan[p]) do
-      ids_of_plan[#ids_of_plan + 1] = m.task.id
+  -- the notes of the plans: of the members, and of those an earlier call finished before it came to the notes
+  local noted_order, ids_by_plan = {}, {}
+  for _, id in ipairs(ids) do
+    local t = by_id[id] or finished[id]
+    local p = t and t.plan
+    if p and p ~= target_plan then
+      if not ids_by_plan[p] then
+        ids_by_plan[p] = {}
+        noted_order[#noted_order + 1] = p
+      end
+      table.insert(ids_by_plan[p], id)
     end
+  end
+  for _, p in ipairs(noted_order) do
     local found = require("tasks_nvim.plans").find(p, { root = root })
     if found then
-      plan.plan_notes[#plan.plan_notes + 1] = {
-        plan = p,
-        path = found.path,
-        ids = ids_of_plan,
-      }
-    else
+      local missing = not_noted(fsio.read(found.path) or "", plan.target, ids_by_plan[p])
+      if #missing > 0 then
+        plan.plan_notes[#plan.plan_notes + 1] = { plan = p, path = found.path, ids = missing }
+      end
+    elseif per_plan[p] then
       plan.warnings[#plan.warnings + 1] = ("plan %s not found: its tasks are merged without a note there"):format(
         p
       )
@@ -969,12 +1085,15 @@ function M.apply(plan)
     end
   end
   -- the passed claims are part of the target's record (a new collection has them in its body already)
-  if plan.target_task and not plan.resume then
+  if plan.target_task then
+    local text = fsio.read(plan.target_task.path) or ""
     for _, line in ipairs(plan.overrides) do
-      local doc, err = run({ op = "append_note", id = target_id, text = line })
-      local ok, msg = M.entry_ok(doc, err)
-      if not ok then
-        return fail("note on " .. target_id, msg or "?")
+      if not text:find(line, 1, true) then
+        local doc, err = run({ op = "append_note", id = target_id, text = line })
+        local ok, msg = M.entry_ok(doc, err)
+        if not ok then
+          return fail("note on " .. target_id, msg or "?")
+        end
       end
     end
   end
@@ -1002,10 +1121,11 @@ function M.apply(plan)
   for _, m in ipairs(members) do
     if still_open[m.task.id] then
       -- the token for the version of the file as it stands now (the door refuses a finish on another one)
-      local token = require("tasks_nvim.mutate").confirm_token(
-        m.task.id,
-        fsio.etag(fsio.read(m.task.path) or "")
-      )
+      local text = fsio.read(m.task.path) or ""
+      if acceptance_of(m.task, text) ~= acceptance_of(m.task, m.text) then
+        return fail("finishing " .. m.task.id, "its acceptance changed while the merge ran")
+      end
+      local token = require("tasks_nvim.mutate").confirm_token(m.task.id, fsio.etag(text))
       local doc, err = run({
         op = "done",
         id = m.task.id,
@@ -1021,19 +1141,13 @@ function M.apply(plan)
     end
   end
 
-  -- 4. one note per touched plan (not twice: a call that stopped after it finds the note there)
+  -- 4. one note per touched plan (no task twice: a call that stopped after it finds the note there)
   for _, pn in ipairs(plan.plan_notes) do
     local text = fsio.read(pn.path)
     if text then
-      local marker = ("`%s` übernimmt"):format(target_id)
-      local already = false
-      for _, id in ipairs(pn.ids) do
-        if text:find(("`%s`"):format(id), 1, true) and text:find(marker, 1, true) then
-          already = true
-        end
-      end
-      if not already then
-        local note = M.plan_note(plan.today, { [target_id] = pn.ids }, { target_id })
+      local missing = not_noted(text, target_id, pn.ids)
+      if #missing > 0 then
+        local note = M.plan_note(plan.today, { [target_id] = missing }, { target_id })
         local ok_w = fsio.write_atomic(pn.path, M.insert_note(text, note))
         if not ok_w then
           return fail("note in plan " .. pn.plan, "cannot write " .. pn.path)

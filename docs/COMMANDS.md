@@ -922,10 +922,13 @@ An existing target keeps its own tags (only the points, `after` and the claim no
 tags of its members. The points go to the end of the target's `## Akzeptanz` (made when it has none). Test sheets in
 the repos name a task by its id (`task = "<area>/<slug>"`), which the command cannot read: `--dry-run` and the run print
 one `search-repos` line per member with the `git grep` to run before the member is gone.
-`--force --note=<why>` passes the foreign claim and the hard blocker only, never silently: it needs the note, and the note goes into the target
+`--force --note=<why>` passes the foreign claim, the hard blocker and a changed acceptance (below) only, never silently: it needs the note, and the note goes into the target
 (`Fremder Claim von <owner> ... übergangen`). The same call again continues one that stopped half way (the acceptance
 stands in the target before a member is finished, members already in it are not added twice, one that is finished is
-skipped, a round made by the first call is found by its title). Output: `created`/`appended`, `repointed`, `closed`,
+skipped, a round made by the first call is found by its title, the plans of all of them get the note they still miss). A
+member whose acceptance changed after it was copied into the target is refused, since finishing it would lose the
+change: make both the same, delete its block in the target (it is added again), or keep the target's with `--force
+--note=`; boxes ticked in the target meanwhile are no such change. Output: `created`/`appended`, `repointed`, `closed`,
 `noted` lines and a last `merge` line; exit 1 for a refusal or a stop, 2 for wrong arguments.
 
 ### `:Tasks waits [<area>|all]` and `:Tasks release <key> [--dry-run] [--yes]`
