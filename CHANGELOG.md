@@ -37,6 +37,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks commit` works with a git before 2.36 (Ubuntu 22.04 has 2.34): without `git hook run` the hook file of
+  `core.hooksPath` or `.git/hooks` runs itself, an installed hook can still refuse the commit, one that cannot be
+  started is a refusal with the reason, and none installed is skipped. It used to fail every commit with "'hook' is not
+  a git command", blaming the hook. Spec `tasks_vault_commit_old_git_spec`. Task
+  `tasks.nvim/tasks-commit-scheitert-mit-git-vor-2-36`.
+
 - The undo of a removed calendar entry also brings back a line written by hand that a new entry may not say (a note over
   2000 bytes, a tag over 60 characters, a `key` without a `source`, braces in the title); it was refused. A new entry is
   checked as before. `path: null` on an entry with two `path` leaves none (the second became its learning path), and a

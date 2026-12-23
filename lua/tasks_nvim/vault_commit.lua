@@ -20,8 +20,9 @@
 ---  - a signed commit when `commit.gpgsign` is set (`commit-tree` does not read it by itself)
 ---
 --- Hooks: `commit-tree` runs none, so this runs the repository's `pre-commit` (against the staging area of its own, so
---- `git diff --cached` sees what is committed) and `commit-msg` (on the message) itself through `git hook run`; a
---- refusal stops the commit, a hook that is not installed is skipped. A dry run runs none.
+--- `git diff --cached` sees what is committed) and `commit-msg` (on the message) itself through `git hook run`
+--- (git 2.36; an older git runs the hook file of `core.hooksPath` or `.git/hooks` itself, and a hook that cannot be
+--- started is a refusal with the reason); a refusal stops the commit, a hook that is not installed is skipped. A dry run runs none.
 ---
 --- Not its job: pushing (`tasks_nvim.vault_push`; `tasks commit --push` runs both).
 
@@ -52,8 +53,108 @@ local function git(dir, args, o)
   return res.stdout or ""
 end
 
+---Seam for starting a process (`vim.system`); a spec replaces it to stand in for a git that has no `git hook`.
+---@type fun(cmd: string[], opts: table): vim.SystemObj
+M.system = function(cmd, opts)
+  return vim.system(cmd, opts)
+end
+
+---Whether `said` is git's answer to a command it does not have (`git hook` before 2.36).
+---@param said string
+---@return boolean
+local function no_hook_command(said)
+  return said:find("'hook' is not a git command", 1, true) ~= nil
+    or said:find("is not a git command", 1, true) ~= nil and said:find("hook", 1, true) ~= nil
+end
+
+---The folder the hooks of the repository live in: `core.hooksPath` (relative to the top of the working tree), else
+---`.git/hooks` of the right git dir (a worktree shares its main one).
+---@param top string
+---@return string|nil dir
+local function hooks_dir(top)
+  local cfg = M.system({ "git", "-C", top, "config", "--get", "core.hooksPath" }, { text = true })
+    :wait()
+  local path = cfg.code == 0 and vim.trim(cfg.stdout or "") or ""
+  if path ~= "" then
+    path = path:gsub("^~", vim.uv.os_homedir() or "~")
+    if not (path:match("^/") or path:match("^%a:[/\\]")) then
+      path = top .. "/" .. path
+    end
+    return path
+  end
+  local res = M.system({ "git", "-C", top, "rev-parse", "--git-path", "hooks" }, { text = true })
+    :wait()
+  local out = res.code == 0 and vim.trim(res.stdout or "") or ""
+  if out == "" then
+    return nil
+  end
+  if not (out:match("^/") or out:match("^%a:[/\\]")) then
+    out = top .. "/" .. out
+  end
+  return out
+end
+
+---What `git hook run` does, for a git that has no such command (before 2.36): the hook file `name` of the hooks folder
+---runs itself, in the top of the working tree, with `args` and `env`; one that is not installed (or, on a system with
+---execute bits, not executable, as git treats it) is skipped. A hook that is there but cannot be started is a refusal
+---with the reason, never skipped without a word.
+---@param top string
+---@param name string
+---@param args string[]
+---@param env? table<string, string>
+---@return boolean ok
+---@return string said
+local function run_hook_file(top, name, args, env)
+  local dir = hooks_dir(top)
+  if not dir then
+    return false, "cannot find the hooks folder of the repository (git rev-parse --git-path hooks)"
+  end
+  local file = dir .. "/" .. name
+  if vim.uv.fs_stat(file) == nil then
+    return true, ""
+  end
+  local is_windows = vim.fn.has("win32") == 1
+  if not is_windows and not vim.uv.fs_access(file, "X") then
+    return true, ""
+  end
+  local cmd
+  if is_windows then
+    -- git runs a hook with its own `sh`; a hook file is a shell script there
+    local sh = vim.fn.exepath("sh")
+    if sh == "" then
+      local gitdir = vim.fn.exepath("git")
+      local root = gitdir ~= "" and vim.fn.fnamemodify(gitdir, ":h:h") or ""
+      for _, rel in ipairs({ "/usr/bin/sh.exe", "/bin/sh.exe" }) do
+        if root ~= "" and vim.uv.fs_stat(root .. rel) then
+          sh = root .. rel
+          break
+        end
+      end
+    end
+    if sh == "" then
+      return false,
+        ("cannot run the %s hook: no sh found (git before 2.36 has no `git hook run`: update git to 2.36 or later)"):format(
+          name
+        )
+    end
+    cmd = { sh, file }
+  else
+    cmd = { file }
+  end
+  vim.list_extend(cmd, args)
+  local started, res = pcall(function()
+    return M.system(cmd, { text = true, env = env, cwd = top }):wait()
+  end)
+  if not started or not res then
+    return false, ("cannot run the %s hook: %s"):format(name, tostring(res))
+  end
+  local said = vim.trim((res.stdout or "") .. (res.stderr or ""))
+  return res.code == 0, said
+end
+
 ---Run the repository's hook `name` (`core.hooksPath` and `.git/hooks` count) with `args`; one that is not installed
----is skipped. `git hook run` exists since git 2.36.
+---is skipped. `git hook run` exists since git 2.36; with an older git the hook file is run directly
+---(`run_hook_file`), so an installed hook never goes unseen.
 ---@param top string
 ---@param name string
 ---@param args string[]
@@ -67,12 +168,15 @@ local function run_hook(top, name, args, env)
     vim.list_extend(cmd, args)
   end
   local started, res = pcall(function()
-    return vim.system(cmd, { text = true, env = env }):wait()
+    return M.system(cmd, { text = true, env = env }):wait()
   end)
   if not started or not res then
     return false, ("cannot run git hook %s: %s"):format(name, tostring(res))
   end
   local said = vim.trim((res.stdout or "") .. (res.stderr or ""))
+  if res.code ~= 0 and no_hook_command(said) then
+    return run_hook_file(top, name, args, env)
+  end
   return res.code == 0, said
 end
 
