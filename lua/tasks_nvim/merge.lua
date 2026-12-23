@@ -27,6 +27,21 @@ local scan = require("tasks_nvim.scan")
 local sections = require("tasks_nvim.sections")
 local vault = require("tasks_nvim.vault")
 
+---Where a task may run: `on-workstation`, `not-on-workstation` or neither (MASCHINE-05).
+---@param t Tasks.Task
+---@return string place  # "on", "not" or "any"
+function M.place(t)
+  local on, off = false, false
+  for _, tag in ipairs(t.tags or {}) do
+    on = on or tag == "on-workstation"
+    off = off or tag == "not-on-workstation"
+  end
+  if on and off then
+    return "both"
+  end
+  return on and "on" or (off and "not" or "any")
+end
+
 ---The words that mark the finished members; `done_in` of a member names the target after them.
 M.DONE_IN = "aufgegangen in %s (Sammel-Abnahme)"
 
@@ -256,16 +271,33 @@ function M.append(text, members, day)
     blocks[#blocks + 1] = member_block(m, day)
   end
   local add = table.concat(blocks, "\n\n")
-  local at = text:find("\n## Notizen[ \t]*\n") or (text:find("^## Notizen[ \t]*\n") and 0)
-  if not at then
-    return (text:gsub("%s+$", "")) .. "\n\n" .. add .. "\n"
+  local function join(head, tail)
+    head = head:gsub("%s+$", "")
+    tail = tail:gsub("^%s+", "")
+    return (head ~= "" and (head .. "\n\n") or "")
+      .. add
+      .. (tail ~= "" and ("\n\n" .. tail) or "")
+      .. "\n"
   end
-  local head = at == 0 and "" or text:sub(1, at - 1):gsub("%s+$", "")
-  local rest = at == 0 and text or text:sub(at + 1)
-  if head == "" then
-    return add .. "\n\n" .. rest
+  -- the points belong at the end of `## Akzeptanz`, whatever sections stand after it
+  local at = text:find("\n## Akzeptanz[ \t]*\n") or (text:find("^## Akzeptanz[ \t]*\n") and 0)
+  if at then
+    local from = at == 0 and 1 or at + 1
+    local nxt = text:find("\n## ", from + 3, true)
+    if nxt then
+      return join(text:sub(1, nxt - 1), text:sub(nxt + 1))
+    end
+    return join(text, "")
   end
-  return head .. "\n\n" .. add .. "\n\n" .. rest
+  -- no `## Akzeptanz` yet: made before `## Notizen` (else at the end)
+  local heading = "## Akzeptanz\n\n"
+  local n = text:find("\n## Notizen[ \t]*\n") or (text:find("^## Notizen[ \t]*\n") and 0)
+  if not n then
+    return (text:gsub("%s+$", "")) .. "\n\n" .. heading .. add .. "\n"
+  end
+  local head = n == 0 and "" or text:sub(1, n - 1):gsub("%s+$", "")
+  local rest = n == 0 and text or text:sub(n + 1)
+  return (head ~= "" and (head .. "\n\n") or "") .. heading .. add .. "\n\n" .. rest
 end
 
 ---The note a plan gets: which collection took over which of its tasks.
@@ -615,6 +647,116 @@ function M.plan(opts)
     end
   end
 
+  -- members and target run in the same place, or the round would send a task to a machine it must not run on
+  do
+    local places, order = {}, {}
+    local function see(t, what)
+      local pl = M.place(t)
+      if not places[pl] then
+        places[pl] = {}
+        order[#order + 1] = pl
+      end
+      table.insert(places[pl], what)
+    end
+    for _, m in ipairs(members) do
+      see(m.task, m.task.id)
+    end
+    if target_task then
+      see(target_task, target_task.id .. " (the target)")
+    end
+    if #order > 1 then
+      local parts = {}
+      for _, pl in ipairs(order) do
+        local label = ({
+          on = "on-workstation",
+          ["not"] = "not-on-workstation",
+          any = "no machine tag",
+          both = "both machine tags",
+        })[pl]
+        parts[#parts + 1] = ("%s: %s"):format(label, table.concat(places[pl], ", "))
+      end
+      refuse(
+        target_task and target_task.id or ("%s/%s"):format(opts.new.area, plan.slug),
+        "the tasks run in different places, merge them apart (" .. table.concat(parts, "; ") .. ")"
+      )
+    end
+  end
+
+  -- 3: what the target would wait on must not wait on the target (or a member) in turn
+  do
+    local by_task = by_id
+    local member_set = {}
+    for _, m in ipairs(members) do
+      member_set[m.task.id] = true
+    end
+    local targets = vim.deepcopy(member_set)
+    if target_task then
+      targets[target_task.id] = true
+    end
+    local start = {}
+    for _, m in ipairs(members) do
+      for _, a in ipairs(m.task.after or {}) do
+        if not member_set[a] then
+          start[a] = m.task.id
+        end
+      end
+    end
+    if target_task then
+      for _, key in ipairs({ "after", "blocked_by" }) do
+        for _, a in ipairs(target_task[key] or {}) do
+          if not member_set[a] then
+            start[a] = target_task.id
+          end
+        end
+      end
+    end
+    local function reaches(x, seen_x)
+      if targets[x] then
+        return true
+      end
+      if seen_x[x] then
+        return false
+      end
+      seen_x[x] = true
+      local t = by_task[x]
+      if not t then
+        return false
+      end
+      for _, key in ipairs({ "after", "blocked_by" }) do
+        for _, y in ipairs(t[key] or {}) do
+          if reaches(y, seen_x) then
+            return true
+          end
+        end
+      end
+      return false
+    end
+    local names = {}
+    for x in pairs(start) do
+      names[#names + 1] = x
+    end
+    table.sort(names)
+    for _, x in ipairs(names) do
+      local t = by_task[x]
+      if t then
+        local hit = false
+        for _, key in ipairs({ "after", "blocked_by" }) do
+          for _, y in ipairs(t[key] or {}) do
+            hit = hit or reaches(y, { [x] = true })
+          end
+        end
+        if hit then
+          refuse(
+            start[x],
+            ("the collection would wait on %s, which waits on the collection or on a task folded into it (a cycle)"):format(
+              x
+            )
+          )
+        end
+      end
+    end
+  end
+
   plan.members = members
   if #plan.refusals > 0 then
     return plan, nil
@@ -786,27 +928,42 @@ function M.apply(plan)
       end
       say(("appended\t%s\t%d"):format(target_id, #fresh))
     end
-    -- what the members wait for, the target now waits for
-    local want, have = {}, {}
-    for _, a in ipairs(plan.fields and plan.fields.after or {}) do
-      want[#want + 1] = a
+    -- what the members wait for, the target now waits for; a member it waited on itself is gone from its lists
+    local member_set = {}
+    for _, m in ipairs(members) do
+      member_set[m.task.id] = true
     end
+    local merged, have = {}, {}
     for _, a in ipairs(target_task.after or {}) do
-      have[a] = true
-    end
-    local merged = vim.deepcopy(target_task.after or {})
-    local added = false
-    for _, a in ipairs(want) do
-      if not have[a] and a ~= target_id then
+      if not member_set[a] and not have[a] then
+        have[a] = true
         merged[#merged + 1] = a
-        added = true
       end
     end
-    if added then
-      local doc, err = run({ op = "set", id = target_id, patch = { after = merged } })
+    for _, a in ipairs(plan.fields and plan.fields.after or {}) do
+      if not have[a] and a ~= target_id and not member_set[a] then
+        have[a] = true
+        merged[#merged + 1] = a
+      end
+    end
+    local patch = {}
+    if table.concat(merged, "\0") ~= table.concat(target_task.after or {}, "\0") then
+      patch.after = merged
+    end
+    local blocked = {}
+    for _, a in ipairs(target_task.blocked_by or {}) do
+      if not member_set[a] then
+        blocked[#blocked + 1] = a
+      end
+    end
+    if #blocked ~= #(target_task.blocked_by or {}) then
+      patch.blocked_by = blocked
+    end
+    if next(patch) then
+      local doc, err = run({ op = "set", id = target_id, patch = patch })
       local ok, msg = M.entry_ok(doc, err)
       if not ok then
-        return fail("after of " .. target_id, msg or "?")
+        return fail("waiting lists of " .. target_id, msg or "?")
       end
       say("after\t" .. target_id)
     end

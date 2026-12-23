@@ -8,7 +8,8 @@ the version is not tagged yet (the repository is not published).
 ### Added
 
 - `tasks merge <target-id>|--new=<area> "<title>" <id>...` folds acceptance tasks into one collection round (rules of
-  `TOOLS/abnahme-merge`): acceptance word for word with its origin, waiting tasks repointed, members finished with
+  `TOOLS/abnahme-merge`; members and target must share their machine tag, the points go into `## Akzeptanz`, cycles are
+  refused, a `search-repos` line per member names the test sheets to look for): acceptance word for word with its origin, waiting tasks repointed, members finished with
   `done_in` and no plan closed, a note in every touched plan; everything judged before the first write, `--force` only
   with `--note=`, the same call continues one that stopped. Spec `tasks_merge_spec`. Task
   `tasks.nvim/tasks-merge-abnahmen-in-eine-sammel-runde-als-eingebauter`.

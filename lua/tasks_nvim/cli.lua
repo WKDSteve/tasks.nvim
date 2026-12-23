@@ -4848,6 +4848,22 @@ function commands.release(ctx)
 end
 
 ---`merge <target>|--new=<area> "<title>" <id>... [--dry-run] [--force --note=<why>]`: acceptance tasks into one round.
+---One line per member: the test sheets of the repos name a task by its id (`task = "<area>/<slug>"`), which the
+---engine does not read, so the reader is told what to look for (the id has no shell character: it was checked).
+---@param ctx table
+---@param members { task: Tasks.Task }[]
+local function say_sheet_hints(ctx, members)
+  for _, m in ipairs(members) do
+    local id = m.task.id
+    ctx.say(
+      ('search-repos\t%s\ta test sheet in a repo may name this task: for r in "$REPOS_DIR"/*/; do git -C "$r" grep -n -F \'%s\'; done'):format(
+        fsio.clean(id),
+        fsio.clean(id)
+      )
+    )
+  end
+end
+
 function commands.merge(ctx)
   local args, eo = ctx.args, ctx.eo
   local merge = require("tasks_nvim.merge")
@@ -4910,6 +4926,7 @@ function commands.merge(ctx)
     for _, pn in ipairs(plan.plan_notes) do
       ctx.say(("would-note\t%s"):format(fsio.clean(pn.plan)))
     end
+    say_sheet_hints(ctx, plan.members)
     ctx.say(("merge\tdry-run\t%d task(s); nothing written"):format(#plan.members))
     return 0
   end
@@ -4917,6 +4934,7 @@ function commands.merge(ctx)
   for _, line in ipairs(log.done) do
     ctx.say(line)
   end
+  say_sheet_hints(ctx, plan.members)
   if log.failed then
     ctx.warn("error: merge stopped: " .. fsio.clean(log.failed) .. " (the same call continues it)")
     return 1

@@ -345,6 +345,112 @@ return function(H)
   eq(count, 1, "no second round")
   eq(count_of(read(half), "Herkunft:"), 3, "nothing doubled")
 
+  -- ── the machine a task may run on (MASCHINE-05): members and target share it, or nothing is merged ──
+  local m_not = acceptance("m-not", { { "tags", "[not-on-workstation]" } })
+  local m_any = acceptance("m-any", nil)
+  local m_not2 = acceptance("m-not-two", { { "tags", "[not-on-workstation]" } })
+  local before_m = tree()
+  r = run({ "merge", "--new=" .. AREA, "Mixed places", m_not, m_any })
+  eq(r.code, 1, r.err)
+  has(r.err, "different places")
+  has(r.err, "not-on-workstation: " .. m_not)
+  eq(tree(), before_m, "a refused merge writes nothing")
+  local t_on = acceptance("m-target-on", { { "tags", "[on-workstation]" } })
+  r = run({ "merge", t_on, m_not2 })
+  eq(r.code, 1, r.err)
+  has(r.err, "different places")
+  local t_free = acceptance("m-target-free", nil)
+  r = run({ "merge", t_free, m_not2 })
+  eq(r.code, 1, r.err)
+  has(r.err, "no machine tag: " .. t_free .. " (the target)")
+  r = run({ "merge", "--new=" .. AREA, "Same place", m_not, m_not2 })
+  eq(r.code, 0, r.err)
+  local same_id = r.out:match("created\t(%S+)")
+  has(read(same_id), "not-on-workstation")
+  ok(read(same_id):find("on-workstation", 1, true) ~= nil, "the round keeps the machine tag")
+
+  -- ── the points land at the end of ## Akzeptanz, whatever stands after it; a missing section is made ──
+  local t_plan = AREA .. "/t-with-plan"
+  F.task(
+    H,
+    root,
+    AREA,
+    "t-with-plan",
+    F.meta("Target with a plan section", "open", {}),
+    "\n## Kontext\n\nk\n\n## Akzeptanz\n\n- [ ] own point\n\n## Plan\n\n- [ ] step one\n\n## Notizen\n\nnote\n"
+  )
+  local t_none = AREA .. "/t-no-acceptance"
+  F.task(
+    H,
+    root,
+    AREA,
+    "t-no-acceptance",
+    F.meta("Target without acceptance", "open", {}),
+    "\n## Kontext\n\nk\n"
+  )
+  local ak1 = acceptance("ak-one", nil)
+  local ak2 = acceptance("ak-two", nil)
+  r = run({ "merge", t_plan, ak1 })
+  eq(r.code, 0, r.err)
+  local tp = read(t_plan)
+  local at_acc, at_y, at_plan =
+    tp:find("## Akzeptanz", 1, true),
+    tp:find("Herkunft: `" .. ak1 .. "`", 1, true),
+    tp:find("## Plan", 1, true)
+  ok(
+    at_acc and at_y and at_plan and at_acc < at_y and at_y < at_plan,
+    "the block stands in Akzeptanz, before Plan"
+  )
+  r = run({ "merge", t_none, ak2 })
+  eq(r.code, 0, r.err)
+  local tn = read(t_none)
+  ok(tn:find("## Akzeptanz\n\n### ", 1, true) ~= nil, "the section Akzeptanz was made")
+  has(tn, "Herkunft: `" .. ak2 .. "`")
+
+  -- ── what the target waits on ──
+  local c_x = AREA .. "/c-outside"
+  local c_a = acceptance("c-a", { { "after", "[" .. c_x .. "]" } })
+  local c_b = acceptance("c-b", nil)
+  F.task(
+    H,
+    root,
+    AREA,
+    "c-outside",
+    F.meta("Outside", "open", { { "after", "[" .. c_b .. "]" } }),
+    "\n## Akzeptanz\n\n- [ ] o\n"
+  )
+  local before_c = tree()
+  r = run({ "merge", "--new=" .. AREA, "A cycle", c_a, c_b })
+  eq(r.code, 1, r.err)
+  has(r.err, "a cycle")
+  has(r.err, c_x)
+  eq(tree(), before_c, "a cycle writes nothing")
+  -- a target that named a member waits on it no longer
+  local w_m = acceptance("w-member", nil)
+  local w_t =
+    acceptance("w-target", { { "after", "[" .. w_m .. "]" }, { "blocked_by", "[" .. w_m .. "]" } })
+  r = run({ "merge", w_t, w_m })
+  eq(r.code, 0, r.err)
+  local meta_t = scan.all({ root = root })
+  for _, t in ipairs(meta_t) do
+    if t.id == w_t then
+      eq(#(t.after or {}), 0, "the target no longer waits on its own member (after)")
+      eq(#(t.blocked_by or {}), 0, "the target no longer waits on its own member (blocked_by)")
+    end
+  end
+
+  -- ── a test sheet in a repo names a task by its id: the engine cannot read it, so it says what to search ──
+  local h1 = acceptance("h-one", nil)
+  local h2 = acceptance("h-two", nil)
+  r = run({ "merge", "--new=" .. AREA, "Hints", h1, h2, "--dry-run" })
+  eq(r.code, 0, r.err)
+  has(r.out, "search-repos\t" .. h1 .. "\t")
+  has(r.out, "git -C")
+  has(r.out, h2)
+  r = run({ "merge", "--new=" .. AREA, "Hints", h1, h2 })
+  eq(r.code, 0, r.err)
+  has(r.out, "search-repos\t" .. h2 .. "\t")
+
   -- ── what the command takes ──
   eq(run({ "merge" }).code, 2, "no arguments")
   eq(run({ "merge", "--new=" .. AREA, "Only one", good1 }).code, 2, "a new round needs two")
