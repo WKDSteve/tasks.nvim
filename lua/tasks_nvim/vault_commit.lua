@@ -59,29 +59,37 @@ M.system = function(cmd, opts)
   return vim.system(cmd, opts)
 end
 
----Whether `said` is git's answer to a command it does not have (`git hook` before 2.36).
----@param said string
----@return boolean
-local function no_hook_command(said)
-  return said:find("'hook' is not a git command", 1, true) ~= nil
-    or said:find("is not a git command", 1, true) ~= nil and said:find("hook", 1, true) ~= nil
+---The version of git as numbers (`git version 2.34.1`, `2.34.1.windows.1`, `2.39.3 (Apple Git-146)`): read in the C
+---locale for this question only (never for a hook), so the words around the numbers do not matter.
+---@return integer|nil major
+---@return integer|nil minor
+local function git_version()
+  local started, res = pcall(function()
+    return M.system({ "git", "--version" }, { text = true, env = { LC_ALL = "C", LANGUAGE = "C" } })
+      :wait()
+  end)
+  if not started or not res or res.code ~= 0 then
+    return nil, nil
+  end
+  local major, minor = (res.stdout or ""):match("(%d+)%.(%d+)")
+  return tonumber(major), tonumber(minor)
 end
 
----The folder the hooks of the repository live in: `core.hooksPath` (relative to the top of the working tree), else
----`.git/hooks` of the right git dir (a worktree shares its main one).
+---Whether this git has no `git hook run` (before 2.36), by its version, not by what it says about it.
+---@return boolean
+local function git_without_hook_command()
+  local major, minor = git_version()
+  if not major or not minor then
+    return false
+  end
+  return major < 2 or (major == 2 and minor < 36)
+end
+
+---The folder the hooks of the repository live in (`core.hooksPath`, `~` too, else the `hooks` of the right git dir: a
+---worktree shares its main one), as `git rev-parse --git-path hooks` says it.
 ---@param top string
 ---@return string|nil dir
 local function hooks_dir(top)
-  local cfg = M.system({ "git", "-C", top, "config", "--get", "core.hooksPath" }, { text = true })
-    :wait()
-  local path = cfg.code == 0 and vim.trim(cfg.stdout or "") or ""
-  if path ~= "" then
-    path = path:gsub("^~", vim.uv.os_homedir() or "~")
-    if not (path:match("^/") or path:match("^%a:[/\\]")) then
-      path = top .. "/" .. path
-    end
-    return path
-  end
   local res = M.system({ "git", "-C", top, "rev-parse", "--git-path", "hooks" }, { text = true })
     :wait()
   local out = res.code == 0 and vim.trim(res.stdout or "") or ""
@@ -174,7 +182,7 @@ local function run_hook(top, name, args, env)
     return false, ("cannot run git hook %s: %s"):format(name, tostring(res))
   end
   local said = vim.trim((res.stdout or "") .. (res.stderr or ""))
-  if res.code ~= 0 and no_hook_command(said) then
+  if res.code ~= 0 and git_without_hook_command() then
     return run_hook_file(top, name, args, env)
   end
   return res.code == 0, said

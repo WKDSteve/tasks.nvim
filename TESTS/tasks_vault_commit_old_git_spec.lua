@@ -48,21 +48,26 @@ return function(H)
   git({ "add", "." })
   eq(select(2, git({ "commit", "-q", "-m", "seed" })), 0, "seed commit")
 
-  -- a git before 2.36: `git <opts> hook ...` is "not a git command"
+  -- a git before 2.36: `git <opts> hook ...` fails, in the language of the machine (the words are no sign), and
+  -- `git --version` says how old it is (a form that is none the plain `2.34.1` too)
   local real = vault_commit.system
   local asked = 0
+  local version = "git version 2.34.1.windows.1"
+  local message = "git: 'hook' is not a git command. See 'git --help'."
+  local function answer(out, err, code)
+    return {
+      wait = function()
+        return { code = code, stdout = out, stderr = err }
+      end,
+    }
+  end
   vault_commit.system = function(cmd, opts)
+    if cmd[1] == "git" and cmd[2] == "--version" then
+      return answer(version .. "\n", "", 0)
+    end
     if cmd[1] == "git" and cmd[4] == "hook" then
       asked = asked + 1
-      return {
-        wait = function()
-          return {
-            code = 1,
-            stdout = "",
-            stderr = "git: 'hook' is not a git command. See 'git --help'.",
-          }
-        end,
-      }
+      return answer("", message, 1)
     end
     return real(cmd, opts)
   end
@@ -107,6 +112,22 @@ return function(H)
     ok(said:find("pre-commit: FORBIDDEN", 1, true), "its words are shown: " .. said)
     eq(vim.trim(git({ "rev-parse", "HEAD" })), before, "no commit")
 
+    -- a git that says it in German, with a version in another form: the hook still runs (and refuses)
+    message = "git: 'hook' ist kein Git-Befehl. Siehe 'git --help'."
+    version = "git version 2.39.0 (Apple Git-146)" -- new enough: the stand-in must NOT be used for the hook file
+    asked = 0
+    F.task(H, root, "lib.nvim", "german", F.meta("German", "open"))
+    code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/german.md", "--message=WIP german" })
+    eq(
+      code,
+      1,
+      "a new git that fails `hook run`: the failure is the hook's, no second run: " .. said
+    )
+    version = "git version 2.34.1"
+    code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/german.md", "--message=WIP german" })
+    eq(code, 1, "an old git with a German message: the hook file runs and refuses: " .. said)
+    ok(said:find("commit-msg: no WIP", 1, true), "its words are shown: " .. said)
+
     -- .git/hooks counts too, without core.hooksPath
     if not is_windows then
       vim.uv.fs_unlink(hooks .. "/pre-commit")
@@ -125,4 +146,21 @@ return function(H)
   if not ran then
     error(err, 0)
   end
+
+  -- a new git runs a hook once: its output may say anything, also what an old git says of `hook`
+  vim.uv.fs_unlink(hooks .. "/pre-commit")
+  local counter = H.tmpdir() .. "/runs"
+  H.write(counter, "")
+  H.write(
+    hooks .. "/commit-msg",
+    "#!/bin/sh\necho x >> '"
+      .. counter
+      .. "'\necho \"git: 'hook' is not a git command\" >&2\nexit 1\n"
+  )
+  vim.uv.fs_chmod(hooks .. "/commit-msg", 493)
+  git({ "config", "core.hooksPath", hooks })
+  F.task(H, root, "lib.nvim", "once", F.meta("Once", "open"))
+  local code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/once.md", "--message=add once" })
+  eq(code, 1, "the hook refuses: " .. said)
+  eq(#vim.split(vim.trim(H.read(counter)), "\n", { plain = true }), 1, "the hook ran exactly once")
 end
