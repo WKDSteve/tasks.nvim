@@ -848,7 +848,7 @@ capability `time_custom_types`). The engine reads it, for now nothing writes it 
   the file is therefore part of the `rev` of `time_entries`, `time_stats` and `time_by_path`.
 - Limits: 64 KiB, 20 categories, 50 types, labels of 60 characters. The file is not followed when it is a link. A label
   or mark with a control, invisible or text re-ordering character is refused.
-- An entry that is wrong (also one with a key the engine does not know) is left out, the others apply, and `check` warns
+- An entry that is wrong (also one with a key the engine does not know or one given twice) is left out, the others apply, and `check` warns
   (`time-types-invalid`). A file that cannot be used at all is an error of `check` and is named in `incomplete` of the
   documents; the built-in types always work.
 - Every machine that reads the vault needs an engine with this capability before the first own word is used: an older one

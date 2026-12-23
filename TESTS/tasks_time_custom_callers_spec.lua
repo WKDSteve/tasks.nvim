@@ -142,7 +142,10 @@ return function(H)
       )
       local doc = vim.json.decode(text)
       ok(doc.kind ~= "tasks.error", name .. ": " .. text)
-      ok(not text:lower():find("unknown", 1, true), name .. " calls something unknown: " .. text)
+      -- (the head names the commit of the engine, `unknown` when git does not answer in time)
+      doc.engine = nil
+      local said = vim.json.encode(doc)
+      ok(not said:lower():find("unknown", 1, true), name .. " calls something unknown: " .. said)
       case.see(doc)
     end
     local text = api.call("time_read_ics", {

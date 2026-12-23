@@ -182,6 +182,64 @@ return function(H)
   book = decode({ hidden = { types = { "break" } } })
   eq({ book.hidden["break"], book.hidden.lunch_break, book.categories[2].hidden }, { true })
 
+  -- a type of a hidden category: hidden, with its effect
+  book, notes = decode({
+    hidden = { categories = { "c" } },
+    categories = { category("c", "work") },
+    types = { type_("t", "c") },
+  })
+  eq(notes, {})
+  eq({ book.hidden.t, book.categories[4].hidden }, { true, true })
+  eq({ te.is_type("t", book), te.counts_as_work("t", book) }, { true, true })
+  eq(te.overlap_group("t", book), "work_time")
+
+  -- ── a byte order mark is no part of the text ──
+  book, notes, err = tt.decode("\239\187\191" .. vim.json.encode({ version = 1 }))
+  eq({ #book.types, notes, err }, { 18, {} })
+
+  -- ── a key given twice: the decoder would keep the last one and say nothing ──
+  local one = '{"name":"%s","category":"work_time","label":{"de":"x","en":"x"}%s}'
+  local good_ = one:format("good", "")
+  for what, text in pairs({
+    ["the key 'types' is given twice"] = ('{"version":1,"types":[%s],"types":[]}'):format(good_),
+    ["the key 'version' is given twice"] = '{"version":2,"version":1}',
+    ["the key 'types' is given twice "] = '{"version":1,"hidden":{"types":["travel"],"types":[]}}',
+    -- the same key written in another way
+    ["the key 'types' is given twice  "] = ('{"version":1,"types":[%s],"t\\u0079pes":[]}'):format(
+      good_
+    ),
+  }) do
+    local b, _, e = tt.decode(text)
+    eq(b, nil, what)
+    eq(e, vim.trim(what))
+  end
+  -- inside an entry only that entry is left out
+  for _, more in ipairs({
+    ',"counts_as_work":true,"counts_as_work":false',
+    ',"label":{"de":"a","de":"b","en":"c"}',
+  }) do
+    book, notes, err = tt.decode(
+      ('{"version":1,"types":[%s,%s,%s]}'):format(
+        good_,
+        one:format("bad", more),
+        one:format("last", "")
+      )
+    )
+    eq(err, nil)
+    eq(#notes, 1)
+    has(notes[1], "type 2 'bad': the key ")
+    has(notes[1], "is given twice")
+    eq(book.types[20], "last")
+  end
+  -- brackets, commas and quotes in a text are no structure, and two entries may have the same keys
+  book, notes, err = tt.decode(
+    ('{"version":1,"types":[%s,{"name":"b","category":"work_time","label":{"de":"a\\",{[\\\\","en":"],}"}}]}'):format(
+      good_
+    )
+  )
+  eq({ notes, err }, { {} })
+  eq(book.labels.b, { de = 'a",{[\\', en = "],}" })
+
   -- ── a text that is no such file at all ──
   for _, text in ipairs({
     "",
@@ -307,6 +365,24 @@ return function(H)
   for _, m in ipairs(METHODS) do
     eq(read(m).incomplete, { "time-types.json: not a JSON object" }, m)
   end
+
+  -- replaced between the look and the read (another file under the name): the new one is read
+  file("work")
+  local fstat, calls = uv.fs_fstat, 0
+  ---@diagnostic disable-next-line: duplicate-set-field
+  uv.fs_fstat = function(fd)
+    local st = fstat(fd)
+    calls = calls + 1
+    if calls == 1 and st then
+      st.ino = -1
+    end
+    return st
+  end
+  local own = tt.load(root)
+  uv.fs_fstat = fstat
+  eq(own.err, nil)
+  ok(calls >= 2, "the first read was refused")
+  eq(own.book.own.club, true)
 
   -- too large: not read
   H.write(path, '{"version":1}' .. (" "):rep(tt.MAX_FILE_BYTES))

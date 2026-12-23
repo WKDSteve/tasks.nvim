@@ -174,15 +174,77 @@ local function name_error(name, taken)
   return nil
 end
 
+---The keys an object of a JSON text gives twice: the decoder keeps the last one and says nothing, so a second `types` would
+---drop the first list without a word. `file` names one outside the entries, `entries[<list>][<n>]` one inside an entry.
+---@param text string  valid JSON
+---@return { file?: string, entries: table<string, table<integer, string>> }
+local function keys_given_twice(text)
+  local out = { entries = {} }
+  -- a frame per open bracket: an object has its `keys`, the `key` it is at and whether it waits for one (`want`); a list
+  -- has the place it is `at`
+  local stack, i = {}, 1
+  while true do
+    i = text:find('["{}%[%],]', i)
+    if not i then
+      return out
+    end
+    local c, top = text:sub(i, i), stack[#stack]
+    if c == '"' then
+      local j = i
+      repeat
+        j = text:find('["\\]', j + 1)
+        local escaped = j and text:sub(j, j) == "\\"
+        if escaped then
+          j = j + 1
+        end
+      until not escaped
+      if not j then
+        return out
+      end
+      if top and top.keys and top.want then
+        local key = text:sub(i + 1, j - 1)
+        if key:find("\\", 1, true) then
+          key = vim.json.decode(text:sub(i, j))
+        end
+        if top.keys[key] then
+          local list = stack[1].key
+          if stack[2] and stack[2].at and (list == "categories" or list == "types") then
+            out.entries[list] = out.entries[list] or {}
+            out.entries[list][stack[2].at] = key
+          else
+            out.file = out.file or key
+          end
+        end
+        top.keys[key], top.key, top.want = true, key, false
+      end
+      i = j
+    elseif c == "{" then
+      stack[#stack + 1] = { keys = {}, want = true }
+    elseif c == "[" then
+      stack[#stack + 1] = { at = 1 }
+    elseif c == "," then
+      if top and top.keys then
+        top.want = true
+      elseif top then
+        top.at = top.at + 1
+      end
+    else
+      stack[#stack] = nil
+    end
+    i = i + 1
+  end
+end
+
 ---Walk a list of the file: `take` gives what is wrong with an entry, or nil. At most `max` entries are looked at.
 ---@param data table
 ---@param key string
 ---@param what string
 ---@param max integer
 ---@param notes string[]
+---@param twice table<string, table<integer, string>>  `keys_given_twice(...).entries`
 ---@param take fun(v: any): string|nil
 ---@return string|nil err  the value is no list at all
-local function each(data, key, what, max, notes, take)
+local function each(data, key, what, max, notes, twice, take)
   local list = data[key]
   if list == nil then
     return nil
@@ -195,7 +257,15 @@ local function each(data, key, what, max, notes, take)
       notes[#notes + 1] = ("more than %d %s: the rest is left out"):format(max, key)
       break
     end
-    local err = is_object(v) and take(v) or (not is_object(v) and "expected an object") or nil
+    local double = twice[key] and twice[key][i]
+    local err
+    if not is_object(v) then
+      err = "expected an object"
+    elseif double then
+      err = ("the key %s is given twice"):format(shown(double))
+    else
+      err = take(v)
+    end
     if err then
       local name = is_object(v) and v.name ~= nil and (" " .. shown(v.name)) or ""
       notes[#notes + 1] = ("%s %d%s: %s"):format(what, i, name, err)
@@ -287,12 +357,18 @@ end
 ---@return string[] notes  entries left out
 ---@return string|nil err  the text is no such file at all
 function M.decode(text)
+  -- an editor of Windows may write a byte order mark
+  text = text:gsub("^\239\187\191", "")
   local ok, data = pcall(vim.json.decode, text)
   if not ok or not is_object(data) then
     return nil, {}, "not a JSON object"
   end
   if data.version ~= M.VERSION then
     return nil, {}, ("unknown version %s (expected %d)"):format(shown(data.version), M.VERSION)
+  end
+  local twice = keys_given_twice(text)
+  if twice.file then
+    return nil, {}, ("the key %s is given twice"):format(shown(twice.file))
   end
   local extra =
     foreign_key(data, { version = true, hidden = true, categories = true, types = true })
@@ -302,49 +378,57 @@ function M.decode(text)
   local book, notes = copy_of_builtin(), {}
   local counts_as = vim.deepcopy(M.BUILTIN_COUNTS_AS)
   local own_categories, own_types = {}, {}
-  local err = each(data, "categories", "category", M.MAX_CATEGORIES, notes, function(v)
-    local unknown = foreign_key(v, CATEGORY_KEYS)
-    if unknown then
-      return "unknown key " .. shown(unknown)
+  local err = each(
+    data,
+    "categories",
+    "category",
+    M.MAX_CATEGORIES,
+    notes,
+    twice.entries,
+    function(v)
+      local unknown = foreign_key(v, CATEGORY_KEYS)
+      if unknown then
+        return "unknown key " .. shown(unknown)
+      end
+      local nerr = name_error(v.name, own_categories)
+      if nerr then
+        return nerr
+      end
+      if type(v.counts_as) ~= "string" or not M.COUNTS_AS[v.counts_as] then
+        return "counts_as must be work, break, absence or none"
+      end
+      local colour = v.colour
+      if
+        colour ~= nil
+        and not (
+          type(colour) == "number"
+          and colour % 1 == 0
+          and colour >= 1
+          and colour <= M.MAX_COLOUR
+        )
+      then
+        return ("colour must be a number from 1 to %d"):format(M.MAX_COLOUR)
+      end
+      local label, lerr = label_of(v.label)
+      if not label then
+        return lerr
+      end
+      own_categories[v.name] = true
+      counts_as[v.name] = v.counts_as
+      book.categories[#book.categories + 1] = {
+        name = v.name,
+        label = label,
+        counts_as = v.counts_as,
+        custom = true,
+        colour = colour,
+      }
+      return nil
     end
-    local nerr = name_error(v.name, own_categories)
-    if nerr then
-      return nerr
-    end
-    if type(v.counts_as) ~= "string" or not M.COUNTS_AS[v.counts_as] then
-      return "counts_as must be work, break, absence or none"
-    end
-    local colour = v.colour
-    if
-      colour ~= nil
-      and not (
-        type(colour) == "number"
-        and colour % 1 == 0
-        and colour >= 1
-        and colour <= M.MAX_COLOUR
-      )
-    then
-      return ("colour must be a number from 1 to %d"):format(M.MAX_COLOUR)
-    end
-    local label, lerr = label_of(v.label)
-    if not label then
-      return lerr
-    end
-    own_categories[v.name] = true
-    counts_as[v.name] = v.counts_as
-    book.categories[#book.categories + 1] = {
-      name = v.name,
-      label = label,
-      counts_as = v.counts_as,
-      custom = true,
-      colour = colour,
-    }
-    return nil
-  end)
+  )
   if err then
     return nil, {}, err
   end
-  err = each(data, "types", "type", M.MAX_TYPES, notes, function(v)
+  err = each(data, "types", "type", M.MAX_TYPES, notes, twice.entries, function(v)
     local unknown = foreign_key(v, TYPE_KEYS)
     if unknown then
       return "unknown key " .. shown(unknown)
@@ -420,7 +504,9 @@ local function load(root)
   if st.size > M.MAX_FILE_BYTES then
     return unusable(("is larger than %d bytes"):format(M.MAX_FILE_BYTES))
   end
+  -- a file replaced between the look and the read is refused (it is not the one looked at): then the new one is read
   local text = read_bounded(path, M.MAX_FILE_BYTES, { follow_symlinks = false })
+    or read_bounded(path, M.MAX_FILE_BYTES, { follow_symlinks = false })
   if not text then
     return unusable("cannot be read")
   end
