@@ -16,6 +16,10 @@ return {
     {
       lua = [[vim.opt.shortmess:append("I"); vim.o.ruler = false; vim.o.showcmd = false
       if vim.fn.exists("+messagesopt") == 1 then vim.o.messagesopt = "wait:0,history:500" end
+      -- Neovim 0.13 reloads a changed file at once (a watcher behind 'autoread'): `:TasksVault new` writes the README a
+      -- buffer of an earlier step shows, and the reload runs the undo of the Markdown ftplugin, whose `silent! nunmap`
+      -- leaves E31 in v:errmsg. When it comes is a matter of load; no step here is about a reload.
+      vim.o.autoread = false
       local H = {
         tmpdir = function()
           local d = vim.fs.normalize(vim.fn.tempname())
