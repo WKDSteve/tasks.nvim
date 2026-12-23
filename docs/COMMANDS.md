@@ -923,7 +923,7 @@ tags of its members. The points go to the end of the target's `## Akzeptanz` (ma
 the repos name a task by its id (`task = "<area>/<slug>"`), which the command cannot read: `--dry-run` and the run print
 one `search-repos` line per member with the `git grep` to run before the member is gone.
 `--force --note=<why>` passes the foreign claim and the hard blocker only, never silently: it needs the note, and the note goes into the target
-(`Fremder Claim von <owner> ... übergangen`). The same call again continues one that stopped half way (the acceptance
+(`Fremder Claim von <owner> ... Ã¼bergangen`). The same call again continues one that stopped half way (the acceptance
 stands in the target before a member is finished, members already in it are not added twice, one that is finished is
 skipped, a round made by the first call is found by its title). Output: `created`/`appended`, `repointed`, `closed`,
 `noted` lines and a last `merge` line; exit 1 for a refusal or a stop, 2 for wrong arguments.

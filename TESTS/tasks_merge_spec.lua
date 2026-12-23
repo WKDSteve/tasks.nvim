@@ -439,6 +439,29 @@ return function(H)
     end
   end
 
+  -- the target itself is no outside task: a member that waits on it while it waits on the member folds cleanly
+  local k_t = AREA .. "/k-target"
+  local k_m = AREA .. "/k-member"
+  F.task(
+    H,
+    root,
+    AREA,
+    "k-target",
+    F.meta("K target", "open", { { "after", "[" .. k_m .. "]" } }),
+    "\n## Akzeptanz\n\n- [ ] t\n"
+  )
+  F.task(
+    H,
+    root,
+    AREA,
+    "k-member",
+    F.meta("K member", "open", { { "after", "[" .. k_t .. "]" } }),
+    "\n## Akzeptanz\n\n- [ ] m\n"
+  )
+  r = run({ "merge", k_t, k_m })
+  eq(r.code, 0, r.err)
+  ok(not is_open(k_m), "the member is finished")
+
   -- ── a test sheet in a repo names a task by its id: the engine cannot read it, so it says what to search ──
   local h1 = acceptance("h-one", nil)
   local h2 = acceptance("h-two", nil)

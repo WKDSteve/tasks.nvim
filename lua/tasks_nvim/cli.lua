@@ -4847,7 +4847,6 @@ function commands.release(ctx)
   return (#done.failed > 0 or #res.incomplete > 0) and 1 or 0
 end
 
----`merge <target>|--new=<area> "<title>" <id>... [--dry-run] [--force --note=<why>]`: acceptance tasks into one round.
 ---One line per member: the test sheets of the repos name a task by its id (`task = "<area>/<slug>"`), which the
 ---engine does not read, so the reader is told what to look for (the id has no shell character: it was checked).
 ---@param ctx table
@@ -4864,6 +4863,7 @@ local function say_sheet_hints(ctx, members)
   end
 end
 
+---`merge <target>|--new=<area> "<title>" <id>... [--dry-run] [--force --note=<why>]`: acceptance tasks into one round.
 function commands.merge(ctx)
   local args, eo = ctx.args, ctx.eo
   local merge = require("tasks_nvim.merge")

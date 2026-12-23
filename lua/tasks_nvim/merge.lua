@@ -696,7 +696,7 @@ function M.plan(opts)
     local start = {}
     for _, m in ipairs(members) do
       for _, a in ipairs(m.task.after or {}) do
-        if not member_set[a] then
+        if not targets[a] then
           start[a] = m.task.id
         end
       end
@@ -704,7 +704,7 @@ function M.plan(opts)
     if target_task then
       for _, key in ipairs({ "after", "blocked_by" }) do
         for _, a in ipairs(target_task[key] or {}) do
-          if not member_set[a] then
+          if not targets[a] then
             start[a] = target_task.id
           end
         end
