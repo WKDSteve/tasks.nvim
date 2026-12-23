@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `checklist_class`): `tasks.checklists` items and `tasks.checklist` `list` always carry
+  `class`, the `class:` of the list's `list.md` as written (`internal` when the key is missing, an empty or unknown value
+  passed on unchanged). No operation writes it; `check` warns `checklist-bad-class` outside public/internal/private.
+  Spec `tasks_checklist_class_spec`.
 - `tasks-export/1` (additive, capability `history_dimensions`): a row of the series `_Telemetry/history` and a point of
   `tasks.history` also count the open tasks by `by_kind`, `by_prio`, `by_actor`, `by_effort` (`XS`..`XL`, `days`),
   `by_value` and `by_severity`, `none` for a task without the field, so a front end can follow every field of "Aufteilen

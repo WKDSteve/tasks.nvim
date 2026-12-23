@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:390290ebf1fe3715",
+  "digest": "sha256:48902d30d2f50d89",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -58,6 +58,7 @@
   "kind": "tasks.checklist",
   "limit": 100,
   "list": {
+    "class": "internal",
     "created": "2026-01-01T07:00:00Z",
     "etag": "sha256:64c60fcc708d02d3",
     "id": "_list-reihenfolge",

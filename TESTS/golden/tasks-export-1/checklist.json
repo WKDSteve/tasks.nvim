@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:405e1be00714ff55",
+  "digest": "sha256:91dbeae9515995c6",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -66,15 +66,16 @@
   "kind": "tasks.checklist",
   "limit": 100,
   "list": {
+    "class": "public",
     "created": "2026-01-01T08:00:00Z",
-    "etag": "sha256:6ec5433b8b7fb27f",
+    "etag": "sha256:8c17eca17d7a9185",
     "id": "_list-einkauf",
     "title": "Einkauf"
   },
   "matching": 4,
   "offset": 0,
   "plugin": "tasks.nvim",
-  "rev": "rev:c6fd58",
+  "rev": "rev:7539ee",
   "schema": 1,
   "state": "all",
   "tags": [

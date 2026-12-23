@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:2243679bc9941c99",
+  "digest": "sha256:9b76c408767a70c7",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -26,8 +26,9 @@
   "kind": "tasks.checklist",
   "limit": 100,
   "list": {
+    "class": "public",
     "created": "2026-01-01T08:00:00Z",
-    "etag": "sha256:6ec5433b8b7fb27f",
+    "etag": "sha256:8c17eca17d7a9185",
     "id": "_list-einkauf",
     "title": "Einkauf"
   },
@@ -35,7 +36,7 @@
   "offset": 0,
   "plugin": "tasks.nvim",
   "q": "LAKTOSE",
-  "rev": "rev:fe0893",
+  "rev": "rev:fc43d5",
   "schema": 1,
   "since": "2026-01-10",
   "state": "open",

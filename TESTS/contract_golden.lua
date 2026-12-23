@@ -631,7 +631,7 @@ end
 
 ---Write the checklists of the golden cases `checklists`, `checklist` and `result-checklists` into `root` (made-up
 ---entries): a list "Einkauf" with an open entry with a text and tags, a ticked one, one with an attachment (folder form)
----and one written by hand without a title; an empty list "Ideen"; a folder `_list-ohne-datei/` without its `list.md`.
+---and one written by hand without a title; an empty list "Ideen" (no `class:`: it reads `internal`; "Einkauf" says `public`); a folder `_list-ohne-datei/` without its `list.md`.
 ---@param root string
 function G.write_checklists(root)
   local function write(path, text)
@@ -641,7 +641,10 @@ function G.write_checklists(root)
     fh:close()
   end
   local dir = root .. "/_list-einkauf"
-  write(dir .. "/list.md", "---\ntitle: Einkauf\ncreated: 2026-01-01T08:00:00Z\n---\n")
+  write(
+    dir .. "/list.md",
+    "---\ntitle: Einkauf\ncreated: 2026-01-01T08:00:00Z\nclass: public\n---\n"
+  )
   write(
     dir .. "/20260110-090000-milch-kaufen.md",
     "---\ntitle: Milch kaufen\ncreated: 2026-01-10T09:00:00Z\ntags: [laden, bio]\nupdated: 2026-01-10\n---\n\nDie laktosefreie.\n"

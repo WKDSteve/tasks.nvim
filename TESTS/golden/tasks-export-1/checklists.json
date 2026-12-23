@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:ae01a998055d1792",
+  "digest": "sha256:d939a2bc9bc0c2e6",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -8,14 +8,16 @@
   "generated_at": "2026-01-01T00:00:00Z",
   "items": [
     {
+      "class": "public",
       "created": "2026-01-01T08:00:00Z",
-      "etag": "sha256:6ec5433b8b7fb27f",
+      "etag": "sha256:8c17eca17d7a9185",
       "id": "_list-einkauf",
       "open": 3,
       "title": "Einkauf",
       "total": 4
     },
     {
+      "class": "internal",
       "created": "2026-01-02T08:00:00Z",
       "etag": "sha256:f443e6aec0c10696",
       "id": "_list-ideen",
@@ -24,6 +26,7 @@
       "total": 0
     },
     {
+      "class": "internal",
       "created": "",
       "etag": "sha256:e3b0c44298fc1c14",
       "id": "_list-ohne-datei",
@@ -34,7 +37,7 @@
   ],
   "kind": "tasks.checklists",
   "plugin": "tasks.nvim",
-  "rev": "rev:3097bf",
+  "rev": "rev:80c1a3",
   "schema": 1,
   "vault": {
     "id": "vault"

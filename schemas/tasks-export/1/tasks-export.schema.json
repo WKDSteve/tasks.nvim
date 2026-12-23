@@ -2226,11 +2226,12 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["id", "title", "created", "total", "open", "etag"],
+            "required": ["id", "title", "created", "class", "total", "open", "etag"],
             "properties": {
               "id": { "type": "string", "pattern": "^_list-[^/]+$" },
               "title": { "type": "string" },
               "created": { "type": "string" },
+              "class": { "type": "string", "description": "`class:` of the list's `list.md` as written (also empty or a word the engine does not know; `check` warns), `internal` when the key is missing. Always there (capability `checklist_class`): a front end reads a missing field as an engine too old to tell and keeps the list closed. Never written by the engine." },
               "total": { "type": "integer", "minimum": 0 },
               "open": { "type": "integer", "minimum": 0 },
               "etag": { "$ref": "#/$defs/Etag" }
@@ -2252,11 +2253,12 @@
         "digest": { "$ref": "#/$defs/Digest" },
         "list": {
           "type": "object",
-          "required": ["id", "title", "created", "etag"],
+          "required": ["id", "title", "created", "class", "etag"],
           "properties": {
             "id": { "type": "string" },
             "title": { "type": "string" },
             "created": { "type": "string" },
+            "class": { "type": "string", "description": "As in `tasks.checklists`: `class:` of `list.md` as written, `internal` when the key is missing; always there (capability `checklist_class`)." },
             "etag": { "$ref": "#/$defs/Etag" }
           },
           "additionalProperties": false

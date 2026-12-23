@@ -71,6 +71,8 @@ M.MAX_TAG = 40
 ---@field slug string
 ---@field title string
 ---@field created string
+---@field class string         # `class:` of `list.md` as written (also empty or unknown); `internal` when the key is missing
+---@field class_set boolean     # the key is in the file
 ---@field path string          # its `list.md`
 ---@field dir string
 ---@field etag string
@@ -174,6 +176,36 @@ local function is_stamp(s)
   return type(s) == "string" and s:match("^%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%dZ$") ~= nil
 end
 
+---The classes of a list (`class:` of its `list.md`): who may see what is in it. The engine only reads the key and
+---never writes it; a value outside this list is a warning of `check`, not a refusal.
+M.CLASSES = { "public", "internal", "private" }
+
+---The class of a list as its `list.md` says it: the raw text of the key (also empty or unknown), `internal` when the key
+---is missing. Nothing is made prettier: a client that gates on it must see what the file says.
+---@param text string
+---@param meta table
+---@return string class
+---@return boolean set  # the key is in the file
+local function class_of(text, meta)
+  local v = meta.class
+  if v ~= nil and v ~= vim.NIL then
+    return type(v) == "string" and v or tostring(v), true
+  end
+  -- an empty value (`class:`) reads as no value: the key is still there
+  for n, line in ipairs(vim.split(fsio.lf(text), "\n", { plain = true })) do
+    if n == 1 then
+      if not line:match("^%-%-%-%s*$") then
+        break
+      end
+    elseif line:match("^%-%-%-%s*$") then
+      break
+    elseif line:match("^class%s*:") then
+      return "", true
+    end
+  end
+  return "internal", false
+end
+
 ---Read a list from the text of its `list.md`.
 ---@param root string
 ---@param slug string
@@ -184,11 +216,14 @@ local function parse_list(root, slug, text)
   local meta = parsed and parsed.has_block and parsed.meta or {}
   local title = type(meta.title) == "string" and vim.trim(meta.title) or ""
   local id = M.PREFIX .. slug
+  local class, class_set = class_of(text, meta)
   return {
     id = id,
     slug = slug,
     title = title ~= "" and title or slug,
     created = type(meta.created) == "string" and meta.created or "",
+    class = class,
+    class_set = class_set,
     path = fsio.norm(M.dir(root, id) .. "/" .. M.LIST_FILE),
     dir = fsio.norm(M.dir(root, id)),
     etag = fsio.etag(text),

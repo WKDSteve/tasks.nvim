@@ -109,6 +109,8 @@
 ---    `area-group-shadowed`, `area-group-empty`, `area-group-unknown-member`, `area-group-nested` (warnings): a group
 ---    named like an area (the area wins), one that matches no area, names an area that is none, or names a group
 ---    (whole-vault runs only, area `""`)
+---  - `checklist-bad-class` (warning): the `class:` of a `_list-*/list.md` is none of public, internal, private
+---    (whole-vault runs only)
 ---  - `commit-links-invalid` (warning): `<vault>/commit-links.json` or one of its entries cannot be used (a commit of
 ---    a report then stays text; whole-vault runs only, area `""`)
 ---  - meetings (`<area>/MEETINGS/`, `tasks_nvim.meetings`): a broken meeting file is reported with its own codes
@@ -384,6 +386,33 @@ local function commit_link_findings(findings, root)
       { area = "", path = commit_links.path(root) },
       note
     )
+  end
+end
+
+---The class of a checklist (`class:` of its `list.md`): a value that is none of `public`, `internal`, `private` is a warning
+---(a missing key is `internal` and fine). Only on a run over the whole vault: a list belongs to no area.
+---@param findings Tasks.Finding[]
+---@param root string
+local function checklist_class_findings(findings, root)
+  local checklist = require("tasks_nvim.checklist")
+  local known = {}
+  for _, c in ipairs(checklist.CLASSES) do
+    known[c] = true
+  end
+  for _, l in ipairs(checklist.lists(root)) do
+    if l.class_set and not known[l.class] then
+      add(
+        findings,
+        "warn",
+        "checklist-bad-class",
+        { area = "", path = l.path },
+        ("checklist %s: class '%s' is none of %s"):format(
+          l.id,
+          fsio.clean(l.class):sub(1, 40),
+          table.concat(checklist.CLASSES, ", ")
+        )
+      )
+    end
   end
 end
 
@@ -2949,6 +2978,7 @@ local function run_checks(opts)
   view_findings(findings, root, names)
   if not opts.area then
     area_group_findings(findings, root)
+    checklist_class_findings(findings, root)
     commit_link_findings(findings, root)
     marker_findings(findings, root)
   end

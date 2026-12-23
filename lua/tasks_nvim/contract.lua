@@ -73,6 +73,7 @@ M.CAPABILITIES = {
   "bodies",
   "check",
   "checklist",
+  "checklist_class",
   "checklists",
   "ci",
   "claim_place",
@@ -4804,6 +4805,7 @@ function M.checklists(_, opts)
         id = l.id,
         title = clip(l.title, M.LIMITS.title),
         created = l.created,
+        class = l.class,
         total = #entries,
         open = open,
         etag = l.etag,
@@ -4887,8 +4889,13 @@ function M.checklist(params, opts)
       state = state,
     })
     local doc = M.head("tasks.checklist", root)
-    doc.list =
-      { id = l.id, title = clip(l.title, M.LIMITS.title), created = l.created, etag = l.etag }
+    doc.list = {
+      id = l.id,
+      title = clip(l.title, M.LIMITS.title),
+      created = l.created,
+      class = l.class,
+      etag = l.etag,
+    }
     doc.since, doc["until"], doc.tag, doc.q = params.since, params["until"], params.tag, params.q
     doc.state = state
     doc.total = #all

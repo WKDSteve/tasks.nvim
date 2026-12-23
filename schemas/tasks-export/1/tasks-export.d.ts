@@ -1614,6 +1614,10 @@ export type Checklists = Head & {
     id: string;
     title: string;
     created: string;
+    /**
+     * `class:` of the list's `list.md` as written (also empty or a word the engine does not know; `check` warns), `internal` when the key is missing. Always there (capability `checklist_class`): a front end reads a missing field as an engine too old to tell and keeps the list closed. Never written by the engine.
+     */
+    class: string;
     total: number;
     open: number;
     etag: Etag;
@@ -1630,6 +1634,10 @@ export type ChecklistDocument = Head & {
     id: string;
     title: string;
     created: string;
+    /**
+     * As in `tasks.checklists`: `class:` of `list.md` as written, `internal` when the key is missing; always there (capability `checklist_class`).
+     */
+    class: string;
     etag: Etag;
   };
   since?: Date;
