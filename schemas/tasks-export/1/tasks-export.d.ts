@@ -4334,6 +4334,7 @@ export interface ResultEntry {
     | "unpromote"
     | "path_reward"
     | "path_levels"
+    | "path_from_draft"
     | "milestone_new"
     | "milestone_set"
     | "contact_new"
@@ -4357,6 +4358,7 @@ export interface ResultEntry {
     | "entry_to_item"
     | "task_delete";
   id?: string;
+  draft?: PathDraftReport;
   /**
    * `contacts_import`: what was made of the text; `time_import`: what was made of the document (a dry run: what would be).
    */
@@ -4389,7 +4391,7 @@ export interface ResultEntry {
   created?: boolean;
   ok: boolean;
   /**
-   * `would_*` is what a dry run says; `blocked` is a move that cannot be made.
+   * `would_*` is what a dry run says; `blocked` is a move that cannot be made, or a `path_from_draft` draft with findings (nothing written).
    */
   outcome:
     | "changed"
@@ -4590,6 +4592,28 @@ export interface ResultEntry {
   rewritten?: {
     kind: "blocked_by" | "after" | "refs" | "plan_target" | "meeting" | "milestone";
     id: string;
+  }[];
+}
+/**
+ * `path_from_draft`: what the draft was found to be (capability `path_from_draft`).
+ */
+export interface PathDraftReport {
+  findings: {
+    line: number;
+    code: string;
+    severity: "error" | "warn" | "info";
+    message: string;
+  }[];
+  hints: {
+    line: number;
+    code: string;
+    severity: "error" | "warn" | "info";
+    message: string;
+  }[];
+  tasks: {
+    id: string;
+    area: string;
+    line: number;
   }[];
 }
 /**

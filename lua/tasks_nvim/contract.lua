@@ -149,6 +149,7 @@ M.CAPABILITIES = {
   "participant_contacts",
   "path",
   "path_close",
+  "path_from_draft",
   "path_hours",
   "path_levels",
   "path_marks",

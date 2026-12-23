@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-ops/1` (additive, capability `path_from_draft`): the operation `path_from_draft` { area, text, slug? } makes a
+  learning path from the text of a draft, what `tasks path-new --from` does, so tasks-desktop and the web variant can offer
+  it. A draft with findings is an answer (`outcome` `blocked`, `draft.findings` with line, code, severity, message), never
+  written, also without `dry_run`; marked points become tasks (`draft.tasks`). An engine older than this refuses the
+  operation. Spec `tasks_path_from_draft_op_spec`. Task `tasks.nvim/path-new-from-ueber-den-vertrag-tasks-ops-1`.
 - `:Tasks web` opens `tasks.html` of the tasks-web checkout (`open.web_dir`, else `$REPOS_DIR/tasks-web`) in the system
   browser; a missing checkout or file is told. Spec `tasks_open_app_spec`. Task
   `tasks.nvim/tasks-web-tasks-html-der-web-variante-aus-neovim-im-browser`.

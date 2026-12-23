@@ -287,6 +287,11 @@ mutate("a rule reference with a key the contract does not know", "report-rules",
 mutate("a rule whose id is no rule id", "rule", (d) => (d.rule.id = "abc-12"));
 mutate("a rule without its ruleset", "rule", (d) => delete d.rule.ruleset);
 mutate("a rule document without its text", "rule", (d) => delete d.text);
+mutate("a draft finding without its line", "result-path-from-draft", (d) => delete d.results[2].draft.findings[0].line);
+mutate("a draft finding of a severity nobody knows", "result-path-from-draft", (d) => (d.results[2].draft.findings[0].severity = "fatal"));
+mutate("a draft answer with a field nobody listed", "result-path-from-draft", (d) => (d.results[0].draft.path = "C:/x"));
+mutate("a draft task whose id is no id", "result-path-from-draft", (d) => (d.results[0].draft.tasks[0].id = "tabellen"));
+mutate("a draft answer without its tasks", "result-path-from-draft-dry", (d) => delete d.results[0].draft.tasks);
 mutate("an inverse of a contact that is no operation", "result-contacts", (d) => (d.results[0].inverse.op = "contact_rename"));
 mutate("a participant whose contact is no id", "meeting-participants", (d) => (d.participants[0].contact = "rick"));
 mutate("a participant with one candidate", "meeting-participants", (d) => (d.participants[1].contact_candidates = ["lib.nvim/anna-muster"]));

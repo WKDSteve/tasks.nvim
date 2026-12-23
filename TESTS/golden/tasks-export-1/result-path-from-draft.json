@@ -1,0 +1,93 @@
+{
+  "client_op_id": "golden-path-from-draft",
+  "digest": "sha256:d9926d47a1daecf7",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": true,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/lua-lernen",
+        "lib.nvim/tabellen"
+      ],
+      "draft": {
+        "findings": [],
+        "hints": [],
+        "tasks": [
+          {
+            "area": "lib.nvim",
+            "id": "lib.nvim/tabellen",
+            "line": 9
+          }
+        ]
+      },
+      "file": "lib.nvim/ROADMAP/paths/lua-lernen.md",
+      "id": "lib.nvim/lua-lernen",
+      "n": 1,
+      "ok": true,
+      "op": "path_from_draft",
+      "outcome": "created",
+      "renamed": false,
+      "slug": "lua-lernen"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/lua-zwei",
+        "lib.nvim/tabellen-2"
+      ],
+      "draft": {
+        "findings": [],
+        "hints": [],
+        "tasks": [
+          {
+            "area": "lib.nvim",
+            "id": "lib.nvim/tabellen-2",
+            "line": 9
+          }
+        ]
+      },
+      "file": "lib.nvim/ROADMAP/paths/lua-zwei.md",
+      "id": "lib.nvim/lua-zwei",
+      "n": 2,
+      "ok": true,
+      "op": "path_from_draft",
+      "outcome": "created",
+      "renamed": false,
+      "slug": "lua-zwei"
+    },
+    {
+      "changed_ids": [],
+      "draft": {
+        "findings": [
+          {
+            "code": "path-arrow-dangling",
+            "line": 9,
+            "message": "line 9: the arrow names lib.nvim/gibt-es-nicht, which does not exist",
+            "severity": "warn"
+          }
+        ],
+        "hints": [],
+        "tasks": []
+      },
+      "file": "lib.nvim/ROADMAP/paths/kaputt.md",
+      "id": "lib.nvim/kaputt",
+      "n": 3,
+      "ok": true,
+      "op": "path_from_draft",
+      "outcome": "blocked",
+      "renamed": false,
+      "slug": "kaputt"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "client_op_id": "golden-path-from-draft-dry",
+  "digest": "sha256:b7e6c81c6c2c09f9",
+  "dry_run": true,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": true,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [],
+      "draft": {
+        "findings": [],
+        "hints": [],
+        "tasks": []
+      },
+      "file": "lib.nvim/ROADMAP/paths/lua-lernen.md",
+      "id": "lib.nvim/lua-lernen",
+      "n": 1,
+      "ok": true,
+      "op": "path_from_draft",
+      "outcome": "would_create",
+      "renamed": false,
+      "slug": "lua-lernen"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

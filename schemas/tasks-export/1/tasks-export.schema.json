@@ -2486,6 +2486,49 @@
       },
       "unevaluatedProperties": false
     },
+    "PathDraftReport": {
+      "description": "What `path_from_draft` found in the text of a draft of a learning path (capability `path_from_draft`): `findings` (errors and warnings of the check of a path; any of them refuses the draft and nothing is written, the entry's outcome is `blocked`), `hints` (they do not refuse) and `tasks` (the points marked `{promote ...}`: the tasks made, a dry run: that would be made, in the order of the draft). `line` is the line of the draft (1 for a fault that names none). No text names a path of this machine.",
+      "type": "object",
+      "required": ["findings", "hints", "tasks"],
+      "properties": {
+        "findings": { "type": "array", "items": {
+                    "type": "object",
+                    "required": ["line", "code", "severity", "message"],
+                    "properties": {
+                      "line": { "type": "integer", "minimum": 1 },
+                      "code": { "type": "string" },
+                      "severity": { "enum": ["error", "warn", "info"] },
+                      "message": { "type": "string" }
+                    },
+                    "additionalProperties": false
+                  } },
+        "hints": { "type": "array", "items": {
+                    "type": "object",
+                    "required": ["line", "code", "severity", "message"],
+                    "properties": {
+                      "line": { "type": "integer", "minimum": 1 },
+                      "code": { "type": "string" },
+                      "severity": { "enum": ["error", "warn", "info"] },
+                      "message": { "type": "string" }
+                    },
+                    "additionalProperties": false
+                  } },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "area", "line"],
+            "properties": {
+              "id": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
+              "area": { "type": "string" },
+              "line": { "type": "integer", "minimum": 1 }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "ContactImportReport": {
       "description": "What `contacts_import` made of a vCard or CSV text (capability `contacts_import`): the contacts made (a dry run: would make, with the ids they would get), the duplicates (a mail a contact of the vault or an earlier record holds; `of` is the holder, which is never overwritten), the refused records, what was not taken over, and notes on the file (the delimiter found). `index` is the number of the card or row. No text names a mail address or a number.",
       "type": "object",
@@ -6777,10 +6820,14 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
         },
         "id": {
           "type": "string"
+        },
+        "draft": {
+          "$ref": "#/$defs/PathDraftReport",
+          "description": "`path_from_draft`: what the draft was found to be (capability `path_from_draft`)."
         },
         "report": {
           "oneOf": [{ "$ref": "#/$defs/ContactImportReport" }, { "$ref": "#/$defs/TimeImportReport" }],
@@ -6833,7 +6880,7 @@
           "type": "boolean"
         },
         "outcome": {
-          "description": "`would_*` is what a dry run says; `blocked` is a move that cannot be made.",
+          "description": "`would_*` is what a dry run says; `blocked` is a move that cannot be made, or a `path_from_draft` draft with findings (nothing written).",
           "enum": [
             "changed",
             "unchanged",

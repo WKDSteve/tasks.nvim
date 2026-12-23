@@ -51,6 +51,12 @@
 ---    has an `inverse`. A plan is finished with `plan_close`, not by `status: done`
 ---  - `path_set` { id, patch, if_match? }: the same for a learning path (`title`, `status`, `areas`, `target`, `project`,
 ---    `links`, `icon`, `cover`, `tags`)
+---  - `path_from_draft` { area, text, slug? }: a whole learning path from the text of a draft (`tasks_nvim.path_draft`, what
+---    `tasks path-new --from` does): checked as `check` checks a path, written only when nothing is wrong (at most 100000
+---    characters; `slug` as `path_new` judges it). A draft with findings is an answer, not a failure of the request:
+---    `ok` true, `outcome` `blocked`, nothing written, `draft.findings` name line, code, severity and message; a
+---    dry run (the request's `dry_run`) answers the same and writes nothing. Points marked `{promote ...}` become tasks
+---    (`draft.tasks`). Images and badges beside the draft cannot go along: one the vault does not hold is a finding.
 ---  - `plan_close` / `project_close` { id }: finish a plan or project by hand: refused (`invalid_argument`, the holders are in
 ---    `details.holding`) while a task of the plan, or a task of its own or a plan or learning path other than a parked
 ---    one of the project, is open; `plan_close` goes on to the project when the plan was its last; no `inverse`
@@ -204,6 +210,7 @@ M.OPS = {
   "unpromote",
   "path_reward",
   "path_levels",
+  "path_from_draft",
   "milestone_new",
   "milestone_set",
   "contact_new",
@@ -251,6 +258,9 @@ M.MAX_BODY = 20000
 M.MAX_SET_BODY = 100000
 -- A section of `set_section` (a review, a proposal): at most this many characters, its heading at most 200.
 M.MAX_SECTION = 32768
+
+---Longest `text` of `path_from_draft`, in characters (a whole learning path file; the limit of `set_body`).
+M.MAX_DRAFT = 100000
 
 ---Longest entry of a list value (a tag, a ref, an id).
 M.MAX_ENTRY = 300
@@ -403,6 +413,7 @@ local FIELDS = {
   },
   path_reward = { id = "string", level = "string", given = "boolean", if_match = "string" },
   path_levels = { id = "string", levels = "object", if_match = "string" },
+  path_from_draft = { area = "string", text = "string", slug = "string" },
   milestone_new = {
     area = "string",
     title = "string",
@@ -2415,6 +2426,93 @@ local function do_path_close(op, ctx)
     notes = #notes > 0 and notes or nil,
     changed_ids = changed,
   }
+end
+
+---`path_from_draft` { area, text, slug? }: a learning path from the text of a draft (`path_draft.run`). Findings (an error
+---or a warning of `check`, a mark that cannot be judged) refuse the draft: `ok` true, `outcome` `blocked`, nothing written, in a
+---dry run or not; the findings are in `draft` (the line of the draft, the code, the message), also the hints that do
+---not refuse. A dry run (`ctx.dry`) answers what the real run would do and writes nothing. No `inverse`.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_path_from_draft(op, ctx)
+  if op.area == nil or op.text == nil then
+    return refuse("invalid_argument", "path_from_draft needs area and text")
+  end
+  if has_control(op.text) or has_control(op.area) or has_control(op.slug) then
+    return refuse("invalid_argument", "the request contains a control character")
+  end
+  if too_long(op.text, M.MAX_DRAFT) then
+    return refuse("payload_too_large", ("text is longer than %d characters"):format(M.MAX_DRAFT))
+  end
+  local over = over_limit("area", op.area) or (op.slug and over_limit("slug", op.slug))
+  if over then
+    return refuse("payload_too_large", over)
+  end
+  if not vault.valid_area(op.area) or not vault.has_area(ctx.root, op.area) then
+    return refuse("not_found", "unknown area: " .. fsio.clean(tostring(op.area)):sub(1, 80))
+  end
+  local res, err, info = require("tasks_nvim.path_draft").run(op.area, op.text, {
+    root = ctx.root,
+    today = ctx.today,
+    slug = op.slug,
+    dry_run = ctx.dry,
+  })
+  if not res then
+    if info and info.code == "invalid_argument" then
+      return refuse(
+        "invalid_argument",
+        contract.redact(ctx.root, tostring(err)),
+        info.problems and { problems = info.problems } or info.details
+      )
+    end
+    return mutate_failure(ctx, contract.redact(ctx.root, tostring(err)), info)
+  end
+  ---@param list Tasks.PathDraftFinding[]
+  local function findings_of(list)
+    local out = {}
+    for _, f in ipairs(list) do
+      out[#out + 1] = json.object({
+        line = f.line,
+        code = f.code,
+        severity = f.severity,
+        message = contract.redact(ctx.root, f.message),
+      })
+    end
+    return out
+  end
+  local tasks = {}
+  for _, t in ipairs(res.tasks) do
+    tasks[#tasks + 1] = json.object({ id = t.id, area = t.area, line = t.line })
+  end
+  local blocked = #res.findings > 0
+  local changed = {}
+  if res.written then
+    changed[1] = res.id
+    for _, t in ipairs(res.tasks) do
+      changed[#changed + 1] = t.id
+    end
+  end
+  local entry = {
+    ok = true,
+    id = res.id,
+    outcome = blocked and "blocked" or (ctx.dry and "would_create" or "created"),
+    draft = json.object({
+      findings = findings_of(res.findings),
+      hints = findings_of(res.hints),
+      tasks = tasks,
+    }),
+    changed_ids = changed,
+  }
+  if res.path then
+    entry.file = rel(ctx, res.path)
+    entry.slug = res.slug
+    entry.renamed = res.renamed
+  end
+  if res.index_error then
+    entry.notes = { contract.redact(ctx.root, res.index_error) }
+  end
+  return entry
 end
 
 ---The reference of a learning point in an operation: its key (`syntax`, `#syntax`) or its position `#3`.
@@ -4999,6 +5097,7 @@ local HANDLERS = {
   node_set = do_node_set,
   path_reward = do_path_reward,
   path_levels = do_path_levels,
+  path_from_draft = do_path_from_draft,
   promote = do_promote,
   unpromote = do_unpromote,
   plan_close = do_plan_close,

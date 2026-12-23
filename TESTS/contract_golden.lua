@@ -2869,6 +2869,65 @@ G.cases = {
     end,
   },
   {
+    -- a learning path from the text of a draft (capability `path_from_draft`): a sound draft with a marked point as a dry
+    -- run (the path and the task it would make, nothing written), the same for real, and a draft with findings (an
+    -- answer with the line and code of each, nothing written)
+    name = "result-path-from-draft",
+    method = "ops",
+    fresh = true,
+    request = function()
+      local function draft(title, last)
+        return table.concat({
+          "---",
+          "title: " .. title,
+          "areas: [lib.nvim]",
+          "---",
+          "",
+          "## Lernpunkte",
+          "",
+          "- [ ] Grundlagen {#grundlagen}",
+          last,
+          "",
+        }, "\n")
+      end
+      local marked = draft("Lua lernen", "  - [ ] Tabellen {xp=5} {#tabellen} {promote effort=S}")
+      return encode({
+        client_op_id = "golden-path-from-draft",
+        ops = {
+          { op = "path_from_draft", area = "lib.nvim", text = marked },
+          { op = "path_from_draft", area = "lib.nvim", text = marked, slug = "lua-zwei" },
+          {
+            op = "path_from_draft",
+            area = "lib.nvim",
+            text = draft("Kaputt", "  - [ ] Pfeil ins Leere → lib.nvim/gibt-es-nicht"),
+          },
+        },
+      })
+    end,
+  },
+  {
+    name = "result-path-from-draft-dry",
+    method = "ops",
+    fresh = true,
+    request = function()
+      local text = table.concat({
+        "---",
+        "title: Lua lernen",
+        "---",
+        "",
+        "## Lernpunkte",
+        "",
+        "- [ ] Grundlagen {#grundlagen}",
+        "",
+      }, "\n")
+      return encode({
+        client_op_id = "golden-path-from-draft-dry",
+        dry_run = true,
+        ops = { { op = "path_from_draft", area = "lib.nvim", text = text } },
+      })
+    end,
+  },
+  {
     -- an import of `time-blocks/1` (capability `time_ops`): an entry changed by hand stays (a conflict), one gone from the
     -- source goes, a new day is made, a day with a broken line is refused; then an entry added by hand and one
     -- changed, with their inverses
