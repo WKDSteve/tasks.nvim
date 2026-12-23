@@ -22,6 +22,7 @@
 --- Reads, except `call ops` (the write door; exit 1 when an operation failed). Not its job: the documents (`contract`),
 --- the request check (`api`).
 
+local json = require("lib.nvim.json.canonical")
 local api = require("tasks_nvim.api")
 local contract = require("tasks_nvim.contract")
 local backfill = require("tasks_nvim.history_backfill")
@@ -866,6 +867,51 @@ local function run_activity(ctx)
   return 0
 end
 
+---`tasks plan-stats <area>/<slug> [--format=tsv|json]`: how many tasks a plan began with, how many came later and how
+---many are finished, per stage (`tasks_nvim.plan_history`).
+---@param ctx Tasks.CliCtx
+---@return integer code
+local function run_plan_stats(ctx)
+  local id, format = ctx.args.pos[1], ctx.args.opt.format or "tsv"
+  if not id or #ctx.args.pos > 1 or (format ~= "tsv" and format ~= "json") then
+    ctx.warn("error: usage: plan-stats <area>/<slug> [--format=tsv|json]")
+    return 2
+  end
+  local res, err =
+    require("tasks_nvim.plan_history").of(id, { root = ctx.eo.root, today = ctx.eo.today })
+  if not res then
+    ctx.warn("error: " .. tostring(err))
+    return 1
+  end
+  if format == "json" then
+    ctx.out(json.encode(json.object(res)) .. "\n")
+    return 0
+  end
+  ctx.say(("%s\t%s\t%s"):format(res.id, res.finished and "finished" or "open", res.title))
+  if res.history then
+    ctx.say(("start\t%s"):format(res.start))
+  else
+    ctx.say(("no history\t%s"):format(res.why))
+  end
+  ctx.say(table.concat({ "stage", "at start", "added", "total", "done", "doing", "open" }, "\t"))
+  local function row(name, f)
+    ctx.say(table.concat({
+      name,
+      f.at_start or "-",
+      f.added or "-",
+      f.total,
+      f.done,
+      f.doing,
+      f.open,
+    }, "\t"))
+  end
+  for _, s in ipairs(res.stages) do
+    row(s.phase ~= "" and s.phase or "(none)", s)
+  end
+  row("all", res.figures)
+  return 0
+end
+
 ---@param commands table<string, fun(ctx: Tasks.CliCtx): integer>
 ---@param specs table<string, Tasks.CliSpec>
 ---@param helpers Tasks.CliContractHelpers
@@ -882,6 +928,8 @@ function M.register(commands, specs, helpers)
   commands.plans = function(ctx)
     return run_plans(ctx, helpers)
   end
+  specs["plan-stats"] = { value = { "format" }, flag = {} }
+  commands["plan-stats"] = run_plan_stats
   specs.projects = { value = { "of", "write", "scope" }, flag = { "check" } }
   commands.projects = function(ctx)
     return run_projects(ctx, helpers)

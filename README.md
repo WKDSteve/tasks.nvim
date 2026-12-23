@@ -81,6 +81,8 @@ sessions that run without an editor. Nothing is stored anywhere but in the files
   expiring; the task file is not written, `list` shows it as `doing`) so two chats or an agent and you do not take the same one; `:Tasks unclaim <id>` gives it back
   (the same verbs headless, [docs/COMMANDS.md](docs/COMMANDS.md)). The dashboard marks a claimed line `[claim: mine]` or
   `[claim: <who>]`, and `--claimed=own|foreign|none` lists the tasks by their claim.
+- **How a plan grew**: `tasks plan-stats <id>` counts its tasks at the start, those that came later and the finished
+  ones, per stage, from the git history of the vault ([details](docs/COMMANDS.md)).
 - **Finish a plan by hand**: a plan whose last task went elsewhere does not finish by itself; `:Tasks plan-close <id>`
   (and `:Tasks project-close <id>`) finishes it after a question, and `check` names such plans (`plan-no-open-task`).
 - **Finish safely**: `:Tasks done` moves the file to `Backlog/`, adds a row to its README, regenerates the index,

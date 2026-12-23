@@ -752,6 +752,23 @@ tasks-desktop/rust-stack-a-rust-kern  doing     points 48  open 30  37 %  A · R
 tasks-desktop/rust-stack-b-async-...  planning  points 41  open 41  0 %   B · Async und Server
 ```
 
+Headless `plan-stats <area>/<slug> [--format=tsv|json]` tells how a plan grew, open or finished: how many tasks it had
+at the start, how many came later, and how many are done, begun (`doing`, or claimed) and open, per stage and in all:
+
+```
+lib.nvim/grow   open    Grow
+start   2026-03-05
+stage   at start  added  total  done  doing  open
+build   2         0      2      1     1      0
+polish  1         1      2      0     1      1
+all     3         1      4      1     2      1
+```
+
+The start is the day the plan file was first committed; a task that got its `plan:` on that day or before was there at
+the start, one that no commit has yet counts as added. It counts the members of today: a task that was moved to another
+plan is in neither figure. The days come from the git history of the vault. Without one (no repository, a shallow clone)
+`start` is replaced by `no history` and the reason, and the two columns show `-` (in the JSON `history: false`, `why`).
+
 Headless `plan-close <area>/<slug>` finishes a plan by hand (refused while a member task is open: the message names them)
 and `project-close <area>/<slug>` a project (refused while a task of its own, or a plan or learning path that is not
 parked, is open). A

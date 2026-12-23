@@ -57,6 +57,7 @@ return function(H)
     -- `paths` lists the learning paths with their progress for a shell, like `plans` and `projects`
     "paths",
     "plan-new",
+    "plan-stats",
     "plans",
     -- `project-new` makes a project file like `plan-new`; the editor makes neither
     "project-new",

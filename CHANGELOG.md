@@ -9,6 +9,9 @@ the version is not tagged yet (the repository is not published).
 
 - `meeting_bodies` (`tasks.meeting_bodies`), additive to `tasks-export/1`: the text of the meeting files, a page at a
   time, with title, day and the place of the transcript, for a reader that searches it. Capability `meeting_bodies`.
+- `tasks plan-stats <area>/<slug>`: how a plan grew. Its tasks at the start, those that came later, and how many are
+  done, begun and open, per stage, from the git history of the vault; as text or `--format=json`, also for a finished
+  plan. Without a history (no repository, a shallow clone) the figures of today. Spec `tasks_plan_stats_spec`.
 
 ### Changed
 

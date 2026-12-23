@@ -309,6 +309,11 @@ commands:
   show <area>/<slug> [--format=text|json]   one task (also a finished one): fields, readiness, body
   plans [<area>] [--tree]                 the plan files: id, status, location, title (--tree: under their project,
                                           indented, projects first with what they add up to)
+  plan-stats <area>/<slug> [--format=tsv|json]
+                                          how a plan grew (also a finished one): its tasks at the start (the day its
+                                          file was first committed), those that came later, and how many are done,
+                                          begun and open, per stage; from the git history of the vault (without one:
+                                          the figures of today)
   projects [<area>]                       the project files: id, status, location, title, plans finished/all, tasks
                                           finished/all, days still open, learning paths finished/all and their mean
                                           progress (paths 1/4 40 %)
