@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:90040bbcd23b1029",
+  "digest": "sha256:67371f8358e84029",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -192,6 +192,16 @@
       "reduces_target": false
     },
     {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Administratives",
+        "en": "Administrative"
+      },
+      "name": "administrative",
+      "reduces_target": false
+    },
+    {
       "category": "break",
       "counts_as_work": true,
       "label": {
@@ -312,6 +322,7 @@
     "online_meeting",
     "training",
     "online_training",
+    "administrative",
     "break",
     "lunch_break",
     "away",

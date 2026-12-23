@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `time_types`): one more calendar entry type, `administrative`
+  (Administratives), of the category `work_time`, counting as work time without lowering the target, summed apart in
+  `by_type`. An engine older than this reads such a line as a broken one and rejects a `time-blocks/1` document or an
+  operation naming the word. Task `tasks-desktop/neuer-arbeitszeittyp-administratives`.
 - `meeting_bodies` (`tasks.meeting_bodies`), additive to `tasks-export/1`: the text of the meeting files, a page at a
   time, with title, day and the place of the transcript, for a reader that searches it. Capability `meeting_bodies`.
 - `:Tasks time [<area>]`, `:Tasks time add` and `:Tasks time end`: the calendar entries that are no meetings in the

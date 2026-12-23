@@ -105,7 +105,7 @@
       "work": 90
     }
   ],
-  "digest": "sha256:19daeb729c07eba6",
+  "digest": "sha256:25b662cbfa880a0e",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -1040,6 +1040,16 @@
       "reduces_target": false
     },
     {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Administratives",
+        "en": "Administrative"
+      },
+      "name": "administrative",
+      "reduces_target": false
+    },
+    {
       "category": "break",
       "counts_as_work": true,
       "label": {
@@ -1160,6 +1170,7 @@
     "online_meeting",
     "training",
     "online_training",
+    "administrative",
     "break",
     "lunch_break",
     "away",

@@ -1,5 +1,5 @@
 -- TESTS/tasks_time_types_spec.lua -- the types of work time (`meeting`, `customer_call`, `internal_call`,
--- `online_meeting`, `training`, `online_training`) and the category `work_time`: the line format, the table `time_entries.CATEGORY_OF`, the
+-- `online_meeting`, `training`, `online_training`, `administrative`) and the category `work_time`: the line format, the table `time_entries.CATEGORY_OF`, the
 -- `time_types` of the documents, the sums, `first`/`last` and the balance, the overlap rule, the iCalendar reader.
 -- Every name and time is invented.
 -- @scans-data: the folders it lists are the fixture vault in the temp folder
@@ -14,7 +14,7 @@ return function(H)
   local ics = require("tasks_nvim.ics_io")
 
   -- ── the types and the category table ──
-  eq(vim.list_slice(te.TYPES, 1, 7), {
+  eq(vim.list_slice(te.TYPES, 1, 8), {
     "work",
     "meeting",
     "customer_call",
@@ -22,6 +22,7 @@ return function(H)
     "online_meeting",
     "training",
     "online_training",
+    "administrative",
   }, "the new types follow work")
   for _, t in ipairs({ "work", "meeting", "customer_call", "internal_call", "online_meeting" }) do
     ok(te.is_type(t), t)
@@ -46,6 +47,26 @@ return function(H)
   end
   eq(te.TYPE_LABELS.training, { de = "Weiterbildung", en = "Training" })
   eq(te.TYPE_LABELS.online_training, { de = "Online-Weiterbildung", en = "Online training" })
+
+  -- ── administrative work: work time like a meeting, does not lower the target, and its own word on the wire ──
+  ok(te.is_type("administrative"), "administrative is a type")
+  eq(te.category("administrative"), "work_time")
+  ok(te.counts_as_work("administrative"), "administrative counts as work time")
+  ok(not te.TARGET_TYPES.administrative, "administrative does not lower the target")
+  ok(te.COVER_TYPES.administrative, "administrative covers an imported entry")
+  eq(te.TYPE_LABELS.administrative, { de = "Administratives", en = "Administrative" })
+  do
+    local line = "- 13:00-13:45 administrative: Expense report"
+    local parsed = assert(te.parse_line(line))
+    eq(parsed.type, "administrative")
+    eq(parsed.minutes, 45)
+    eq(te.entry_line(parsed), line)
+    local seen = {}
+    for _, t in ipairs(te.TYPES) do
+      ok(not seen[t], "no type is listed twice: " .. t)
+      seen[t] = true
+    end
+  end
 
   -- ── the line format, both ways ──
   local e = assert(te.parse_line("- 09:00-10:00 customer_call: Sync #t1"))

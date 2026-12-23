@@ -1467,13 +1467,13 @@
       "properties": { "de": { "type": "string" }, "en": { "type": "string" } }
     },
     "TimeType": {
-      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training) and `online_training` (all six count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.",
+      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training), `online_training` and `administrative` (all seven count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,39}$"
     },
     "TimeKnownType": {
       "description": "A type the engine knows (see `TimeType`): the only ones `time_add`, `time_set` and an import take (an undo puts another word back, capability `time_restore`).",
-      "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "training", "online_training", "break", "lunch_break", "away", "absence", "pto", "vacation", "paid_absence", "unpaid", "travel", "note"]
+      "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "training", "online_training", "administrative", "break", "lunch_break", "away", "absence", "pto", "vacation", "paid_absence", "unpaid", "travel", "note"]
     },
     "TimeEntryItem": {
       "description": "One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).",
