@@ -3663,6 +3663,20 @@ function M.task_open(ctx)
   end)
 end
 
+---`:Tasks web`: the page tasks.html of the tasks-web checkout in the system browser.
+---@param ctx table
+function M.task_web(ctx)
+  if not no_stray_words(ctx) then
+    return
+  end
+  local ok, msg = require("tasks_nvim.open_app").open_web_page()
+  if ok then
+    notify.info("opened " .. msg)
+  else
+    notify.error(msg)
+  end
+end
+
 ---`:Tasks open [<id>] --desktop | --web`: the task alone in tasks-desktop or tasks-web (`tasks_nvim.open_app`).
 ---@param ctx table
 ---@param which "desktop"|"web"

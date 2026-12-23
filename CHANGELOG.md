@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `:Tasks web` opens `tasks.html` of the tasks-web checkout (`open.web_dir`, else `$REPOS_DIR/tasks-web`) in the system
+  browser; a missing checkout or file is told. Spec `tasks_open_app_spec`. Task
+  `tasks.nvim/tasks-web-tasks-html-der-web-variante-aus-neovim-im-browser`.
 - `tasks-export/1` (additive, capability `time_types`): one more calendar entry type, `administrative`
   (Administratives), of the category `work_time`, counting as work time without lowering the target, summed apart in
   `by_type`. An engine older than this reads such a line as a broken one and rejects a `time-blocks/1` document or an

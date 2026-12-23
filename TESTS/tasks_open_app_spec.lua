@@ -144,6 +144,51 @@ return function(H)
     run({ web = true, desktop = true }, "lib.nvim/alpha-widget")
     eq(opened, {}, "both flags exclude each other")
 
+    -- :Tasks web: the page without a task, from web_dir, else $REPOS_DIR/tasks-web; missing things are told
+    local saved_repos = vim.env.REPOS_DIR
+    local function web_cmd()
+      opened, notes = {}, {}
+      cmd.task_web({ args = {}, flags = {}, kv = {}, rest = {} })
+    end
+    config.merge({ open = { web_dir = web } })
+    web_cmd()
+    eq(#opened, 1, ":Tasks web opens the page of web_dir")
+    ok(opened[1]:match("/tasks%-web/tasks%.html$") ~= nil, "no task fragment: " .. opened[1])
+    has(notes[1].msg, "tasks-web")
+    config.merge({ open = { web_dir = H.tmpdir() .. "/no-clone" } })
+    web_cmd()
+    eq(opened, {}, "a web_dir without tasks.html: nothing opened")
+    has(notes[1].msg, "no tasks.html")
+    local repos = H.tmpdir() .. "/repos"
+    vim.fn.mkdir(repos .. "/tasks-web", "p")
+    local function without_web_dir()
+      config.merge({})
+      config.get().open = { web_dir = nil }
+    end
+    without_web_dir()
+    vim.env.REPOS_DIR = repos
+    web_cmd()
+    eq(opened, {}, "$REPOS_DIR/tasks-web without tasks.html: nothing opened")
+    has(notes[1].msg, "no tasks.html")
+    vim.fn.writefile({ "<html>" }, repos .. "/tasks-web/tasks.html")
+    web_cmd()
+    eq(#opened, 1, "the clone under $REPOS_DIR is found")
+    ok(opened[1]:match("/repos/tasks%-web/tasks%.html$") ~= nil, opened[1])
+    vim.env.REPOS_DIR = ""
+    web_cmd()
+    eq(opened, {}, "neither web_dir nor $REPOS_DIR: nothing opened")
+    has(notes[1].msg, "REPOS_DIR")
+    -- a path with a space or a quote stays one argument of the opener (no shell string)
+    local odd = H.tmpdir() .. "/my web's dir"
+    vim.fn.mkdir(odd, "p")
+    vim.fn.writefile({ "<html>" }, odd .. "/tasks.html")
+    config.merge({ open = { web_dir = odd } })
+    web_cmd()
+    eq(#opened, 1)
+    has(opened[1], "my%20web%27s%20dir")
+    vim.env.REPOS_DIR = saved_repos
+    config.merge({ open = { web_dir = web } })
+
     -- after a new task from a selection
     local function after(mode)
       config.merge({ new = { open_after = mode }, open = { web_dir = web } })

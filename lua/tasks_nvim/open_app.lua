@@ -60,7 +60,7 @@ end
 
 ---`file:///<dir>/tasks.html#task=<id>`; nil when `dir` has no `tasks.html`.
 ---@param dir string
----@param id string
+---@param id string|nil  nil: the page without a task
 ---@return string|nil url
 ---@return string|nil err
 function M.web_url(dir, id)
@@ -76,7 +76,7 @@ function M.web_url(dir, id)
   end)
   -- file:///C:/x on Windows, file:///home/x elsewhere
   local url = "file://" .. (path:sub(1, 1) == "/" and "" or "/") .. path
-  return url .. M.fragment(id), nil
+  return url .. (id and M.fragment(id) or ""), nil
 end
 
 ---The tasks-web checkout of the config, or nil.
@@ -85,6 +85,22 @@ function M.web_dir()
   local cfg = require("tasks_nvim.config").get().open
   local dir = cfg and cfg.web_dir
   return type(dir) == "string" and dir ~= "" and dir or nil
+end
+
+---The tasks-web checkout for `:Tasks web`: `open.web_dir`, else `$REPOS_DIR/tasks-web`. Only these two places are looked at.
+---@return string|nil dir
+---@return string|nil err
+function M.web_dir_or_default()
+  local dir = M.web_dir()
+  if dir then
+    return dir, nil
+  end
+  local repos = vim.env.REPOS_DIR
+  if repos == nil or repos == "" then
+    return nil,
+      "tasks-web is not set up: setup({ open = { web_dir = '<tasks-web checkout>' } }) or set $REPOS_DIR"
+  end
+  return vim.fs.joinpath(vim.fs.normalize(repos), "tasks-web"), nil
 end
 
 ---A running tasks-desktop: its port, or nil with the reason.
@@ -113,6 +129,26 @@ local function launch(url)
     return false, tostring(err)
   end
   return true, nil
+end
+
+---`:Tasks web`: open the page `tasks.html` of the tasks-web checkout in the system browser (no task shown).
+---The opener is `vim.ui.open` (the default browser; the page needs a Chromium browser for the File System Access API).
+---@return boolean ok
+---@return string msg
+function M.open_web_page()
+  local dir, derr = M.web_dir_or_default()
+  if not dir then
+    return false, derr or "tasks-web not found"
+  end
+  local url, err = M.web_url(dir, nil)
+  if not url then
+    return false, err or "tasks-web not found"
+  end
+  local ok, lerr = launch(url)
+  if not ok then
+    return false, ("cannot open %s: %s"):format(url, tostring(lerr))
+  end
+  return true, "tasks.html -> tasks-web (a Chromium browser is needed for the vault folder)"
 end
 
 ---Open the task `id` in tasks-desktop (`which = "desktop"`) or tasks-web (`"web"`).

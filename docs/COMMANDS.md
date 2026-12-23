@@ -1204,6 +1204,14 @@ After `:'<,'>Tasks new <area> [title]` (a task made from a selection) `new = { o
 decides whether the new task is shown there too: `ask` (default) asks "Open <id> in tasks-desktop?", `always` opens it,
 `never` does nothing. Nothing is asked when no tasks-desktop runs and no `web_dir` is set. The form of `:'<,'>Tasks new` (no area) asks after `<C-s>`, for the first task it made.
 
+### `:Tasks web`
+
+Opens `tasks.html` of the tasks-web checkout in the system browser (`vim.ui.open`, one argument, no shell string). The
+checkout is `open = { web_dir = "<folder>" }`, else `$REPOS_DIR/tasks-web`; no other place is searched. A missing
+checkout, a missing `tasks.html` or a missing `$REPOS_DIR` is told. The page needs a Chromium browser (File System Access
+API): there is no way to ask for Chrome, so it opens in the default browser; set that to Chrome if it is not. The vault
+folder cannot be preselected (the browser wants a user gesture); the page remembers it after the first choice.
+
 ### `:Tasks preview <id>`
 
 The same file (an open task, else its finished copy) rendered in the browser by mdview.nvim:

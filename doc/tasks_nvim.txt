@@ -244,6 +244,8 @@ A wrong key or value is ignored with a message and listed in
   :Tasks open [{id}] --desktop|--web     Show the task alone in tasks-desktop (running;
                                          port from its hub.json) or in tasks-web
                                          (`open.web_dir`). No id: this buffer's task.
+  :Tasks web                             Open tasks.html of tasks-web (`open.web_dir`,
+                                         else $REPOS_DIR/tasks-web) in the browser.
   :Tasks preview {id}                    Browser preview (mdview.nvim).
   :Tasks index [{area}] [--all] [--check]
                                          (Re)write the generated overviews;

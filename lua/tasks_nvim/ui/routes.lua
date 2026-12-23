@@ -1716,6 +1716,14 @@ local function nested_routes()
     },
 
     {
+      path = { "task", "web" },
+      desc = "Open tasks.html of the tasks-web checkout (`open.web_dir`, else $REPOS_DIR/tasks-web) in the system browser; the page needs a Chromium browser and asks for the vault folder once. A missing checkout or tasks.html is told",
+      run = function(ctx)
+        cmd().task_web(ctx)
+      end,
+    },
+
+    {
       path = { "task", "preview" },
       args = { { name = "id", type = "TASK_ID", allow_done = true, desc = ANY_TASK_DESC } },
       desc = "Show the file of a task (an open one, else its finished copy in Backlog/) rendered in the browser through mdview.nvim; the file is opened as it is, nothing is written to the vault",
