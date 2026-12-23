@@ -98,6 +98,8 @@ return function(H)
     "reward",
     -- `touches` ticks plans in a list; the CLI sets the field with `set <id> touches=...`
     "touches",
+    -- `web` opens tasks.html of the tasks-web checkout in the browser: an editor convenience, nothing for a shell
+    "web",
     "xp",
   }
   local OPTIONS = {

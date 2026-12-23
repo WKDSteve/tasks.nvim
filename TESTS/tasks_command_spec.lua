@@ -59,6 +59,7 @@ return function(H)
       "task unclaim",
       "task unpromote",
       "task waits",
+      "task web",
       "task xp",
       "tasks",
       "tasks index",
@@ -115,6 +116,7 @@ return function(H)
     "unclaim",
     "unpromote",
     "waits",
+    "web",
     "xp",
   }, "the flat grammar of `:Tasks`: no two routes share a path")
   eq(#routes.routes({ flat = true }), #routes.routes(), "same number of routes")
