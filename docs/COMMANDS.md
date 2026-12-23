@@ -900,6 +900,27 @@ missing, `unchecked`: no checkout of the repository), the tag that fulfils it an
 `$REPOS_DIR/<repo>` (or `--repos-dir`), read once per repository. `--format=json` is the `tasks.release_state` document.
 `tasks check` says `release-due` (hint) and `release-missing` (warning, an exact tag missing 7 days after the finish day).
 
+### `tasks merge <target-id> <id>...` and `tasks merge --new=<area> "<title>" <id>...`
+
+Folds acceptance tasks (hand tests, tag `needs-live-test`) into one collection round, the rules of `TOOLS/abnahme-merge`
+of the tasks-vault: the `## Akzeptanz` of every member goes word for word under `### <title>` with `Herkunft: \`<id>\``
+into the target (an existing open task, or a new one made from the members: smallest `prio`, largest `value`, the sum of
+the efforts as one size up to `L`, the tags and categories joined, `needs-live-test` always, `plan` and `phase` only when
+all members share them; a member's `after` that is no member becomes the target's); another open task that waits
+(`after` or `blocked_by`) on a member waits on the target instead; every member is finished with `done_in` ("aufgegangen
+in <target> (Sammel-Abnahme)") without closing a plan; every plan of a member gets a note. `--dry-run` names what would
+happen and writes nothing.
+
+Everything is judged before the first write; one refusal names every task in the way with its reason and writes nothing:
+a status other than `open`, a kind other than `task`, an agent's actor (`cdx`, `pair`), a test sheet block, a folder
+task, an own `blocked_by`, every box ticked, a collection (`abnahme-runde-...`) already, a claim of somebody else, a task
+that is the hard blocker of a task outside the merge, the last open task of a plan (the plan would be left without one).
+`--force --note=<why>` passes the last two only, never silently: it needs the note, and the note goes into the target
+(`Fremder Claim von <owner> ... übergangen`). The same call again continues one that stopped half way (the acceptance
+stands in the target before a member is finished, members already in it are not added twice, one that is finished is
+skipped, a round made by the first call is found by its title). Output: `created`/`appended`, `repointed`, `closed`,
+`noted` lines and a last `merge` line; exit 1 for a refusal or a stop, 2 for wrong arguments.
+
 ### `:Tasks waits [<area>|all]` and `:Tasks release <key> [--dry-run] [--yes]`
 
 Tasks that cannot be worked on because something outside is missing are parked **with a reason**

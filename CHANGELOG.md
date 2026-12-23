@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks merge <target-id>|--new=<area> "<title>" <id>...` folds acceptance tasks into one collection round (rules of
+  `TOOLS/abnahme-merge`): acceptance word for word with its origin, waiting tasks repointed, members finished with
+  `done_in` and no plan closed, a note in every touched plan; everything judged before the first write, `--force` only
+  with `--note=`, the same call continues one that stopped. Spec `tasks_merge_spec`. Task
+  `tasks.nvim/tasks-merge-abnahmen-in-eine-sammel-runde-als-eingebauter`.
 - `tasks-export/1` (additive, capability `check_etag`): a `tasks.check` finding about an open task carries its `etag`, the
   version the `snapshot` of the same `rev` lists, so a client can tell whether the finding still holds without having
   read the list. A finding without a task, or about a finished one, has none. Spec `tasks_contract_spec`.

@@ -46,6 +46,9 @@ return function(H)
     "intent",
     -- `meetings` lists a window of meetings for a script or a hub; the editor picks one with `:Tasks meeting list`
     "meetings",
+    -- `merge` folds acceptance tasks into a collection round from a shell (the vault's hand-acceptance campaign); the
+    -- editor has no screen for it
+    "merge",
     -- `merge-driver` is what git runs (and its one-time setup) in a shell; no editor action
     "merge-driver",
     "migrate-actor",

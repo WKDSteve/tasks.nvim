@@ -425,6 +425,15 @@ commands:
                                           state (tagged, due, open, unchecked), the tag that fulfils it and the tag to
                                           make, from the tags of the checkout $REPOS_DIR/<repo> (or --repos-dir);
                                           no checkout is `unchecked` (json: the tasks.release_state document)
+  merge <target-id>|--new=<area> "<title>" <id> <id> ... [--dry-run] [--by=name] [--force --note=text] [--no-index]
+                                          fold acceptance tasks into one collection round (a Sammel-Runde): their
+                                          `## Akzeptanz` goes under `### <title>` with its origin, others waiting on
+                                          them wait on the round, they are finished into it (`done_in`, the plans
+                                          stay open) and each plan gets a note. Everything is judged before anything
+                                          is written; a refusal (sheet, folder, blocked, foreign claim, blocks another
+                                          task, last task of a plan) says why and writes nothing; --force passes the
+                                          claim and the blocker only with --note=. The same call again continues one
+                                          that stopped half way
   release <key> [--dry-run]               bring back what waited for <key>: every parked task with waits_for=<key>
                                           gets status open and loses the key; --dry-run only names the tasks
   answer <area>/<slug> <q1|#n> <n|clear>  answer a question of the `## Offene Fragen` section: tick option n (1-based),
@@ -920,6 +929,7 @@ local SPECS = {
   intent = { value = { "lang" }, flag = { "yes" } },
   waits = { value = { "format" }, flag = {} },
   releases = { value = { "format", "repos-dir" }, flag = {} },
+  merge = { value = { "new", "by", "note" }, flag = { "dry-run", "no-index", "force" } },
   release = { value = {}, flag = { "dry-run", "no-index" } },
   answer = { value = {}, flag = { "no-index" } },
   promote = {
@@ -4835,6 +4845,84 @@ function commands.release(ctx)
   end
   ctx.say(("release\t%s\t%d released, %d failed"):format(key, #done.changed, #done.failed))
   return (#done.failed > 0 or #res.incomplete > 0) and 1 or 0
+end
+
+---`merge <target>|--new=<area> "<title>" <id>... [--dry-run] [--force --note=<why>]`: acceptance tasks into one round.
+function commands.merge(ctx)
+  local args, eo = ctx.args, ctx.eo
+  local merge = require("tasks_nvim.merge")
+  local pos = vim.deepcopy(args.pos)
+  local opts = {
+    root = eo.root,
+    today = eo.today or model.today(),
+    by = args.opt.by --[[@as string|nil]],
+    force = args.opt.force == true,
+    note = args.opt.note --[[@as string|nil]],
+  }
+  local new = args.opt.new
+  if new ~= nil then
+    local title = table.remove(pos, 1)
+    if type(new) ~= "string" or title == nil then
+      ctx.warn('error: usage: merge --new=<area> "<title>" <id> <id> ...')
+      return 2
+    end
+    opts.new = { area = new, title = title }
+  else
+    opts.target = table.remove(pos, 1)
+    if opts.target == nil then
+      ctx.warn(
+        'error: usage: merge <target-id> <id> <id> ...   or   merge --new=<area> "<title>" <id> <id> ...'
+      )
+      return 2
+    end
+  end
+  opts.ids = pos
+  local plan, err = merge.plan(opts)
+  if not plan then
+    ctx.warn("error: " .. tostring(err))
+    return 2
+  end
+  if #plan.refusals > 0 then
+    for _, r in ipairs(plan.refusals) do
+      ctx.warn(("refused\t%s\t%s"):format(fsio.clean(r.id), fsio.clean(r.why)))
+    end
+    ctx.warn(
+      ("error: merge refused, nothing was written (%d task(s) in the way)"):format(#plan.refusals)
+    )
+    return 1
+  end
+  for _, w in ipairs(plan.warnings) do
+    ctx.warn("warn: " .. fsio.clean(w))
+  end
+  if args.opt["dry-run"] then
+    if plan.new and not plan.target then
+      ctx.say(("would-create\t%s\t%d task(s)"):format(fsio.clean(plan.new.title), #plan.members))
+    end
+    for _, m in ipairs(plan.members) do
+      ctx.say(("would-merge\t%s"):format(fsio.clean(m.task.id)))
+    end
+    for _, id in ipairs(plan.skipped) do
+      ctx.say(("already-merged\t%s"):format(fsio.clean(id)))
+    end
+    for _, r in ipairs(plan.repoints) do
+      ctx.say(("would-repoint\t%s\t%s"):format(fsio.clean(r.id), r.key))
+    end
+    for _, pn in ipairs(plan.plan_notes) do
+      ctx.say(("would-note\t%s"):format(fsio.clean(pn.plan)))
+    end
+    ctx.say(("merge\tdry-run\t%d task(s); nothing written"):format(#plan.members))
+    return 0
+  end
+  local log = merge.apply(plan)
+  for _, line in ipairs(log.done) do
+    ctx.say(line)
+  end
+  if log.failed then
+    ctx.warn("error: merge stopped: " .. fsio.clean(log.failed) .. " (the same call continues it)")
+    return 1
+  end
+  ctx.say(("merge\t%s\t%d task(s)"):format(fsio.clean(log.id or "?"), #plan.members))
+  return 0
 end
 
 ---`<container>#<ref>` of `promote` and `unpromote`: the container id and the key (or `n` / `#n`, a position).

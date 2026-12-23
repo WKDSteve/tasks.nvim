@@ -1,0 +1,369 @@
+-- TESTS/tasks_merge_spec.lua -- `tasks merge`: acceptance tasks folded into one collection round (rules of
+-- TOOLS/abnahme-merge of the tasks-vault). The acceptance goes over word for word with its origin, the others wait on the
+-- round, the members are finished into it and no plan is closed; every refusal (sheet, folder, other status, own
+-- blocker, foreign claim, blocks another task, last task of a plan) is judged before anything is written; `--force`
+-- never passes silently; a call that stops half way is continued by the same call, and a member is never finished
+-- before its acceptance stands in the round.
+-- @scans-data: the spec lists its fixture vault in the temp folder only
+
+---@diagnostic disable: need-check-nil
+-- Why: a value is bound with assert()/ok() in the same body, so a nil fails the spec at that line.
+
+return function(H)
+  local eq, ok, has, lacks = H.eq, H.ok, H.has, H.lacks
+  local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
+  local cli = require("tasks_nvim.cli")
+  local claims = require("tasks_nvim.claims")
+  local merge = require("tasks_nvim.merge")
+  local plans = require("tasks_nvim.plans")
+  local scan = require("tasks_nvim.scan")
+
+  local TODAY = F.TODAY
+  local AREA = "lib.nvim"
+  local root = F.vault(H)
+  local o = { root = root, today = TODAY, checkpoint_dir = H.tmpdir() .. "/cp" }
+
+  local function run(argv)
+    local out, err = {}, {}
+    local args = vim.deepcopy(argv)
+    vim.list_extend(args, { "--vault=" .. root, "--today=" .. TODAY, "--by=merger" })
+    local code = cli.run(args, {
+      out = function(t)
+        out[#out + 1] = t
+      end,
+      err = function(t)
+        err[#err + 1] = t
+      end,
+    })
+    return { code = code, out = table.concat(out), err = table.concat(err) }
+  end
+
+  ---An acceptance task: its own `## Akzeptanz` with `boxes` and the given fields.
+  ---@param slug string
+  ---@param extra? table[]
+  ---@param boxes? string
+  ---@return string id
+  local function acceptance(slug, extra, boxes)
+    local meta = F.meta("Abnahme " .. slug, "open", extra or {})
+    F.task(
+      H,
+      root,
+      AREA,
+      slug,
+      meta,
+      "\n## Kontext\n\nOrigin of "
+        .. slug
+        .. ".\n\n## Akzeptanz\n\n"
+        .. (boxes or ("- [ ] check " .. slug .. "\n- [ ] and also " .. slug))
+        .. "\n"
+    )
+    return AREA .. "/" .. slug
+  end
+  local function read(id)
+    return H.read(
+      root .. "/" .. id:match("^([^/]+)") .. "/ROADMAP/tasks/" .. id:match("/(.+)$") .. ".md"
+    )
+  end
+  ---How often `needle` stands in `text` (plain, an id holds pattern characters).
+  local function count_of(text, needle)
+    local n, at = 0, 1
+    while true do
+      local from, to = text:find(needle, at, true)
+      if not from then
+        return n
+      end
+      n, at = n + 1, to + 1
+    end
+  end
+  local function is_open(id)
+    for _, t in ipairs(scan.all({ root = root })) do
+      if t.id == id then
+        return true
+      end
+    end
+    return false
+  end
+  local function tree()
+    local files = {}
+    for _, f in ipairs(vim.fn.glob(root .. "/**/*", false, true)) do
+      if vim.fn.isdirectory(f) == 0 then
+        files[#files + 1] = f .. "\0" .. H.read(f)
+      end
+    end
+    table.sort(files)
+    return table.concat(files, "\1")
+  end
+  local plan = assert(plans.new(AREA, vim.tbl_extend("force", o, { title = "Other plan" })))
+  local plan_file = root .. "/" .. AREA .. "/ROADMAP/plans/" .. plan.slug .. ".md"
+
+  -- ── a new round out of three members ──
+  local a = acceptance("one", {
+    { "prio", "2" },
+    { "value", "3" },
+    { "effort", "XS" },
+    { "tags", "[needs-live-test, est-auto, ui]" },
+    { "plan", plan.id },
+  })
+  local b = acceptance("two", {
+    { "prio", "1" },
+    { "value", "5" },
+    { "effort", "S" },
+    { "tags", "[needs-live-test]" },
+    { "category", "[docs]" },
+    { "plan", plan.id },
+  })
+  local c =
+    acceptance("three", { { "effort", "M" }, { "after", "[lib.nvim/outside]" } }, "- [ ] third box")
+  F.task(H, root, AREA, "outside", F.meta("Outside", "open"), "\n## Akzeptanz\n\n- [ ] x\n")
+  local waiter = AREA .. "/waiter"
+  F.task(
+    H,
+    root,
+    AREA,
+    "waiter",
+    F.meta("Waiter", "open", { { "after", "[" .. a .. ", " .. b .. "]" } }),
+    "\n## Akzeptanz\n\n- [ ] w\n"
+  )
+  local keeper = AREA .. "/keeper"
+  F.task(
+    H,
+    root,
+    AREA,
+    "keeper",
+    F.meta("Keeper", "open", { { "plan", plan.id } }),
+    "\n## Akzeptanz\n\n- [ ] k\n"
+  )
+
+  -- a dry run writes nothing at all
+  local before = tree()
+  local r = run({ "merge", "--new=" .. AREA, "Round one", a, b, c, "--dry-run" })
+  eq(r.code, 0, r.err)
+  has(r.out, "would-create\tRound one")
+  has(r.out, "would-merge\t" .. a)
+  has(r.out, "would-repoint\t" .. waiter)
+  has(r.out, "would-note\t" .. plan.id)
+  eq(tree(), before, "a dry run changes nothing")
+
+  r = run({ "merge", "--new=" .. AREA, "Round one", a, b, c })
+  eq(r.code, 0, r.err)
+  local round = r.out:match("created\t(%S+)")
+  ok(round, "the round is named: " .. r.out)
+  local text = read(round)
+  -- the acceptance word for word, with the origin of each
+  has(text, "### Abnahme one\n\nHerkunft: `" .. a .. "`\n\n- [ ] check one\n- [ ] and also one")
+  has(text, "Herkunft: `" .. b .. "`")
+  has(text, "- [ ] third box")
+  -- fields: smallest prio, largest value, the sum of the efforts as one size, the tags and categories joined
+  has(text, "prio: 1")
+  has(text, "value: 5")
+  has(text, "effort: L") -- 0.25 + 0.5 + 1 = 1.75 days
+  has(text, "needs-live-test")
+  has(text, "ui")
+  lacks(text, "est-auto")
+  has(text, "docs")
+  has(text, "lib.nvim/outside") -- what a member waited for, the round waits for
+  -- the members are finished into the round, the plan stays open with its other task
+  for _, id in ipairs({ a, b, c }) do
+    ok(not is_open(id), id .. " is finished")
+  end
+  ok(is_open(keeper), "the plan keeps its open task")
+  ok(plans.find(plan.id, { root = root }), "the plan is not closed")
+  has(H.read(plan_file), "`" .. round .. "` übernimmt")
+  -- whoever waited on a member waits on the round
+  local w = read(waiter)
+  has(w, round)
+  lacks(w, "lib.nvim/one")
+
+  -- ── the same call again changes nothing and makes no second round ──
+  local after_first = tree()
+  r = run({ "merge", "--new=" .. AREA, "Round one", a, b, c })
+  eq(r.code, 0, r.err)
+  eq(tree(), after_first, "a call that is done is done: nothing doubled")
+
+  -- ── refusals: everything judged first, nothing written ──
+  local sheet = acceptance("sheet", nil)
+  H.write(
+    root .. "/" .. AREA .. "/ROADMAP/tasks/sheet.md",
+    read(sheet) .. "\n<!-- testing:sheets:begin -->\n<!-- testing:sheets:end -->\n"
+  )
+  local blocked = acceptance("blocked", { { "blocked_by", "[lib.nvim/outside]" } })
+  local doing = acceptance("doing", { { "status", "doing" } })
+  local ticked = acceptance("ticked", nil, "- [x] already")
+  local blocker = acceptance("blocker", nil)
+  F.task(
+    H,
+    root,
+    AREA,
+    "dependent",
+    F.meta("Dependent", "blocked", { { "blocked_by", "[" .. blocker .. "]" } }),
+    "\n## Akzeptanz\n\n- [ ] d\n"
+  )
+  local claimed = acceptance("claimed", nil)
+  assert(claims.acquire(claimed, { root = root, by = "another-chat", for_ = "2h", index = false }))
+  local good1 = acceptance("good-one", nil)
+  local good2 = acceptance("good-two", nil)
+  local folder_slug = "folder"
+  H.write(
+    root .. "/" .. AREA .. "/ROADMAP/tasks/" .. folder_slug .. "/" .. folder_slug .. ".md",
+    F.text(F.meta("Folder", "open"), "\n## Akzeptanz\n\n- [ ] f\n")
+  )
+  local only_plan =
+    assert(plans.new(AREA, vim.tbl_extend("force", o, { title = "Single task plan" })))
+  F.task(
+    H,
+    root,
+    AREA,
+    "last",
+    F.meta("Last", "open", { { "plan", only_plan.id } }),
+    "\n## Akzeptanz\n\n- [ ] l\n"
+  )
+
+  before = tree()
+  local cases = {
+    { sheet, "test sheet" },
+    { blocked, "blocked_by" },
+    { doing, "status is doing" },
+    { ticked, "every box is ticked" },
+    { blocker, "it blocks" },
+    { claimed, "another-chat" },
+    { AREA .. "/" .. folder_slug, "folder task" },
+    { AREA .. "/last", "last open task of plan" },
+    { AREA .. "/missing", "no open task" },
+  }
+  for _, case in ipairs(cases) do
+    r = run({ "merge", "--new=" .. AREA, "Refused", good1, good2, case[1] })
+    eq(r.code, 1, case[1] .. ": " .. r.err)
+    has(r.err, case[2], case[1] .. " says why")
+    eq(tree(), before, case[1] .. " refused: nothing written, not even the good members")
+  end
+  -- several reasons are all told, in one go
+  r = run({ "merge", "--new=" .. AREA, "Refused", sheet, blocked, doing })
+  eq(r.code, 1, r.err)
+  has(r.err, "test sheet")
+  has(r.err, "blocked_by")
+  has(r.err, "status is doing")
+
+  -- ── --force never passes silently: it needs a note, and the note lands in the round ──
+  r = run({ "merge", "--new=" .. AREA, "Forced", good1, claimed, "--force" })
+  eq(r.code, 2, r.err)
+  has(r.err, "--force needs --note")
+  eq(tree(), before, "force without a note writes nothing")
+  r = run({
+    "merge",
+    "--new=" .. AREA,
+    "Forced",
+    good1,
+    claimed,
+    "--force",
+    "--note=its chat is gone",
+  })
+  eq(r.code, 0, r.err)
+  local forced = r.out:match("created\t(%S+)")
+  has(
+    read(forced),
+    "Fremder Claim von another-chat auf " .. claimed .. " übergangen: its chat is gone"
+  )
+  ok(not is_open(claimed), "the claimed task was merged only with the force")
+  -- a task that blocks another stays refused without force, and with it the dependent waits on the round
+  r = run({ "merge", "--new=" .. AREA, "Forced two", good2, blocker })
+  eq(r.code, 1, r.err)
+  r = run({
+    "merge",
+    "--new=" .. AREA,
+    "Forced two",
+    good2,
+    blocker,
+    "--force",
+    "--note=it may wait for the round",
+  })
+  eq(r.code, 0, r.err)
+  local forced2 = r.out:match("created\t(%S+)")
+  has(read(AREA .. "/dependent"), forced2)
+  has(read(forced2), "it may wait for the round")
+
+  -- ── an existing target: the blocks are added once, before its notes ──
+  local target = acceptance("target", nil)
+  local x1 = acceptance("x-one", nil)
+  local x2 = acceptance("x-two", nil)
+  r = run({ "merge", target, x1 })
+  eq(r.code, 0, r.err)
+  local t_text = read(target)
+  has(t_text, "Herkunft: `" .. x1 .. "` (dazugekommen am " .. TODAY .. ")")
+  ok(t_text:find("check one", 1, true) == nil, "only the new block")
+  r = run({ "merge", target, x1, x2 })
+  eq(r.code, 0, r.err)
+  t_text = read(target)
+  eq(count_of(t_text, "Herkunft: `" .. x1 .. "`"), 1, "the member is not added twice")
+  has(t_text, "Herkunft: `" .. x2 .. "`")
+  r = run({ "merge", target, target })
+  eq(r.code, 2, r.err)
+  has(r.err, "the target is one of the tasks")
+
+  -- ── a call that stops half way: the acceptance stands in the round before a member is finished; the same call continues ──
+  local y1 = acceptance("y-one", nil)
+  local y2 = acceptance("y-two", nil)
+  local y3 = acceptance("y-three", nil)
+  local ops = require("tasks_nvim.ops")
+  local real_run = ops.run
+  local finishes = 0
+  ops.run = function(params, opts)
+    local op = params.ops[1]
+    if op.op == "done" then
+      finishes = finishes + 1
+      if finishes == 2 then
+        return nil, "simulated stop"
+      end
+    end
+    return real_run(params, opts)
+  end
+  local stopped = run({ "merge", "--new=" .. AREA, "Half way", y1, y2, y3 })
+  ops.run = real_run
+  eq(stopped.code, 1, stopped.err)
+  has(stopped.err, "the same call continues it")
+  local half = nil
+  for _, t in ipairs(scan.all({ root = root })) do
+    if t.title == "Half way" then
+      half = t.id
+    end
+  end
+  ok(half, "the round exists after the stop")
+  local half_text = read(half)
+  for _, id in ipairs({ y1, y2, y3 }) do
+    has(half_text, "Herkunft: `" .. id .. "`")
+  end
+  ok(not is_open(y1), "the first member was finished, its acceptance is in the round")
+  ok(is_open(y2) and is_open(y3), "the others wait")
+  r = run({ "merge", "--new=" .. AREA, "Half way", y1, y2, y3 })
+  eq(r.code, 0, r.err)
+  ok(not is_open(y2) and not is_open(y3), "the second call finished the rest")
+  local count = 0
+  for _, t in ipairs(scan.all({ root = root })) do
+    if t.title == "Half way" then
+      count = count + 1
+    end
+  end
+  eq(count, 1, "no second round")
+  eq(count_of(read(half), "Herkunft:"), 3, "nothing doubled")
+
+  -- ── what the command takes ──
+  eq(run({ "merge" }).code, 2, "no arguments")
+  eq(run({ "merge", "--new=" .. AREA, "Only one", good1 }).code, 2, "a new round needs two")
+  eq(run({ "merge", "--new=nope.nvim", "X", good1, good2 }).code, 2, "unknown area")
+  eq(run({ "merge", "lib.nvim/nope", good1 }).code, 2, "unknown target")
+  eq(run({ "merge", "--new=" .. AREA, "X", good1, good1 }).code, 2, "the same task twice")
+
+  -- the pure helpers
+  eq(merge.repoint({ "a/x", "a/y" }, { ["a/x"] = "a/r" }, "a/z"), { "a/r", "a/y" })
+  eq(
+    merge.repoint({ "a/x", "a/y" }, { ["a/x"] = "a/r", ["a/y"] = "a/r" }, "a/z"),
+    { "a/r" },
+    "once"
+  )
+  eq(merge.repoint({ "a/x" }, { ["a/x"] = "a/r" }, "a/r"), {}, "never itself")
+  eq(merge.repoint({ "a/q" }, { ["a/x"] = "a/r" }, "a/z"), nil, "nothing changes")
+  has(
+    merge.insert_note("# P\n\n## Notizen\n\nold\n\n## Rest\n\nx\n", "- note\n"),
+    "old\n- note\n\n## Rest"
+  )
+  has(merge.insert_note("# P\n", "- note\n"), "## Notizen\n\n- note")
+end
