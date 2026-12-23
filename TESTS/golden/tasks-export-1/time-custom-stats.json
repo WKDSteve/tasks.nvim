@@ -1,0 +1,1524 @@
+{
+  "by_category": [
+    {
+      "category": "work_time",
+      "count": 2,
+      "days": 0,
+      "minutes": 180
+    },
+    {
+      "category": "break",
+      "count": 0,
+      "days": 0,
+      "minutes": 0
+    },
+    {
+      "category": "absence",
+      "count": 0,
+      "days": 0,
+      "minutes": 0
+    },
+    {
+      "category": "volunteering",
+      "count": 1,
+      "days": 0,
+      "minutes": 90
+    }
+  ],
+  "days": [
+    {
+      "all_day": [],
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 2,
+          "days": 0,
+          "minutes": 180
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "volunteering",
+          "count": 1,
+          "days": 0,
+          "minutes": 90
+        }
+      ],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "travel"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 90,
+          "type": "club"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 120,
+          "type": "on_call"
+        }
+      ],
+      "dates": 1,
+      "first": "09:00",
+      "from": "2026-01-05",
+      "last": "12:00",
+      "period": "2026-01-05",
+      "to": "2026-01-05",
+      "work": 180
+    }
+  ],
+  "digest": "sha256:b6dae590c0516eaa",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.time_stats",
+  "months": [
+    {
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 2,
+          "days": 0,
+          "minutes": 180
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "volunteering",
+          "count": 1,
+          "days": 0,
+          "minutes": 90
+        }
+      ],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "travel"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 90,
+          "type": "club"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 120,
+          "type": "on_call"
+        }
+      ],
+      "dates": 1,
+      "from": "2026-01-05",
+      "partial": true,
+      "period": "2026-01",
+      "to": "2026-01-05",
+      "work": 180
+    }
+  ],
+  "plugin": "tasks.nvim",
+  "problems": [],
+  "quarters": [
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 0,
+      "start": "00:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 1,
+      "start": "00:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 2,
+      "start": "00:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 3,
+      "start": "00:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 4,
+      "start": "01:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 5,
+      "start": "01:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 6,
+      "start": "01:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 7,
+      "start": "01:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 8,
+      "start": "02:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 9,
+      "start": "02:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 10,
+      "start": "02:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 11,
+      "start": "02:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 12,
+      "start": "03:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 13,
+      "start": "03:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 14,
+      "start": "03:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 15,
+      "start": "03:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 16,
+      "start": "04:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 17,
+      "start": "04:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 18,
+      "start": "04:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 19,
+      "start": "04:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 20,
+      "start": "05:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 21,
+      "start": "05:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 22,
+      "start": "05:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 23,
+      "start": "05:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 24,
+      "start": "06:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 25,
+      "start": "06:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 26,
+      "start": "06:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 27,
+      "start": "06:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 28,
+      "start": "07:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 29,
+      "start": "07:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 30,
+      "start": "07:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 31,
+      "start": "07:45"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "travel"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 32,
+      "start": "08:00"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "travel"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 33,
+      "start": "08:15"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "travel"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 34,
+      "start": "08:30"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "travel"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 35,
+      "start": "08:45"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 1,
+      "last": 0,
+      "slot": 36,
+      "start": "09:00"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 37,
+      "start": "09:15"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 38,
+      "start": "09:30"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 39,
+      "start": "09:45"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 40,
+      "start": "10:00"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 41,
+      "start": "10:15"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 42,
+      "start": "10:30"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "on_call"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 43,
+      "start": "10:45"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "work"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 44,
+      "start": "11:00"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "work"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 45,
+      "start": "11:15"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "work"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 46,
+      "start": "11:30"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "work"
+        }
+      ],
+      "first": 0,
+      "last": 1,
+      "slot": 47,
+      "start": "11:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 48,
+      "start": "12:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 49,
+      "start": "12:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 50,
+      "start": "12:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 51,
+      "start": "12:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 52,
+      "start": "13:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 53,
+      "start": "13:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 54,
+      "start": "13:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 55,
+      "start": "13:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 56,
+      "start": "14:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 57,
+      "start": "14:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 58,
+      "start": "14:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 59,
+      "start": "14:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 60,
+      "start": "15:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 61,
+      "start": "15:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 62,
+      "start": "15:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 63,
+      "start": "15:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 64,
+      "start": "16:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 65,
+      "start": "16:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 66,
+      "start": "16:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 67,
+      "start": "16:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 68,
+      "start": "17:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 69,
+      "start": "17:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 70,
+      "start": "17:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 71,
+      "start": "17:45"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "club"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 72,
+      "start": "18:00"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "club"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 73,
+      "start": "18:15"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "club"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 74,
+      "start": "18:30"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "club"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 75,
+      "start": "18:45"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "club"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 76,
+      "start": "19:00"
+    },
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "club"
+        }
+      ],
+      "first": 0,
+      "last": 0,
+      "slot": 77,
+      "start": "19:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 78,
+      "start": "19:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 79,
+      "start": "19:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 80,
+      "start": "20:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 81,
+      "start": "20:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 82,
+      "start": "20:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 83,
+      "start": "20:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 84,
+      "start": "21:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 85,
+      "start": "21:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 86,
+      "start": "21:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 87,
+      "start": "21:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 88,
+      "start": "22:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 89,
+      "start": "22:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 90,
+      "start": "22:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 91,
+      "start": "22:45"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 92,
+      "start": "23:00"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 93,
+      "start": "23:15"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 94,
+      "start": "23:30"
+    },
+    {
+      "by_type": [],
+      "first": 0,
+      "last": 0,
+      "slot": 95,
+      "start": "23:45"
+    }
+  ],
+  "reasons": [
+    "vacation",
+    "sick",
+    "holiday",
+    "comp_time"
+  ],
+  "rev": "rev:aeb6bc",
+  "schema": 1,
+  "since": "2026-01-05",
+  "tags": [
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "travel"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 90,
+          "type": "club"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 120,
+          "type": "on_call"
+        }
+      ],
+      "count": 4,
+      "days": 0,
+      "minutes": 330
+    }
+  ],
+  "time_categories": [
+    {
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work time"
+      },
+      "name": "work_time"
+    },
+    {
+      "label": {
+        "de": "Pausen",
+        "en": "Breaks"
+      },
+      "name": "break"
+    },
+    {
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence"
+    },
+    {
+      "colour": 3,
+      "counts_as": "none",
+      "custom": true,
+      "label": {
+        "de": "Ehrenamt",
+        "en": "Volunteering"
+      },
+      "name": "volunteering"
+    }
+  ],
+  "time_types": [
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work"
+      },
+      "name": "work",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Meeting",
+        "en": "Meeting"
+      },
+      "name": "meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Remote-Kundencall",
+        "en": "Remote customer call"
+      },
+      "name": "customer_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Interner Call",
+        "en": "Internal call"
+      },
+      "name": "internal_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Online-Meeting",
+        "en": "Online meeting"
+      },
+      "name": "online_meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Weiterbildung",
+        "en": "Training"
+      },
+      "name": "training",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Online-Weiterbildung",
+        "en": "Online training"
+      },
+      "name": "online_training",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Administratives",
+        "en": "Administrative"
+      },
+      "name": "administrative",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": true,
+      "label": {
+        "de": "Kurze Pause",
+        "en": "Short break"
+      },
+      "name": "break",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": false,
+      "label": {
+        "de": "Mittagspause",
+        "en": "Lunch break"
+      },
+      "name": "lunch_break",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Weg",
+        "en": "Away"
+      },
+      "name": "away",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "PTO",
+        "en": "PTO"
+      },
+      "name": "pto",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Urlaub",
+        "en": "Vacation"
+      },
+      "name": "vacation",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Bezahlte Abwesenheit",
+        "en": "Paid absence"
+      },
+      "name": "paid_absence",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Unbezahlt",
+        "en": "Unpaid"
+      },
+      "name": "unpaid",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "hidden": true,
+      "label": {
+        "de": "Reise",
+        "en": "Travel"
+      },
+      "name": "travel",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Notiz",
+        "en": "Note"
+      },
+      "name": "note",
+      "reduces_target": false
+    },
+    {
+      "category": "volunteering",
+      "counts_as_work": false,
+      "custom": true,
+      "label": {
+        "de": "Verein",
+        "en": "Club"
+      },
+      "mark": "V",
+      "name": "club",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "custom": true,
+      "label": {
+        "de": "Bereitschaft",
+        "en": "On call"
+      },
+      "name": "on_call",
+      "reduces_target": false
+    }
+  ],
+  "totals": [
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 60,
+      "type": "work"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 60,
+      "type": "travel"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 90,
+      "type": "club"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 120,
+      "type": "on_call"
+    }
+  ],
+  "types": [
+    "work",
+    "meeting",
+    "customer_call",
+    "internal_call",
+    "online_meeting",
+    "training",
+    "online_training",
+    "administrative",
+    "break",
+    "lunch_break",
+    "away",
+    "absence",
+    "pto",
+    "vacation",
+    "paid_absence",
+    "unpaid",
+    "travel",
+    "note",
+    "club",
+    "on_call"
+  ],
+  "until": "2026-01-05",
+  "vault": {
+    "id": "vault"
+  },
+  "weekdays": [
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "travel"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 90,
+          "type": "club"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 120,
+          "type": "on_call"
+        }
+      ],
+      "dates": 1,
+      "weekday": 1,
+      "work": 180,
+      "worked": 1
+    },
+    {
+      "by_type": [],
+      "dates": 0,
+      "weekday": 2,
+      "work": 0,
+      "worked": 0
+    },
+    {
+      "by_type": [],
+      "dates": 0,
+      "weekday": 3,
+      "work": 0,
+      "worked": 0
+    },
+    {
+      "by_type": [],
+      "dates": 0,
+      "weekday": 4,
+      "work": 0,
+      "worked": 0
+    },
+    {
+      "by_type": [],
+      "dates": 0,
+      "weekday": 5,
+      "work": 0,
+      "worked": 0
+    },
+    {
+      "by_type": [],
+      "dates": 0,
+      "weekday": 6,
+      "work": 0,
+      "worked": 0
+    },
+    {
+      "by_type": [],
+      "dates": 0,
+      "weekday": 7,
+      "work": 0,
+      "worked": 0
+    }
+  ],
+  "weeks": [
+    {
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 2,
+          "days": 0,
+          "minutes": 180
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "volunteering",
+          "count": 1,
+          "days": 0,
+          "minutes": 90
+        }
+      ],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "travel"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 90,
+          "type": "club"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 120,
+          "type": "on_call"
+        }
+      ],
+      "dates": 1,
+      "from": "2026-01-05",
+      "partial": true,
+      "period": "2026-W02",
+      "to": "2026-01-05",
+      "work": 180
+    }
+  ],
+  "years": [
+    {
+      "by_category": [
+        {
+          "category": "work_time",
+          "count": 2,
+          "days": 0,
+          "minutes": 180
+        },
+        {
+          "category": "break",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "absence",
+          "count": 0,
+          "days": 0,
+          "minutes": 0
+        },
+        {
+          "category": "volunteering",
+          "count": 1,
+          "days": 0,
+          "minutes": 90
+        }
+      ],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "travel"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 90,
+          "type": "club"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 120,
+          "type": "on_call"
+        }
+      ],
+      "dates": 1,
+      "from": "2026-01-05",
+      "partial": true,
+      "period": "2026",
+      "to": "2026-01-05",
+      "work": 180
+    }
+  ],
+  "zones": []
+}

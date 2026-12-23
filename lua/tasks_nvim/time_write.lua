@@ -212,6 +212,14 @@ local function place_of(list, e)
   return nil
 end
 
+---The types of the vault a write is about; the built-in ones when there is no vault (the write itself says so).
+---@param opts { root?: string }
+---@return Tasks.TimeBook
+local function book_of(opts)
+  local root = vault.root(opts)
+  return root and require("tasks_nvim.time_types").load(root).book or te.BOOK
+end
+
 ---Add an entry to a day.
 ---@param area string
 ---@param date string
@@ -221,7 +229,7 @@ end
 ---@return string|nil
 ---@return table|nil
 function M.add(area, date, raw, opts)
-  local e, verr = te.validate(raw, { restore = opts.restore })
+  local e, verr = te.validate(raw, { restore = opts.restore, book = book_of(opts) })
   if not e then
     return nil, verr, { code = "invalid_argument" }
   end
@@ -261,10 +269,11 @@ local function entry_at(day, n)
 end
 
 ---The fields of an entry as a request gives them (the inverse of a change). What the engine does not know of it is named
----too: the attributes in `extra`, and `unknown_type` beside a type word that is none of `time_entries.TYPES`.
+---too: the attributes in `extra`, and `unknown_type` beside a type word that is none of the engine and the vault.
 ---@param e Tasks.TimeEntry
+---@param book? Tasks.TimeBook
 ---@return table
-function M.fields_of(e)
+function M.fields_of(e, book)
   local out = { type = e.type, title = e.title, tags = vim.list_slice(e.tags, 1) }
   if e.all_day then
     out.all_day = true
@@ -280,7 +289,7 @@ function M.fields_of(e)
   out.source, out.key, out.certainty, out.sum = e.source, e.key, e.certainty, e.sum
   out.path = e.path
   out.extra = e.extra and vim.list_slice(e.extra, 1) or nil
-  out.unknown_type = not te.is_type(e.type) or nil
+  out.unknown_type = not te.is_type(e.type, book) or nil
   return out
 end
 
@@ -329,6 +338,7 @@ function M.set(id, patch, opts)
       { code = "invalid_argument" }
   end
   local before, placed
+  local book = book_of(opts)
   ---@cast area string
   ---@cast date string
   local r, err, info = M.edit_day(area, date, function(day)
@@ -336,8 +346,8 @@ function M.set(id, patch, opts)
     if not old then
       return nil, eerr, { code = "not_found" }
     end
-    before = M.fields_of(old)
-    local merged = M.fields_of(old)
+    before = M.fields_of(old, book)
+    local merged = M.fields_of(old, book)
     -- the attributes are not the patch's: they go to the new entry as they are, below
     merged.extra, merged.unknown_type = nil, nil
     for k, v in pairs(patch) do
@@ -378,7 +388,7 @@ function M.set(id, patch, opts)
     if merged.type ~= "absence" and patch.type ~= nil then
       merged.reason = nil
     end
-    local e, verr = te.validate(merged, { unknown_type = true })
+    local e, verr = te.validate(merged, { unknown_type = true, book = book })
     if not e then
       return nil, verr
     end
@@ -425,7 +435,7 @@ function M.remove(id, opts)
     if not old then
       return nil, eerr, { code = "not_found" }
     end
-    gone = M.fields_of(old)
+    gone = M.fields_of(old, book_of(opts))
     local list = {}
     for _, x in ipairs(day.entries) do
       if x ~= old then
@@ -462,7 +472,7 @@ end
 ---@return string|nil err
 ---@return table|nil info
 function M.import(area, doc, opts)
-  local read, derr = te.read_doc(doc)
+  local read, derr = te.read_doc(doc, book_of(opts))
   if not read then
     return nil, derr, { code = "invalid_argument" }
   end

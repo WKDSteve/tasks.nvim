@@ -1433,10 +1433,13 @@
       "required": ["name", "label"],
       "properties": {
         "name": { "type": "string" },
-        "category": { "type": "string", "description": "The category of the type (`work_time`, `break`, `absence`); absent for a type outside every category (`away`, `travel`, `note`)." },
+        "category": { "type": "string", "description": "The category of the type (`work_time`, `break`, `absence`, or one of the vault, a row of `time_categories`); absent for a type outside every category (`away`, `travel`, `note`)." },
         "counts_as_work": { "type": "boolean", "description": "The minutes of the type count as work time (`work` of `tasks.time_stats`): the types of `work_time` and the short `break`, not `lunch_break`. Per type, not per category: `break` and `lunch_break` share a category." },
         "reduces_target": { "type": "boolean", "description": "The type lowers the target (Soll) of its day: `pto`, `vacation`, `paid_absence`. `unpaid` and a plain `absence` do not. The engine computes no target; a reader that does applies this flag." },
-        "label": { "$ref": "#/$defs/TimeLabel" }
+        "label": { "$ref": "#/$defs/TimeLabel" },
+        "custom": { "const": true, "description": "A type of the vault (`time-types.json`), not of the engine (capability `time_custom_types`)." },
+        "mark": { "type": "string", "minLength": 1, "description": "The short sign of a type of the vault, 1 to 4 characters without a blank; untrusted text." },
+        "hidden": { "const": true, "description": "Not to be offered for a new entry any more (the type or its category is hidden in `time-types.json`). Entries of it keep their name and effect, and a write still takes the word." }
       }
     },
     "TimeStatsCategorySum": {
@@ -1458,7 +1461,11 @@
       "required": ["name", "label"],
       "properties": {
         "name": { "type": "string" },
-        "label": { "$ref": "#/$defs/TimeLabel" }
+        "label": { "$ref": "#/$defs/TimeLabel" },
+        "custom": { "const": true, "description": "A category of the vault (`time-types.json`), not of the engine (capability `time_custom_types`)." },
+        "counts_as": { "enum": ["work", "break", "absence", "none"], "description": "What a category of the vault gives its types; a type may differ, so a reader takes the flags of the type (`time_types`). Absent for a built-in category." },
+        "colour": { "type": "integer", "minimum": 1, "maximum": 12, "description": "The colour place of a category of the vault; which colour it is, is the reader's." },
+        "hidden": { "const": true, "description": "Not to be offered any more; its types say `hidden` too." }
       }
     },
     "TimeLabel": {
@@ -1467,13 +1474,14 @@
       "properties": { "de": { "type": "string" }, "en": { "type": "string" } }
     },
     "TimeType": {
-      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training), `online_training` and `administrative` (all seven count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.",
+      "description": "The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training), `online_training` and `administrative` (all seven count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A vault may have types of its own (`time-types.json`, capability `time_custom_types`): `time_types` of the document lists every type that is known. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.",
       "type": "string",
       "pattern": "^[a-z][a-z0-9_]{0,39}$"
     },
     "TimeKnownType": {
-      "description": "A type the engine knows (see `TimeType`): the only ones `time_add`, `time_set` and an import take (an undo puts another word back, capability `time_restore`).",
-      "enum": ["work", "meeting", "customer_call", "internal_call", "online_meeting", "training", "online_training", "administrative", "break", "lunch_break", "away", "absence", "pto", "vacation", "paid_absence", "unpaid", "travel", "note"]
+      "description": "A type the engine knows for this vault, built in or of its `time-types.json` (`time_types` lists them; see `TimeType`): the only ones `time_add`, `time_set` and an import take (an undo puts another word back, capability `time_restore`). A word pattern since capability `time_custom_types`: which words are known is for the engine to say, not for the schema.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,39}$"
     },
     "TimeEntryItem": {
       "description": "One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).",
@@ -1558,7 +1566,7 @@
         },
         "types": { "type": "array", "items": { "type": "string" }, "description": "The types this engine knows, in its order." },
         "time_types": { "type": "array", "items": { "$ref": "#/$defs/TimeTypeInfo" }, "description": "The types with their category and labels, in the order of `types`: a reader shows these names and copies nothing." },
-        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types (`work_time`, `break`, `absence`)." },
+        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types: `work_time`, `break`, `absence`, then those of the vault (capability `time_custom_types`)." },
         "reasons": { "type": "array", "items": { "type": "string" }, "description": "The reasons of an absence this engine knows." },
         "items": { "type": "array", "items": { "$ref": "#/$defs/TimeEntryItem" } },
         "truncated": { "const": true, "description": "The window holds more entries than one read lists (5000); `sums` and `totals` still count them all. Ask for a smaller window." },
@@ -1738,7 +1746,7 @@
         "area": { "type": "string" },
         "types": { "type": "array", "items": { "type": "string" }, "description": "The types this engine knows, in its order (the order of every `by_type`)." },
         "time_types": { "type": "array", "items": { "$ref": "#/$defs/TimeTypeInfo" }, "description": "The types with their category and labels, in the order of `types`: a reader shows these names and copies nothing." },
-        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types (`work_time`, `break`, `absence`)." },
+        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" }, "description": "The categories of the types: `work_time`, `break`, `absence`, then those of the vault (capability `time_custom_types`)." },
         "reasons": { "type": "array", "items": { "type": "string" } },
         "zones": { "type": "array", "items": { "type": "string" } },
         "open": { "const": true, "description": "An open entry of today counts in the figures, with its minutes up to now: they grow until it has its end (capability `time_open_entries`)." },

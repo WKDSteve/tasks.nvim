@@ -201,6 +201,7 @@ M.CAPABILITIES = {
   "task_tree",
   "tick_step",
   "time_by_path",
+  "time_custom_types",
   "time_entries",
   "time_export_calendars",
   "time_export_ics",
@@ -4271,6 +4272,16 @@ local function open_now(days, opts)
   return nil
 end
 
+---What the types file of a vault (`time_types.load`) adds to the revision: nothing without one. Its content decides what
+---the entries count, so a change of it is a change of the figures of days nobody touched, also one that breaks it.
+---@param lines string[]
+---@param own Tasks.TimeTypesFile
+local function add_time_types_rev(lines, own)
+  if own.digest then
+    lines[#lines + 1] = "time-types\t" .. own.digest
+  end
+end
+
 ---`tasks.time_entries`: the calendar entries of a window of days (`since` to `until`, both given, at most
 ---`time_entries.MAX_DAYS` days), by day, then day-long first, then by beginning, then area. `area` (an area or a group),
 ---`type`, `tag` and `source` narrow it. `sums` has the minutes per day and type of the entries listed (a day-long entry
@@ -4304,9 +4315,6 @@ function M.time_entries(params, opts)
   if span and span + 1 > te.MAX_DAYS then
     return nil, bad_argument(("a window holds %d days at most"):format(te.MAX_DAYS))
   end
-  if params.type ~= nil and not te.is_type(params.type) then
-    return nil, bad_argument("type must be one of " .. table.concat(te.TYPES, ", "))
-  end
   if params.calendar ~= nil and not te.is_calendar(params.calendar) then
     return nil, bad_argument("calendar must be one of " .. table.concat(te.CALENDARS, ", "))
   end
@@ -4315,6 +4323,10 @@ function M.time_entries(params, opts)
     local root, rerr = vault.root(opts)
     if not root then
       return nil, rerr
+    end
+    local own = require("tasks_nvim.time_types").load(root)
+    if params.type ~= nil and not te.is_type(params.type, own.book) then
+      return nil, bad_argument("type must be one of " .. table.concat(own.book.types, ", "))
     end
     local area_set
     if params.area ~= nil then
@@ -4339,10 +4351,11 @@ function M.time_entries(params, opts)
     local rows, lines, problems = {}, {}, {}
     local dated = {}
     local now_line = open_now(days or {}, opts)
-    te.apply_priority(days or {})
+    te.apply_priority(days or {}, own.book)
     if now_line then
       lines[#lines + 1] = now_line
     end
+    add_time_types_rev(lines, own)
     for _, day in ipairs(days or {}) do
       lines[#lines + 1] = day.id .. "\t" .. (day.etag or "")
       for i, msg in ipairs(day.errors) do
@@ -4448,9 +4461,9 @@ function M.time_entries(params, opts)
     doc.since, doc["until"] = params.since, params["until"]
     doc.area, doc.type, doc.tag, doc.source = params.area, params.type, params.tag, params.source
     doc.calendar = study and "study" or nil
-    doc.types = vim.list_slice(te.TYPES, 1)
-    doc.time_types = vim.tbl_map(json.object, te.type_list(params.calendar))
-    doc.time_categories = vim.tbl_map(json.object, te.CATEGORIES)
+    doc.types = vim.list_slice(own.book.types, 1)
+    doc.time_types = vim.tbl_map(json.object, te.type_list(params.calendar, own.book))
+    doc.time_categories = vim.tbl_map(json.object, own.book.categories)
     doc.reasons = vim.list_slice(te.REASONS, 1)
     doc.truncated = truncated or nil
     doc.items = items
@@ -4461,6 +4474,7 @@ function M.time_entries(params, opts)
     doc.incomplete = vim.tbl_map(function(e)
       return redact(root, tostring(e))
     end, type(errors) == "table" and errors or {})
+    doc.incomplete[#doc.incomplete + 1] = own.err
     return seal(doc, builder.rev_of(lines)), nil
   end)
 end
@@ -4578,12 +4592,14 @@ function M.time_stats(params, opts)
         })
       end
     end
-    local s = ts.build(days or {}, params.since, params["until"], te.TYPES)
+    local own = require("tasks_nvim.time_types").load(root)
+    add_time_types_rev(lines, own)
+    local s = ts.build(days or {}, params.since, params["until"], own.book.types, own.book)
     local doc = M.head("tasks.time_stats", root)
     doc.since, doc["until"], doc.area = params.since, params["until"], params.area
-    doc.types = vim.list_slice(te.TYPES, 1)
-    doc.time_types = vim.tbl_map(json.object, te.type_list())
-    doc.time_categories = vim.tbl_map(json.object, te.CATEGORIES)
+    doc.types = vim.list_slice(own.book.types, 1)
+    doc.time_types = vim.tbl_map(json.object, te.type_list(nil, own.book))
+    doc.time_categories = vim.tbl_map(json.object, own.book.categories)
     doc.reasons = vim.list_slice(te.REASONS, 1)
     doc.zones = s.zones
     doc.open = s.open
@@ -4626,6 +4642,7 @@ function M.time_stats(params, opts)
     doc.incomplete = vim.tbl_map(function(e)
       return redact(root, tostring(e))
     end, type(errors) == "table" and errors or {})
+    doc.incomplete[#doc.incomplete + 1] = own.err
     return seal(doc, builder.rev_of(lines)), nil
   end)
 end
@@ -4721,7 +4738,11 @@ function M.time_by_path(params, opts)
         incomplete[#incomplete + 1] = redact(root, tostring(e))
       end
     end
-    local s = require("tasks_nvim.time_by_path").build(days, params.since, params["until"])
+    local own = require("tasks_nvim.time_types").load(root)
+    add_time_types_rev(lines, own)
+    incomplete[#incomplete + 1] = own.err
+    local s =
+      require("tasks_nvim.time_by_path").build(days, params.since, params["until"], own.book)
     local doc = M.head("tasks.time_by_path", root)
     doc.since, doc["until"], doc.area = params.since, params["until"], params.area
     doc.totals = json.object(path_time_row(s.totals))
@@ -5078,7 +5099,7 @@ M.MAX_ICS_TEXT = 240000
 
 ---`tasks.time_ics`: the events of an iCalendar text read into a `time-blocks/1` document with the report of what was
 ---left out (`ics_io.to_blocks`, capability `time_read_ics`). For the overlay of another program's calendar: nothing
----is written and no file of the vault is read. With `from` and `to` (both or neither, at most `time_entries.MAX_DAYS`
+---is written and no file of the vault is read but its types (`time_types.load`: a category can name one). With `from` and `to` (both or neither, at most `time_entries.MAX_DAYS`
 ---days) only the days of the window are listed and a repeating event is read in it.
 ---@param params { text?: string, tz?: string, type?: string, reason?: string, source?: string, from?: string, to?: string }
 ---@param opts? { root?: string }
@@ -5112,6 +5133,7 @@ function M.time_read_ics(params, opts)
     source = params.source,
     from = params.from,
     to = params.to,
+    book = require("tasks_nvim.time_types").load(root).book,
   })
   if not blocks then
     return nil, bad_argument(tostring(report))

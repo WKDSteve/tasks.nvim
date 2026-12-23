@@ -1403,7 +1403,8 @@ in the editor:
 - `:Tasks time add <area> <time> [<type>[/<reason>]] [<title...>] [--date=] [--tags=a,b] [--calendar=]` adds one, today
   or on `--date=`. The time is `HH:MM-HH:MM`, `HH:MM-` (an open entry), `-HH:MM`, `all-day`, or `now`, which begins an
   open entry at this minute: `:Tasks time add Zeit now work Report`. Is the first word after the time no type, every word
-  is the title and the type is picked from the list of the engine (`time_types`).
+  is the title and the type is picked from the list of the engine (`time_types`): the built-in types and the
+  [own ones of the vault](ENGINE.md#own-types-of-a-vault-time-typesjson), without the hidden ones.
 - `:Tasks time end [<area>] [--time=HH:MM]` ends the open entry of the last 7 days, now or at `--time=`; with several it
   asks which. One of an earlier day needs `--time=`.
 

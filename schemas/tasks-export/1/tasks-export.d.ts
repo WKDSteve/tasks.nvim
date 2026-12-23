@@ -1403,7 +1403,7 @@ export type TimeEntries = Head & {
    */
   time_types: TimeTypeInfo[];
   /**
-   * The categories of the types (`work_time`, `break`, `absence`).
+   * The categories of the types: `work_time`, `break`, `absence`, then those of the vault (capability `time_custom_types`).
    */
   time_categories: TimeCategoryInfo[];
   /**
@@ -1430,7 +1430,7 @@ export type TimeEntries = Head & {
   incomplete: string[];
 };
 /**
- * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training), `online_training` and `administrative` (all seven count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.
+ * The type of a calendar entry that is no meeting: `work` (proof of work time), `meeting`, `customer_call`, `internal_call`, `online_meeting`, `training` (further training), `online_training` and `administrative` (all seven count as work time), `break` (short break, counts as work time), `lunch_break` (does not), `away` (away from the work at hand), `absence` (with a `reason`; the older form), `pto`, `vacation`, `paid_absence` (these three lower the target), `unpaid` (does not), `travel`, `note`. A vault may have types of its own (`time-types.json`, capability `time_custom_types`): `time_types` of the document lists every type that is known. A day file may hold another word (written by a newer engine): it is listed as it is, counts neither as work time nor against the target, and a reader shows it as unknown. New words may be added.
  */
 export type TimeType = string;
 /**
@@ -1452,7 +1452,7 @@ export type TimeStats = Head & {
    */
   time_types: TimeTypeInfo[];
   /**
-   * The categories of the types (`work_time`, `break`, `absence`).
+   * The categories of the types: `work_time`, `break`, `absence`, then those of the vault (capability `time_custom_types`).
    */
   time_categories: TimeCategoryInfo[];
   reasons: string[];
@@ -2096,27 +2096,9 @@ export type TimeIcs = Head & {
   report: TimeIcsReport;
 };
 /**
- * A type the engine knows (see `TimeType`): the only ones `time_add`, `time_set` and an import take (an undo puts another word back, capability `time_restore`).
+ * A type the engine knows for this vault, built in or of its `time-types.json` (`time_types` lists them; see `TimeType`): the only ones `time_add`, `time_set` and an import take (an undo puts another word back, capability `time_restore`). A word pattern since capability `time_custom_types`: which words are known is for the engine to say, not for the schema.
  */
-export type TimeKnownType =
-  | "work"
-  | "meeting"
-  | "customer_call"
-  | "internal_call"
-  | "online_meeting"
-  | "training"
-  | "online_training"
-  | "administrative"
-  | "break"
-  | "lunch_break"
-  | "away"
-  | "absence"
-  | "pto"
-  | "vacation"
-  | "paid_absence"
-  | "unpaid"
-  | "travel"
-  | "note";
+export type TimeKnownType = string;
 /**
  * tasks.milestones: the milestones of the vault or of an area (`<area>/ROADMAP/milestones/`), each with its progress over its members. Capability `milestones`.
  */
@@ -3340,7 +3322,7 @@ export interface ContactEntry {
 export interface TimeTypeInfo {
   name: string;
   /**
-   * The category of the type (`work_time`, `break`, `absence`); absent for a type outside every category (`away`, `travel`, `note`).
+   * The category of the type (`work_time`, `break`, `absence`, or one of the vault, a row of `time_categories`); absent for a type outside every category (`away`, `travel`, `note`).
    */
   category?: string;
   /**
@@ -3352,6 +3334,18 @@ export interface TimeTypeInfo {
    */
   reduces_target?: boolean;
   label: TimeLabel;
+  /**
+   * A type of the vault (`time-types.json`), not of the engine (capability `time_custom_types`).
+   */
+  custom?: true;
+  /**
+   * The short sign of a type of the vault, 1 to 4 characters without a blank; untrusted text.
+   */
+  mark?: string;
+  /**
+   * Not to be offered for a new entry any more (the type or its category is hidden in `time-types.json`). Entries of it keep their name and effect, and a write still takes the word.
+   */
+  hidden?: true;
 }
 export interface TimeLabel {
   de: string;
@@ -3360,6 +3354,22 @@ export interface TimeLabel {
 export interface TimeCategoryInfo {
   name: string;
   label: TimeLabel;
+  /**
+   * A category of the vault (`time-types.json`), not of the engine (capability `time_custom_types`).
+   */
+  custom?: true;
+  /**
+   * What a category of the vault gives its types; a type may differ, so a reader takes the flags of the type (`time_types`). Absent for a built-in category.
+   */
+  counts_as?: "work" | "break" | "absence" | "none";
+  /**
+   * The colour place of a category of the vault; which colour it is, is the reader's.
+   */
+  colour?: number;
+  /**
+   * Not to be offered any more; its types say `hidden` too.
+   */
+  hidden?: true;
 }
 /**
  * One calendar entry that is no meeting (`<area>/TIME/<YYYY-MM-DD>.md`, one list line; capability `time_entries`): what was or is, without participants or notices. Its id is `<area>/<date>#<n>`, `n` its place in the day file: change it on the version of that file (`etag`).

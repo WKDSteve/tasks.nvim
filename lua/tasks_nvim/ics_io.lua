@@ -1258,6 +1258,7 @@ end
 ---@field source? string  # `source` of the document, by default `ics`.
 ---@field from? string    # First day of the window (`YYYY-MM-DD`); only with `to`. A series is read in the window.
 ---@field to? string      # Last day of the window; at most `time_entries.MAX_DAYS` days from `from`.
+---@field book? Tasks.TimeBook # The types of the vault (`time_types.load`); else the built-in ones.
 
 ---@class Tasks.IcsReport
 ---@field events integer     # Events read.
@@ -1279,8 +1280,9 @@ function M.to_blocks(text, opts)
   if not time_entries.is_source(source) then
     return nil, "source holds letters, digits, _ . - only"
   end
-  if opts.type ~= nil and not time_entries.is_type(opts.type) then
-    return nil, ("type must be one of %s"):format(table.concat(time_entries.TYPES, ", "))
+  if opts.type ~= nil and not time_entries.is_type(opts.type, opts.book) then
+    return nil,
+      ("type must be one of %s"):format(table.concat((opts.book or time_entries.BOOK).types, ", "))
   end
   if opts.reason ~= nil then
     if opts.type ~= "absence" then
@@ -1550,7 +1552,7 @@ function M.to_blocks(text, opts)
           c = vim.trim(c)
           local low = c:lower()
           if c == "" then -- luacheck: ignore 542
-          elseif not opts.type and not etype and time_entries.is_type(low) then
+          elseif not opts.type and not etype and time_entries.is_type(low, opts.book) then
             etype = low
           elseif
             not opts.type
@@ -1751,7 +1753,8 @@ function M.to_blocks(text, opts)
                   tags = #tags > 0 and tags or nil,
                   key = key,
                 }
-                local _, verr = time_entries.validate(raw, { import = true, source = source })
+                local _, verr =
+                  time_entries.validate(raw, { import = true, source = source, book = opts.book })
                 if verr then
                   say("event %d: %s, left out", n, verr)
                 else

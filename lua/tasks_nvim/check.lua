@@ -113,6 +113,8 @@
 ---    (whole-vault runs only)
 ---  - `commit-links-invalid` (warning): `<vault>/commit-links.json` or one of its entries cannot be used (a commit of
 ---    a report then stays text; whole-vault runs only, area `""`)
+---  - `time-types-invalid`: `<vault>/time-types.json` cannot be used (error: every type of its own then counts nothing), or one of
+---    its entries was left out (warning; whole-vault runs only, area `""`)
 ---  - meetings (`<area>/MEETINGS/`, `tasks_nvim.meetings`): a broken meeting file is reported with its own codes
 ---    (`meeting-bad-status`, `meeting-bad-date`, `meeting-bad-time`, `meeting-end-and-duration`,
 ---    `meeting-end-before-start`, `meeting-end-without-time`, `meeting-bad-duration`, `meeting-bad-tz`,
@@ -386,6 +388,23 @@ local function commit_link_findings(findings, root)
       { area = "", path = commit_links.path(root) },
       note
     )
+  end
+end
+
+---The types file of the calendar entries (`<vault>/time-types.json`, `tasks_nvim.time_types`): a file that cannot be used
+---is an error (every entry of an own type counts nothing then), an entry of it that was left out a warning. Only on a run
+---over the whole vault: the file belongs to no area.
+---@param findings Tasks.Finding[]
+---@param root string
+local function time_types_findings(findings, root)
+  local time_types = require("tasks_nvim.time_types")
+  local own = time_types.load(root)
+  local at = { area = "", path = time_types.path(root) }
+  if own.err then
+    add(findings, "error", "time-types-invalid", at, own.err)
+  end
+  for _, note in ipairs(own.notes) do
+    add(findings, "warn", "time-types-invalid", at, note)
   end
 end
 
@@ -1308,6 +1327,7 @@ end
 local function time_findings(findings, names, scan_opts, today, calendar, path_fault)
   local te = require("tasks_nvim.time_entries")
   local root = scan_opts.root
+  local book = require("tasks_nvim.time_types").load(root).book
   for _, name in ipairs(names) do
     local list, errs = te.area(name, { root = root, calendar = calendar })
     for _, e in ipairs(type(errs) == "table" and errs or {}) do
@@ -1318,7 +1338,7 @@ local function time_findings(findings, names, scan_opts, today, calendar, path_f
         add(findings, "error", day.error_codes[i] or "frontmatter-invalid", day, msg)
       end
       for _, e in ipairs(day.entries) do
-        if not te.is_type(e.type) then
+        if not te.is_type(e.type, book) then
           add(
             findings,
             "warning",
@@ -2980,6 +3000,7 @@ local function run_checks(opts)
     area_group_findings(findings, root)
     checklist_class_findings(findings, root)
     commit_link_findings(findings, root)
+    time_types_findings(findings, root)
     marker_findings(findings, root)
   end
   claim_findings(findings, root, open_ids, names, opts.today or model.today())

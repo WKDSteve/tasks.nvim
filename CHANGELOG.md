@@ -7,6 +7,14 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `time_custom_types`): a vault can have calendar entry types and categories of its
+  own and hide built-in ones, in `<vault>/time-types.json` (read only; `tasks_nvim.time_types`). A category gives the effect (`counts_as`: work,
+  break, absence, none), a type may differ. Figures, categories, overlap, cover, the iCalendar reader, `time_add`, `time_set`,
+  the import and `:Tasks time` know them; `time_types` and `time_categories` list them (`custom`, `mark`, `counts_as`,
+  `colour`, `hidden`), and `TimeKnownType` is a word pattern now instead of a closed list. Without the file every document is what it was. A wrong entry
+  is left out (`check`: `time-types-invalid`), the file is read up to 64 KiB, no link followed. Specs
+  `tasks_time_custom_types_spec`, `tasks_time_custom_callers_spec`. Task
+  `tasks.nvim/eigene-zeit-kategorien-und-zeit-typen-aus-time-types-json`.
 - `tasks merge <target-id>|--new=<area> "<title>" <id>...` folds acceptance tasks into one collection round (rules of
   `TOOLS/abnahme-merge`; members and target must share their machine tag, the points go into `## Akzeptanz`, cycles are
   refused, a `search-repos` line per member names the test sheets to look for): acceptance word for word with its origin, waiting tasks repointed, members finished with

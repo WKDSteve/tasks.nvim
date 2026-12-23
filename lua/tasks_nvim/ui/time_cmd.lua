@@ -11,6 +11,7 @@
 local contract = require("tasks_nvim.contract")
 local model = require("tasks_nvim.model")
 local te = require("tasks_nvim.time_entries")
+local vault = require("tasks_nvim.vault")
 local notify = require("lib.nvim.notify").create("[tasks]")
 
 local M = {}
@@ -216,10 +217,15 @@ function M.add(ctx)
   if flags.tags and flags.tags ~= "" then
     entry.tags = vim.split(flags.tags, ",", { plain = true, trimempty = true })
   end
-  local types = te.type_list(flags.calendar)
-  local names = {}
-  for _, t in ipairs(types) do
+  local root = vault.root()
+  local book = root and require("tasks_nvim.time_types").load(root).book or nil
+  -- a hidden type is not offered, but its name written out is still a type
+  local types, names = {}, {}
+  for _, t in ipairs(te.type_list(flags.calendar, book)) do
     names[t.name] = true
+    if not t.hidden then
+      types[#types + 1] = t
+    end
   end
   local name, reason = (words[1] or ""):match("^([^/]+)/?(.*)$")
 

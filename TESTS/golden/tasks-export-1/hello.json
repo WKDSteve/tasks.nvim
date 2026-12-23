@@ -138,6 +138,7 @@
     "task_tree",
     "tick_step",
     "time_by_path",
+    "time_custom_types",
     "time_entries",
     "time_export_calendars",
     "time_export_ics",

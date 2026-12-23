@@ -135,8 +135,9 @@ end
 ---@param days { work: Tasks.TimeDay[], study: Tasks.TimeDay[] }
 ---@param since string
 ---@param until_ string
+---@param book? Tasks.TimeBook  the types of the vault (`time_types.load`)
 ---@return { totals: Tasks.TimeByPathRow, paths: Tasks.TimeByPathRow[], truncated?: boolean }
-function M.build(days, since, until_)
+function M.build(days, since, until_, book)
   local model = require("tasks_nvim.model")
   local totals, add_total, close_total = new_row({})
   local closers = { close_total }
@@ -163,7 +164,7 @@ function M.build(days, since, until_)
     return p.points[key]
   end
   for _, calendar in ipairs(te.CALENDARS) do
-    te.apply_priority(days[calendar])
+    te.apply_priority(days[calendar], book)
     for _, day in ipairs(days[calendar]) do
       if model.is_date(day.date) and day.date >= since and day.date <= until_ then
         for _, e in ipairs(day.entries) do

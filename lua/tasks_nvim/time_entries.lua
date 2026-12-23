@@ -22,8 +22,8 @@
 --- A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`: the time is `HH:MM-HH:MM` (the end
 --- after the beginning, `24:00` as an end), `HH:MM-` (an open entry: begun, not yet ended), `-HH:MM` (an entry
 --- with an open beginning: only its end is known) or `all-day`; the type one
---- of `M.TYPES`, the reason one of `M.REASONS` (only
---- for `absence`); a type word the engine does not know (a newer engine or a vault of its own wrote it) is read and written
+--- of `M.TYPES` or of the vault's own (`<vault>/time-types.json`, `tasks_nvim.time_types`), the reason one of `M.REASONS`
+--- (only for `absence`); a type word the engine does not know (a newer engine or a vault of its own wrote it) is read and written
 --- back as it is, but counts nothing and cannot be set, only put back by an undo (`check`: `time-unknown-type`), and so is
 --- an unknown attribute (`time-unknown-attr`); tags are the words with a `#` at the end of the title; the braces hold where an imported entry came
 --- from (`source`, `key`, `certainty`) and the check sum of what it said when it came (`sum`). An entry whose text no
@@ -196,42 +196,52 @@ end
 
 ---The category of a type, or nil.
 ---@param type_ any
+---@param book? Tasks.TimeBook
 ---@return string|nil
-function M.category(type_)
-  return type(type_) == "string" and M.CATEGORY_OF[type_] or nil
+function M.category(type_, book)
+  return type(type_) == "string" and (book or M.BOOK).category_of[type_] or nil
 end
 
 ---Whether the minutes of a type count as work time.
 ---@param type_ any
+---@param book? Tasks.TimeBook
 ---@return boolean
-function M.counts_as_work(type_)
-  return type(type_) == "string" and M.WORK_TYPES[type_] == true
+function M.counts_as_work(type_, book)
+  return type(type_) == "string" and (book or M.BOOK).work[type_] == true
 end
 
 ---The key under which minutes of a type are counted once: the types that count as work time share one, every other type
 ---shares with its category, a type outside every category stands alone.
 ---@param type_ string
+---@param book? Tasks.TimeBook
 ---@return string
-function M.overlap_group(type_)
-  if M.WORK_TYPES[type_] then
+function M.overlap_group(type_, book)
+  book = book or M.BOOK
+  if book.work[type_] then
     return "work_time"
   end
-  return M.CATEGORY_OF[type_] or type_
+  return book.category_of[type_] or type_
 end
 
----The types with their category, flags and labels, in the order of `M.TYPES` (the `time_types` of the contract). In the
----calendar `study` no type counts as work time or lowers the target.
+---The types with their category, flags and labels, in the order of the book (the `time_types` of the contract): the
+---built-in ones, then those of the vault (`custom`). In the calendar `study` no type counts as work time or lowers the
+---target.
 ---@param calendar? string
----@return { name: string, category?: string, counts_as_work: boolean, reduces_target: boolean, label: { de: string, en: string } }[]
-function M.type_list(calendar)
+---@param book? Tasks.TimeBook
+---@return { name: string, category?: string, counts_as_work: boolean, reduces_target: boolean, label: { de: string, en: string }, custom?: true, mark?: string, hidden?: true }[]
+function M.type_list(calendar, book)
+  book = book or M.BOOK
   local out, work = {}, calendar ~= "study"
-  for _, t in ipairs(M.TYPES) do
+  for _, t in ipairs(book.types) do
     out[#out + 1] = {
       name = t,
-      category = M.CATEGORY_OF[t],
-      counts_as_work = work and M.WORK_TYPES[t] == true,
-      reduces_target = work and M.TARGET_TYPES[t] == true,
-      label = M.TYPE_LABELS[t],
+      category = book.category_of[t],
+      counts_as_work = work and book.work[t] == true,
+      reduces_target = work and book.target[t] == true,
+      label = book.labels[t],
+      custom = book.own[t],
+      mark = book.marks[t],
+      hidden = book.hidden[t],
     }
   end
   return out
@@ -282,9 +292,10 @@ for _, c in ipairs(M.CERTAINTIES) do
 end
 
 ---@param s any
+---@param book? Tasks.TimeBook
 ---@return boolean
-function M.is_type(s)
-  return TYPE_SET[s] == true
+function M.is_type(s, book)
+  return type(s) == "string" and (book or M.BOOK).set[s] == true
 end
 
 ---A word that can be the name of a type: the engine reads it in a day file also when it does not know it.
@@ -565,7 +576,8 @@ function M.parse_line(line)
   end
   local t, reason = kind:match("^([%w_]+)/([%w_]+)$")
   t = t or kind
-  if not M.is_type(t) and not M.is_type_word(t) then
+  -- whether the word is a known type is for the readers (they have the book of the vault): here only its form
+  if not M.is_type_word(t) then
     return nil,
       ("unknown type '%s' (%s)"):format(fsio.clean(t), table.concat(M.TYPES, ", ")),
       "time-bad-type"
@@ -836,7 +848,8 @@ end
 ---reader takes of a line written by hand and a new entry may not say (a long note or tag, a key without a source, braces
 ---in the title), as long as the entry reads back as it was given.
 ---@param raw table
----@param opts? { import?: boolean, source?: string, unknown_type?: boolean, restore?: boolean }
+---`opts.book` holds the types of the vault.
+---@param opts? { import?: boolean, source?: string, unknown_type?: boolean, restore?: boolean, book?: Tasks.TimeBook }
 ---@return table|nil entry
 ---@return string|nil err
 function M.validate(raw, opts)
@@ -940,8 +953,8 @@ function M.validate(raw, opts)
   if raw.unknown_type ~= nil and raw.unknown_type ~= true then
     return nil, "unknown_type must be true"
   end
-  if not M.is_type(raw.type) and not (raw.unknown_type and M.is_type_word(raw.type)) then
-    return nil, ("type must be one of %s"):format(table.concat(M.TYPES, ", "))
+  if not M.is_type(raw.type, opts.book) and not (raw.unknown_type and M.is_type_word(raw.type)) then
+    return nil, ("type must be one of %s"):format(table.concat((opts.book or M.BOOK).types, ", "))
   end
   e.type = raw.type
   if raw.reason ~= nil and raw.reason ~= vim.NIL then
@@ -1157,6 +1170,37 @@ M.COVER_TYPES = {
   travel = true,
 }
 
+---What is known of the types of a vault. The functions here and in `time_stats` that ask about a type take one; without
+---it they know the built-in types only (`M.BOOK`). `time_types.load` makes the one of a vault. Never changed.
+---@class Tasks.TimeBook
+---@field types string[]                        # In their order: built-in, then the vault's own.
+---@field set table<string, boolean>
+---@field category_of table<string, string>
+---@field work table<string, boolean>           # Counts as work time.
+---@field target table<string, boolean>         # Lowers the target of the day.
+---@field cover table<string, boolean>          # Covers and is covered (`apply_priority`).
+---@field labels table<string, { de: string, en: string }>
+---@field categories { name: string, label: { de: string, en: string }, counts_as?: string, custom?: true, colour?: integer, hidden?: true }[]
+---@field marks table<string, string>
+---@field own table<string, true>               # The types of the vault's file.
+---@field hidden table<string, true>            # Not offered any more; everything else as before.
+
+---The built-in types.
+---@type Tasks.TimeBook
+M.BOOK = {
+  types = M.TYPES,
+  set = TYPE_SET,
+  category_of = M.CATEGORY_OF,
+  work = M.WORK_TYPES,
+  target = M.TARGET_TYPES,
+  cover = M.COVER_TYPES,
+  labels = M.TYPE_LABELS,
+  categories = M.CATEGORIES,
+  marks = {},
+  own = {},
+  hidden = {},
+}
+
 ---The parts of `from`..`to` that no interval of `taken` (sorted, disjoint) holds.
 ---@param from integer
 ---@param to integer
@@ -1207,14 +1251,16 @@ end
 
 ---Decide which minutes of the timed entries count (after `resolve_open`). A hand-made entry (no `source`, or an imported
 ---one changed by hand, `edited`) has priority: an imported entry counts only where no hand-made entry of any of the
----types `work`, `break`, `away`, `travel` is, and no minute of a type counts twice (also not between two sources). The
+---types that cover (`M.COVER_TYPES`, `book.cover`) is, and no minute of a type counts twice (also not between two sources). The
 ---days of one date are taken together, whatever their area. Sets on each timed entry `counted` (the minutes that
 ---count), `segments` (the parts of the day, in minutes since midnight, that count) and `covered` (true when none of
 ---its minutes count although it has some). A `note`, an `absence` and a day-long entry count as they are; an entry with
 ---an open beginning counts nothing and covers nothing (it gets no `segments`). Nothing is
 ---written to a file; idempotent.
 ---@param days Tasks.TimeDay[]
-function M.apply_priority(days)
+---@param book? Tasks.TimeBook
+function M.apply_priority(days, book)
+  book = book or M.BOOK
   local by_date = {}
   for _, day in ipairs(days) do
     by_date[day.date] = by_date[day.date] or {}
@@ -1231,7 +1277,7 @@ function M.apply_priority(days)
           e.segments = { { from, to } }
           e.covered = nil
           e.counted = e.minutes
-          if M.COVER_TYPES[e.type] and to > from then
+          if book.cover[e.type] and to > from then
             items[#items + 1] =
               { e = e, from = from, to = to, hand = e.source == nil or e.edited == true, day = day }
           end
@@ -1255,7 +1301,7 @@ function M.apply_priority(days)
     local hand_cover, same_type = {}, {}
     for _, it in ipairs(items) do
       -- the types of one category share their minutes: a call inside a `work` line counts once, as work time
-      local cat = M.overlap_group(it.e.type)
+      local cat = M.overlap_group(it.e.type, book)
       local taken = same_type[cat] or {}
       same_type[cat] = taken
       local parts = minus(it.from, it.to, taken)
@@ -1283,9 +1329,10 @@ end
 ---Check a `time-blocks/1` document and sort its entries by day. `days` are the days it covers: its `days` list, else
 ---the days of its entries.
 ---@param doc any
+---@param book? Tasks.TimeBook
 ---@return { source: string, tz?: string, days: string[], by_day: table<string, table[]> }|nil
 ---@return string|nil err
-function M.read_doc(doc)
+function M.read_doc(doc, book)
   if type(doc) ~= "table" then
     return nil, "the document must be an object"
   end
@@ -1348,7 +1395,7 @@ function M.read_doc(doc)
     copy.sum = nil
     -- the link of a read calendar (`time_read_ics`) is shown, never kept in a day file
     copy.link = nil
-    local e, err = M.validate(copy, { import = true, source = doc.source })
+    local e, err = M.validate(copy, { import = true, source = doc.source, book = book })
     if not e then
       return nil, ("entries[%d]: %s"):format(i, err)
     end

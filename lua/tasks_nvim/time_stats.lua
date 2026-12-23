@@ -139,17 +139,18 @@ end
 
 ---The sums per category (`time_entries.CATEGORY_OF`) in the order of `time_entries.CATEGORIES`, and a function that adds
 ---one entry; an entry of a type outside every category is not in them.
+---@param book Tasks.TimeBook
 ---@return table[] list
 ---@return fun(e: Tasks.TimeEntry, minutes?: integer)
-local function category_sums()
+local function category_sums(book)
   local list, at = {}, {}
-  for _, c in ipairs(te.CATEGORIES) do
+  for _, c in ipairs(book.categories) do
     local row = { category = c.name, minutes = 0, days = 0, count = 0 }
     list[#list + 1] = row
     at[c.name] = row
   end
   local function add(e, minutes)
-    local row = at[te.category(e.type) or ""]
+    local row = at[te.category(e.type, book) or ""]
     if not row then
       return
     end
@@ -176,13 +177,14 @@ end
 ---@param since string
 ---@param until_ string
 ---@param types string[]
+---@param book Tasks.TimeBook
 ---@return table row
 ---@return fun(e: Tasks.TimeEntry)
-local function period(key, first, last, since, until_, types)
+local function period(key, first, last, since, until_, types, book)
   local from = first < since and since or first
   local to = last > until_ and until_ or last
   local by_type, add = sums(types)
-  local by_category, add_category = category_sums()
+  local by_category, add_category = category_sums(book)
   local row = {
     period = key,
     from = from,
@@ -203,7 +205,7 @@ local function period(key, first, last, since, until_, types)
       if e.open_start then
         row.open_start = true
       end
-      if te.counts_as_work(e.type) and not e.all_day then
+      if te.counts_as_work(e.type, book) and not e.all_day then
         row.work = row.work + (e.counted or e.minutes)
       end
     end
@@ -230,11 +232,13 @@ end
 ---@param since string
 ---@param until_ string
 ---@param types string[]  the order of the types (`time_entries.TYPES`)
+---@param book? Tasks.TimeBook  the types of the vault (`time_types.load`)
 ---@return Tasks.TimeStats
-function M.build(days, since, until_, types)
-  te.apply_priority(days)
+function M.build(days, since, until_, types, book)
+  book = book or te.BOOK
+  te.apply_priority(days, book)
   local totals, add_total_type = sums(types)
-  local total_categories, add_total_category = category_sums()
+  local total_categories, add_total_category = category_sums(book)
   local function add_total(e)
     add_total_type(e)
     add_total_category(e)
@@ -261,7 +265,7 @@ function M.build(days, since, until_, types)
     out.weekdays[i] = row
     wd_add[i] = function(e)
       add(e)
-      if te.counts_as_work(e.type) and not e.all_day then
+      if te.counts_as_work(e.type, book) and not e.all_day then
         row.work = row.work + (e.counted or e.minutes)
       end
     end
@@ -274,27 +278,27 @@ function M.build(days, since, until_, types)
   end
   local date = since
   while date <= until_ do
-    local row, add = period(date, date, date, since, until_, types)
+    local row, add = period(date, date, date, since, until_, types, book)
     row.all_day = {}
     out.days[#out.days + 1] = row
     day_add[date] = { row = row, add = add }
     local wk, monday, sunday = M.iso_week(date)
     if not week_add[wk] then
-      local r, a = period(wk, monday, sunday, since, until_, types)
+      local r, a = period(wk, monday, sunday, since, until_, types, book)
       out.weeks[#out.weeks + 1] = r
       week_add[wk] = a
     end
     week_of[date] = wk
     local mk = date:sub(1, 7)
     if not month_add[mk] then
-      local r, a = period(mk, mk .. "-01", month_end(date), since, until_, types)
+      local r, a = period(mk, mk .. "-01", month_end(date), since, until_, types, book)
       out.months[#out.months + 1] = r
       month_add[mk] = a
     end
     month_of[date] = mk
     local yk = date:sub(1, 4)
     if not year_add[yk] then
-      local r, a = period(yk, yk .. "-01-01", yk .. "-12-31", since, until_, types)
+      local r, a = period(yk, yk .. "-01-01", yk .. "-12-31", since, until_, types, book)
       out.years[#out.years + 1] = r
       year_add[yk] = a
     end
@@ -378,12 +382,12 @@ function M.build(days, since, until_, types)
                 slot_add[s](e, hi - lo)
               end
             end
-            if te.counts_as_work(e.type) and to > from then
+            if te.counts_as_work(e.type, book) and to > from then
               span(day.date, from, to)
               begun[day.date] = math.min(begun[day.date] or from, from)
             end
           end
-          if e.open_start and te.counts_as_work(e.type) then
+          if e.open_start and te.counts_as_work(e.type, book) then
             local to = te.minutes_of(e["end"], true) --[[@as integer]]
             span(day.date, to, to)
           end

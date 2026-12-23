@@ -137,6 +137,9 @@ mutate("an unknown attribute without a value", "result-time-restore", (d) => (d.
 mutate("a linked point without its key", "result-time-point", (d) => delete d.results[0].linked.key);
 mutate("a learning path that is a point only", "time-study", (d) => (d.items[0].path = "#ownership"));
 mutate("a gap of no minute", "time-entries", (d) => (d.gaps[0].minutes = 0));
+mutate("a colour place that is none", "time-custom-types", (d) => (d.time_categories.at(-1).colour = 0));
+mutate("a category that counts as an unknown thing", "time-custom-types", (d) => (d.time_categories.at(-1).counts_as = "play"));
+mutate("a built-in type that says custom: false", "time-custom-types", (d) => (d.time_types[0].custom = false));
 mutate("a gap to the end of the day", "time-entries", (d) => (d.gaps[0].end = "24:00"));
 mutate("a vault id that is not a string", "snapshot", (d) => (d.vault.id = 7));
 mutate("a release state the engine does not have", "release-state", (d) => (d.items[0].state = "overdue"));
@@ -235,7 +238,7 @@ mutate("a meeting task that is no id", "meetings", (d) => (d.items[1].tasks = ["
 mutate("a notification with a field nobody defined", "meetings", (d) => (d.items[1].notify[0].when = "now"));
 mutate("a meetings page without undated", "meetings", (d) => delete d.undated);
 mutate("time figures of a type that is no word", "time-stats", (d) => (d.totals[0].type = "Over Time"));
-mutate("a calendar entry read with a type nobody defined", "time-ics", (d) => (d.blocks.entries[0].type = "overtime"));
+mutate("a calendar entry read with a type that is no word", "time-ics", (d) => (d.blocks.entries[0].type = "Over Time"));
 mutate("a time figure in hours", "time-stats", (d) => (d.days[0].work = 1.5));
 mutate("a week that is no ISO week", "time-stats", (d) => (d.weeks[0].period = "2026-1"));
 mutate("a quarter hour past the day", "time-stats", (d) => (d.quarters[0].slot = 96));

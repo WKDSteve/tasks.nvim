@@ -76,6 +76,7 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.plans` | Plan files, `<area>/ROADMAP/plans/<slug>.md` (or the folder form `<slug>/<slug>.md`, whose other files are assets: `assets` lists them): frontmatter `title`, `status` (planning / doing / parked / done), `areas`, `target`, `phase_order`, `gate` (`hard`), `links` (http/https), dates; no task list. `parse` / `from_file` always return a plan (a broken one carries errors), `area` / `all` / `find` read them, `members` picks the tasks that name one, `new` creates one (never overwrites), `close` finishes one like a task (moved to `Backlog/FEATURES/`, a README row, snapshot and rollback), `summary` says what a finished plan amounted to. | `parse`, `area`, `all`, `find`, `members`, `new`, `close`, `summary` |
 | `tasks_nvim.contacts_io` | Contacts as vCard (3.0, 4.0) and CSV: `parse_vcf`, `parse_csv`, `write_vcf`, `write_csv`, `import_file`, `export`; offline, see [Contacts](#contacts-contacts) |
 | `tasks_nvim.contacts` / `tasks_nvim.contact_write` | Contact files, `<area>/CONTACTS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Contacts](#contacts-contacts): `parse` (`name`, `org`, `role`, `emails`, `phones`, `tz`, `tags`, the text and the notes section), `area`/`all`/`find`, `is_email`, `is_phone`, `scrub` (takes a mail address and a phone number out of a text); `contact_write.new`/`set`/`delete`/`edit_text` under the lock of the file, on the version the caller read |
+| `tasks_nvim.time_types` | The types and categories of the calendar entries of a vault: the built-in ones plus `<vault>/time-types.json` ([Own types](#own-types-of-a-vault-time-typesjson)). `load(root)` gives the book every function that asks about a type takes, with what was left out (`notes`) and why the file cannot be used (`err`) |
 | `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md` (private study time: `<area>/STUDY/`, `opts.calendar = "study"`), see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read; `tasks_nvim.time_stats.build` counts a window ([Figures over a window](#figures-over-a-window-time_stats)), `tasks_nvim.time_by_path.build` the time of both calendars per learning path ([Time per learning path](#time-per-learning-path-time_by_path)) |
 | `tasks_nvim.ics_io` | An iCalendar file (`VEVENT`) as a `time-blocks/1` document, see [Calendar entries](#calendar-entries-time): `to_blocks(text, opts)` (pure; `opts.tz`, `type`, `reason`, `source`), the zones of the file or the ones it knows (`ZONES`), `duration` |
 | `tasks_nvim.checklist` | Checklists, see [Checklists](#checklists-_list-): lists as folders `_list-<slug>/` (`list.md`: the name), an entry per file (`title`, `created`, `done`, `tags`, Markdown text; the folder form with `assets/`); `lists`/`list`/`list_new`/`list_set`/`list_delete`, `entries`/`entry_ids`/`find`/`filter`, `split_tags` (the `#words` of a typed line), `add`/`set`/`delete`/`promote` under the lock of the file, on the version the caller read |
@@ -766,8 +767,8 @@ A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
   `online_meeting`, `training` (further training), `online_training` and `administrative` (administrative work; these seven count as work time like `work`), `break` (a short break, counts as work time),
   `lunch_break` (does not), `away` (away from the work at hand), `absence`, `pto`, `vacation`, `paid_absence`,
   `unpaid`, `travel`, `note`. The words are English like every value of the engine; a client shows them in its language. Only an
-  `absence` has a reason: `vacation`, `sick`, `holiday`, `comp_time`. A new type is one more word in
-  `time_entries.TYPES` (and in the schema's enum). A type may belong to a **category** (`time_entries.CATEGORY_OF`,
+  `absence` has a reason: `vacation`, `sick`, `holiday`, `comp_time`. A new built-in type is one more word in
+  `time_entries.TYPES`; a vault can have [types of its own](#own-types-of-a-vault-time-typesjson). A type may belong to a **category** (`time_entries.CATEGORY_OF`,
   `time_entries.category(type)`): `work_time` (Arbeitszeit) holds `work`, `meeting`, `customer_call`, `internal_call`,
   `online_meeting`, `training`, `online_training` and `administrative`; `break` (category `break`) holds `break` and `lunch_break`; `absence` holds `absence`, `pto`,
   `vacation`, `paid_absence` and `unpaid`; `away`, `travel` and `note` have none. Whether a type counts as work time
@@ -806,6 +807,52 @@ unreadable: a type that is a word (`^[a-z][a-z0-9_]{0,39}$`) is listed under tha
 against the target and covers no imported time; an unknown `key=value` attribute is ignored. Both are written back when
 the day is, and `check` warns (`time-unknown-type`, `time-unknown-attr`). `time_add` and `time_set` refuse such a type;
 an entry of one is changed only by giving it a known type.
+
+#### Own types of a vault: `time-types.json`
+
+`<vault>/time-types.json` adds types and categories to the built-in ones and hides some (`tasks_nvim.time_types`,
+capability `time_custom_types`). The engine reads it, for now nothing writes it but you:
+
+```json
+{
+  "version": 1,
+  "hidden": { "types": ["travel"], "categories": [] },
+  "categories": [
+    { "name": "volunteering", "label": { "de": "Ehrenamt", "en": "Volunteering" }, "counts_as": "none", "colour": 1 }
+  ],
+  "types": [
+    { "name": "club", "category": "volunteering", "mark": "V", "label": { "de": "Verein", "en": "Club" } }
+  ]
+}
+```
+
+- A **type** has a `name`, a `category` (a built-in one or one of the file) and a `label`; a `mark` (a short sign, at most
+  4 characters), `counts_as_work` and `reduces_target` if it differs from its category.
+- A **category** has a `name`, a `label` and `counts_as`, the effect it gives its types; a `colour` is a place (1 to 12),
+  the reader has the colours. The built-in `work_time`, `break` and `absence` count as `work`, `break` and `absence`.
+
+| `counts_as` | work time | lowers the target | shares its minutes with | covers imported time |
+|---|---|---|---|---|
+| `work` | yes | no | the work time | yes |
+| `break` | no | no | its category | yes |
+| `absence` | no | no | its category | no |
+| `none` | no | no | its category | yes |
+
+  A type that counts as work time shares the minutes of the work time and covers, whatever its category: else a minute
+  would count twice.
+- `hidden` says "do not offer it any more" (a hidden category hides its types): `:Tasks time add` leaves it out of its
+  list. Nothing else changes: old entries keep name and effect, and a write, an import and an undo still take the word.
+- Names are lower-case letters, digits and `_` (at most 40), and none of a built-in type or category. **Do not rename or
+  remove a type that has entries**, hide it: an entry of a type that is gone is of an unknown type and counts nothing.
+- A changed effect holds for the days gone by too: the figures are computed from the day files each time. The content of
+  the file is therefore part of the `rev` of `time_entries`, `time_stats` and `time_by_path`.
+- Limits: 64 KiB, 20 categories, 50 types, labels of 60 characters. The file is not followed when it is a link. A label
+  or mark with a control, invisible or text re-ordering character is refused.
+- An entry that is wrong (also one with a key the engine does not know) is left out, the others apply, and `check` warns
+  (`time-types-invalid`). A file that cannot be used at all is an error of `check` and is named in `incomplete` of the
+  documents; the built-in types always work.
+- Every machine that reads the vault needs an engine with this capability before the first own word is used: an older one
+  lists it as unknown and counts nothing.
 
 **Undo brings them back** (capability `time_restore`): the `inverse` of a `time_remove` names the unknown attributes in
 `entry.extra` (`["colour=red"]`) and marks a type word that is none of the known ones with `unknown_type: true`; the

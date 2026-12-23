@@ -256,7 +256,8 @@ commands:
   time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--calendar=work|study] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md, with --calendar=study to the study time
                                           (<area>/STUDY/<day>.md, id <area>/STUDY/<day>#<n>, never work time); types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, administrative, break, lunch_break, away,
-                                          absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note;
+                                          absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note,
+                                          and those of the vault (time-types.json);
                                           --path: the learning path, or its point, the time was spent on; --point
                                           beside a --path without #<key> names the point by key or position (#3) and
                                           gives it a key when it has none

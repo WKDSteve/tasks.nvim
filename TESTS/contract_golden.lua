@@ -779,6 +779,51 @@ function G.write_time(root)
   )
 end
 
+---Write the types file of the golden cases `time-custom-types` and `time-custom-stats` into `root` (`time-types.json`: a
+---category that counts as nothing with one type, a type of the built-in work time, a hidden type and one entry that is
+---wrong and left out) and a day with an entry of each.
+---@param root string
+function G.write_time_types(root)
+  local function write(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  write(
+    root .. "/time-types.json",
+    table.concat({
+      "{",
+      '  "version": 1,',
+      '  "hidden": { "types": ["travel"], "categories": [] },',
+      '  "categories": [',
+      '    { "name": "volunteering", "label": { "de": "Ehrenamt", "en": "Volunteering" }, "counts_as": "none", "colour": 3 }',
+      "  ],",
+      '  "types": [',
+      '    { "name": "club", "category": "volunteering", "mark": "V", "label": { "de": "Verein", "en": "Club" } },',
+      '    { "name": "on_call", "category": "work_time", "label": { "de": "Bereitschaft", "en": "On call" } },',
+      '    { "name": "wrong", "category": "nowhere", "label": { "de": "Falsch", "en": "Wrong" } }',
+      "  ]",
+      "}",
+      "",
+    }, "\n")
+  )
+  write(
+    root .. "/lib.nvim/TIME/2026-01-05.md",
+    table.concat({
+      "---",
+      "date: 2026-01-05",
+      "---",
+      "",
+      "- 08:00-09:00 travel: Train",
+      "- 09:00-11:00 on_call: Pager",
+      "- 10:00-12:00 work: Report",
+      "- 18:00-19:30 club: Board meeting",
+      "",
+    }, "\n")
+  )
+end
+
 ---Write the study time of the golden case `time-study` into `root`, beside work time of the same day (`G.write_time`)
 ---that must not be in the document.
 ---@param root string
@@ -1763,6 +1808,29 @@ G.cases = {
     request = function(root)
       G.write_time(root)
       return '{"params":{"since":"2026-01-01","until":"2026-01-31"}}'
+    end,
+  },
+  {
+    -- a vault with types of its own (capability `time_custom_types`): `types`, `time_types` and `time_categories` list
+    -- them after the built-in ones (`custom`), the hidden type says so, the wrong entry of the file is not there, and the
+    -- hour two types of the work time share counts once
+    name = "time-custom-types",
+    method = "time_entries",
+    fresh = true,
+    request = function(root)
+      G.write_time_types(root)
+      return '{"params":{"since":"2026-01-05","until":"2026-01-05"}}'
+    end,
+  },
+  {
+    -- the figures of the same day (capability `time_custom_types`): the own type of the work time is in `work`, the own
+    -- category has a row of its own
+    name = "time-custom-stats",
+    method = "time_stats",
+    fresh = true,
+    request = function(root)
+      G.write_time_types(root)
+      return '{"params":{"since":"2026-01-05","until":"2026-01-05"}}'
     end,
   },
   {
