@@ -10,6 +10,13 @@ the version is not tagged yet (the repository is not published).
 - `meeting_bodies` (`tasks.meeting_bodies`), additive to `tasks-export/1`: the text of the meeting files, a page at a
   time, with title, day and the place of the transcript, for a reader that searches it. Capability `meeting_bodies`.
 
+### Changed
+
+- A repeated snapshot costs about 40 % less time in a large vault (1100 open and 6800 finished tasks, 48 learning paths,
+  20 projects: 800 ms to 450 ms): the tree of a learning path whose text is the same is not read again, a path is read
+  once per snapshot instead of twice, and a project looks closer only at the finished tasks that are its own. The
+  document is byte for byte the same. Spec `tasks_snapshot_reuse_spec`.
+
 ### Fixed
 
 - The undo of a removed calendar entry also brings back a line written by hand that a new entry may not say (a note over

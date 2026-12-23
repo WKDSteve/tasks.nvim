@@ -641,6 +641,7 @@ end
 ---@field shared Tasks.PlanShared           # What `plan_scope` read: the readiness filters ask it again.
 ---@field file_etags? table<string, string|false> # The version tags of plan and project files read so far (`file_etag`).
 ---@field late table<string, Tasks.LateBlocker[]> # The blockers due after a task begins, by task id (`tasks_nvim.late`).
+---@field paths? Tasks.PlanFile[] # The open learning paths, only to be read (`view_paths`).
 ---@field requires_index? Tasks.RequiresIndex|false # What the projects build on (`view_requires_index`); false: none does.
 
 ---Scan the vault once and compute the plan once.
@@ -908,6 +909,17 @@ local function requires_rev_lines(files, idx)
   return out
 end
 
+---The open learning paths of the vault, read once per view and only to be read: their trees are shared between the
+---views of a long-running engine (`plans.parse`, `ctx.shared`).
+---@param view Tasks.ContractView
+---@return Tasks.PlanFile[]
+local function view_paths(view)
+  if view.paths == nil then
+    view.paths = require("tasks_nvim.paths").all({ root = view.root, shared = true }) or {}
+  end
+  return view.paths
+end
+
 ---The index of paths and projects (`requires.index`) a view needs, read once per view, and only when one of its
 ---project files names what it builds on (nil otherwise).
 ---@param view Tasks.ContractView
@@ -918,6 +930,7 @@ local function view_requires_index(view)
       view.requires_index = require("tasks_nvim.requires").index({
         root = view.root,
         projects = view.projects,
+        paths = view_paths(view),
       })
     else
       view.requires_index = false
@@ -934,7 +947,7 @@ local function view_project_paths(view)
   if view.project_paths == nil then
     view.project_paths = {}
     if #(view.projects or {}) > 0 then
-      for _, f in ipairs(require("tasks_nvim.paths").all({ root = view.root }) or {}) do
+      for _, f in ipairs(view_paths(view)) do
         if f.project then
           view.project_paths[#view.project_paths + 1] = f
         end

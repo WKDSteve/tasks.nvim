@@ -101,10 +101,45 @@ local function project_kind_error(value)
   )
 end
 
+---The learning tree and the levels of path files read with `ctx.shared`, by path, with the body they were read from.
+---@type table<string, { body: string, tree: Tasks.LernTree, levels: Tasks.Levels }>
+local parsed_bodies = {}
+local parsed_count = 0
+
+---Files remembered at most; one more starts over (a deleted path leaves its entry behind).
+local PARSED_MAX = 1000
+
+---The tree and the levels of a body, read once as long as the body is the same: the reading is most of the cost of a
+---path file, and the hub builds the snapshot anew after every write anywhere in the vault.
+---@param path string
+---@param body string
+---@return Tasks.LernTree tree
+---@return Tasks.Levels levels
+local function shared_body(path, body)
+  local hit = parsed_bodies[path]
+  if not hit or hit.body ~= body then
+    if not hit then
+      if parsed_count >= PARSED_MAX then
+        parsed_bodies, parsed_count = {}, 0
+      end
+      parsed_count = parsed_count + 1
+    end
+    hit = {
+      body = body,
+      tree = require("tasks_nvim.lernbaum").parse(body),
+      levels = require("tasks_nvim.lernlevel").parse(body),
+    }
+    parsed_bodies[path] = hit
+  end
+  return hit.tree, hit.levels
+end
+
 ---Read one plan file's text. Always returns a plan; a broken file carries `errors` (`valid = false`). A bare
----`[[slug]]` target is settled by `ctx.link_resolver` (without one it names nothing: `wikilink-dangling`).
+---`[[slug]]` target is settled by `ctx.link_resolver` (without one it names nothing: `wikilink-dangling`). With
+---`ctx.shared` the tree and the levels of a learning path are shared with every other such reading of the same body:
+---for a reader that changes neither.
 ---@param text string
----@param ctx { path: string, area: string, slug?: string, location?: "roadmap"|"backlog", kind?: "plan"|"project", folder?: boolean, link_resolver?: Tasks.LinkResolver }
+---@param ctx { path: string, area: string, slug?: string, location?: "roadmap"|"backlog", kind?: "plan"|"project", folder?: boolean, link_resolver?: Tasks.LinkResolver, shared?: boolean }
 ---@return Tasks.PlanFile
 function M.parse(text, ctx)
   local slug = ctx.slug or model.slug_of(ctx.path, ctx.location or "roadmap")
@@ -371,8 +406,12 @@ function M.parse(text, ctx)
       -- the field of knowledge it serves (`tasks_nvim.competences`)
       require("tasks_nvim.competences").read_path(parsed, plan, bad)
       -- the problems of the tree are `check`'s findings, never a fault of the file (R3: nothing refuses a write)
-      plan.tree = require("tasks_nvim.lernbaum").parse(parsed.body or "")
-      plan.levels = require("tasks_nvim.lernlevel").parse(parsed.body or "")
+      if ctx.shared then
+        plan.tree, plan.levels = shared_body(plan.path, parsed.body or "")
+      else
+        plan.tree = require("tasks_nvim.lernbaum").parse(parsed.body or "")
+        plan.levels = require("tasks_nvim.lernlevel").parse(parsed.body or "")
+      end
     end
   end
   if file_kind == "path" and not plan.tree then

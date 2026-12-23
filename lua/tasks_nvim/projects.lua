@@ -414,10 +414,11 @@ function M.rollup(project, ctx)
   out.tasks_open = #open
   out.tasks_done = 0
   for _, item in ipairs(finished) do
-    -- a finished project or learning path of the project is no finished task of it
+    -- a finished project or learning path of the project is no finished task of it; whose it is comes first: every
+    -- project goes over every finished task of the vault, and few are its own
     if
-      M.finished_kind(item) == "task"
-      and (item.project == project.id or (item.plan and member_ids[item.plan]))
+      (item.project == project.id or (item.plan and member_ids[item.plan]))
+      and M.finished_kind(item) == "task"
     then
       out.tasks_done = out.tasks_done + 1
     end

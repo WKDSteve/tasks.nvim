@@ -83,7 +83,7 @@ end
 
 ---The open paths of an area (`ROADMAP/paths/<slug>.md` and `ROADMAP/paths/<slug>/<slug>.md`), by slug.
 ---@param area string
----@param opts? { root?: string, link_resolver?: Tasks.LinkResolver }
+---@param opts? { root?: string, link_resolver?: Tasks.LinkResolver, shared?: boolean }  # `shared`: only to be read (`plans.parse`).
 ---@return Tasks.PlanFile[]|nil paths
 ---@return string[]|string|nil errors
 function M.area(area, opts)
@@ -106,16 +106,20 @@ function M.area(area, opts)
   end
   local resolver = opts.link_resolver or wikilinks.resolver(root)
   for _, e in ipairs(vault.plan_files(dir)) do
-    out[#out + 1] = M.from_file(
-      e.path,
-      { area = area, slug = e.slug, folder = e.folder, link_resolver = resolver, root = root }
-    )
+    out[#out + 1] = M.from_file(e.path, {
+      area = area,
+      slug = e.slug,
+      folder = e.folder,
+      link_resolver = resolver,
+      root = root,
+      shared = opts.shared,
+    })
   end
   return out, {}
 end
 
 ---Every open path of the vault, areas in name order.
----@param opts? { root?: string, link_resolver?: Tasks.LinkResolver }
+---@param opts? { root?: string, link_resolver?: Tasks.LinkResolver, shared?: boolean }  # `shared`: only to be read (`plans.parse`).
 ---@return Tasks.PlanFile[]|nil paths
 ---@return string|nil err
 function M.all(opts)
@@ -127,7 +131,9 @@ function M.all(opts)
   local out = {}
   local resolver = opts.link_resolver or wikilinks.resolver(root)
   for _, a in ipairs(vault.areas(root)) do
-    for _, p in ipairs(M.area(a.name, { root = root, link_resolver = resolver }) or {}) do
+    for _, p in
+      ipairs(M.area(a.name, { root = root, link_resolver = resolver, shared = opts.shared }) or {})
+    do
       out[#out + 1] = p
     end
   end
