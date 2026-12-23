@@ -62,6 +62,9 @@ return {
       "cmd",
       -- the sources spec asks a local test server for its links (`check --sources`, curl)
       "curl",
+      -- the old-git commit spec installs a commit-msg and a pre-commit hook and `tasks commit` runs the file itself
+      "commit-msg",
+      "pre-commit",
     },
     -- the agent spec plays ai-desktop on a port of the loopback address and hands a task to it; nothing leaves the
     -- machine
