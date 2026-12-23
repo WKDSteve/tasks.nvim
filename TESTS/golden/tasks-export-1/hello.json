@@ -9,6 +9,7 @@
     "attach",
     "bodies",
     "check",
+    "check_etag",
     "checklist",
     "checklist_class",
     "checklists",

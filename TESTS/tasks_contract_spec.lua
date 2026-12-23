@@ -90,6 +90,7 @@ return function(H)
     "answer",
     "append_note",
     "attach",
+    "check_etag",
     "checklist_class",
     "ci",
     "claims",
@@ -912,6 +913,23 @@ return function(H)
     lacks(f.file, ":", "a path relative to the vault: " .. f.file)
     lacks(f.message, root, "no path of this machine in " .. f.code)
   end
+  -- a finding about an open task carries its version (capability `check_etag`): the one the snapshot of the same rev
+  -- lists; a finding without a task, or about a task that is not open, has none
+  local snap_etag = {}
+  for _, t in ipairs(snap.tasks) do
+    snap_etag[t.id] = t.etag
+  end
+  local with_etag, without_etag = 0, 0
+  for _, f in ipairs(chk.findings) do
+    if f.id and snap_etag[f.id] then
+      eq(f.etag, snap_etag[f.id], "the etag of " .. f.id .. " in " .. f.code)
+      with_etag = with_etag + 1
+    else
+      eq(f.etag, nil, "no etag on " .. f.code .. " (no open task)")
+      without_etag = without_etag + 1
+    end
+  end
+  ok(with_etag > 0 and without_etag > 0, "the fixture has both kinds of finding")
   eq(by_code["bad-prio|lib.nvim/broken"].severity, "error")
   eq(by_code["doing-while-blocked|lib.nvim/beta"].severity, "warn")
   eq(by_code["doing-while-blocked|lib.nvim/beta"].file, "lib.nvim/ROADMAP/tasks/beta.md")

@@ -4811,6 +4811,10 @@
                 "type": "string",
                 "description": "The task the finding is about, when there is one."
               },
+              "etag": {
+                "type": "string",
+                "description": "The `etag` of that task as the document's `rev` has it (capability `check_etag`). Only on a finding about an open task; absent for a finding without a task or about a finished one."
+              },
               "file": {
                 "type": "string",
                 "description": "Relative to the vault."

@@ -330,6 +330,7 @@ mutate("an activity lead time with a median but no p90", "activity-weeks", (d) =
 mutate("an activity by a step nobody defined", "activity-weeks", (d) => (d.by = "month"));
 mutate("rows of the series as text", "result-dry-run", (d) => (d.results.at(-1).rows = "one"));
 mutate("a finding with a severity nobody defined", "check", (d) => (d.findings[0].severity = "fatal"));
+mutate("a finding whose etag is a number", "check", (d) => (d.findings.find((f) => f.etag).etag = 7));
 mutate("a plan graph without its edges", "planfor", (d) => delete d.edges);
 mutate("a plan graph whose edge kind nobody defined", "planfor", (d) => (d.edges[0].kind = "soft"));
 mutate("an estimate without its range", "estimate", (d) => delete d.range);

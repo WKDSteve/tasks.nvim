@@ -724,6 +724,10 @@ export type Check = Head & {
      */
     id?: string;
     /**
+     * The `etag` of that task as the document's `rev` has it (capability `check_etag`). Only on a finding about an open task; absent for a finding without a task or about a finished one.
+     */
+    etag?: string;
+    /**
      * Relative to the vault.
      */
     file: string;

@@ -1,6 +1,6 @@
 {
   "areas": 1,
-  "digest": "sha256:4fddfebd281229c9",
+  "digest": "sha256:4213bfc7d9df9055",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -18,6 +18,7 @@
     {
       "area": "lib.nvim",
       "code": "bad-effort",
+      "etag": "sha256:acf9de9ab4da0793",
       "file": "lib.nvim/ROADMAP/tasks/broken.md",
       "id": "lib.nvim/broken",
       "message": "effort 'huge' is neither XS..XL nor days like 0.5d",
@@ -26,6 +27,7 @@
     {
       "area": "lib.nvim",
       "code": "bad-prio",
+      "etag": "sha256:acf9de9ab4da0793",
       "file": "lib.nvim/ROADMAP/tasks/broken.md",
       "id": "lib.nvim/broken",
       "message": "prio must be 1, 2 or 3, got \"9\"",
@@ -34,6 +36,7 @@
     {
       "area": "lib.nvim",
       "code": "blocked-by-cycle",
+      "etag": "sha256:8d08a9d432207977",
       "file": "lib.nvim/ROADMAP/tasks/cyc-a.md",
       "id": "lib.nvim/cyc-a",
       "message": "blocked_by forms a cycle: lib.nvim/cyc-a -> lib.nvim/cyc-b",
@@ -66,6 +69,7 @@
     {
       "area": "lib.nvim",
       "code": "ui-tag-without-ux",
+      "etag": "sha256:b3fc5b0215162275",
       "file": "lib.nvim/ROADMAP/tasks/alpha.md",
       "id": "lib.nvim/alpha",
       "message": "tag ui without category ux (the category says the task touches the surface)",
@@ -74,6 +78,7 @@
     {
       "area": "lib.nvim",
       "code": "doing-while-blocked",
+      "etag": "sha256:620cc776de61a987",
       "file": "lib.nvim/ROADMAP/tasks/beta.md",
       "id": "lib.nvim/beta",
       "message": "status is doing but lib.nvim/alpha is still open",
@@ -82,6 +87,7 @@
     {
       "area": "lib.nvim",
       "code": "blocked-by-parked",
+      "etag": "sha256:ee2c2e7ac87e7bf5",
       "file": "lib.nvim/ROADMAP/tasks/epsilon.md",
       "id": "lib.nvim/epsilon",
       "message": "lib.nvim/epsilon waits on lib.nvim/delta, which is parked",

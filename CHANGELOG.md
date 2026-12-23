@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capability `check_etag`): a `tasks.check` finding about an open task carries its `etag`, the
+  version the `snapshot` of the same `rev` lists, so a client can tell whether the finding still holds without having
+  read the list. A finding without a task, or about a finished one, has none. Spec `tasks_contract_spec`.
 - `tasks-export/1` (additive, capability `checklist_class`): `tasks.checklists` items and `tasks.checklist` `list` always carry
   `class`, the `class:` of the list's `list.md` as written (`internal` when the key is missing, an empty or unknown value
   passed on unchanged; an unreadable or broken `list.md` reads as `""`, never as `internal`). No operation writes it; `check` warns `checklist-bad-class` outside public/internal/private.

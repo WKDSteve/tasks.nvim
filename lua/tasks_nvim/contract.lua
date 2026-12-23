@@ -72,6 +72,7 @@ M.CAPABILITIES = {
   "attach",
   "bodies",
   "check",
+  "check_etag",
   "checklist",
   "checklist_class",
   "checklists",
@@ -2256,6 +2257,11 @@ function M.check(params, opts)
     if not result then
       return nil, cerr
     end
+    -- the version of every open task: a finding about one of them carries it (capability `check_etag`)
+    local etags = {}
+    for _, t in ipairs(view.open) do
+      etags[t.id] = t.etag or etag_of(t.path)
+    end
     ---@type table[]
     local findings = {}
     for _, f in ipairs(result.findings) do
@@ -2264,6 +2270,7 @@ function M.check(params, opts)
         severity = f.severity == "warn" and "warn" or "error",
         area = f.area,
         id = f.id,
+        etag = f.id and etags[f.id] or nil,
         file = relative(view.root, f.path) or vim.fs.basename(f.path),
         message = clip(redact(view.root, f.message), 600),
       })
@@ -2296,6 +2303,7 @@ function M.check(params, opts)
               severity = "warn",
               area = t.area,
               id = t.id,
+              etag = etags[t.id],
               file = relative(view.root, t.path) or vim.fs.basename(t.path),
               message = clip(
                 redact(
