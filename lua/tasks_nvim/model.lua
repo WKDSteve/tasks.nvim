@@ -959,6 +959,24 @@ local function day_number(s)
 end
 M.day_number = day_number
 
+---A day as a person types it: `YYYY-MM-DD`, `today`, or `<n>d` / `<n>w` (that many days / weeks ago).
+---@param value string
+---@param today string
+---@return string|nil day
+function M.day_word(value, today)
+  if M.is_date(value) then
+    return value
+  end
+  if value == "today" then
+    return today
+  end
+  local n, unit = value:match("^(%d+)([dw])$")
+  if n then
+    return M.add_days(today, -tonumber(n) * (unit == "w" and 7 or 1))
+  end
+  return nil
+end
+
 ---The date `n` days after (before, for a negative `n`) a valid `YYYY-MM-DD`.
 ---@param date string
 ---@param n integer

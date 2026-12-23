@@ -353,6 +353,26 @@ function M.minutes_of(s, as_end)
   return tonumber(h) * 60 + tonumber(m)
 end
 
+---The time of an entry as `time add` and `time set` take it: `HH:MM-HH:MM`, `HH:MM-` (open), `-HH:MM` (open
+---beginning) or `all-day`.
+---@param time string
+---@return table|nil fields  # nil: none of the four forms
+function M.time_fields(time)
+  if time == "all-day" then
+    return { all_day = true }
+  end
+  local from = time:match("^([^-]+)%-$")
+  if from then
+    return { start = from, open = true }
+  end
+  local to = time:match("^%-([^-]+)$")
+  if to then
+    return { ["end"] = to, open_start = true }
+  end
+  local start, stop = time:match("^([^-]+)%-(.+)$")
+  return start and { start = start, ["end"] = stop } or nil
+end
+
 ---@class Tasks.TimeEntry
 ---@field n integer               # Place in the file, from 1.
 ---@field all_day boolean

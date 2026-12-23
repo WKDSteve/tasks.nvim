@@ -80,7 +80,6 @@ return function(H)
     "show",
     -- `time` lists, adds, removes and imports the calendar entries that are no meetings from a shell or a script (a
     -- `time-blocks/1` file of casedesk); the calendar of tasks-desktop and tasks-web shows them, the editor has no view
-    "time",
   }
   local ONLY_COMPOSER = {
     -- `agent` hands the task of the editor to ai-desktop (or ai.nvim); tasks-desktop has its own button
@@ -341,6 +340,31 @@ return function(H)
     ["sheet-run"] = { composer = {}, cli = { "testing-cli" } },
     -- the editor asks in a dialog and reads the answer from the buffer
     ["sheet-ai"] = { composer = {}, cli = { "from", "testing-cli", "yes" } },
+    -- the editor looks at a window, adds and ends an entry; changing, removing, the figures and the exchange files are the
+    -- CLI's. The day of `time add` is a word of the CLI and `--date` in the editor (default: today)
+    ["time"] = {
+      composer = { "date" },
+      cli = {
+        "area",
+        "by",
+        "dry-run",
+        "end",
+        "format",
+        "from",
+        "note",
+        "out",
+        "path",
+        "point",
+        "reason",
+        "source",
+        "start",
+        "tag",
+        "title",
+        "titles",
+        "to",
+        "tz",
+      },
+    },
     ["unclaim"] = { composer = {}, cli = { "by", "note", "status" } },
     ["template"] = {
       composer = { "force", "to" },

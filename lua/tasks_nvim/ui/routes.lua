@@ -1967,6 +1967,99 @@ local function nested_routes()
     },
 
     {
+      path = { "time" },
+      args = {
+        {
+          name = "area",
+          type = "TASK_AREA",
+          optional = true,
+          desc = "Area whose entries to show (default: every area)",
+        },
+      },
+      flags = {
+        {
+          name = "since",
+          type = "STRING",
+          values = { "today", "7d", "2w" },
+          desc = "First day: YYYY-MM-DD, today, <n>d or <n>w ago (default: today)",
+        },
+        {
+          name = "until",
+          type = "STRING",
+          values = { "today" },
+          desc = "Last day, written like since (default: today)",
+        },
+        {
+          name = "type",
+          type = "STRING",
+          values = require("tasks_nvim.time_entries").TYPES,
+          desc = "Only the entries of this type",
+        },
+        {
+          name = "calendar",
+          type = "STRING",
+          values = { "work", "study" },
+          desc = "work (default) or study, the private study time",
+        },
+      },
+      desc = "The calendar entries that are no meetings, of today or a window, with the sums per type; the one picked opens in its day file",
+      run = function(ctx)
+        require("tasks_nvim.ui.time_cmd").list(ctx)
+      end,
+    },
+
+    {
+      path = { "time", "add" },
+      args = {
+        { name = "area", type = "TASK_AREA", desc = "Area to add the entry to" },
+        {
+          name = "time",
+          type = "STRING",
+          values = { "now", "all-day" },
+          desc = "now (begins an open entry), HH:MM-HH:MM, HH:MM- (open), -HH:MM or all-day",
+        },
+      },
+      flags = {
+        {
+          name = "date",
+          type = "STRING",
+          values = { "today", "1d" },
+          desc = "The day: YYYY-MM-DD, today or <n>d ago (default: today)",
+        },
+        { name = "tags", type = "STRING", desc = "Tags, separated by commas" },
+        {
+          name = "calendar",
+          type = "STRING",
+          values = { "work", "study" },
+          desc = "work (default) or study, the private study time",
+        },
+      },
+      desc = "Add a calendar entry; the rest of the line is its type and title (`now work Report`), without a type it is picked from a list",
+      run = function(ctx)
+        require("tasks_nvim.ui.time_cmd").add(ctx)
+      end,
+    },
+
+    {
+      path = { "time", "end" },
+      args = {
+        {
+          name = "area",
+          type = "TASK_AREA",
+          optional = true,
+          desc = "Area whose open entry to end (default: every area)",
+        },
+      },
+      flags = {
+        { name = "time", type = "STRING", desc = "When it ended, HH:MM (default: now)" },
+      },
+      desc = "End the open calendar entry now or at --time=HH:MM; asks which when several are open",
+      run = function(ctx)
+        require("tasks_nvim.ui.time_cmd").finish(ctx)
+      end,
+    },
+
+    {
       path = { "checklist" },
       args = {
         {

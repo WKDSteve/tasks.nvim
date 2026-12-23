@@ -42,24 +42,6 @@ local states = {}
 
 -- ── pure parts ───────────────────────────────────────────────────────────────
 
----A day of the filter line: `YYYY-MM-DD`, `today`, or `<n>d` / `<n>w` (that many days / weeks ago).
----@param value string
----@param today string
----@return string|nil day
-local function filter_day(value, today)
-  if model.is_date(value) then
-    return value
-  end
-  if value == "today" then
-    return today
-  end
-  local n, unit = value:match("^(%d+)([dw])$")
-  if n then
-    return model.add_days(today, -tonumber(n) * (unit == "w" and 7 or 1))
-  end
-  return nil
-end
-
 ---Read a filter line: `#tag`, `since:<day>`, `until:<day>` (a day is `YYYY-MM-DD`, `today`, `7d`, `2w`),
 ---`state:open|done|all`; every other word must be in the title, the text or a tag. What cannot be read is named in
 ---the second answer and left out.
@@ -80,12 +62,12 @@ function M.parse_filter(line, today)
         f.tag = word:sub(2):lower()
       end
     elseif key == "since" or key == "from" then
-      f.since = filter_day(value, today)
+      f.since = model.day_word(value, today)
       if not f.since then
         problems[#problems + 1] = word
       end
     elseif key == "until" or key == "to" then
-      f["until"] = filter_day(value, today)
+      f["until"] = model.day_word(value, today)
       if not f["until"] then
         problems[#problems + 1] = word
       end

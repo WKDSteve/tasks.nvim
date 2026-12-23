@@ -1355,6 +1355,25 @@ title), makes the meeting through the write door and opens it at its agenda. `cl
 [--result=]` marks it done (at any time; the message says when it has no result). The headless
 twins: `tasks meeting new|set|close|followups|attend|show|parse` and `tasks meetings`.
 
+### `:Tasks time [<area>]`, `time add`, `time end`
+
+The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar entries](ENGINE.md#calendar-entries-time))
+in the editor:
+
+- `:Tasks time [<area>] [--since=] [--until=] [--type=] [--calendar=work|study]` is a `vim.ui.select` over the entries of
+  a window (default: today; `--since` alone reaches up to today), then one `sum` line per type. An entry opens its day
+  file at its line, a sum shows the entries of its type. A day is `YYYY-MM-DD`, `today`, `<n>d` or `<n>w` (days or weeks
+  ago): `:Tasks time --since=1w`.
+- `:Tasks time add <area> <time> [<type>[/<reason>]] [<title...>] [--date=] [--tags=a,b] [--calendar=]` adds one, today
+  or on `--date=`. The time is `HH:MM-HH:MM`, `HH:MM-` (an open entry), `-HH:MM`, `all-day`, or `now`, which begins an
+  open entry at this minute: `:Tasks time add Zeit now work Report`. Is the first word after the time no type, every word
+  is the title and the type is picked from the list of the engine (`time_types`).
+- `:Tasks time end [<area>] [--time=HH:MM]` ends the open entry of the last 7 days, now or at `--time=`; with several it
+  asks which. One of an earlier day needs `--time=`.
+
+Every write goes through the write door (`time_add`, `time_set`). Changing and removing an entry, the figures and the
+calendar files are headless ([`tasks time`](#headless-time)); in the editor the day file is a Markdown file like any other.
+
 ### `:Tasks checklist [<list>]`, `checklist new`, `checklist add`
 
 The checklists of the vault (folders `_list-<slug>/`, [Checklists](ENGINE.md#checklists-_list-)) in the editor. (The

@@ -3633,26 +3633,6 @@ TIME_SUBS.stats = function(ctx, rest)
   return 0
 end
 
----The time of an entry as `time add` and `time set` take it: `HH:MM-HH:MM`, `HH:MM-` (open), `-HH:MM` (open
----beginning) or `all-day`.
----@param time string
----@return table|nil fields  # nil: none of the four forms
-local function time_fields(time)
-  if time == "all-day" then
-    return { all_day = true }
-  end
-  local from = time:match("^([^-]+)%-$")
-  if from then
-    return { start = from, open = true }
-  end
-  local to = time:match("^%-([^-]+)$")
-  if to then
-    return { ["end"] = to, open_start = true }
-  end
-  local start, stop = time:match("^([^-]+)%-(.+)$")
-  return start and { start = start, ["end"] = stop } or nil
-end
-
 ---Name the point `--point` was, when it got its key by this command.
 ---@param ctx Tasks.CliCtx
 ---@param entry table|nil
@@ -3682,7 +3662,7 @@ TIME_SUBS.add = function(ctx, rest)
     )
     return 2
   end
-  local entry = time_fields(time) or {}
+  local entry = require("tasks_nvim.time_entries").time_fields(time) or {}
   entry.title, entry.note, entry.path = title, opt.note, opt.path
   entry.type, entry.reason = kind:match("^([^/]+)/?(.*)$")
   if entry.reason == "" then
@@ -3713,7 +3693,7 @@ local TIME_SET_OPTS = { "time", "start", "end", "type", "title", "tags", "note",
 local function time_patch(opt)
   local patch = {}
   if opt.time then
-    local fields = time_fields(opt.time)
+    local fields = require("tasks_nvim.time_entries").time_fields(opt.time)
     if not fields then
       return nil, "--time takes HH:MM-HH:MM, HH:MM-, -HH:MM or all-day"
     end

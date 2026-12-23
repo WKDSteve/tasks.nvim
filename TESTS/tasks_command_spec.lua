@@ -62,6 +62,9 @@ return function(H)
       "task xp",
       "tasks",
       "tasks index",
+      "time",
+      "time add",
+      "time end",
     },
     "the nested grammar (`:MyPlugins`): the old paths are unchanged, plan / next / estimate / quickwins / learn / point / promote / unpromote / xp / reward / path-new are new"
   )
@@ -105,6 +108,9 @@ return function(H)
     "sheet-ai",
     "sheet-run",
     "template",
+    "time",
+    "time add",
+    "time end",
     "touches",
     "unclaim",
     "unpromote",
