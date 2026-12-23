@@ -592,6 +592,19 @@ end
 ---@field etag? string
 ---@field updated? string
 
+---Whether the blank line `i` is one inside a note: the next line with a text is indented under the entry.
+---@param lines string[]
+---@param i integer
+---@return boolean
+local function note_goes_on(lines, i)
+  for j = i + 1, #lines do
+    if lines[j]:find("%S") then
+      return lines[j]:match("^  ") ~= nil
+    end
+  end
+  return false
+end
+
 ---Read the text of a day file. Always gives a day; a broken file carries `errors` (`valid = false`) with the line
 ---number in each message, and the entries that could be read.
 ---@param text string
@@ -666,7 +679,7 @@ function M.parse(text, ctx)
       end
     elseif current and line:match("^  ") then
       current.note = current.note == "" and line:sub(3) or (current.note .. "\n" .. line:sub(3))
-    elseif current and line == "" and lines[i + 1] and lines[i + 1]:match("^  %S") then
+    elseif current and line == "" and note_goes_on(lines, i) then
       -- a blank line inside a note
       current.note = current.note .. "\n"
     else
@@ -675,7 +688,7 @@ function M.parse(text, ctx)
     end
   end
   for _, e in ipairs(day.entries) do
-    e.note = (e.note:gsub("%s+$", ""))
+    e.note = e.note:gsub("%s+$", ""):gsub("^\n+", "")
     e.edited = e.sum ~= nil and e.sum ~= M.sum_of(e)
   end
   if #day.entries > M.MAX_DAY then
@@ -778,12 +791,28 @@ local function take_extra(e, list)
   return true
 end
 
+---Whether the lines of an entry read back as this one entry.
+---@param e table
+---@return boolean
+local function reads_back(e)
+  local day = M.parse(M.entry_line(e) .. "\n", { path = "", area = "", date = "2000-01-01" })
+  local x = day.entries[1]
+  return day.valid
+    and #day.entries == 1
+    and #day.prose == 0
+    and x.title == e.title
+    and x.note == e.note
+    and M.entry_line(x) == M.entry_line(e)
+end
+
 ---Check one entry of a request (`time_add`, `time_set` after the patch, an entry of `time-blocks/1`) and give it in
 ---the form the file holds. `opts.import` asks for a `key` (an import replaces by it). `opts.unknown_type` lets
----`unknown_type = true` through, with which `type` may be a word the engine does not know, and `opts.extra` the field
----`extra`: both are what an undo puts back (`time_write.fields_of`), never what a new entry says.
+---`unknown_type = true` through, with which `type` may be a word the engine does not know. `opts.restore` is an undo that
+---puts a removed entry back (`time_write.fields_of`): it takes `unknown_type`, the field `extra`, and everything else the
+---reader takes of a line written by hand and a new entry may not say (a long note or tag, a key without a source, braces
+---in the title), as long as the entry reads back as it was given.
 ---@param raw table
----@param opts? { import?: boolean, source?: string, unknown_type?: boolean, extra?: boolean }
+---@param opts? { import?: boolean, source?: string, unknown_type?: boolean, restore?: boolean }
 ---@return table|nil entry
 ---@return string|nil err
 function M.validate(raw, opts)
@@ -816,8 +845,8 @@ function M.validate(raw, opts)
     path = true,
     open = true,
     open_start = true,
-    unknown_type = opts.unknown_type,
-    extra = opts.extra,
+    unknown_type = opts.unknown_type or opts.restore,
+    extra = opts.restore,
   }
   for k in pairs(raw) do
     if not known[k] then
@@ -905,7 +934,7 @@ function M.validate(raw, opts)
       return nil, "title must be a text"
     end
     local t = vim.trim(raw.title)
-    if t:find("[%c{}]") then
+    if t:find("[%c{}]") and not opts.restore then
       return nil, "title must be one line without a control character or braces"
     end
     if #t > M.MAX_TITLE then
@@ -925,7 +954,8 @@ function M.validate(raw, opts)
       return nil, ("tags take %d entries at most"):format(M.MAX_TAGS)
     end
     for _, tag in ipairs(raw.tags) do
-      if not M.is_tag(tag) then
+      local long = opts.restore and type(tag) == "string" and tag:match("^[%w_.%-]+$") ~= nil
+      if not M.is_tag(tag) and not long then
         return nil, "a tag holds letters, digits, _ . - only"
       end
       e.tags[#e.tags + 1] = tag
@@ -935,11 +965,12 @@ function M.validate(raw, opts)
     if type(raw.note) ~= "string" then
       return nil, "note must be a text"
     end
-    local note = fsio.lf(raw.note):gsub("%s+$", "")
-    if note:find("[%z\1-\8\11-\31\127]") then
+    -- as the reader gives it: no blank lines at either end
+    local note = fsio.lf(raw.note):gsub("%s+$", ""):gsub("^\n+", "")
+    if note:find("[%z\1-\8\11-\31\127]") and not opts.restore then
       return nil, "note must not contain a control character"
     end
-    if #note > M.MAX_NOTE then
+    if #note > M.MAX_NOTE and not opts.restore then
       return nil, ("note is longer than %d bytes"):format(M.MAX_NOTE)
     end
     e.note = note
@@ -965,7 +996,11 @@ function M.validate(raw, opts)
     e.certainty = raw.certainty
   end
   if raw.sum ~= nil and raw.sum ~= vim.NIL then
-    if type(raw.sum) ~= "string" or not raw.sum:match("^%x+$") or #raw.sum > 64 then
+    if
+      type(raw.sum) ~= "string"
+      or not raw.sum:match("^%x+$")
+      or (#raw.sum > 64 and not opts.restore)
+    then
       return nil, "sum must be hex digits"
     end
     e.sum = raw.sum:lower()
@@ -982,11 +1017,14 @@ function M.validate(raw, opts)
       return nil, xerr
     end
   end
-  if (e.key or e.certainty or e.sum) and not e.source then
+  if (e.key or e.certainty or e.sum) and not e.source and not opts.restore then
     return nil, "key, certainty and sum belong to an entry with a source"
   end
   if opts.import and not e.key then
     return nil, "an imported entry needs a key"
+  end
+  if opts.restore and not reads_back(e) then
+    return nil, "the entry would not read back as it was given"
   end
   e.edited = e.sum ~= nil and e.sum ~= M.sum_of(e)
   return e, nil

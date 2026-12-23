@@ -807,6 +807,10 @@ an entry of one is changed only by giving it a known type.
 the line is the one it was. A new entry says neither: `time_add` takes `extra` and `unknown_type` only with the day as
 `id`, the form of an undo, and `time_set` never takes `extra` (the unknown attributes of an entry stay with it whatever is
 changed). A client that builds the undo itself from the fields it knows loses what it left out, as before.
+In the form of an undo `time_add` also takes what the reader takes of a line written by hand and a new entry may not say:
+a note over 2000 bytes, a tag over 60 characters, a `key` without a `source`, braces in the title. An entry that would
+not read back as it was given is refused. `path: null` takes every `path=` of the entry that names a learning path; its
+undo brings back the first.
 
 **An open entry** (`- 13:00- work: Review`, capability `time_open_entries`) is the work that is running now. On its own
 day it counts from its beginning up to now (the wall time of the machine, or the `time` a caller gives) in

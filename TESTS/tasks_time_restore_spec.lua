@@ -106,6 +106,60 @@ return function(H)
       eq(H.read(file), original)
     end
 
+    -- ── a line written by hand that a new entry could not say: put back all the same ──
+    local by_hand = {
+      "- 08:00-09:00 work: Key alone {key=abc certainty=likely sum=" .. ("a"):rep(70) .. "}",
+      "- 09:00-10:00 work: Long note",
+      "  " .. ("n"):rep(2500),
+      "- 10:00-11:00 work: Long tag #" .. ("t"):rep(80),
+      "- 11:00-12:00 work: A {b} c {colour=red}",
+      "- 12:00-13:00 work: Blank lines",
+      "  one",
+      "",
+      "",
+      "    two",
+      "",
+      "  three",
+    }
+    local hand = ("---\ndate: %s\nupdated: %s\n---\n\n%s\n"):format(
+      DAY,
+      DAY,
+      table.concat(by_hand, "\n")
+    )
+    H.write(file, hand)
+    for n = 1, 5 do
+      local gone = run({ op = "time_remove", id = id .. "#" .. n })
+      ok(gone.ok, vim.inspect(gone))
+      ok(H.read(file) ~= hand)
+      local back = run(gone.inverse)
+      ok(back.ok, vim.inspect(back))
+      eq(H.read(file), hand, "by hand, entry " .. n)
+    end
+    for _, c in ipairs({
+      { new({ key = "abc" }), "belong to an entry with a source" },
+      { new({ note = ("n"):rep(2500) }), "note is longer than" },
+      { new({ tags = { ("t"):rep(80) } }), "a tag holds" },
+      { new({ title = "A {b} c", source = "demo" }), "title must be one line" },
+      { put({ tags = { "a b" } }), "a tag holds" },
+      { put({ title = "A {b} c" }), "would not read back" },
+      { put({ title = "A\n- 16:00-17:00 work" }), "would not read back" },
+    }) do
+      local r = run(c[1])
+      eq(r.ok, false, vim.inspect(c[1]))
+      has(r.error.message, c[2])
+      eq(H.read(file), hand)
+    end
+
+    -- ── two `path`: without the first the second is not the path of the entry ──
+    H.write(file, original)
+    local bare = run({ op = "time_set", id = id .. "#4", patch = { path = vim.NIL } })
+    ok(bare.ok, vim.inspect(bare))
+    has(H.read(file), "- 10:00-11:00 training\n")
+    -- one that names no learning path is only an unknown attribute
+    ok(run({ op = "time_set", id = id .. "#5", patch = { path = vim.NIL } }).ok)
+    has(H.read(file), "- 11:00-12:00 training {path=Rust}\n")
+    H.write(file, original)
+
     -- an undo sent by a client that knows neither field works as it did
     local plain = run(put({ title = "Plain" }))
     ok(plain.ok, vim.inspect(plain))

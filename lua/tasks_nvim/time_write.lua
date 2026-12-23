@@ -221,7 +221,7 @@ end
 ---@return string|nil
 ---@return table|nil
 function M.add(area, date, raw, opts)
-  local e, verr = te.validate(raw, { unknown_type = opts.restore, extra = opts.restore })
+  local e, verr = te.validate(raw, { restore = opts.restore })
   if not e then
     return nil, verr, { code = "invalid_argument" }
   end
@@ -383,6 +383,13 @@ function M.set(id, patch, opts)
       return nil, verr
     end
     e.n, e.extra = old.n, old.extra
+    if patch.path == vim.NIL and e.extra then
+      -- a second `path` written by hand is an unknown attribute while the entry has a first one: it would become the path
+      local rest = vim.tbl_filter(function(pair)
+        return not te.is_path_ref(pair:match("^path=(.*)$"))
+      end, e.extra)
+      e.extra = #rest > 0 and rest or nil
+    end
     local list = {}
     for _, x in ipairs(day.entries) do
       list[#list + 1] = x == old and e or x

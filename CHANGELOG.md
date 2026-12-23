@@ -12,6 +12,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- The undo of a removed calendar entry also brings back a line written by hand that a new entry may not say (a note over
+  2000 bytes, a tag over 60 characters, a `key` without a `source`, braces in the title); it was refused. A new entry is
+  checked as before. `path: null` on an entry with two `path` leaves none (the second became its learning path), and a
+  note with two blank lines in a row, or an indented line after a blank one, stays one note when the day is written (the
+  rest went to the free text). Spec `tasks_time_restore_spec`.
 - The undo of a removed or changed calendar entry brings back what the engine does not know of it (`tasks-ops/1`,
   additive, capability `time_restore`): the `inverse` of `time_remove` names unknown attributes in `entry.extra` and marks
   an unknown type word with `unknown_type`, the one of `time_set` marks the word in its `patch`. The attributes were
