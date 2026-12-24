@@ -1852,3 +1852,12 @@ scripts/test.sh --file tasks_mutate   # one
 
 One spec per module (`tasks_<module>_spec.lua`) plus the CLI and CI end-to-end specs; the shared helper is
 `TESTS/harness.lua`, the fixture vault `TESTS/fixture.lua`.
+
+### Working order (`tasks order <area>`)
+
+The open tasks of an area in the order to work through them, computed on each call and stored nowhere. Edges first:
+a task never comes before one it waits for (`blocked_by`, a hard gate) or should come after (`after`, the stage before
+of a plan). Among what can be next, `default` orders by priority (the best of its own and of what depends on it), due
+date, value per effort, effort; `--variant=quick` by value per effort, effort, priority. `--first-plan=<id>` puts the
+tasks of that plan and what they wait for first. Parked tasks, decisions, blockers outside the area, cycles and
+whatever waits on them are listed apart with the reason. `--format=json` prints `{ variant, entries, held }`.
