@@ -111,6 +111,9 @@ the version is not tagged yet (the repository is not published).
 - `tasks-ops/1` (additive, capability `path_xp`): the operation `path_xp` writes the XP of several points and the rewards of the
   levels of a learning path in one go, all or nothing, with an inverse of its own; a reward granted already is not
   replaced. `paths.set_xp`. Spec `tasks_path_xp_spec`. Task `tasks-desktop/ki-vorschlaege-xp-und-belohnungen`.
+- `tasks release-notes <repo>@<vX.Y.Z>`: the tasks whose `commits=` lie between the previous release tag and this one
+  (from the local checkout), and the plans and projects whose `release:` names the tag. `--format=json` follows
+  `schemas/tasks-release-notes/1`. Without a checkout or the tag it ends with exit 2. Spec `tasks_release_notes_spec`.
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to
   `## Selbstcheck` of a learning path or takes some out (each the inverse of the other), and `tasks.path` names the questions
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that

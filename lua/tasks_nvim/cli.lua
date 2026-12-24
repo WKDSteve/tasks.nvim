@@ -442,6 +442,10 @@ commands:
   waits [<area>] [--format=tsv|json]      what the parked tasks wait for: per `waits_for` key the number of tasks
                                           and their areas, then the parked ones without a reason and the total
                                           (json: the tasks.waits document)
+  release-notes <repo>@<vX.Y.Z> [--format=tsv|json] [--repos-dir=path]
+                                          the tasks whose commits= lie between the previous release tag and this
+                                          one, and the plans and projects whose release: names it (exit 2 without
+                                          a checkout or the tag)
   releases [<area>] [--format=tsv|json] [--repos-dir=path]
                                           where the `release:` of every plan and project stands: per target the
                                           state (tagged, due, open, unchecked), the tag that fulfils it and the tag to
@@ -969,6 +973,7 @@ local SPECS = {
   intent = { value = { "lang" }, flag = { "yes" } },
   waits = { value = { "format" }, flag = {} },
   releases = { value = { "format", "repos-dir" }, flag = {} },
+  ["release-notes"] = { value = { "format", "repos-dir" }, flag = {} },
   merge = { value = { "new", "by", "note" }, flag = { "dry-run", "no-index", "force" } },
   release = { value = {}, flag = { "dry-run", "no-index" } },
   answer = { value = {}, flag = { "no-index" } },
@@ -5094,6 +5099,56 @@ function commands.releases(ctx)
     )
   end
   return 0
+end
+
+---`release-notes <repo>@<tag> [--format=tsv|json] [--repos-dir=path]`: the tasks and plans of a release tag.
+commands["release-notes"] = function(ctx)
+  local format = ctx.args.opt.format or "tsv"
+  local spec = ctx.args.pos[1]
+  if (format ~= "tsv" and format ~= "json") or not spec or #ctx.args.pos > 1 then
+    ctx.warn("error: usage: release-notes <repo>@<vX.Y.Z> [--format=tsv|json] [--repos-dir=path]")
+    return 2
+  end
+  local doc, err = require("tasks_nvim.release_notes").collect(spec, {
+    root = ctx.eo.root,
+    repos_dir = ctx.args.opt["repos-dir"] --[[@as string|nil]],
+  })
+  if not doc then
+    ctx.warn("error: " .. tostring(err))
+    return 2
+  end
+  if format == "json" then
+    local json = require("lib.nvim.json.canonical")
+    for _, key in ipairs({ "tasks", "targets", "incomplete" }) do
+      doc[key] = json.array(doc[key])
+    end
+    ctx.say(json.encode(doc))
+    return 0
+  end
+  ctx.say(("%s@%s\tsince %s"):format(doc.repo, doc.tag, doc.previous or "the first commit"))
+  for _, t in ipairs(doc.tasks) do
+    ctx.say(
+      ("task\t%s\t%s\t%s"):format(
+        fsio.clean(t.id),
+        t.done and "done" or "open",
+        fsio.clean(t.title)
+      )
+    )
+  end
+  for _, p in ipairs(doc.targets) do
+    ctx.say(
+      ("%s\t%s\t%s\t%s"):format(
+        p.kind,
+        fsio.clean(p.id),
+        p.finished and "done" or "open",
+        fsio.clean(p.title)
+      )
+    )
+  end
+  for _, e in ipairs(doc.incomplete) do
+    ctx.warn("warn: cannot read " .. e)
+  end
+  return #doc.incomplete > 0 and 1 or 0
 end
 
 ---`release <key> [--dry-run]`: every parked task that waits for the key goes back to `open`.
