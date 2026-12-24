@@ -80,6 +80,16 @@ return function(H)
   ok(res and res.results[1].ok, vim.inspect(res))
   eq(H.read(file), before)
 
+  -- ── rounding never puts the new entry before one that has begun already ──
+  day({ "- 09:05- work: Alt" })
+  ok(log({ text = "09:07 Neu" }).ok)
+  has(H.read(file), "- 09:05-09:15 work: Alt")
+  has(H.read(file), "09:15")
+  day({ "- 09:00- work: Alt" })
+  ok(log({ text = "09:07 Neu" }).ok)
+  has(H.read(file), "- 09:00-09:15 work: Alt")
+  before = day({ "- 09:00- work: Alt" })
+
   -- ── refused, and nothing is written ──
   local taken = log({ text = "09:00 Y" })
   eq(taken.ok, false)
