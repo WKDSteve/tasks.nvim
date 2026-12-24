@@ -80,13 +80,12 @@ return function(H)
     end
     return real(name, opts)
   end
-  local narrowed = vim.json.decode(
-    api.call(
-      "history",
-      vim.json.encode({ params = { area = "app", since = "2026-03-01" } }),
-      { root = root, today = "2026-03-10" }
-    )
+  local text = api.call(
+    "history",
+    vim.json.encode({ params = { area = "app", since = "2026-03-01" } }),
+    { root = root, today = "2026-03-10" }
   )
+  local narrowed = vim.json.decode(text)
   scan.area = real
   ok(vim.inspect(narrowed.incomplete):find("other/x.md", 1, true), vim.inspect(narrowed.incomplete))
 
