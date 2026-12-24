@@ -61,4 +61,22 @@ return function(H)
       "the second: " .. said
     )
   end
+
+  -- 3. The hooks of the vault ask git with patterns of their own: the push hands them no switch that turns these off -
+  do
+    local root = setup_remote()
+    local hooks, seen = root .. "-hooks", root .. "-seen"
+    H.write(
+      hooks .. "/pre-push",
+      ('#!/bin/sh\necho "ran:$GIT_LITERAL_PATHSPECS" > "%s"\n'):format(seen)
+    )
+    vim.uv.fs_chmod(hooks .. "/pre-push", 493)
+    git(root, { "config", "core.hooksPath", hooks })
+    H.write(root .. "/lib.nvim/ROADMAP/tasks/hook.md", doc({ "title: Hook", "status: open" }))
+    git(root, { "add", "." })
+    git(root, { "commit", "-q", "-m", "hook" })
+    local code, said = run(root, { "push", "--no-sync" })
+    eq(code, 0, "pushed: " .. said)
+    eq(vim.fn.readfile(seen), { "ran:" }, "the hook sees git's defaults")
+  end
 end

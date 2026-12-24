@@ -66,14 +66,17 @@ M.PAUSE_MS = 700
 ---@return string err
 ---@return integer code
 local function run(dir, args)
+  -- Only for a call that names files: git hands the switch on to its hooks, and the check before a push asks with
+  -- patterns.
+  local cmd = { "git", "-C", dir, "-c", "core.quotePath=false" }
+  if vim.tbl_contains(args, "--") then
+    cmd[#cmd + 1] = "--literal-pathspecs"
+  end
   local res = vim
     .system(
       -- A name is a name: no pattern on the way in (`x[ab]` is not `xa`), not quoted and escaped on the way out (an
       -- umlaut made a task file one that `solve_conflicts` did not know).
-      vim.list_extend(
-        { "git", "-C", dir, "--literal-pathspecs", "-c", "core.quotePath=false" },
-        args
-      ),
+      vim.list_extend(cmd, args),
       -- TASKS_PUSH_SYNC: the vault's pre-rebase hook lets this rebase of the shared checkout through
       -- (`tasks_nvim.vault_hook`); every other rebase there it refuses
       {
