@@ -149,9 +149,18 @@ function M.edit_day(area, date, transform, opts)
         prose = day.prose,
         entries = entries,
       }
-      text = te.render(shape, today)
+      -- a file that uses CRLF keeps it (a new one is written with LF)
+      local crlf = cur ~= nil and fsio.eol_of(cur) == "\r\n"
+      local function rendered(day_updated)
+        local out = te.render(shape, day_updated)
+        if crlf then
+          out = out:gsub("\n", "\r\n")
+        end
+        return out
+      end
+      text = rendered(today)
       -- the date of `updated` alone is no change
-      if cur and te.render(shape, day.updated or today) == cur then
+      if cur and rendered(day.updated or today) == cur then
         text = cur
       end
     end

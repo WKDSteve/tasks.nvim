@@ -134,4 +134,19 @@ return function(H)
   r = run("remove", ID .. "1")
   eq(r.code, 0, r.err)
   has(H.read(path), "mood: fine", "the last entry goes, what else the file says stays")
+
+  -- ── a checkout with CRLF endings keeps them, and a change that says nothing new writes nothing ──
+  local crlf = ("---\ndate: " .. DAY .. "\nupdated: 2026-01-01\n---\n\n- 09:00-10:00 work: Same\n"):gsub(
+    "\n",
+    "\r\n"
+  )
+  H.write(path, crlf)
+  r = set(ID .. "1", "--title=Same")
+  eq(r.code, 0, r.err)
+  ok(H.read(path) == crlf, "nothing to change: the file stays byte for byte")
+  r = set(ID .. "1", "--title=Other")
+  eq(r.code, 0, r.err)
+  local after = H.read(path)
+  has(after, "work: Other\r\n")
+  ok(not after:gsub("\r\n", ""):find("[\r\n]"), "no mixed endings")
 end
