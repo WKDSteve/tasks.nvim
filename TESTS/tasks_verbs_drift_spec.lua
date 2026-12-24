@@ -108,21 +108,24 @@ return function(H)
   }
   local OPTIONS = {
     -- `:Tasks learn` changes the mark of the point under the cursor; `tasks learn next` asks what to learn next over
-    -- all paths (`tasks.learn_next`), a query for a shell or a script, not a change in a buffer
+    -- all paths (`tasks.learn_next`) and `learn export` writes a vault: for a shell or a script, no change in a buffer
     ["learn"] = {
       composer = {},
       cli = {
         "area",
         "competence",
         "done",
+        "dry-run",
         "format",
         "kind",
         "limit",
         "machine",
         "n",
         "paths",
+        "remove",
         "since",
         "step",
+        "to",
         "until",
       },
     },

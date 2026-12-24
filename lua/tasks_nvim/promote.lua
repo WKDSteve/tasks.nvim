@@ -389,7 +389,7 @@ end
 ---The lines of the `## Lernpunkte` section of a body (without the heading; blank lines at both ends dropped).
 ---@param body string
 ---@return string
-local function section_text(body)
+function M.section_text(body)
   local lines = vim.split(body, "\n", { plain = true })
   local out, inside = {}, false
   for _, raw in ipairs(lines) do
@@ -485,7 +485,7 @@ function M.unpromote(container, ref, opts)
       return nil, "cannot read " .. task.path .. ": " .. tostring(terr)
     end
     local _, tbody = split_body(ttext, task.path)
-    local back, uerr = lernbaum.unpromote(tree, node.index, section_text(tbody or ""))
+    local back, uerr = lernbaum.unpromote(tree, node.index, M.section_text(tbody or ""))
     -- the points the task promoted itself go back with its tree: their tasks name the container again
     local below = {}
     do

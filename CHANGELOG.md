@@ -26,6 +26,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks learn export --to=<folder> [--area=] [--paths=] [--remove=] [--dry-run]` takes the study time, the learning paths
+  with their files and the competences out of a vault, as a vault of its own. Cases are removed, links out of the export become their label, a promoted point
+  gets the tree of its task back; everything left out is named. `tasks_nvim.learn_export`, spec `tasks_learn_export_spec`.
 - `done` and every write that can finish a member of a milestone list a Backlog folder once instead of once per member
   (`milestones.settle` runs in one read scope). Spec `tasks_milestones_settle_cost_spec`.
 - `done`, `reopen`, `move`, `rename` and `folderize` no longer read every file of the vault to find the links to the moved one: an

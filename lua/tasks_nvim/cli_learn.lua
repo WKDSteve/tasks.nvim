@@ -12,13 +12,18 @@
 ---    paths (`tasks.learn_evidence`), `--done` with the finished paths (the portfolio)
 ---  - `learn history [<area>] [--since=…] [--until=…] [--step=day|week|month] [--paths=id,id] [--format=tsv|json]`: what
 ---    the series of the learning figures says (`tasks.learn_history`), a line per step
+---  - `learn export --to=<folder> [--area=a,b] [--paths=id,id] [--remove=word,word] [--dry-run]`: the study time and the
+---    learning paths with their files as a vault of their own, without cases (`tasks_nvim.learn_export`)
 ---
---- Read only. `cli.lua` registers it (`register`).
+--- Reads the vault only; `export` writes into the folder it is given. `cli.lua` registers it (`register`).
 
 local contract = require("tasks_nvim.contract")
 local fsio = require("tasks_nvim.fsio")
 
 local M = {}
+
+M.USAGE_EXPORT =
+  "learn export --to=<folder> [--area=a,b] [--paths=id,id] [--remove=word,word] [--dry-run]"
 
 M.USAGE_HISTORY =
   "learn history [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--step=day|week|month] [--paths=id,id] [--format=tsv|json]"
@@ -350,7 +355,72 @@ local function learn_history(ctx)
 end
 
 ---The subcommands of `learn`.
+---`learn export`: what is taken along on stdout, what is left out as a line each (`left-out`), what only looks like a
+---ticket as a count (`mentioned`).
+---@param ctx Tasks.CliCtx
+---@return integer
+local function learn_export(ctx)
+  local args, opt = ctx.args, ctx.args.opt
+  local dry = opt["dry-run"] == true
+  if #args.pos > 1 or (not dry and type(opt.to) ~= "string") then
+    ctx.warn("error: usage: " .. M.USAGE_EXPORT)
+    return 2
+  end
+  local export = require("tasks_nvim.learn_export")
+  local root = ctx.eo.root
+  local dir, terr
+  if opt.to ~= nil then
+    -- before the vault is read: a folder that cannot be used is known at once
+    dir, terr = export.target(root, opt.to)
+    if not dir then
+      ctx.warn("error: " .. tostring(terr))
+      return 1
+    end
+  end
+  local plan, err = export.plan(root, {
+    areas = list_opt(opt.area),
+    paths = list_opt(opt.paths),
+    remove = list_opt(opt.remove),
+    today = ctx.eo.today,
+  })
+  if not plan then
+    ctx.warn("error: " .. tostring(err))
+    return 1
+  end
+  for _, n in ipairs(plan.notes) do
+    ctx.say(
+      ("left-out\t%s\t%s\t%s\t%d"):format(n.kind, fsio.clean(n.file), fsio.clean(n.what), n.count)
+    )
+  end
+  local prefixes = vim.tbl_keys(plan.mentions)
+  table.sort(prefixes)
+  for _, p in ipairs(prefixes) do
+    ctx.say(("mentioned\t%s-…\t%d"):format(p, plan.mentions[p]))
+  end
+  if #plan.unread > 0 then
+    ctx.say(("not-looked-into\t%d files that are no text"):format(#plan.unread))
+  end
+  if not dry then
+    local wrote, werr = export.write(plan, dir --[[@as string]], { today = ctx.eo.today })
+    if not wrote then
+      ctx.warn("error: " .. tostring(werr))
+      return 1
+    end
+  end
+  ctx.say(
+    ("%s\t%d paths\t%d days\t%d files\t%s"):format(
+      dry and "would-export" or "exported",
+      #plan.paths,
+      plan.days,
+      #plan.files,
+      dir or "-"
+    )
+  )
+  return 0
+end
+
 local SUBS = {
+  export = learn_export,
   next = learn_next,
   notes = learn_notes,
   evidence = learn_evidence,
@@ -362,7 +432,16 @@ local SUBS = {
 local function run(ctx)
   local sub = SUBS[ctx.args.pos[1] or ""]
   if not sub then
-    ctx.warn("error: usage: " .. M.USAGE .. "  |  " .. M.USAGE_NOTES .. "  |  " .. M.USAGE_EVIDENCE)
+    ctx.warn(
+      "error: usage: "
+        .. M.USAGE
+        .. "  |  "
+        .. M.USAGE_NOTES
+        .. "  |  "
+        .. M.USAGE_EVIDENCE
+        .. "  |  "
+        .. M.USAGE_EXPORT
+    )
     return 2
   end
   return sub(ctx)
@@ -384,8 +463,10 @@ function M.register(commands, specs)
       "since",
       "until",
       "step",
+      "to",
+      "remove",
     },
-    flag = { "done" },
+    flag = { "done", "dry-run" },
   }
   commands.learn = run
   specs.competences = { value = { "format" }, flag = {} }

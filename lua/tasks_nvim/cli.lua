@@ -206,6 +206,13 @@ commands:
                                           on): per step points learned, seen, dropped, XP, hours and learning days,
                                           and the streak of learning days; --format=json adds per path the day each
                                           level was reached and each reward granted, the pace and the forecast
+  learn export --to=<folder> [--area=a,b] [--paths=id,id] [--remove=word,word] [--dry-run]
+                                          the study time and the learning paths (open and finished) with their files
+                                          as a vault of its own in an empty folder; the vault stays as it is. Cases
+                                          (sap-/cs-<n>, CS<n>, INC<n>, a bare number of 6 to 10 digits) become
+                                          (removed), --remove takes more words (a customer, SWAT for SWAT-5797); a
+                                          link out of the export becomes its label. left-out names each, mentioned
+                                          counts what only looks like a ticket and stays; read it before you pass it on
   competences [<area>] [--format=tsv|json]
                                           the competences (<area>/ROADMAP/competences/<slug>.md): id, stage in
                                           theory (T) and practice (P), targets in 12 and 24 months, the learning

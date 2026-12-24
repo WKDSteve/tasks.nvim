@@ -1091,7 +1091,8 @@ about the work time (`TIME/`) unless it is told `calendar = "study"` (capability
 - `check` reads both with the same findings.
 
 Further training that is work belongs in `TIME/` (`training`, `online_training`). Everything private lies in the one
-folder `STUDY/` of an area, so it can be taken out of a vault as a whole.
+folder `STUDY/` of an area; `tasks learn export` takes it out of a vault together with the learning paths
+(`docs/COMMANDS.md`).
 
 #### Time and learning paths
 

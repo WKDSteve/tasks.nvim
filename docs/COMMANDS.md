@@ -1352,6 +1352,17 @@ contract: `tasks.learn_next`, `tasks.learn_notes`, `tasks.competences`, [CONTRAC
   whose label starts with `Nachweis:`, `Aufgabe:` or `Ergebnis:`; `{for=t4}` (or `{for=p3.5}`) on such a point names
   the stage of the competence scale it proves. `--competence` keeps the paths that serve it, `--done` adds the
   finished paths.
+- `tasks learn export --to=<folder> [--area=a,b] [--paths=id,id] [--remove=word,word] [--dry-run]`: the study time
+  (`<area>/STUDY/`) and the learning paths, open and finished, with the files of their folders, and the
+  competences, as a vault of its own in an empty folder. The vault it is taken from stays as it is.
+  - A link that leads out of the export becomes its label; `project`, `target`, `requires` and the `path=` of a study
+    entry go when what they name is not part of it. A point that was promoted to a task gets the points of the task back.
+  - Cases never go along: `sap-<n>`, `cs-<n>`, `CS<n>`, `INC<n>` and a bare number of 6 to 10 digits (no date, no SAP note,
+    not in a web address) become `(removed)`. A path or a file with a case in its name, and a text file with one in it,
+    stay behind. `--remove=SWAT,Contoso` takes more words, with a ticket number behind them (`SWAT-5797`).
+  - Output: `left-out <kind> <file> <what> <count>` for each thing left out, `mentioned <prefix>-… <count>` for what only
+    looks like a ticket and stays, `not-looked-into` for pictures. No rule knows a customer by name: run it with
+    `--dry-run` first, and read the export before you pass it on.
 - `tasks learn history [<area>] [--since=…] [--until=…] [--step=day|week|month] [--paths=id,id]`: what the series of the
   learning figures says: per step the points learned, seen, dropped, the XP, hours and learning days, and the streak
   of learning days (`--format=json` adds per path the day each level was reached and each reward granted, the pace
