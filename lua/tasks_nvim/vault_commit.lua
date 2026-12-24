@@ -631,7 +631,7 @@ local function contents(file)
   if not f then
     return nil
   end
-  local hash = vim.fn.sha256(f:read("*a") or "")
+  local hash = fsio.sha256(f:read("*a") or "")
   f:close()
   return hash
 end
@@ -704,15 +704,32 @@ local function generated(path)
     or path:match("^_Telemetry/history/") ~= nil
 end
 
+---Whether two states of a file differ. Of two with the same stamp where only one was young enough to be read, the stamp
+---decides (two snapshots with more than `RACY_SECONDS` between them, the later one taken without `before`).
+---@param a string|nil
+---@param b string|nil
+---@return boolean
+local function differs(a, b)
+  if a == b then
+    return false
+  end
+  if not a or not b then
+    return true
+  end
+  local stamp_a, hash_a = a:match("^([^#]*)#?(.*)$")
+  local stamp_b, hash_b = b:match("^([^#]*)#?(.*)$")
+  return stamp_a ~= stamp_b or (hash_a ~= "" and hash_b ~= "")
+end
+
 ---The paths that differ between two snapshots (new, changed or deleted in between), sorted, without the generated
 ---files `commit` renders itself.
 ---@param before table<string, string>
----@param after table<string, string>  # Taken with `before = before`.
+---@param after table<string, string>  # Best taken with `before = before`: a young file is then compared by its contents.
 ---@return string[]
 function M.changed_since(before, after)
   local list = {}
   for path, state in pairs(after) do
-    if before[path] ~= state and not generated(path) then
+    if differs(before[path], state) and not generated(path) then
       list[#list + 1] = path
     end
   end
