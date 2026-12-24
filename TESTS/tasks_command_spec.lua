@@ -18,6 +18,7 @@ return function(H)
   eq(
     paths(routes.routes()),
     {
+      "activity",
       "checklist",
       "checklist add",
       "checklist new",
@@ -72,6 +73,7 @@ return function(H)
     "the nested grammar (`:MyPlugins`): the old paths are unchanged, plan / next / estimate / quickwins / learn / point / promote / unpromote / xp / reward / path-new are new"
   )
   eq(paths(routes.routes({ flat = true })), {
+    "activity",
     "agent",
     "answer",
     "attach",
@@ -126,7 +128,7 @@ return function(H)
   eq(#routes.routes({ flat = true }), #routes.routes(), "same number of routes")
 
   -- a second call must not see the first call's paths changed
-  eq(paths(routes.routes())[1], "checklist", "routes() builds a fresh list each time")
+  eq(paths(routes.routes())[1], "activity", "routes() builds a fresh list each time")
 
   local command = require("tasks_nvim.bindings.usrcmds")
   ok(command.register(), "register succeeds with lib.nvim on the runtimepath")
