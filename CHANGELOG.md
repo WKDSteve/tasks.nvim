@@ -89,7 +89,8 @@ the version is not tagged yet (the repository is not published).
 - Writing a calendar day turned a day file with CRLF endings into LF, also when the change said nothing new (the file
   and its etag changed). Spec `tasks_time_set_spec`.
 - `tasks unclaim` removed whatever claim stood there at its end: one that somebody else took while the release was
-  under way (after an expired claim) was lost. Spec `tasks_claim_spec`.
+  under way (after an expired claim) was lost. While somebody writes the claim the release now fails and says so. Spec
+  `tasks_claim_spec`.
 - `tasks merge` judged no claim on the tasks that wait on a member, although it rewrites their lists: a claimed one stopped
   the merge half way. It is refused before anything is written. Spec `tasks_merge_spec`.
 - `tasks merge` wrote the waiting lists it had read at its start: an entry added to `after` or `blocked_by` while it ran

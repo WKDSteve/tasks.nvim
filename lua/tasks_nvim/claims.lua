@@ -693,12 +693,15 @@ end
 ---@param root string
 ---@param id string
 ---@param seen Tasks.Claim|nil  # The claim as it was read, nil when there was none.
+---@return boolean|nil ok
+---@return string|nil err  # The lock of the claim could not be taken: the claim stays.
+---@return table|nil info
 local function remove_seen(root, id, seen)
   local path = claim_path(root, id)
   if not path then
-    return
+    return true
   end
-  fsio.with_lock(path, function()
+  return fsio.with_lock(path, function()
     local cur = M.read(root, id)
     if
       not cur
@@ -1028,7 +1031,10 @@ function M.release(id, opts)
     end
   end
   if finished then
-    remove_seen(root, id, claim)
+    local removed, lerr, linfo = remove_seen(root, id, claim)
+    if not removed then
+      return nil, lerr, linfo
+    end
     local base = fsio.norm(root) .. "/"
     local function rel(path)
       local p = fsio.norm(path)
@@ -1064,7 +1070,10 @@ function M.release(id, opts)
     end
   end
   local had = claim ~= nil
-  remove_seen(root, id, claim)
+  local removed, lerr, linfo = remove_seen(root, id, claim)
+  if not removed then
+    return nil, lerr, linfo
+  end
   return { id = id, released = had, status = back }, nil
 end
 

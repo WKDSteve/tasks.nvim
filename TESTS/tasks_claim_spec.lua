@@ -607,4 +607,17 @@ return function(H)
   mutate.set = real_set
   ok(released, tostring(rel_err))
   eq((claims.read(root, raced) or {}).by, "new@there", "the claim of the other one is not removed")
+
+  -- the claim is being written by somebody: the release says so, it does not claim to have released
+  local stuck = task("stuck-release")
+  ok(claims.acquire(stuck, with({ by = "old@there", now = T0 })))
+  local unclaimed, stuck_err
+  require("tasks_nvim.fsio").with_lock(claims.dir(root) .. "/" .. stuck .. ".json", function()
+    unclaimed, stuck_err = claims.release(stuck, with({ by = "old@there", now = T0 }))
+    return true
+  end)
+  eq(unclaimed, nil, "no success while the claim stays")
+  has(tostring(stuck_err), "another process")
+  ok(claims.release(stuck, with({ by = "old@there", now = T0 })))
+  eq(claims.read(root, stuck), nil)
 end
