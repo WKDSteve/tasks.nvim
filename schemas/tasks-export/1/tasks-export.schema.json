@@ -6305,12 +6305,38 @@
         "by": {
           "enum": [
             "day",
-            "week"
+            "week",
+            "session"
           ]
         },
         "area": {
           "type": "string",
           "description": "The area or area group asked for; absent for the whole vault."
+        },
+        "gap": {
+          "type": "integer",
+          "minimum": 30,
+          "maximum": 240,
+          "description": "`by: session` only: the longest pause inside a session, in minutes."
+        },
+        "sessions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ActivitySession"
+          },
+          "description": "`by: session` only (capability `activity_sessions`), oldest first; `rows` is empty then."
+        },
+        "truncated": {
+          "type": "boolean",
+          "description": "`by: session` only: the history was longer than what is read; the oldest sessions are missing."
+        },
+        "unavailable": {
+          "enum": [
+            "no_git",
+            "no_repository",
+            "git_failed"
+          ],
+          "description": "`by: session` only: why there is no history to read."
         },
         "rows": {
           "type": "array",
@@ -6335,6 +6361,33 @@
         }
       },
       "unevaluatedProperties": false
+    },
+    "ActivitySession": {
+      "description": "A run of commits of the vault with at most `gap` minutes between two of them. It belongs to the day it began; one commit gives `start` equal to `end`.",
+      "type": "object",
+      "required": ["start", "end", "commits", "created", "finished"],
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "`YYYY-MM-DDTHH:MM`, the clock of the machine of the engine."
+        },
+        "end": {
+          "type": "string"
+        },
+        "commits": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "created": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "finished": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
     },
     "LinkEdge": {
       "description": "One link between the open tasks of two areas, seen from the task it starts at. `to` is the other task (`blocked_by`, `after`) or the plan (`plan`); `ref` is the ref as written (`refs`).",

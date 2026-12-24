@@ -1,6 +1,7 @@
 {
   "capabilities": [
     "activity",
+    "activity_sessions",
     "add_steps",
     "agent_answer",
     "answer",

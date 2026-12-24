@@ -1018,6 +1018,19 @@ export type History = Head & {
   incomplete: string[];
 };
 /**
+ * A run of commits of the vault with at most `gap` minutes between two of them. It belongs to the day it began; one commit gives `start` equal to `end`.
+ */
+export type ActivitySession = {
+  /**
+   * `YYYY-MM-DDTHH:MM`, the clock of the machine of the engine.
+   */
+  start: string;
+  end: string;
+  commits: number;
+  created: number;
+  finished: number;
+};
+/**
  * tasks.activity (capability `activity`): what happened per day or week of the window `since`..`until` (both included; default: the 90 days up to today; at most 800 rows), oldest first, and the sum (`total`): tasks created and finished, the balance, the effort of both and the lead time. It comes from the files alone (no series, no git), so a reader fetches it once and plays it back. `undated` counts the Backlog files without a day in their name: in no row. Lies outside the revision, as `tasks.finished` does.
  */
 export type Activity = Head & {
@@ -1025,7 +1038,23 @@ export type Activity = Head & {
   digest: Digest;
   since: Date;
   until: Date;
-  by: "day" | "week";
+  by: "day" | "week" | "session";
+  /**
+   * `by: session` only: the longest pause inside a session, in minutes.
+   */
+  gap?: number;
+  /**
+   * `by: session` only (capability `activity_sessions`), oldest first; `rows` is empty then.
+   */
+  sessions?: ActivitySession[];
+  /**
+   * `by: session` only: the history was longer than what is read; the oldest sessions are missing.
+   */
+  truncated?: boolean;
+  /**
+   * `by: session` only: why there is no history to read.
+   */
+  unavailable?: "no_git" | "no_repository" | "git_failed";
   /**
    * The area or area group asked for; absent for the whole vault.
    */

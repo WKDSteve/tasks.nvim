@@ -820,7 +820,13 @@ local function run_activity(ctx)
     ctx.warn("error: activity takes at most one area")
     return 2
   end
+  local gap = opt.gap and tonumber(opt.gap)
+  if opt.gap and not gap then
+    ctx.warn("error: --gap must be a number of minutes")
+    return 2
+  end
   local doc, err = contract.activity({
+    gap = gap,
     area = ctx.args.pos[1],
     since = opt.since,
     ["until"] = opt["until"],
@@ -833,6 +839,19 @@ local function run_activity(ctx)
     local e = type(err) == "table" and err or { message = tostring(err) }
     ctx.warn("error: " .. tostring(e.message))
     return exit_code(e.code)
+  end
+  if doc.by == "session" then
+    if doc.unavailable then
+      ctx.warn("warn: no sessions: " .. doc.unavailable)
+    end
+    ctx.say("# start\tend\tcommits\tcreated\tfinished")
+    for _, s in ipairs(doc.sessions) do
+      ctx.say(table.concat({ s.start, s["end"], s.commits, s.created, s.finished }, "\t"))
+    end
+    if doc.truncated then
+      ctx.warn("warn: only the newest commits were read")
+    end
+    return 0
   end
   ctx.say(
     "# start	end	"
@@ -920,7 +939,7 @@ function M.register(commands, specs, helpers)
   commands.call = run_call
   specs.history = { value = { "since", "until", "resolution", "format" }, flag = { "dry-run" } }
   commands.history = run_history
-  specs.activity = { value = { "since", "until", "by", "format" }, flag = {} }
+  specs.activity = { value = { "since", "until", "by", "gap", "format" }, flag = {} }
   commands.activity = run_activity
   specs.show = { value = { "format" }, flag = {} }
   commands.show = run_show
