@@ -112,6 +112,15 @@ function M.setup(opts)
   -- plugin); the engine facade does not reach into the front end.
 end
 
+---For other plugins: the form of `:Tasks new`, filled in from something they found (`tasks_nvim.ui.autocreate`).
+---Nothing is written before the person submits the form. Needs an editor with a UI.
+---@param ctx Tasks.AutocreateCtx
+---@return boolean ok
+---@return string|nil err
+function M.autocreate(ctx)
+  return require("tasks_nvim.ui.autocreate").run(ctx)
+end
+
 -- Loaded on first access. Each name is a literal `require`, so the module graph (docmap.nvim,
 -- `testing run --changed`) has an edge to it; a computed `"tasks_nvim." .. key` would make the graph
 -- assume this module loads anything under `tasks_nvim.`.

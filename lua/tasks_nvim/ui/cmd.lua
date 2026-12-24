@@ -1875,6 +1875,7 @@ end
 ---@param ctx table
 ---@param deps? table Stand-ins for the specs: `state`, `ai_desktop`, `ai_nvim`, `choices`, `hand_over`, `record`,
 ---  `watch`, `confirm_run`, `drop_job`, `confirm`, `form`, `root`.
+---  `ui.autocreate` hands over `text` (instead of the typed words), `form` and `none` (called when no draft came).
 function M.task_new_draft(ctx, deps)
   deps = deps or {}
   local ai = require("tasks_nvim.ai")
@@ -1888,7 +1889,7 @@ function M.task_new_draft(ctx, deps)
     )
     return
   end
-  local text = M.draft_text(ctx)
+  local text = deps.text or M.draft_text(ctx)
   if text == "" then
     notify.error(
       "new --draft: give a text (the words after --draft) or select the lines to draft from"
@@ -1913,6 +1914,14 @@ function M.task_new_draft(ctx, deps)
       require("tasks_nvim.ui.confirm").yesno(msg, label, cb)
     end
   local source = M.range_source(ctx)
+  -- No draft came: said, and the caller's own way goes on (`deps.none`).
+  ---@param msg string
+  local function failed(msg)
+    notify.error(msg)
+    if deps.none then
+      deps.none()
+    end
+  end
 
   ---@param d Tasks.Draft
   local function fill(d)
@@ -1937,24 +1946,24 @@ function M.task_new_draft(ctx, deps)
     notify.info("new --draft: asking ai-desktop ...")
     hand_over(draft.payload(text, root, choices), function(herr, res)
       if herr or not res then
-        notify.error("new --draft: " .. (herr or "no answer"))
+        failed("new --draft: " .. (herr or "no answer"))
         return
       end
       -- The ai-desktop the hand-over proved (`res.peer`): its job is there, and every later request proves it again.
       local record = res.peer or deps.record or ai.hub_record()
       if not record then
-        notify.error("new --draft: ai-desktop is gone")
+        failed("new --draft: ai-desktop is gone")
         return
       end
       local function watch_job()
         local watch = deps.watch or agent.watch
         watch(record.port, res.job_id, function(werr, job)
           if werr or not job then
-            notify.error("new --draft: " .. tostring(werr))
+            failed("new --draft: " .. tostring(werr))
             return
           end
           if job.status ~= "done" then
-            notify.error(
+            failed(
               ("new --draft: the job is %s: %s"):format(
                 job.status,
                 tostring(job.error or "no answer")
@@ -1973,7 +1982,7 @@ function M.task_new_draft(ctx, deps)
               or "ai-desktop gave no draft"
           end
           if not d then
-            notify.error("new --draft: " .. tostring(derr) .. "; nothing filled in")
+            failed("new --draft: " .. tostring(derr) .. "; nothing filled in")
             return
           end
           fill(d)
@@ -1988,6 +1997,9 @@ function M.task_new_draft(ctx, deps)
         "send",
         function(yes)
           if not yes then
+            if deps.none then
+              deps.none()
+            end
             -- Nothing goes to a model; the waiting job (with the text, in the memory of ai-desktop) is put away.
             local drop_job = deps.drop_job or agent.drop_job
             drop_job(record, res.job_id, function(derr, outcome)
@@ -2013,7 +2025,7 @@ function M.task_new_draft(ctx, deps)
           local confirm_run = deps.confirm_run or agent.confirm_run
           confirm_run(record, res.job_id, function(cerr)
             if cerr then
-              notify.error("new --draft: " .. cerr)
+              failed("new --draft: " .. cerr)
               return
             end
             watch_job()
@@ -2029,7 +2041,7 @@ function M.task_new_draft(ctx, deps)
     ai_nvim = has_ai and type(mod) == "table" and type(mod.ask) == "function" and mod or false
   end
   if not ai_nvim then
-    notify.error(
+    failed(
       desktop.installed
           and "new --draft: ai-desktop is installed but not running: start it, then :Tasks new --draft again"
         or "new --draft: there is no ai-desktop and no ai.nvim to ask"
@@ -2048,6 +2060,9 @@ function M.task_new_draft(ctx, deps)
     function(yes)
       if not yes then
         notify.info("new --draft: nothing sent")
+        if deps.none then
+          deps.none()
+        end
         return
       end
       notify.info("new --draft: waiting for the answer of ai.nvim ...")
@@ -2055,12 +2070,12 @@ function M.task_new_draft(ctx, deps)
         vim.schedule(function()
           if not ok then
             local why = type(res) == "table" and res.message or tostring(res)
-            notify.error("new --draft: ai.nvim: " .. tostring(why))
+            failed("new --draft: ai.nvim: " .. tostring(why))
             return
           end
           local d, derr = draft.extract(tostring(type(res) == "table" and res.text or ""), choices)
           if not d then
-            notify.error("new --draft: " .. tostring(derr) .. "; nothing filled in")
+            failed("new --draft: " .. tostring(derr) .. "; nothing filled in")
             return
           end
           fill(d)

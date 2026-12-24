@@ -43,6 +43,9 @@ the version is not tagged yet (the repository is not published).
 - `tasks learn export --to=<folder> [--area=] [--paths=] [--remove=] [--dry-run]` takes the study time, the learning paths
   with their files and the competences out of a vault, as a vault of its own. Cases are removed, links out of the export become their label, a promoted point
   gets the tree of its task back; everything left out is named. `tasks_nvim.learn_export`, spec `tasks_learn_export_spec`.
+- `require("tasks_nvim").autocreate(ctx)`: another plugin hands over what it found (a failed test, a finding) and the form of
+  `:Tasks new` opens filled in, on request drafted by a model; open tasks with the same ref or nearly the same title are named.
+  Nothing is written before `<C-s>`. `ui/autocreate.lua`, spec `tasks_autocreate_spec`.
 - `:Tasks activity [week|month|<from> [<to>]] [--gap=] [--area=]`: the figures of `tasks activity` and the sessions of a period in a
   float; `p` and `n` turn to the period before and after. `ui/activity_cmd.lua`, spec `tasks_activity_cmd_spec`.
 - `done` and every write that can finish a member of a milestone list a Backlog folder once instead of once per member

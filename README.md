@@ -345,6 +345,36 @@ event, not once per slug. An autocommand that raises does not fail the write. It
 never by the headless CLI, and only for writes of this Neovim: what the CLI, another Neovim or a `git pull` writes is
 not announced. A change that no index row shows (the body of a task) is none either.
 
+## For other plugins: a task from something you found
+
+A plugin that found something (a failed test, a finding, a diagnostic) hands it over; the form of `:Tasks new` opens with
+it filled in, and the person creates the task with `<C-s>`. No plugin writes a task file itself.
+
+```lua
+local has_tasks, tasks = pcall(require, "tasks_nvim")
+if has_tasks and tasks.autocreate then
+  local ok, err = tasks.autocreate({
+    plugin = "testing.nvim",       -- where it comes from
+    text = failure_message,        -- what was found, at most 64 KiB; colour codes are taken out
+    title = "alpha_spec fails",    -- optional, else the first line of the text
+    file = "/repo/TESTS/alpha_spec.lua", line = 12, -- optional, becomes the ref; `line_end` for a range
+    kind = "bug",                  -- optional
+    -- area = "lib.nvim",          -- optional, an area of the vault
+    -- ai = false,                 -- optional: never offer a draft by a model
+  })
+end
+```
+
+- **Call it on a key or a command of the person**, never by itself: it opens a form.
+- **The area** is the one named, else the repository of the file, else the plugin, each only when the vault has an area
+  of that name. Otherwise the form asks.
+- **The text** is quoted (up to 4 KiB) under the context section, below the plugin and the place.
+- **A draft by a model** is offered only while the AI functions are on (`setup({ ai = ... })`), and only a yes sends the
+  text (the way of `:Tasks new --draft`). A no, an error or no AI opens the form with the text as it came. Area, kind
+  and place of the caller stay as they are.
+- **A possible duplicate** (an open task with the same ref or nearly the same title) is named in a warning.
+- It returns `true`, or `false` and a message when the context is wrong or there is no vault.
+
 ## For other plugins: task ids in any text
 
 A task id (`<area>/<slug>`) written outside the vault, in a to-do list, a commit message or a code comment, can be
