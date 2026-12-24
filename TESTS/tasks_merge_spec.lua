@@ -524,6 +524,24 @@ return function(H)
   eq(tree(), before_cw, "nothing is written")
   ok(claims.release(cw_w, { root = root, by = "somebody@else" }))
 
+  -- ── a waiting list changed while the merge ran is kept: the current list is repointed, not the one read first ──
+  local rp_m = acceptance("rp-member", nil)
+  local rp_t = acceptance("rp-target", nil)
+  local rp_o = acceptance("rp-other", nil)
+  local rp_w = acceptance("rp-waiter", { { "after", "[" .. rp_m .. "]" } })
+  ops.run = function(params, opts)
+    if params.ops[1].op == "set_body" then
+      local set = require("tasks_nvim.mutate").set
+      ok(set(rp_w, { after = { rp_m, rp_o } }, { root = root, today = TODAY }))
+    end
+    return real_run(params, opts)
+  end
+  r = run({ "merge", rp_t, rp_m })
+  ops.run = real_run
+  eq(r.code, 0, r.err)
+  local waits = assert(scan.find(rp_w, { root = root })).after
+  eq(waits, { rp_t, rp_o }, "what was added meanwhile stays")
+
   -- ── what the command takes ──
   eq(run({ "merge" }).code, 2, "no arguments")
   eq(run({ "merge", "--new=" .. AREA, "Only one", good1 }).code, 2, "a new round needs two")

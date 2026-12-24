@@ -1117,13 +1117,24 @@ function M.apply(plan)
 
   -- 2. the others wait on the target before a member is finished (a finished hard blocker would free them)
   for _, r in ipairs(plan.repoints) do
-    local list = M.repoint(r.list, map, r.id)
-    local doc, err = run({ op = "set", id = r.id, patch = { [r.key] = list } })
-    local ok, msg = M.entry_ok(doc, err)
-    if not ok then
-      return fail(("%s of %s"):format(r.key, r.id), msg or "?")
+    -- the list as it stands now, written only on that version: an entry added meanwhile is kept
+    local seen = scan.find(r.id, { root = root })
+    local text = seen and fsio.read(seen.path)
+    local now = text and scan.find(r.id, { root = root })
+    local list = M.repoint(now and now[r.key] or {}, map, r.id)
+    if list then
+      local doc, err = run({
+        op = "set",
+        id = r.id,
+        patch = { [r.key] = list },
+        if_match = fsio.etag(text),
+      })
+      local ok, msg = M.entry_ok(doc, err)
+      if not ok then
+        return fail(("%s of %s"):format(r.key, r.id), msg or "?")
+      end
+      say(("repointed\t%s\t%s"):format(r.id, r.key))
     end
-    say(("repointed\t%s\t%s"):format(r.id, r.key))
   end
 
   -- 3. finish the members (one that is no longer open was finished by an earlier call)

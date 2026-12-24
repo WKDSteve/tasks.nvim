@@ -137,6 +137,8 @@ the version is not tagged yet (the repository is not published).
   under way (after an expired claim) was lost. Spec `tasks_claim_spec`.
 - `tasks merge` judged no claim on the tasks that wait on a member, although it rewrites their lists: a claimed one stopped
   the merge half way. It is refused before anything is written. Spec `tasks_merge_spec`.
+- `tasks merge` wrote the waiting lists it had read at its start: an entry added to `after` or `blocked_by` while it ran
+  was lost. Spec `tasks_merge_spec`.
 - `tasks done --unblock` (and the same question in Neovim) takes the finished tasks out of `blocked_by` of the tasks it
   opens: `check` reported them (`blocked-by-done`), and the strict gate refused the push.
 - `tasks.check` called warnings about calendar entries (`time-unknown-type`, `time-unknown-attr`, `time-path-dangling`,
