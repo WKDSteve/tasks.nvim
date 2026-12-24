@@ -602,10 +602,73 @@ function M.commit(paths, opts)
   return nil, ("HEAD kept moving: gave up after %d attempts"):format(M.ATTEMPTS)
 end
 
----The changed files of the vault as they are now: path (relative to the vault) -> a hash of the file, `-` for a
----deleted one. Taken before and after a command, the difference is what that command wrote, whatever other sessions
----left in the tree (`changed_since`).
----@param opts? { root?: string }
+---A file this young may be written again without a new time (as in `link_index`): its contents are compared too.
+local RACY_SECONDS = 2
+
+---The clock (seconds); a seam for specs.
+---@type fun(): number
+M.clock = os.time
+
+---What tells a file from its state a moment ago, without reading it. The change time moves with every write, also with
+---one that sets the modification time back; an atomic write gives a new file number as well.
+---@param st table
+---@return string
+local function stamp(st)
+  return ("%.0f:%d.%d:%d.%d:%.0f"):format(
+    st.size,
+    st.mtime.sec,
+    st.mtime.nsec,
+    st.ctime.sec,
+    st.ctime.nsec,
+    st.ino or 0
+  )
+end
+
+---@param file string
+---@return string|nil hash
+local function contents(file)
+  local f = io.open(file, "rb")
+  if not f then
+    return nil
+  end
+  local hash = vim.fn.sha256(f:read("*a") or "")
+  f:close()
+  return hash
+end
+
+---How `file` stands: its stamp, with a hash of its contents where the stamp alone does not settle it; `-` when it is
+---gone. `was` is the state the same file had before: equal strings mean "not written in between".
+---@param file string
+---@param was string|nil
+---@return string
+local function file_state(file, was)
+  local st = vim.uv.fs_stat(file)
+  -- a folder is a repository of its own (git names it, not its files): nothing of this vault's
+  if not st or st.type ~= "file" then
+    return "-"
+  end
+  local now = stamp(st)
+  local was_hash = was and was:match("#(%x+)$")
+  if was_hash then
+    local hash = contents(file)
+    return hash == was_hash and was or now .. "#" .. (hash or "")
+  end
+  if was then
+    return now
+  end
+  local young = M.clock() - RACY_SECONDS
+  if st.mtime.sec >= young or st.ctime.sec >= young then
+    return now .. "#" .. (contents(file) or "")
+  end
+  return now
+end
+
+---The changed files of the vault as they are now: path (relative to the vault) -> how the file stands (opaque, only to
+---be compared), `-` for a deleted one. Taken before and after a command (`before`: the first of the two), the
+---difference is what that command wrote, whatever other sessions left in the tree (`changed_since`). A file is only
+---read when it was written within the last two seconds: a vault with thousands of uncommitted files costs a look at
+---each, not its contents.
+---@param opts? { root?: string, before?: table<string, string> }
 ---@return table<string, string>|nil snapshot
 ---@return string|nil err
 function M.snapshot(opts)
@@ -613,6 +676,7 @@ function M.snapshot(opts)
   if not root then
     return nil, rerr
   end
+  local before = opts and opts.before or {}
   local out, err =
     git(root, { "status", "--porcelain=v1", "-z", "-uall", "--no-renames", "--", "." })
   if not out then
@@ -626,13 +690,7 @@ function M.snapshot(opts)
     if path:sub(1, #prefix) == prefix then
       path = path:sub(#prefix + 1)
     end
-    local f = io.open(root .. "/" .. path, "rb")
-    if f then
-      snap[path] = fsio.sha256(f:read("*a") or "")
-      f:close()
-    else
-      snap[path] = "-"
-    end
+    snap[path] = file_state(root .. "/" .. path, before[path])
   end
   return snap
 end
@@ -649,12 +707,12 @@ end
 ---The paths that differ between two snapshots (new, changed or deleted in between), sorted, without the generated
 ---files `commit` renders itself.
 ---@param before table<string, string>
----@param after table<string, string>
+---@param after table<string, string>  # Taken with `before = before`.
 ---@return string[]
 function M.changed_since(before, after)
   local list = {}
-  for path, hash in pairs(after) do
-    if before[path] ~= hash and not generated(path) then
+  for path, state in pairs(after) do
+    if before[path] ~= state and not generated(path) then
       list[#list + 1] = path
     end
   end

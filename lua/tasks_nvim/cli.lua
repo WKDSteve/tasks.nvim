@@ -1933,7 +1933,7 @@ local function vault_commit_after(ctx, vcommit, before, verb)
     end
     return 0
   end
-  local after = vcommit.snapshot({ root = ctx.eo.root })
+  local after = vcommit.snapshot({ root = ctx.eo.root, before = before })
   local paths = after and vcommit.changed_since(before, after) or {}
   if #paths == 0 then
     return 0
