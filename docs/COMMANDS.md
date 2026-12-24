@@ -985,6 +985,12 @@ nvim --headless -u NONE -l scripts/tasks.lua quickwins --min-value=3 --max-effor
 `setup({ quick_wins = { min_value = 3, max_effort = "M" } })`: every place that names quick wins (`:Tasks estimate`, the
 plan header, `--quick-win`, this report) follows it.
 
+### `:Tasks intent [file]` (an intent from another app)
+
+Reads a `wkd-intent/1` from the file, else from the clipboard, and checks it as untrusted input. `tasks.new` opens the
+form of `:Tasks new` filled in (nothing is written until it is submitted); `tasks.show`, or a finding that has a task
+already, opens that task.
+
 ### Headless: `intent` (an intent from another app)
 
 ```

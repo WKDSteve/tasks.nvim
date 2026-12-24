@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `:Tasks intent [file]` takes a `wkd-intent/1` in the editor (file or clipboard): the filled form of `:Tasks new`,
+  or the task it names.
 - A generated `## Zeitplan` is made anew when a point changes (`node_set`, `done` of a promoted task); `node_set`
   takes `h` and `done_h` (with inverse, `tasks point --h= --done-h=`); the nodes of `tasks.path` carry `h` and
   `done_h` (capability `path_hours`).

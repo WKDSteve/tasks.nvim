@@ -42,8 +42,6 @@ return function(H)
     "hook",
     "import",
     "init-vault",
-    -- `intent` takes a document of another app; the editor fills `:Tasks new` from it later
-    "intent",
     -- `meetings` lists a window of meetings for a script or a hub; the editor picks one with `:Tasks meeting list`
     "meetings",
     -- `merge` folds acceptance tasks into a collection round from a shell (the vault's hand-acceptance campaign); the
@@ -179,6 +177,8 @@ return function(H)
     -- `--staged` is for the shell around a commit; the editor has no staging step of its own.
     -- `--no-history`: only the CLI's index writes down the figures of the day (`tasks history`), so only it can skip it.
     ["index"] = { composer = {}, cli = { "no-history", "staged" } },
+    -- the editor answers with the form (nothing to confirm with `--yes`); its headings are German, like `:Tasks new`
+    ["intent"] = { composer = {}, cli = { "lang", "yes" } },
     ["list"] = {
       composer = { "force", "list", "to" },
       cli = {

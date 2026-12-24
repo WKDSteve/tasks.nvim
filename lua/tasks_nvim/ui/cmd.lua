@@ -1539,7 +1539,10 @@ function M.task_new_form(given)
     areas = areas,
     root = root,
     area = given.area,
-    sections = given.acceptance and { acceptance = given.acceptance } or nil,
+    sections = (given.context or given.acceptance) and {
+      context = given.context,
+      acceptance = given.acceptance,
+    } or nil,
     title = given.title,
     summary = given.summary,
     mode = given.mode,
@@ -3576,6 +3579,57 @@ end
 ---Seam for the choice among several tasks (`nil`: `vim.ui.select`); specs replace it.
 ---@type (fun(items: Tasks.Match[], opts: table, cb: fun(choice: Tasks.Match|nil)))|nil
 M.select_task = nil
+
+---`:Tasks intent [file]` -- take an intent `wkd-intent/1` from a file, else from the clipboard. It is checked as
+---untrusted input (`tasks_nvim.intent`); nothing is written by this command: `tasks.new` opens the filled form,
+---`tasks.show` (and a finding that has a task already) opens the task.
+---@param ctx table
+function M.intent(ctx)
+  if not no_stray_words(ctx) then
+    return
+  end
+  local intent = require("tasks_nvim.intent")
+  local path = ctx.args.file
+  local input
+  if path and path ~= "" then
+    local stat = vim.uv.fs_stat(path)
+    if not stat or stat.type ~= "file" then
+      notify.error("intent: not a file: " .. path)
+      return
+    end
+    -- one byte more than allowed is enough for the check to refuse it
+    local handle = io.open(path, "rb")
+    input = handle and handle:read(intent.MAX_BYTES + 1) or ""
+    if handle then
+      handle:close()
+    end
+  else
+    input = vim.fn.getreg("+")
+    if input == "" then
+      notify.error("intent: the clipboard is empty (give a file, or copy the intent first)")
+      return
+    end
+  end
+  local result, err = intent.run(input, {})
+  if not result then
+    notify.error(tostring(err))
+    return
+  end
+  if result.outcome == "would_create" then
+    local _, doc = intent.check(input)
+    M.task_new_form(intent.form_of(doc.finding, "de"))
+  elseif result.outcome == "not_found" then
+    notify.warn("intent: no such task: " .. tostring(result.id))
+  else
+    if result.outcome == "exists" then
+      notify.info("intent: this finding is a task already: " .. result.id)
+    end
+    local task = scan.find(result.id) or scan.find_done(result.id)
+    if task then
+      open_file(task.path)
+    end
+  end
+end
 
 ---`:Tasks open <id|part>` -- an open task, else its finished copy in `Backlog/`. Anything but a full id is looked
 ---up by `tasks_nvim.match`: one hit is opened, several are offered, none is told (with the closest slugs).

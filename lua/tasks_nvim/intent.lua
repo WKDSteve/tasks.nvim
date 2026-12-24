@@ -18,7 +18,7 @@
 ---
 --- A task made from a finding carries the ref `testing-finding:<fp>`: the same finding twice is `exists`, never a second task.
 ---
---- Not its job: the form of the editor (`:Tasks new` filled in), the transport (clipboard, hub route).
+--- Not its job: the form of the editor (`ui.cmd.intent` opens it with `form_of`), the transport (hub route).
 
 local M = {}
 
@@ -366,6 +366,34 @@ function M.refs_of(finding)
     refs[#refs + 1] = finding.repo .. "@" .. finding.sha
   end
   return refs
+end
+
+---What `:Tasks intent` fills the form of `:Tasks new` with: the same fields and the same text as the task the headless
+---engine makes of the finding (`M.run`).
+---@param finding table
+---@param lang "de"|"en"
+---@return table given  # For `ui.cmd.task_new_form`.
+function M.form_of(finding, lang)
+  local body = M.body_of(finding, lang)
+  local en = lang == "en"
+  local function section(name, next_name)
+    local from = body:find("\n## " .. name .. "\n", 1, true)
+    local to = body:find("\n## " .. next_name .. "\n", 1, true)
+    return from and to and vim.trim(body:sub(from + #name + 5, to - 1)) or nil
+  end
+  local context, acceptance = en and "Context" or "Kontext", en and "Acceptance" or "Akzeptanz"
+  local refs = M.refs_of(finding)
+  return {
+    area = finding.area,
+    title = finding.title,
+    summary = first_line(finding.excerpt or "", 300),
+    kind = "bug",
+    tags = "testing",
+    refs = table.concat(refs, " "),
+    ref_list = refs,
+    context = section(context, acceptance),
+    acceptance = section(acceptance, en and "Notes" or "Notizen"),
+  }
 end
 
 ---The body of the task a finding becomes (German headings, as a new task without `--lang`).
