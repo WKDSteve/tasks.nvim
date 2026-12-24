@@ -14,9 +14,6 @@ return function(H)
   local specs = require("tasks_nvim.cli").specs()
 
   local ONLY_CLI = {
-    -- `activity` counts made, finished and the lead time per day or week for a shell or a hub; the float of
-    -- `:Tasks activity` is a later step (concept of 2026-11-18, decision C1)
-    "activity",
     -- `agent-brief` is read by another program (ai-desktop starting an agent), not by a person in the editor
     "agent-brief",
     "areas",
@@ -129,6 +126,9 @@ return function(H)
         "until",
       },
     },
+    -- the float takes its period as words (`week`, `month`, a first and a last day) and the area as an option, and shows
+    -- the days and the sessions together
+    ["activity"] = { composer = { "area" }, cli = { "by", "format", "since", "until" } },
     ["answer"] = { composer = {}, cli = { "no-index" } },
     ["attach"] = {
       composer = {},
