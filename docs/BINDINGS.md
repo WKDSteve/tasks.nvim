@@ -17,7 +17,7 @@ keymaps and no autocommands at load time (the browser preview adds a short-lived
 | `attach` | `<id> <file> [name=]` | copy a file into the task's `assets/` (an entry of a checklist, `_list-<list>/<slug>`, takes one too) |
 | `checklist` | `[<list>]`, `new <title...>`, `add <list> <line...>` | the checklists (`_list-<slug>/`): pick or name one and it opens in a buffer of its own (keys below); make a list; add an entry (`#word` = tag) |
 | `time` | `[<area>] [since= until= type= calendar=]`, `add <area> <time> [<type>] [title...] [date= tags= calendar=]`, `end [<area>] [time=]`, `types` | calendar entries that are no meetings: a window with its sums, add one (`now` begins an open one), end the open one; `types`: the types and categories of the vault |
-| `activity` | `[week\|month\|<from> [<to>]] [gap= area=]` | tasks made and finished per day of a period and the sessions, in a float: `p` / `n` the period before / after, `q` closes |
+| `activity` | `[week\|month\|<from> [<to>]] [--gap= --area=]` | tasks made and finished per day of a period and the sessions, in a float: `p` / `n` the period before / after, `q` closes |
 | `folderize` | `<id>` | turn a plain task into a folder task |
 | `template` | `[--to=]` | the task file template |
 | `open` | `[<id>] [--desktop\|--web]` | open the file of a task; `--desktop` / `--web` show the task alone in tasks-desktop or tasks-web (no id: the task of the buffer, else the one created last) |
