@@ -53,6 +53,7 @@ return function(H)
   local real = vault_commit.system
   local asked = 0
   local version = "git version 2.34.1.windows.1"
+  local cut ---@type string|nil the question whose git a signal ends, after it has printed the answer
   local message = "git: 'hook' is not a git command. See 'git --help'."
   local function answer(out, err, code)
     return {
@@ -62,6 +63,14 @@ return function(H)
     }
   end
   vault_commit.system = function(cmd, opts)
+    if cut and vim.tbl_contains(cmd, cut) then
+      local out = cut == "--version" and version or hooks
+      return {
+        wait = function()
+          return { code = 0, signal = 9, stdout = out .. "\n", stderr = "" }
+        end,
+      }
+    end
     if cmd[1] == "git" and cmd[2] == "--version" then
       return answer(version .. "\n", "", 0)
     end
@@ -128,10 +137,24 @@ return function(H)
     eq(code, 1, "an old git with a German message: the hook file runs and refuses: " .. said)
     ok(said:find("commit-msg: no WIP", 1, true), "its words are shown: " .. said)
 
+    -- a git that is killed while it is asked for its version or for the hooks folder has not answered: nothing is
+    -- decided by the words it got out, and the commit is refused
+    vim.uv.fs_unlink(hooks .. "/pre-commit")
+    vim.uv.fs_unlink(hooks .. "/commit-msg")
+    for word, reason in pairs({
+      ["--version"] = message,
+      ["--git-path"] = "cannot find the hooks folder",
+    }) do
+      cut = word
+      code, said = run({ "commit", "lib.nvim/ROADMAP/tasks/german.md", "--message=add german" })
+      eq(code, 1, "git " .. word .. " was killed: " .. said)
+      ok(said:find(reason, 1, true), "and the reason is told: " .. said)
+    end
+    cut = nil
+    eq(vim.trim(git({ "rev-parse", "HEAD" })), before, "no commit")
+
     -- .git/hooks counts too, without core.hooksPath
     if not is_windows then
-      vim.uv.fs_unlink(hooks .. "/pre-commit")
-      vim.uv.fs_unlink(hooks .. "/commit-msg")
       git({ "config", "--unset", "core.hooksPath" })
       local gh = root .. "/.git/hooks/pre-commit"
       H.write(gh, '#!/bin/sh\necho "git-dir hook" >&2\nexit 1\n')

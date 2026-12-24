@@ -61,6 +61,33 @@ return function(H)
   has(titles["lib.nvim/evil"], hostile, "the hostile title survives intact in the data")
   eq(titles["lib.nvim/plain"], "A plain task")
 
+  -- a command of the CLI that a signal ends has printed a part of the tasks: no page is made of that
+  local wrapper = H.tmpdir() .. "/killed.lua"
+  H.write(
+    wrapper,
+    ([[
+local real = vim.system
+vim.system = function(cmd, opts)
+  local job = real(cmd, opts)
+  return { wait = function(_, ms)
+    return vim.tbl_extend("force", job:wait(ms), { code = tonumber(vim.env.TOLD_CODE), signal = 9 })
+  end }
+end
+dofile(%q)
+]]):format(script)
+  )
+  for code, reason in pairs({ ["0"] = "killed by signal 9", ["124"] = "no answer within" }) do
+    local none = H.tmpdir() .. "/none.html"
+    local cmd = { vim.v.progpath, "-n", "-i", "NONE", "--headless", "-u", "NONE", "-l", wrapper }
+    vim.list_extend(cmd, { "--vault=" .. root, "--out=" .. none })
+    r = vim
+      .system(cmd, { text = true, env = { NVIM = "", NVIM_LISTEN_ADDRESS = "", TOLD_CODE = code } })
+      :wait(60000)
+    eq(r.code, 1, "a killed command ends the script; stderr: " .. tostring(r.stderr))
+    has(r.stderr, reason)
+    ok(not H.exists(none), "and no page is written")
+  end
+
   -- --area narrows the listing; a bad argument is a usage error.
   local out2 = H.tmpdir() .. "/cascade.html"
   r = child({ "--vault=" .. root, "--out=" .. out2, "--area=cascade.nvim" })
