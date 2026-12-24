@@ -123,6 +123,8 @@ the version is not tagged yet (the repository is not published).
   same task, or closing the dashboard (a message says so), drops one still waiting before anything is written. Specs
   `tasks_attach_ui_spec`, `tasks_dash_refresh_spec`, sheet `tasks.attach-screenshot`. Task
   `tasks.nvim/attach-screenshot-dashboard-ga-formular-wartet-synchron-auf`.
+- `tasks merge <target-id>` failed on a checkout with CRLF endings ("body contains a control character"): nothing could be
+  added to an existing round there. Spec `tasks_merge_spec`.
 - `tasks done --unblock` (and the same question in Neovim) takes the finished tasks out of `blocked_by` of the tasks it
   opens: `check` reported them (`blocked-by-done`), and the strict gate refused the push.
 - `tasks.check` called warnings about calendar entries (`time-unknown-type`, `time-unknown-attr`, `time-path-dangling`,

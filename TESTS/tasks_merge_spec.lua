@@ -474,6 +474,23 @@ return function(H)
   eq(r.code, 0, r.err)
   has(r.out, "search-repos\t" .. h2 .. "\t")
 
+  -- ── a checkout with CRLF endings: the round takes the points and keeps its line ending ──
+  local function to_crlf(path)
+    H.write(path, (H.read(path):gsub("\r\n", "\n"):gsub("\n", "\r\n")))
+  end
+  local function task_path(id)
+    return root .. "/" .. AREA .. "/ROADMAP/tasks/" .. id:match("/(.+)$") .. ".md"
+  end
+  local crlf_t = acceptance("crlf-target", nil)
+  local crlf_m = acceptance("crlf-member", nil)
+  to_crlf(task_path(crlf_t))
+  to_crlf(task_path(crlf_m))
+  r = run({ "merge", crlf_t, crlf_m })
+  eq(r.code, 0, r.err)
+  local crlf_text = H.read(task_path(crlf_t))
+  has(crlf_text, "Herkunft: `" .. crlf_m .. "`")
+  ok(not crlf_text:gsub("\r\n", ""):find("[\r\n]"), "the round keeps CRLF, no mixed endings")
+
   -- ── what the command takes ──
   eq(run({ "merge" }).code, 2, "no arguments")
   eq(run({ "merge", "--new=" .. AREA, "Only one", good1 }).code, 2, "a new round needs two")
