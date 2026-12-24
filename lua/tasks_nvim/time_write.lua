@@ -339,7 +339,7 @@ function M.log(area, date, fields, opts)
     local real = te.minutes_of(fields.at)
     for _, x in ipairs(day.entries) do
       local from = x.start and te.minutes_of(x.start)
-      if from and from >= minutes and from < real then
+      if from and from >= minutes and from <= real then
         minutes = math.min(math.ceil(real / 15) * 15, 24 * 60 - 15)
         at = hhmm(minutes)
         break

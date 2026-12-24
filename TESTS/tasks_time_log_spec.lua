@@ -80,6 +80,11 @@ return function(H)
   ok(res and res.results[1].ok, vim.inspect(res))
   eq(H.read(file), before)
 
+  -- ── an entry that began in this very minute keeps its beginning too ──
+  day({ "- 10:05- work: Alt" })
+  ok(log({ text = "10:05 Neu" }).ok)
+  has(H.read(file), "- 10:05-10:15 work: Alt")
+
   -- ── rounding never puts the new entry before one that has begun already ──
   day({ "- 09:05- work: Alt" })
   ok(log({ text = "09:07 Neu" }).ok)
