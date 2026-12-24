@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "tasks-release-notes/1",
+  "description": "`tasks release-notes <repo>@<tag> --format=json`: what is in a release.",
+  "type": "object",
+  "required": ["schema", "repo", "tag", "tasks", "targets", "incomplete"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "tasks-release-notes/1" },
+    "repo": { "type": "string" },
+    "tag": { "type": "string" },
+    "previous": { "type": "string", "description": "The previous release tag; absent: there is none before." },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "title", "area", "done", "commits"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "title": { "type": "string" },
+          "area": { "type": "string" },
+          "done": { "type": "boolean" },
+          "commits": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
+        }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "title", "finished"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["plan", "project"] },
+          "title": { "type": "string" },
+          "finished": { "type": "boolean" }
+        }
+      }
+    },
+    "incomplete": { "type": "array", "items": { "type": "string" } }
+  }
+}
