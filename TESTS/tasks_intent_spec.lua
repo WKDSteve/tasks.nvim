@@ -548,4 +548,62 @@ return function(H)
       "one task holds the ref"
     )
   end
+
+  -- ── the editor: `:Tasks intent` fills the form and writes nothing ─────────
+  do
+    local cmd = require("tasks_nvim.ui.cmd")
+    local form = require("tasks_nvim.form")
+    local vroot = F.vault(H)
+    local asked = golden("tasks.new")
+    asked.finding.area = "lib.nvim"
+    local intent_file = vim.fn.tempname()
+    H.write(intent_file, vim.json.encode(asked))
+    local opened
+    local vault = require("tasks_nvim.vault")
+    local real_root, real_open = vault.root, cmd.form_open
+    vault.root = function(o)
+      return (o and o.root) or vroot
+    end
+    cmd.form_open = function(o)
+      opened = o
+    end
+    local function take(path)
+      cmd.intent({ args = { file = path }, rest = {}, kv = {}, flags = {} })
+    end
+    local ran, failed = pcall(function()
+      take(intent_file)
+      ok(opened ~= nil, "the form opens")
+      eq(opened.area, "lib.nvim")
+      eq(opened.title, asked.finding.title)
+      eq(opened.ticks.kind, "bug")
+      -- what the form reads back from its own text is what the finding holds
+      local values = form.parse(form.template(opened))
+      ok(values.refs:find("testing-finding:" .. asked.finding.fp, 1, true), values.refs)
+      ok(values.sections.context:find(asked.finding.fp, 1, true), vim.inspect(values.sections))
+      ok((values.sections.acceptance or "") ~= "")
+      eq(
+        #find.by_refs({ intent.finding_ref(asked.finding) }, { root = vroot }),
+        0,
+        "nothing written"
+      )
+      -- tasks.show opens the task, no form
+      opened = nil
+      local made =
+        require("tasks_nvim.mutate").new("lib.nvim", { root = vroot, title = "Shown one" })
+      local show = golden("tasks.show")
+      show.target.id = made.id
+      H.write(intent_file, vim.json.encode(show))
+      take(intent_file)
+      eq(opened, nil)
+      ok(vim.api.nvim_buf_get_name(0):find("shown-one.md", 1, true), vim.api.nvim_buf_get_name(0))
+      -- not an intent: named, no form
+      opened = nil
+      H.write(intent_file, "no json")
+      take(intent_file)
+      eq(opened, nil)
+    end)
+    vault.root, cmd.form_open = real_root, real_open
+    vim.fn.delete(intent_file)
+    assert(ran, failed)
+  end
 end

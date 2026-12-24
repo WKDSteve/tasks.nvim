@@ -311,7 +311,10 @@ that. The engine never writes by itself: the headless answer is what it WOULD do
 `tasks.find`) asks the other way: which tasks, open and finished, name these refs (id, area, status, location, never a path;
 at most 50 refs).
 
-Not built: the editor form filled in from an intent (`:Tasks new`), the other modes (`ai-draft`, `agent`), the other actions
+In the editor `:Tasks intent [file]` (without a file: the clipboard) opens the form of `:Tasks new` filled from a
+`tasks.new`, and the task itself for `tasks.show` or a finding that has one; the command writes nothing by itself.
+
+Not built: the other modes (`ai-draft`, `agent`), the other actions
 (rules, ai), `rules_import.existing` through `find` (it matches rule ids, not refs).
 
 ### Claims

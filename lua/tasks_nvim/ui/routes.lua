@@ -2112,6 +2112,22 @@ local function nested_routes()
     },
 
     {
+      path = { "intent" },
+      args = {
+        {
+          name = "file",
+          type = "STRING",
+          optional = true,
+          desc = "File with a wkd-intent/1 (none: the clipboard)",
+        },
+      },
+      desc = "Take an intent from another app: open the filled form, or the task it names",
+      run = function(ctx)
+        cmd().intent(ctx)
+      end,
+    },
+
+    {
       path = { "open" },
       args = {
         { name = "area", type = "TASK_AREA", desc = "Area whose files to pick from" },
