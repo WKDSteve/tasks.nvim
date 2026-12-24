@@ -1600,6 +1600,26 @@ function M.task_new_form(given)
           end
           -- the plans it plays into are judged before anything is written (`touches-unknown`, `touches-own-plan`,
           -- `bad-touches`): the form stays open with what was typed
+          -- the same finding twice is one task, here as on the command line (`tasks_nvim.intent`)
+          local finding_refs = {}
+          for ref in tostring(values.opts.refs or ""):gmatch("testing%-finding:[%w_-]+") do
+            finding_refs[#finding_refs + 1] = ref
+          end
+          if type(opts.refs) == "table" then
+            for _, ref in ipairs(opts.refs) do
+              if ref:find("^testing%-finding:") then
+                finding_refs[#finding_refs + 1] = ref
+              end
+            end
+          end
+          if #finding_refs > 0 then
+            local held =
+              require("tasks_nvim.find").by_refs(finding_refs, { root = root, tasks_only = true })
+            if #held > 0 then
+              show_problems({ "Refs: this finding is a task already: " .. held[1].id })
+              return
+            end
+          end
           local touch_err = touches_refusal(opts.touches, opts.plan, root)
           if touch_err then
             show_problems({ touch_err })
