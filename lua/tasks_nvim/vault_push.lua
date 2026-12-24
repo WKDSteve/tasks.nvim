@@ -15,8 +15,9 @@
 ---     field by field (`merge_task`: `updated` takes the later date); any other conflict ends the push and names the
 ---     file (and, for a task file, the fields both sides changed)
 ---  3. render the index of every area the commits touch; a changed `TASKS.md` is committed (`tasks: refresh index`)
----  4. `git push origin HEAD:main`; when the remote moved (rejected), fetch and start again, up to
----     `ATTEMPTS` times; any other refusal (the hook) ends it with git's words
+---  4. `git push origin HEAD:main`; when the remote moved (rejected, or a pre-push hook says the remote's commit is
+---     not an ancestor), fetch and start again, up to `ATTEMPTS` times; any other refusal (the hook) ends it with
+---     git's words. A fetch that finds the ref locked by another session is tried again as well
 ---  5. bring the checkout to `origin/main` (`git rebase --autostash`): the pushed commits are dropped, not replayed
 ---     (their changes are there), uncommitted files stay; a generated file that conflicts with the stash is rendered
 ---     anew and the stash is dropped once everything else in it is in the tree. The command does so in a linked
@@ -525,6 +526,9 @@ local RETRY = {
   "failed to update ref",
   "cannot lock ref",
   "stale info",
+  -- a pre-push hook that guards against a dropped commit sees the moved remote before git does and says so in its own
+  -- words ("refs/heads/main on the remote (<sha>) is not an ancestor of HEAD")
+  "on the remote %(%x+%) is not an ancestor of",
 }
 
 ---@param err string
@@ -537,6 +541,38 @@ local function retryable(err)
     end
   end
   return false
+end
+
+---What `git fetch` says when another session writes the ref at that moment; the wording depends on git's version.
+local LOCKED = {
+  "cannot lock ref",
+  "fetching ref %S+ failed",
+  "%.lock': file exists",
+}
+
+---Fetch `branch`. The remote-tracking ref belongs to the whole clone: a fetch or push of another session may hold its
+---lock, or have moved it in between. That is over a moment later, so it is tried again.
+---@param dir string
+---@param remote string
+---@param branch string
+---@param o { attempts?: integer, pause_ms?: integer }
+---@return string|nil err
+local function fetch(dir, remote, branch, o)
+  local tries = o.attempts or M.ATTEMPTS
+  for t = 1, tries do
+    local _, err = git(dir, { "fetch", "-q", remote, branch })
+    if not err then
+      return nil
+    end
+    local low, locked = err:lower(), false
+    for _, p in ipairs(LOCKED) do
+      locked = locked or low:find(p) ~= nil
+    end
+    if t >= tries or not locked then
+      return err
+    end
+    vim.uv.sleep(o.pause_ms or M.PAUSE_MS)
+  end
 end
 
 ---Rebase `top` onto `remote_ref` without the commits in `gone`, whose changes are there already. Replaying one is no
@@ -1022,7 +1058,7 @@ function M.push(o)
   local prefix = git(root, { "rev-parse", "--show-prefix" }) or ""
   local remote, branch = o.remote or "origin", o.branch or "main"
   local remote_ref = remote .. "/" .. branch
-  local _, ferr = git(top, { "fetch", "-q", remote, branch })
+  local ferr = fetch(top, remote, branch, o)
   if ferr then
     return nil, ferr
   end
@@ -1085,7 +1121,7 @@ function M.push(o)
   for attempt = 1, o.attempts or M.ATTEMPTS do
     res.attempt = attempt
     fail = nil
-    local _, e = git(wt, { "fetch", "-q", remote, branch })
+    local e = fetch(wt, remote, branch, o)
     if e then
       fail = e
       break
@@ -1137,7 +1173,7 @@ function M.push(o)
     local pout, perr, pcode = run(wt, { "push", remote, "HEAD:" .. branch })
     if pcode == 0 then
       res.head = run(wt, { "rev-parse", "HEAD" })
-      run(wt, { "fetch", "-q", remote, branch })
+      fetch(wt, remote, branch, o)
       local _, _, anc = run(wt, { "merge-base", "--is-ancestor", res.head, remote_ref })
       if anc ~= 0 then
         fail = "git push said ok, but " .. res.head:sub(1, 9) .. " is not on " .. remote_ref
@@ -1174,7 +1210,7 @@ function M.push(o)
   if o.sync == "linked" and not is_linked(top) then
     res.sync = "skipped (the main checkout is shared and stays as it is)"
   elseif o.sync ~= false then
-    run(top, { "fetch", "-q", remote, branch })
+    fetch(top, remote, branch, o)
     -- what this push carried, and the local originals of earlier pushes: the remote has their changes
     local skipped, gone = {}, {}
     for _, sk in ipairs(res.skipped) do
