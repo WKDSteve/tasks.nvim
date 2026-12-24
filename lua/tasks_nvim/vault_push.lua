@@ -36,6 +36,7 @@
 ---
 --- Not its job: committing (`tasks_nvim.vault_commit`), or the merge driver (`tasks_nvim.vault_merge`).
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
 local vault = require("tasks_nvim.vault")
@@ -70,7 +71,7 @@ M.PAUSE_MS = 700
 local function run(dir, args, env)
   -- Only for a call that names files: git hands the switch on to its hooks, and the check before a push asks with
   -- patterns.
-  local cmd = { "git", "-C", dir, "-c", "core.quotePath=false" }
+  local cmd = { "-C", dir, "-c", "core.quotePath=false" }
   if vim.tbl_contains(args, "--") then
     cmd[#cmd + 1] = "--literal-pathspecs"
   end
@@ -78,7 +79,7 @@ local function run(dir, args, env)
     .system(
       -- A name is a name: no pattern on the way in (`x[ab]` is not `xa`), not quoted and escaped on the way out (an
       -- umlaut made a task file one that `solve_conflicts` did not know).
-      vim.list_extend(cmd, args),
+      git_cmd.cmd(vim.list_extend(cmd, args)),
       -- TASKS_PUSH_SYNC: the vault's pre-rebase hook lets this rebase of the shared checkout through
       -- (`tasks_nvim.vault_hook`); every other rebase there it refuses
       {
@@ -263,9 +264,8 @@ end
 ---@param f string
 ---@return string|nil
 local function stage_text(wt, n, f)
-  local res = vim
-    .system({ "git", "-C", wt, "show", (":%d:%s"):format(n, f) }, { text = true })
-    :wait()
+  local res =
+    vim.system(git_cmd.cmd({ "-C", wt, "show", (":%d:%s"):format(n, f) }), { text = true }):wait()
   return proc.code(res) == 0 and res.stdout or nil
 end
 
@@ -701,8 +701,9 @@ local function content_ids(top, prefix, shas)
   ---@param stdin string
   ---@return string
   local function pipe(args, stdin)
-    local res =
-      vim.system(vim.list_extend({ "git", "-C", top }, args), { text = true, stdin = stdin }):wait()
+    local res = vim
+      .system(git_cmd.cmd(vim.list_extend({ "-C", top }, args)), { text = true, stdin = stdin })
+      :wait()
     return proc.code(res) == 0 and res.stdout or ""
   end
   local own = {

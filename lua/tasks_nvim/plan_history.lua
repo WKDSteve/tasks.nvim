@@ -18,6 +18,7 @@
 --- Not its job: the readiness of the tasks (`plan`), the pace and the forecast (`plan_compare`), the series per area
 --- (`history`), the output (`cli_contract`).
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local backlog_cache = require("tasks_nvim.backlog_cache")
 local claims = require("tasks_nvim.claims")
 local fsio = require("tasks_nvim.fsio")
@@ -62,9 +63,11 @@ M.TIMEOUT_MS = 60000
 ---@return string|nil stdout
 ---@return string|nil err
 local function git(dir, args, stdin)
-  local cmd = { "git", "-C", dir, "--literal-pathspecs", "-c", "core.quotepath=off" }
+  local cmd = { "-C", dir, "--literal-pathspecs", "-c", "core.quotepath=off" }
   local ok, res = pcall(function()
-    return vim.system(vim.list_extend(cmd, args), { text = true, stdin = stdin }):wait(M.TIMEOUT_MS)
+    return vim
+      .system(git_cmd.cmd(vim.list_extend(cmd, args)), { text = true, stdin = stdin })
+      :wait(M.TIMEOUT_MS)
   end)
   if not ok then
     return nil, "git cannot be started"

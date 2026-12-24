@@ -22,6 +22,7 @@
 --- variant never calls it.
 -- @scans-data
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local contract = require("tasks_nvim.contract")
 local fsio = require("tasks_nvim.fsio")
 local history = require("tasks_nvim.history")
@@ -38,7 +39,7 @@ local M = {}
 ---@return string|nil stdout
 ---@return string|nil err
 local function git(dir, args, env)
-  local cmd = vim.list_extend({ "git", "-C", dir }, args)
+  local cmd = git_cmd.cmd(vim.list_extend({ "-C", dir }, args), env)
   local ok, res = pcall(function()
     return vim.system(cmd, { text = true, env = env }):wait()
   end)

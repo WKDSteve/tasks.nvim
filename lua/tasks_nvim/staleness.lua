@@ -30,6 +30,7 @@
 --- touched". Uncommitted edits are not seen (commit first, as the workflow does).
 
 local exit_code = require("tasks_nvim.proc").code
+local git_cmd = require("tasks_nvim.git_cmd")
 local fsio = require("tasks_nvim.fsio")
 local vault = require("tasks_nvim.vault")
 
@@ -277,7 +278,7 @@ local GIT_ENV = { LC_ALL = "C" }
 ---@param base string
 ---@return string[]
 local function repo_cmd(base)
-  return { "git", "-C", base, "log", "-1", "--format=%ct" }
+  return git_cmd.cmd({ "-C", base, "log", "-1", "--format=%ct" })
 end
 
 ---@param base string
@@ -295,8 +296,7 @@ end
 ---@param paths string[]
 ---@return string[]
 local function log_cmd(base, paths)
-  local cmd = {
-    "git",
+  local args = {
     "-C",
     base,
     "-c",
@@ -309,8 +309,7 @@ local function log_cmd(base, paths)
     "--max-count=" .. M.MAX_COMMITS,
     "--",
   }
-  vim.list_extend(cmd, paths)
-  return cmd
+  return git_cmd.cmd(vim.list_extend(args, paths))
 end
 
 ---Read the answer of one `git log` over `paths` (`log_cmd`). `ok` is false when the process could not be started

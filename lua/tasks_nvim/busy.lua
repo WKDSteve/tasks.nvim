@@ -17,6 +17,7 @@
 ---
 --- Not its job: reserving (`claims`), refusing a write, the worktrees of any other machine.
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local claims = require("tasks_nvim.claims")
 local proc = require("tasks_nvim.proc")
 
@@ -134,8 +135,7 @@ end
 ---@return string|nil out
 ---@return string|nil err
 local function git(dir, args)
-  local cmd = { "git", "-C", dir }
-  vim.list_extend(cmd, args)
+  local cmd = git_cmd.cmd(vim.list_extend({ "-C", dir }, args))
   local ok, job = pcall(vim.system, cmd, { text = true })
   if not ok then
     return nil, tostring(job)

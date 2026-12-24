@@ -32,6 +32,7 @@
 ---
 --- Not its job: writing or fixing anything (`tasks index` regenerates).
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local check = require("tasks_nvim.check")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
@@ -170,7 +171,7 @@ M.GLOBAL_FILES = {
 function M.changed_paths(root, rev)
   local function git(args)
     local ok, res = pcall(function()
-      return vim.system(vim.list_extend({ "git", "-C", root }, args), { text = true }):wait()
+      return vim.system(git_cmd.cmd(vim.list_extend({ "-C", root }, args)), { text = true }):wait()
     end)
     if not ok then
       return nil, tostring(res)

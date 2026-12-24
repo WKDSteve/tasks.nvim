@@ -26,6 +26,7 @@
 ---
 --- Not its job: pushing (`tasks_nvim.vault_push`; `tasks commit --push` runs both).
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
 local model = require("tasks_nvim.model")
@@ -46,7 +47,10 @@ M.ATTEMPTS = 3
 local function git(dir, args, o)
   o = o or {}
   local res = vim
-    .system(vim.list_extend({ "git", "-C", dir }, args), { text = true, env = o.env, stdin = o.stdin })
+    .system(
+      git_cmd.cmd(vim.list_extend({ "-C", dir }, args), o.env),
+      { text = true, env = o.env, stdin = o.stdin }
+    )
     :wait()
   if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))

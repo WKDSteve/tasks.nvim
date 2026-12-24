@@ -10,6 +10,8 @@ the version is not tagged yet (the repository is not published).
 - `claim`, `unclaim` and `list` in a vault that shares its claims no longer fail when `origin` does not answer in time (on Windows git's
   network helper kept the pipes open, and the wait gave nil): the claim holds on this machine and the note says why. A command that
   writes a claim waits 30 s for `origin`, one that reads 10 s.
+- Reading a repository or a vault with git starts no program its own configuration names (with a lib.nvim that has
+  `lib.nvim.git.safe`); `commit`, `add` and `push` keep the hooks and filters. `tasks_nvim.git_cmd`, spec `tasks_git_read_spec`.
 - A vault in a folder that is really called `$NAME` (with that variable set) is listed as itself: moving, promoting or deleting a
   checklist entry takes its attachments along, `rename` follows a name through the calendar, and a contact with attachments is not deleted.
 - `--vault=.` and the vault of a linked worktree are the working directory, also when a folder on the way is called `$NAME`.

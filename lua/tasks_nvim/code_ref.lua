@@ -22,6 +22,7 @@
 --- character counts as a word character).
 local M = {}
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local fsio = require("tasks_nvim.fsio")
 local proc = require("tasks_nvim.proc")
 
@@ -561,7 +562,9 @@ end
 ---@return string|nil out  # trimmed stdout; nil when git fails or is missing
 local function git(root, args)
   local ok, res = pcall(function()
-    return vim.system(vim.list_extend({ "git", "-C", root }, args), { text = true }):wait(10000)
+    return vim
+      .system(git_cmd.cmd(vim.list_extend({ "-C", root }, args)), { text = true })
+      :wait(10000)
   end)
   if not ok or not res or proc.code(res) ~= 0 then
     return nil
