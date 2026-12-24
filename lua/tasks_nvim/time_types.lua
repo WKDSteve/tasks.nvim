@@ -37,8 +37,8 @@
 ---     the others apply. A file that cannot be used at all (`err`) leaves the built-in types.
 ---
 --- The file is foreign text: it is read up to `MAX_FILE_BYTES`, a link is not followed, and a label or mark with a
---- control, invisible or re-ordering character is refused. Not its job: writing the file, and the check of the day files
---- (`check`).
+--- control, invisible or re-ordering character is refused. Not its job: writing the file (`time_types_write`), and the
+--- check of the day files (`check`).
 
 local fsio = require("tasks_nvim.fsio")
 local read_bounded = require("lib.nvim.fs.read_bounded")
@@ -87,6 +87,8 @@ M.BUILTIN_COUNTS_AS = { work_time = "work", ["break"] = "break", absence = "abse
 ---@field book Tasks.TimeBook
 ---@field notes string[]   # Entries of the file that were left out.
 ---@field err? string      # The file is there but cannot be used at all.
+---@field etag? string     # The version of the file (`fsio.etag`); nil when there is none or it cannot be read.
+---@field data? table      # What the file says, as it was read; nil when there is none or it cannot be used.
 ---@field digest? string   # The state of the file (its content, or why it cannot be used); nil when there is none.
 
 ---@param root string
@@ -356,6 +358,7 @@ end
 ---@return Tasks.TimeBook|nil book
 ---@return string[] notes  entries left out
 ---@return string|nil err  the text is no such file at all
+---@return table|nil data  what the text says; with `notes` also what was left out
 function M.decode(text)
   -- an editor of Windows may write a byte order mark
   text = text:gsub("^\239\187\191", "")
@@ -473,15 +476,17 @@ function M.decode(text)
   if err then
     return nil, {}, err
   end
-  return book, notes, nil
+  return book, notes, nil, data
 end
 
+---The file as it is now, not what an open read scope remembers (`load`): for a write, under the lock of the file.
 ---@param root string
 ---@return Tasks.TimeTypesFile
-local function load(root)
+function M.read(root)
   local path = M.path(root)
-  local function unusable(why)
+  local function unusable(why, etag)
     return {
+      etag = etag,
       book = te.BOOK,
       notes = {},
       err = ("%s: %s"):format(M.FILE, why),
@@ -510,11 +515,13 @@ local function load(root)
   if not text then
     return unusable("cannot be read")
   end
-  local book, notes, err = M.decode(text)
+  local book, notes, err, data = M.decode(text)
   if not book then
-    return unusable(err)
+    return unusable(err, fsio.etag(text))
   end
   return {
+    etag = fsio.etag(text),
+    data = data,
     book = book,
     notes = vim.tbl_map(function(n)
       return ("%s: %s"):format(M.FILE, n)
@@ -529,7 +536,7 @@ end
 ---@return Tasks.TimeTypesFile
 function M.load(root)
   return fsio.scope_memo("time_types:" .. root, function()
-    return load(root)
+    return M.read(root)
   end)
 end
 

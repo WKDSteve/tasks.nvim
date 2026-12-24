@@ -783,7 +783,7 @@ end
 ---category that counts as nothing with one type, a type of the built-in work time, a hidden type and one entry that is
 ---wrong and left out) and a day with an entry of each.
 ---@param root string
-function G.write_time_types(root)
+function G.write_time_types(root, whole)
   local function write(path, text)
     vim.fn.mkdir(vim.fs.dirname(path), "p")
     local fh = assert(io.open(path, "wb"))
@@ -801,8 +801,11 @@ function G.write_time_types(root)
       "  ],",
       '  "types": [',
       '    { "name": "club", "category": "volunteering", "mark": "V", "label": { "de": "Verein", "en": "Club" } },',
-      '    { "name": "on_call", "category": "work_time", "label": { "de": "Bereitschaft", "en": "On call" } },',
-      '    { "name": "wrong", "category": "nowhere", "label": { "de": "Falsch", "en": "Wrong" } }',
+      '    { "name": "on_call", "category": "work_time", "label": { "de": "Bereitschaft", "en": "On call" } }'
+        .. (
+          whole and ""
+          or ',\n    { "name": "wrong", "category": "nowhere", "label": { "de": "Falsch", "en": "Wrong" } }'
+        ),
       "  ]",
       "}",
       "",
@@ -1831,6 +1834,27 @@ G.cases = {
     request = function(root)
       G.write_time_types(root)
       return '{"params":{"since":"2026-01-05","until":"2026-01-05"}}'
+    end,
+  },
+  {
+    -- the types and categories alone, to change them (capability `time_type_list`): the version of the file and what it
+    -- says itself (`own`)
+    name = "time-types",
+    method = "time_type_list",
+    fresh = true,
+    request = function(root)
+      G.write_time_types(root, true)
+      return "{}"
+    end,
+  },
+  {
+    -- a file with an entry that is left out (capability `time_type_list`): the entry is named, there is no `own`
+    name = "time-types-notes",
+    method = "time_type_list",
+    fresh = true,
+    request = function(root)
+      G.write_time_types(root)
+      return "{}"
     end,
   },
   {
@@ -3086,6 +3110,43 @@ G.cases = {
         ops = {
           { op = "time_remove", id = "lib.nvim/2026-01-05#1" },
           { op = "time_set", id = "lib.nvim/2026-01-05#1", patch = { type = "work" } },
+        },
+      })
+    end,
+  },
+  {
+    -- types of the vault (capability `time_types_edit`): one made (its way back is a removal), one that has an entry
+    -- counting otherwise afterwards (`affected`), the same one refused as it is used, one changed on an old version
+    name = "result-time-types",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      G.write_time_types(root, true)
+      local function version()
+        return require("tasks_nvim.fsio").etag(
+          assert(require("tasks_nvim.fsio").read(root .. "/time-types.json"))
+        )
+      end
+      return encode({
+        client_op_id = "golden-time-types",
+        ops = {
+          {
+            op = "time_type_remove",
+            id = "club",
+            if_match = version(),
+          },
+          {
+            op = "time_category_set",
+            id = "volunteering",
+            patch = { counts_as = "work", colour = vim.NIL },
+            if_match = version(),
+          },
+          {
+            op = "time_type_set",
+            id = "choir",
+            patch = { label = { de = "Chor", en = "Choir" }, category = "volunteering" },
+            if_match = version(),
+          },
         },
       })
     end,

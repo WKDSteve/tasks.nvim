@@ -266,6 +266,12 @@ commands:
                                           --note= or --path= removes it
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
+  time types [--format=json]              the types and categories of the entries, built-in and of the vault (tasks.time_type_list)
+  time type add|set|remove <name> [--category=] [--label-de=] [--label-en=] [--mark=] [--counts-as-work=yes|no] [--reduces-target=yes|no] [--hidden=yes|no] [--at=<n>] [--dry-run]
+  time category add|set|remove <name> [--counts-as=work|break|absence|none] [--label-de=] [--label-en=] [--colour=1..12] [--hidden=yes|no] [--at=<n>] [--dry-run]
+                                          a type or category of the vault (time-types.json); a built-in one takes only
+                                          --hidden; what is used is not removed; an empty value takes a field away; a
+                                          note says how many entries count otherwise afterwards
   time export [area] --from= --to= [--calendar=work|study|meetings|tasks] [--titles=full|busy] [--tz=] [--out=<file>] [--format=json]
                                           one calendar of the window as an iCalendar file (tasks.time_export_ics):
                                           the work time (default), the private study time, the meetings or the open
@@ -866,6 +872,16 @@ local SPECS = {
       "calendar",
       "path",
       "point",
+      "category",
+      "label-de",
+      "label-en",
+      "mark",
+      "colour",
+      "counts-as",
+      "counts-as-work",
+      "reduces-target",
+      "hidden",
+      "at",
     },
     flag = { "dry-run" },
   },
@@ -3789,6 +3805,171 @@ TIME_SUBS.remove = function(ctx, rest)
   return (meeting_op(ctx, { op = "time_remove", id = rest[1] }, ctx.args.opt["dry-run"] == true))
 end
 
+---The options of `time type` and `time category`, as the keys of a patch.
+local TIME_TYPE_OPTS = {
+  ["label-de"] = "label",
+  ["label-en"] = "label",
+  category = "category",
+  mark = "mark",
+  colour = "colour",
+  ["counts-as"] = "counts_as",
+  ["counts-as-work"] = "counts_as_work",
+  ["reduces-target"] = "reduces_target",
+  hidden = "hidden",
+  at = "at",
+}
+
+---The patch the options describe; an empty value takes the key away.
+---@param opt table
+---@return table|nil patch
+---@return string|nil err
+local function time_type_patch(opt)
+  local patch = {}
+  local names = vim.tbl_keys(TIME_TYPE_OPTS)
+  table.sort(names)
+  for _, name in ipairs(names) do
+    local v, key = opt[name], TIME_TYPE_OPTS[name]
+    if v ~= nil then
+      if key == "label" then
+        patch.label = patch.label or {}
+        patch.label[name:sub(-2)] = v
+      elseif v == "" then
+        patch[key] = vim.NIL
+      elseif key == "counts_as_work" or key == "reduces_target" or key == "hidden" then
+        if v ~= "yes" and v ~= "no" then
+          return nil, ("--%s takes yes or no"):format(name)
+        end
+        patch[key] = v == "yes"
+      elseif key == "colour" or key == "at" then
+        local n = tonumber(v)
+        if not n then
+          return nil, ("--%s takes a number"):format(name)
+        end
+        patch[key] = n
+      else
+        patch[key] = v
+      end
+    end
+  end
+  return patch
+end
+
+---`time type|category add|set|remove <name> [options] [--dry-run]`: a type or category of the vault (`time_type_set`,
+---`time_type_remove`, `time_category_set`, `time_category_remove`), on the version of `time-types.json` read here.
+---@param kind "type"|"category"
+---@return fun(ctx: Tasks.CliCtx, rest: string[]): integer
+local function time_kind(kind)
+  local usage = kind == "type"
+      and "time type add|set|remove <name> [--category=] [--label-de=] [--label-en=] [--mark=] [--counts-as-work=yes|no] [--reduces-target=yes|no] [--hidden=yes|no] [--at=<n>] [--dry-run]"
+    or "time category add|set|remove <name> [--counts-as=work|break|absence|none] [--label-de=] [--label-en=] [--colour=1..12] [--hidden=yes|no] [--at=<n>] [--dry-run]"
+  return function(ctx, rest)
+    local verb, name = rest[1], rest[2]
+    local known = verb == "add" or verb == "set" or verb == "remove"
+    if not known or not name or #rest > 2 then
+      ctx.warn("error: usage: " .. usage)
+      return 2
+    end
+    local patch, err = time_type_patch(ctx.args.opt)
+    if patch and verb == "remove" then
+      err = next(patch) ~= nil and "remove takes no field" or nil
+    elseif patch and next(patch) == nil then
+      err = "nothing to write"
+    end
+    if err then
+      ctx.warn(("error: time %s: %s"):format(kind, err))
+      return 2
+    end
+    local doc, derr = contract.time_type_list({}, { root = ctx.eo.root })
+    if not doc then
+      ctx.warn("error: " .. tostring(type(derr) == "table" and derr.message or derr))
+      return 1
+    end
+    local there = false
+    for _, t in ipairs(kind == "type" and doc.time_types or doc.time_categories) do
+      there = there or t.name == name
+    end
+    -- the operation makes a new one of a name it does not know: here the person says which of the two is meant. A file
+    -- with a fault does not list everything: then the operation says so
+    if doc.own and verb == "add" and there then
+      ctx.warn(("error: there is a %s '%s' (time %s set changes it)"):format(kind, name, kind))
+      return 2
+    elseif doc.own and verb == "set" and not there then
+      ctx.warn(("error: no %s '%s' (time %s add makes it)"):format(kind, name, kind))
+      return 2
+    end
+    local op = {
+      op = ("time_%s_%s"):format(kind, verb == "remove" and "remove" or "set"),
+      id = name,
+      patch = verb ~= "remove" and patch or nil,
+      if_match = doc.etag or "",
+    }
+    local dry = ctx.args.opt["dry-run"] == true
+    local code, entry = meeting_op(ctx, op, dry)
+    local a = entry and entry.affected
+    if a and a.entries > 0 then
+      ctx.warn(
+        ("note: %d entries (%s to %s) %s otherwise: %s"):format(
+          a.entries,
+          a.since,
+          a["until"],
+          dry and "would count" or "count",
+          table.concat(a.changes, ", ")
+        )
+      )
+    end
+    if a and a.incomplete then
+      ctx.warn("note: a day file cannot be read whole: there may be more entries")
+    end
+    return code
+  end
+end
+
+TIME_SUBS.type = time_kind("type")
+TIME_SUBS.category = time_kind("category")
+
+---`time types [--format=json]`: the types and categories of the calendar entries (`tasks.time_type_list`), a line each.
+TIME_SUBS.types = function(ctx, rest)
+  if #rest > 0 then
+    ctx.warn("error: usage: time types [--format=json]")
+    return 2
+  end
+  local doc, err = contract.time_type_list({}, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return 1
+  end
+  for _, note in ipairs(vim.list_extend(vim.list_slice(doc.incomplete, 1), doc.notes)) do
+    ctx.warn("warn: " .. note)
+  end
+  if ctx.args.opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  local function line(kind, item, words)
+    words[#words + 1] = item.custom and "own" or nil
+    words[#words + 1] = item.hidden and "hidden" or nil
+    ctx.say(
+      ("%s\t%s\t%s / %s\t%s"):format(
+        kind,
+        item.name,
+        item.label.de,
+        item.label.en,
+        table.concat(words, " ")
+      )
+    )
+  end
+  for _, t in ipairs(doc.time_types) do
+    local words = { t.category and ("in=" .. t.category) }
+    words[#words + 1] = t.counts_as_work and "work" or nil
+    words[#words + 1] = t.reduces_target and "lowers-target" or nil
+    line("type", t, words)
+  end
+  for _, c in ipairs(doc.time_categories) do
+    line("category", c, { c.counts_as and ("counts-as=" .. c.counts_as) })
+  end
+  return 0
+end
+
 ---`time import <file> --area=<area> [--dry-run] [--format=json]`: the entries of a `time-blocks/1` file. An
 ---iCalendar file (`.ics`, or a text that begins with `BEGIN:VCALENDAR`) is refused: another program's calendar is
 ---laid over the views at run time and never written to the vault.
@@ -3958,7 +4139,7 @@ TIME_SUBS.read = function(ctx, rest)
   return 0
 end
 
----`tasks time list|stats|paths|gaps|add|set|remove|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`)
+---`tasks time list|stats|paths|gaps|add|set|remove|types|type|category|import|read|export ...`: the calendar entries that are no meetings (`<area>/TIME/<day>.md`)
 ---and the private study time (`<area>/STUDY/<day>.md`: `--calendar=study` of `list`, `add` and `export`, the id for `set` and
 ---`remove`).
 ---@param ctx Tasks.CliCtx
@@ -3981,6 +4162,14 @@ commands.time = function(ctx)
   if ctx.args.opt.point ~= nil and sub ~= "add" and sub ~= "set" then
     ctx.warn("error: --point belongs to time add and time set")
     return 2
+  end
+  if sub ~= "type" and sub ~= "category" then
+    for k in pairs(TIME_TYPE_OPTS) do
+      if ctx.args.opt[k] ~= nil then
+        ctx.warn(("error: --%s belongs to time type and time category"):format(k))
+        return 2
+      end
+    end
   end
   -- the figures, the gaps and an import are about the work time only: never study time without a word;
   -- `paths` always reads both and keeps them apart

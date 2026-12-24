@@ -369,6 +369,12 @@ local methods = {
       return contract.time_by_path(params, opts)
     end,
   },
+  time_type_list = {
+    params = {},
+    run = function(params, opts)
+      return contract.time_type_list(params, opts)
+    end,
+  },
   time_stats = {
     params = {
       since = "string",

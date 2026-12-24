@@ -1,0 +1,86 @@
+{
+  "client_op_id": "golden-time-types",
+  "digest": "sha256:bc400fcf17767810",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "details": {
+          "entries": 1,
+          "hint": "patch { hidden: true }",
+          "since": "2026-01-05",
+          "until": "2026-01-05"
+        },
+        "message": "1 entries are of the type 'club' (2026-01-05 to 2026-01-05): hide it instead (hidden: true): it is not offered any more and its entries stay",
+        "retryable": false
+      },
+      "n": 1,
+      "ok": false,
+      "op": "time_type_remove",
+      "outcome": "failed"
+    },
+    {
+      "affected": {
+        "changes": [
+          "counts_as_work",
+          "shared_minutes"
+        ],
+        "entries": 1,
+        "since": "2026-01-05",
+        "types": [
+          "club"
+        ],
+        "until": "2026-01-05"
+      },
+      "changed_ids": [],
+      "etag_after": "sha256:06d60b16b42e635d",
+      "etag_before": "sha256:c74adfa75e1c8808",
+      "file": "time-types.json",
+      "id": "volunteering",
+      "inverse": {
+        "id": "volunteering",
+        "if_match": "sha256:06d60b16b42e635d",
+        "op": "time_category_set",
+        "patch": {
+          "colour": 3,
+          "counts_as": "none"
+        }
+      },
+      "n": 2,
+      "ok": true,
+      "op": "time_category_set",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "conflict",
+        "details": {
+          "actual": "sha256:06d60b16b42e635d",
+          "expected": "sha256:c74adfa75e1c8808"
+        },
+        "message": "time-types.json is not the version the change was made on (it is sha256:06d60b16b42e635d, the change was made on sha256:c74adfa75e1c8808)",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "time_type_set",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

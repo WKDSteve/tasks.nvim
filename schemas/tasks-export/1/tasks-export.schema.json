@@ -107,6 +107,9 @@
       "$ref": "#/$defs/TimeByPath"
     },
     {
+      "$ref": "#/$defs/TimeTypes"
+    },
+    {
       "$ref": "#/$defs/Reports"
     },
     {
@@ -1696,6 +1699,89 @@
         "overlap": { "type": "integer", "minimum": 0 },
         "points": { "type": "array", "items": { "$ref": "#/$defs/TimeByPathPoint" }, "description": "The points with time, most minutes first, then the time without a point. Their sums add up to those of the path." },
         "points_truncated": { "const": true, "description": "More than 500 points: the ones with the least time are left out." }
+      },
+      "additionalProperties": false
+    },
+    "TimeTypes": {
+      "description": "tasks.time_type_list: the types and categories of the calendar entries of the vault, built in and its own, and what its file `time-types.json` says itself, to change it with `time_type_set`, `time_type_remove`, `time_category_set` and `time_category_remove` (capability `time_types_edit`). Capability `time_type_list`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "time_types", "time_categories", "notes", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.time_type_list" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "etag": { "$ref": "#/$defs/Etag", "description": "The version of the file: the `if_match` of a change. Absent without a file (then `if_match` is empty)." },
+        "time_types": { "type": "array", "items": { "$ref": "#/$defs/TimeTypeInfo" } },
+        "time_categories": { "type": "array", "items": { "$ref": "#/$defs/TimeCategoryInfo" } },
+        "own": { "$ref": "#/$defs/TimeTypesOwn" },
+        "notes": { "type": "array", "items": { "type": "string" }, "description": "The entries of the file that were left out, and why." },
+        "incomplete": { "type": "array", "items": { "type": "string" }, "description": "Why the file cannot be used at all (then only the built-in ones are listed)." }
+      },
+      "unevaluatedProperties": false
+    },
+    "TimeTypesOwn": {
+      "description": "What `time-types.json` says, as it is written there: a key that is not there is not given (the type then does as its category). Absent when the file cannot be used or something of it is left out: it is not written then, it is mended by hand first.",
+      "type": "object",
+      "required": ["types", "categories", "hidden"],
+      "properties": {
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "category", "label"],
+            "properties": {
+              "name": { "type": "string" },
+              "category": { "type": "string" },
+              "label": { "$ref": "#/$defs/TimeLabel" },
+              "mark": { "type": "string" },
+              "counts_as_work": { "type": "boolean" },
+              "reduces_target": { "type": "boolean" }
+            },
+            "additionalProperties": false
+          }
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "label", "counts_as"],
+            "properties": {
+              "name": { "type": "string" },
+              "label": { "$ref": "#/$defs/TimeLabel" },
+              "counts_as": { "enum": ["work", "break", "absence", "none"] },
+              "colour": { "type": "integer", "minimum": 1, "maximum": 12 }
+            },
+            "additionalProperties": false
+          }
+        },
+        "hidden": {
+          "type": "object",
+          "required": ["types", "categories"],
+          "properties": {
+            "types": { "type": "array", "items": { "type": "string" } },
+            "categories": { "type": "array", "items": { "type": "string" } }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "TimeTypesAffected": {
+      "description": "The entries that count otherwise after a change of a type or category, in days gone by too (capability `time_types_edit`).",
+      "type": "object",
+      "required": ["entries", "types", "changes"],
+      "properties": {
+        "entries": { "type": "integer", "minimum": 0 },
+        "since": { "$ref": "#/$defs/Date", "description": "The day of the first of them." },
+        "until": { "$ref": "#/$defs/Date", "description": "The day of the last of them." },
+        "types": { "type": "array", "items": { "type": "string" }, "description": "The types that count otherwise, with or without entries." },
+        "changes": {
+          "type": "array",
+          "items": { "enum": ["counts_as_work", "reduces_target", "shared_minutes"] },
+          "description": "What changes. `shared_minutes`: with which other entries a minute is counted once."
+        },
+        "incomplete": { "const": true, "description": "A day file could not be read whole: there may be more." }
       },
       "additionalProperties": false
     },
@@ -6651,7 +6737,7 @@
       "required": ["op", "id"],
       "properties": {
         "op": {
-          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_from_item", "entry_to_item"]
+          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_from_item", "entry_to_item"]
         },
         "entry": {
           "description": "`time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day. `extra` and `unknown_type` are what the engine does not know of it (capability `time_restore`): send them back as they are.",
@@ -6924,7 +7010,7 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
         },
         "id": {
           "type": "string"
@@ -7016,6 +7102,10 @@
             "xp": { "type": "integer", "minimum": 0, "description": "`node_set` that wrote XP: the point's own XP now; absent when removed (capability `xp`)." }
           },
           "additionalProperties": false
+        },
+        "affected": {
+          "description": "`time_type_set`, `time_category_set` that change what a type counts as, a dry run too: the entries it changes (capability `time_types_edit`); absent when no effect changes.",
+          "$ref": "#/$defs/TimeTypesAffected"
         },
         "linked": {
           "description": "`time_add`, `time_set` with `point`: the learning point the entry names now (capability `time_point`). `changed`: the point got its key by this operation (a dry run: would get it), so the path file changed too and `changed_ids` names the path.",

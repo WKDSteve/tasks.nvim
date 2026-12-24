@@ -215,7 +215,9 @@ M.CAPABILITIES = {
   "time_restore",
   "time_stats",
   "time_study",
+  "time_type_list",
   "time_types",
+  "time_types_edit",
   "touches",
   "vault_marker",
   "view_delete",
@@ -4281,6 +4283,48 @@ local function add_time_types_rev(lines, own)
   if own.digest then
     lines[#lines + 1] = "time-types\t" .. own.digest
   end
+end
+
+---`tasks.time_type_list`: the types and categories of the calendar entries of this vault, as every document of them lists
+---them, and what the vault's own file (`time-types.json`) says itself (`own`), to change it with `time_type_set` and
+---`time_category_set` on its version (`etag`, absent without a file). A file the engine cannot use or of which it
+---leaves something out (`notes`, `incomplete`) has no `own`: it is not written before it is mended. Capability
+---`time_type_list`, the operations `time_types_edit`.
+---@param params? table
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.time_type_list(params, opts)
+  local _ = params
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local te = require("tasks_nvim.time_entries")
+    local file = require("tasks_nvim.time_types").load(root)
+    local lines = {}
+    add_time_types_rev(lines, file)
+    local doc = M.head("tasks.time_type_list", root)
+    doc.etag = file.etag
+    doc.time_types = vim.tbl_map(json.object, te.type_list(nil, file.book))
+    doc.time_categories = vim.tbl_map(json.object, file.book.categories)
+    if not file.err and #file.notes == 0 then
+      local data = file.data or {}
+      local hidden = data.hidden or {}
+      doc.own = json.object({
+        types = vim.tbl_map(json.object, data.types or {}),
+        categories = vim.tbl_map(json.object, data.categories or {}),
+        hidden = json.object({
+          types = vim.list_slice(hidden.types or {}, 1),
+          categories = vim.list_slice(hidden.categories or {}, 1),
+        }),
+      })
+    end
+    doc.notes = vim.list_slice(file.notes, 1)
+    doc.incomplete = { file.err }
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
 end
 
 ---`tasks.time_entries`: the calendar entries of a window of days (`since` to `until`, both given, at most

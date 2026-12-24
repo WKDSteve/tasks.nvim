@@ -96,6 +96,14 @@ return function(H)
         eq(doc.totals.study.minutes, 120)
       end,
     },
+    time_type_list = {
+      params = {},
+      see = function(doc)
+        eq(doc.time_types[#doc.time_types].name, "club")
+        eq(doc.time_types[#doc.time_types].custom, true)
+        eq(doc.own.types[1].name, "club")
+      end,
+    },
     time_read_ics = {
       params = { text = ICS, tz = "UTC" },
       see = function(doc)

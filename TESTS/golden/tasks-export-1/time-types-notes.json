@@ -1,0 +1,257 @@
+{
+  "digest": "sha256:d3159d6ac279e7e6",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "etag": "sha256:653a6f3f03b0fd2f",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.time_type_list",
+  "notes": [
+    "time-types.json: type 3 'wrong': category 'nowhere' is not known"
+  ],
+  "plugin": "tasks.nvim",
+  "rev": "rev:e46a79",
+  "schema": 1,
+  "time_categories": [
+    {
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work time"
+      },
+      "name": "work_time"
+    },
+    {
+      "label": {
+        "de": "Pausen",
+        "en": "Breaks"
+      },
+      "name": "break"
+    },
+    {
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence"
+    },
+    {
+      "colour": 3,
+      "counts_as": "none",
+      "custom": true,
+      "label": {
+        "de": "Ehrenamt",
+        "en": "Volunteering"
+      },
+      "name": "volunteering"
+    }
+  ],
+  "time_types": [
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Arbeitszeit",
+        "en": "Work"
+      },
+      "name": "work",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Meeting",
+        "en": "Meeting"
+      },
+      "name": "meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Remote-Kundencall",
+        "en": "Remote customer call"
+      },
+      "name": "customer_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Interner Call",
+        "en": "Internal call"
+      },
+      "name": "internal_call",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Online-Meeting",
+        "en": "Online meeting"
+      },
+      "name": "online_meeting",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Weiterbildung",
+        "en": "Training"
+      },
+      "name": "training",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Online-Weiterbildung",
+        "en": "Online training"
+      },
+      "name": "online_training",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "label": {
+        "de": "Administratives",
+        "en": "Administrative"
+      },
+      "name": "administrative",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": true,
+      "label": {
+        "de": "Kurze Pause",
+        "en": "Short break"
+      },
+      "name": "break",
+      "reduces_target": false
+    },
+    {
+      "category": "break",
+      "counts_as_work": false,
+      "label": {
+        "de": "Mittagspause",
+        "en": "Lunch break"
+      },
+      "name": "lunch_break",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Weg",
+        "en": "Away"
+      },
+      "name": "away",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Abwesenheit",
+        "en": "Absence"
+      },
+      "name": "absence",
+      "reduces_target": false
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "PTO",
+        "en": "PTO"
+      },
+      "name": "pto",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Urlaub",
+        "en": "Vacation"
+      },
+      "name": "vacation",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Bezahlte Abwesenheit",
+        "en": "Paid absence"
+      },
+      "name": "paid_absence",
+      "reduces_target": true
+    },
+    {
+      "category": "absence",
+      "counts_as_work": false,
+      "label": {
+        "de": "Unbezahlt",
+        "en": "Unpaid"
+      },
+      "name": "unpaid",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "hidden": true,
+      "label": {
+        "de": "Reise",
+        "en": "Travel"
+      },
+      "name": "travel",
+      "reduces_target": false
+    },
+    {
+      "counts_as_work": false,
+      "label": {
+        "de": "Notiz",
+        "en": "Note"
+      },
+      "name": "note",
+      "reduces_target": false
+    },
+    {
+      "category": "volunteering",
+      "counts_as_work": false,
+      "custom": true,
+      "label": {
+        "de": "Verein",
+        "en": "Club"
+      },
+      "mark": "V",
+      "name": "club",
+      "reduces_target": false
+    },
+    {
+      "category": "work_time",
+      "counts_as_work": true,
+      "custom": true,
+      "label": {
+        "de": "Bereitschaft",
+        "en": "On call"
+      },
+      "name": "on_call",
+      "reduces_target": false
+    }
+  ],
+  "vault": {
+    "id": "vault"
+  }
+}

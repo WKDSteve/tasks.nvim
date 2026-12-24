@@ -100,6 +100,10 @@
 ---    `time_import` { area, doc }: the entries of a `time-blocks/1` document, by day and key; an entry changed by hand
 ---    stays (`report.conflicts`); a dry run is the preview; no `inverse`. The text of an iCalendar file (`ics`) is
 ---    refused (`details.problem` `ics_overlay_only`): another program's calendar is an overlay, never vault data
+---    `time_type_set` { id, patch, if_match }, `time_type_remove` { id, if_match }, `time_category_set`,
+---    `time_category_remove`: the types and categories of the vault itself (`time-types.json`, `time_types_write`);
+---    `id` is the name, `if_match` (required) the version of the file, `""` when there is none; `affected` in the
+---    answer says which entries count otherwise; each answer has an `inverse` (capability `time_types_edit`)
 ---
 ---  - `meeting_new`, `meeting_set`, `meeting_close`, `meeting_capture`, `meeting_attend`, `meeting_followups`,
 ---    `board_save`: the meetings (`tasks_nvim.meeting_write`, docs/CONTRACT.md); `tick_step`, `add_steps`
@@ -221,6 +225,10 @@ M.OPS = {
   "time_set",
   "time_remove",
   "time_import",
+  "time_type_set",
+  "time_type_remove",
+  "time_category_set",
+  "time_category_remove",
   "checklist_new",
   "checklist_set",
   "checklist_delete",
@@ -462,6 +470,10 @@ local FIELDS = {
     path_if_match = "string",
   },
   time_remove = { id = "string", if_match = "string" },
+  time_type_set = { id = "string", patch = "object", if_match = "string" },
+  time_type_remove = { id = "string", if_match = "string" },
+  time_category_set = { id = "string", patch = "object", if_match = "string" },
+  time_category_remove = { id = "string", if_match = "string" },
   time_import = {
     area = "string",
     doc = "object",
@@ -5053,6 +5065,60 @@ local function do_task_delete(op, ctx)
   }
 end
 
+---`time_type_set`, `time_type_remove`, `time_category_set`, `time_category_remove`: one type or category of the vault's
+---own file (`time_types_write.change`).
+---@param kind Tasks.TimeTypeKind
+---@param remove boolean
+---@return fun(op: table, ctx: Tasks.OpsCtx): table
+local function time_types_op(kind, remove)
+  local set_op, remove_op = ("time_%s_set"):format(kind), ("time_%s_remove"):format(kind)
+  return function(op, ctx)
+    local name = remove and remove_op or set_op
+    if op.id == nil or (not remove and op.patch == nil) then
+      return refuse(
+        "invalid_argument",
+        ("%s needs id (the name)%s"):format(name, remove and "" or " and patch")
+      )
+    end
+    local r, err, info = require("tasks_nvim.time_types_write").change(
+      ctx.root,
+      kind,
+      op.id,
+      not remove and op.patch or nil,
+      { if_match = op.if_match, dry_run = ctx.dry }
+    )
+    if not r then
+      if info and info.details then
+        return refuse(info.code, contract.redact(ctx.root, tostring(err)), info.details)
+      end
+      return time_failure(ctx, err, info)
+    end
+    local outcome = not r.changed and "unchanged"
+      or r.created and (ctx.dry and "would_create" or "created")
+      or r.removed and (ctx.dry and "would_remove" or "removed")
+      or (ctx.dry and "would_change" or "changed")
+    local entry = {
+      ok = true,
+      id = op.id,
+      outcome = outcome,
+      file = rel(ctx, r.path),
+      etag_before = r.etag_before,
+      etag_after = not ctx.dry and r.etag_after or nil,
+      affected = r.affected and json.object(r.affected) or nil,
+      changed_ids = {},
+    }
+    if r.changed and not ctx.dry then
+      entry.inverse = json.object({
+        op = r.created and remove_op or set_op,
+        id = op.id,
+        patch = not r.created and json.object(r.before) or nil,
+        if_match = r.etag_after,
+      })
+    end
+    return entry
+  end
+end
+
 ---@type table<string, fun(op: table, ctx: Tasks.OpsCtx): table>
 local HANDLERS = {
   task_delete = do_task_delete,
@@ -5060,6 +5126,10 @@ local HANDLERS = {
   time_set = do_time_set,
   time_remove = do_time_remove,
   time_import = do_time_import,
+  time_type_set = time_types_op("type", false),
+  time_type_remove = time_types_op("type", true),
+  time_category_set = time_types_op("category", false),
+  time_category_remove = time_types_op("category", true),
   milestone_new = do_milestone_new,
   milestone_set = do_milestone_set,
   contact_new = do_contact_new,

@@ -171,6 +171,7 @@ return function(H)
     "time_open_start",
     "time_study",
     "time_types",
+    "time_types_edit",
     "time_ops",
     "time_path",
     "time_point",

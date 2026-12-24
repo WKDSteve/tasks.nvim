@@ -77,6 +77,7 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.contacts_io` | Contacts as vCard (3.0, 4.0) and CSV: `parse_vcf`, `parse_csv`, `write_vcf`, `write_csv`, `import_file`, `export`; offline, see [Contacts](#contacts-contacts) |
 | `tasks_nvim.contacts` / `tasks_nvim.contact_write` | Contact files, `<area>/CONTACTS/<slug>.md` (or the folder form `<slug>/<slug>.md`), see [Contacts](#contacts-contacts): `parse` (`name`, `org`, `role`, `emails`, `phones`, `tz`, `tags`, the text and the notes section), `area`/`all`/`find`, `is_email`, `is_phone`, `scrub` (takes a mail address and a phone number out of a text); `contact_write.new`/`set`/`delete`/`edit_text` under the lock of the file, on the version the caller read |
 | `tasks_nvim.time_types` | The types and categories of the calendar entries of a vault: the built-in ones plus `<vault>/time-types.json` ([Own types](#own-types-of-a-vault-time-typesjson)). `load(root)` gives the book every function that asks about a type takes, with what was left out (`notes`) and why the file cannot be used (`err`) |
+| `tasks_nvim.time_types_write` | Writing `<vault>/time-types.json`: `change(root, kind, name, patch, { if_match, dry_run })` makes, changes, hides or (without `patch`) removes one type or category under the lock of the file, and says which entries count otherwise |
 | `tasks_nvim.time_entries` / `tasks_nvim.time_write` | Calendar entries that are no meetings, one file per day `<area>/TIME/<YYYY-MM-DD>.md` (private study time: `<area>/STUDY/`, `opts.calendar = "study"`), see [Calendar entries](#calendar-entries-time): `parse_line`, `parse`, `render`, `entry_line`, `sum_of`, `validate`, `read_doc` (`time-blocks/1`), `merge` (an import by key: an entry changed by hand stays), `area`/`all`; `time_write.add`/`set`/`remove`/`import` under the lock of the day file, on the version the caller read; `tasks_nvim.time_stats.build` counts a window ([Figures over a window](#figures-over-a-window-time_stats)), `tasks_nvim.time_by_path.build` the time of both calendars per learning path ([Time per learning path](#time-per-learning-path-time_by_path)) |
 | `tasks_nvim.ics_io` | An iCalendar file (`VEVENT`) as a `time-blocks/1` document, see [Calendar entries](#calendar-entries-time): `to_blocks(text, opts)` (pure; `opts.tz`, `type`, `reason`, `source`), the zones of the file or the ones it knows (`ZONES`), `duration` |
 | `tasks_nvim.checklist` | Checklists, see [Checklists](#checklists-_list-): lists as folders `_list-<slug>/` (`list.md`: the name), an entry per file (`title`, `created`, `done`, `tags`, Markdown text; the folder form with `assets/`); `lists`/`list`/`list_new`/`list_set`/`list_delete`, `entries`/`entry_ids`/`find`/`filter`, `split_tags` (the `#words` of a typed line), `add`/`set`/`delete`/`promote` under the lock of the file, on the version the caller read |
@@ -811,7 +812,7 @@ an entry of one is changed only by giving it a known type.
 #### Own types of a vault: `time-types.json`
 
 `<vault>/time-types.json` adds types and categories to the built-in ones and hides some (`tasks_nvim.time_types`,
-capability `time_custom_types`). The engine reads it, for now nothing writes it but you:
+capability `time_custom_types`). Write it by hand, or let the engine do it (below):
 
 ```json
 {
@@ -853,6 +854,18 @@ capability `time_custom_types`). The engine reads it, for now nothing writes it 
   documents; the built-in types always work.
 - Every machine that reads the vault needs an engine with this capability before the first own word is used: an older one
   lists it as unknown and counts nothing.
+
+**Changing it** (capability `time_types_edit`, `tasks_nvim.time_types_write`): `tasks time type|category add|set|remove`,
+`:Tasks time types` and the operations `time_type_set`, `time_type_remove`, `time_category_set`, `time_category_remove`:
+
+- only on the version that was read (`etag` of `tasks.time_type_list`), one type or category at a time, all or nothing. What
+  would be written is read by the same strict reader first;
+- a file with a fault, also one with an entry that is left out, is not written: that part would be lost. Mend it first;
+- a type an entry uses and a category a type uses is not removed, hide it. There is no renaming;
+- a change of what a type counts as says how many entries that changes and from when to when (`affected`), before it is
+  made with a dry run;
+- the file is written in one shape, a line per type and category, so a change is a small one in git. One written by hand
+  gets that shape with the first change.
 
 **Undo brings them back** (capability `time_restore`): the `inverse` of a `time_remove` names the unknown attributes in
 `entry.extra` (`["colour=red"]`) and marks a type word that is none of the known ones with `unknown_type: true`; the

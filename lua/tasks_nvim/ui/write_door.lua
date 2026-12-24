@@ -12,11 +12,15 @@ local M = {}
 
 ---Send one operation through the write door; its result entry, or nil after a message.
 ---@param op table
+---@param opts? { dry_run?: boolean }
 ---@return table|nil entry
-function M.run(op)
+function M.run(op, opts)
   -- the head of the answer names the engine's commit: asked in the background, the editor never waits for git
   require("tasks_nvim.contract").prewarm()
-  local doc, err = require("tasks_nvim.ops").run({ ops = { op } }, { defer_stale_refs = true })
+  local doc, err = require("tasks_nvim.ops").run(
+    { ops = { op }, dry_run = opts and opts.dry_run or nil },
+    { defer_stale_refs = true }
+  )
   if not doc then
     notify.error(tostring(type(err) == "table" and err.message or err))
     return nil

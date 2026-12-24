@@ -38,6 +38,7 @@ export type TasksExport =
   | TimeEntries
   | TimeStats
   | TimeByPath
+  | TimeTypes
   | Reports
   | ReportDocument
   | RuleDocument
@@ -1541,6 +1542,29 @@ export type TimeByPath = Head & {
     code: string;
     msg: string;
   }[];
+  incomplete: string[];
+};
+/**
+ * tasks.time_type_list: the types and categories of the calendar entries of the vault, built in and its own, and what its file `time-types.json` says itself, to change it with `time_type_set`, `time_type_remove`, `time_category_set` and `time_category_remove` (capability `time_types_edit`). Capability `time_type_list`.
+ */
+export type TimeTypes = Head & {
+  kind: "tasks.time_type_list";
+  rev: Rev;
+  digest: Digest;
+  /**
+   * The version of a file: `sha256:` and 16 hex digits of the hash of its bytes.
+   */
+  etag?: string;
+  time_types: TimeTypeInfo[];
+  time_categories: TimeCategoryInfo[];
+  own?: TimeTypesOwn;
+  /**
+   * The entries of the file that were left out, and why.
+   */
+  notes: string[];
+  /**
+   * Why the file cannot be used at all (then only the built-in ones are listed).
+   */
   incomplete: string[];
 };
 /**
@@ -3637,6 +3661,29 @@ export interface TimeByPathPoint {
   overlap: number;
 }
 /**
+ * What `time-types.json` says, as it is written there: a key that is not there is not given (the type then does as its category). Absent when the file cannot be used or something of it is left out: it is not written then, it is mended by hand first.
+ */
+export interface TimeTypesOwn {
+  types: {
+    name: string;
+    category: string;
+    label: TimeLabel;
+    mark?: string;
+    counts_as_work?: boolean;
+    reduces_target?: boolean;
+  }[];
+  categories: {
+    name: string;
+    label: TimeLabel;
+    counts_as: "work" | "break" | "absence" | "none";
+    colour?: number;
+  }[];
+  hidden: {
+    types: string[];
+    categories: string[];
+  };
+}
+/**
  * A report (`<area>/ROADMAP/reports/`) or reference work (`<area>/ROADMAP/nachschlagewerke/`). A file that does not follow the form is listed all the same.
  */
 export interface ReportEntry {
@@ -4403,6 +4450,10 @@ export interface ResultEntry {
     | "time_set"
     | "time_remove"
     | "time_import"
+    | "time_type_set"
+    | "time_type_remove"
+    | "time_category_set"
+    | "time_category_remove"
     | "checklist_new"
     | "checklist_set"
     | "checklist_delete"
@@ -4481,6 +4532,7 @@ export interface ResultEntry {
      */
     xp?: number;
   };
+  affected?: TimeTypesAffected;
   /**
    * `time_add`, `time_set` with `point`: the learning point the entry names now (capability `time_point`). `changed`: the point got its key by this operation (a dry run: would get it), so the path file changed too and `changed_ids` names the path.
    */
@@ -4740,6 +4792,32 @@ export interface TimeImportReport {
   };
 }
 /**
+ * `time_type_set`, `time_category_set` that change what a type counts as, a dry run too: the entries it changes (capability `time_types_edit`); absent when no effect changes.
+ */
+export interface TimeTypesAffected {
+  entries: number;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  since?: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  until?: string;
+  /**
+   * The types that count otherwise, with or without entries.
+   */
+  types: string[];
+  /**
+   * What changes. `shared_minutes`: with which other entries a minute is counted once.
+   */
+  changes: ("counts_as_work" | "reduces_target" | "shared_minutes")[];
+  /**
+   * A day file could not be read whole: there may be more.
+   */
+  incomplete?: true;
+}
+/**
  * Progress over leaves, counted apart: learned, seen, dropped, open (blocked ones counted as open and once more as blocked).
  */
 export interface PathProgress3 {
@@ -4780,6 +4858,10 @@ export interface Inverse {
     | "time_add"
     | "time_set"
     | "time_remove"
+    | "time_type_set"
+    | "time_type_remove"
+    | "time_category_set"
+    | "time_category_remove"
     | "checklist_new"
     | "checklist_set"
     | "checklist_delete"

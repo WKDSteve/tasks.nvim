@@ -7,8 +7,15 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1` (additive, capabilities `time_type_list`, `time_types_edit`): the types and categories of `time-types.json` can be written.
+  `tasks.time_type_list` reads them with the version of the file; `time_type_set`, `time_type_remove`, `time_category_set` and
+  `time_category_remove` make, change, hide and remove one, only on that version and all or nothing. A file with a fault
+  is not written, what is used is not removed, and `affected` says which entries count otherwise afterwards. In the CLI
+  `tasks time types`, `tasks time type|category add|set|remove`, in Neovim `:Tasks time types`. Specs
+  `tasks_time_types_write_spec`, `tasks_time_types_cmd_spec`. Task
+  `tasks.nvim/eigene-zeit-kategorien-und-zeit-typen-anlegen-und-aendern`.
 - `tasks-export/1` (additive, capability `time_custom_types`): a vault can have calendar entry types and categories of its
-  own and hide built-in ones, in `<vault>/time-types.json` (read only; `tasks_nvim.time_types`). A category gives the effect (`counts_as`: work,
+  own and hide built-in ones, in `<vault>/time-types.json` (`tasks_nvim.time_types`). A category gives the effect (`counts_as`: work,
   break, absence, none), a type may differ. Figures, categories, overlap, cover, the iCalendar reader, `time_add`, `time_set`,
   the import and `:Tasks time` know them; `time_types` and `time_categories` list them (`custom`, `mark`, `counts_as`,
   `colour`, `hidden`), and `TimeKnownType` is a word pattern now instead of a closed list. Without the file every document is what it was. A wrong entry

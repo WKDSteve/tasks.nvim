@@ -139,6 +139,10 @@ mutate("a learning path that is a point only", "time-study", (d) => (d.items[0].
 mutate("a gap of no minute", "time-entries", (d) => (d.gaps[0].minutes = 0));
 mutate("a colour place that is none", "time-custom-types", (d) => (d.time_categories.at(-1).colour = 0));
 mutate("a category that counts as an unknown thing", "time-custom-types", (d) => (d.time_categories.at(-1).counts_as = "play"));
+mutate("types without the categories", "time-types", (d) => delete d.time_categories);
+mutate("an own category that counts as an unknown thing", "time-types", (d) => (d.own.categories[0].counts_as = "play"));
+mutate("a type file version that is none", "time-types", (d) => (d.etag = ""));
+mutate("an effect nobody defined", "result-time-types", (d) => (d.results[1].affected.changes = ["colour"]));
 mutate("a built-in type that says custom: false", "time-custom-types", (d) => (d.time_types[0].custom = false));
 mutate("a gap to the end of the day", "time-entries", (d) => (d.gaps[0].end = "24:00"));
 mutate("a vault id that is not a string", "snapshot", (d) => (d.vault.id = 7));

@@ -66,6 +66,7 @@ return function(H)
       "time",
       "time add",
       "time end",
+      "time types",
     },
     "the nested grammar (`:MyPlugins`): the old paths are unchanged, plan / next / estimate / quickwins / learn / point / promote / unpromote / xp / reward / path-new are new"
   )
@@ -112,6 +113,7 @@ return function(H)
     "time",
     "time add",
     "time end",
+    "time types",
     "touches",
     "unclaim",
     "unpromote",

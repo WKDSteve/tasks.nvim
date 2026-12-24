@@ -2068,6 +2068,14 @@ local function nested_routes()
     },
 
     {
+      path = { "time", "types" },
+      desc = "The types and categories of the calendar entries: make, change, hide or remove those of the vault",
+      run = function()
+        require("tasks_nvim.ui.time_types_cmd").list()
+      end,
+    },
+
+    {
       path = { "checklist" },
       args = {
         {

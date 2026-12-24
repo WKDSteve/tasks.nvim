@@ -346,21 +346,32 @@ return function(H)
     -- the editor asks in a dialog and reads the answer from the buffer
     ["sheet-ai"] = { composer = {}, cli = { "from", "testing-cli", "yes" } },
     -- the editor looks at a window, adds and ends an entry; changing, removing, the figures and the exchange files are the
-    -- CLI's. The day of `time add` is a word of the CLI and `--date` in the editor (default: today)
+    -- CLI's, `time types` asks in the editor what the options of `time type` and `time category` say in the CLI. The day of
+    -- `time add` is a word of the CLI and `--date` in the editor (default: today)
     ["time"] = {
       composer = { "date" },
       cli = {
         "area",
+        "at",
         "by",
+        "category",
+        "colour",
+        "counts-as",
+        "counts-as-work",
         "dry-run",
         "end",
         "format",
         "from",
+        "hidden",
+        "label-de",
+        "label-en",
+        "mark",
         "note",
         "out",
         "path",
         "point",
         "reason",
+        "reduces-target",
         "source",
         "start",
         "tag",

@@ -1394,7 +1394,7 @@ title), makes the meeting through the write door and opens it at its agenda. `cl
 [--result=]` marks it done (at any time; the message says when it has no result). The headless
 twins: `tasks meeting new|set|close|followups|attend|show|parse` and `tasks meetings`.
 
-### `:Tasks time [<area>]`, `time add`, `time end`
+### `:Tasks time [<area>]`, `time add`, `time end`, `time types`
 
 The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar entries](ENGINE.md#calendar-entries-time))
 in the editor:
@@ -1410,6 +1410,10 @@ in the editor:
   [own ones of the vault](ENGINE.md#own-types-of-a-vault-time-typesjson), without the hidden ones.
 - `:Tasks time end [<area>] [--time=HH:MM]` ends the open entry of the last 7 days, now or at `--time=`; with several it
   asks which. One of an earlier day needs `--time=`.
+- `:Tasks time types` lists the types and categories; the one picked can be hidden, and one of the vault changed or
+  removed, `+ new type` and `+ new category` make one
+  ([own types](ENGINE.md#own-types-of-a-vault-time-typesjson)). When entries would count otherwise afterwards it says how
+  many and asks first.
 
 Every write goes through the write door (`time_add`, `time_set`). Changing and removing an entry, the figures and the
 calendar files are headless ([`tasks time`](#headless-time)); in the editor the day file is a Markdown file like any other.
@@ -1529,6 +1533,15 @@ The calendar entries that are no meetings (`<area>/TIME/<day>.md`, [Calendar ent
   training --calendar=study --path=Learning/rust-basics --point=#3`.
 - `tasks time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]` removes one (`time_remove`; the place `n` as `time list`
   names it).
+- `tasks time types [--format=json]` lists the types and categories, a line each: `type` or `category`, the name, the
+  labels, then what holds (`in=<category>`, `work`, `lowers-target`, `counts-as=`, `own`, `hidden`).
+- `tasks time type add|set|remove <name> [--category=] [--label-de=] [--label-en=] [--mark=] [--counts-as-work=yes|no]
+  [--reduces-target=yes|no] [--hidden=yes|no] [--at=<n>] [--dry-run]` and `tasks time category add|set|remove <name>
+  [--counts-as=work|break|absence|none] [--label-de=] [--label-en=] [--colour=1..12] [--hidden=yes|no] [--at=<n>]
+  [--dry-run]` write the [own types](ENGINE.md#own-types-of-a-vault-time-typesjson) of the vault: `tasks time category
+  add volunteering --counts-as=none --label-de=Ehrenamt --label-en=Volunteering`, then `tasks time type add club
+  --category=volunteering --label-de=Verein --label-en=Club`. An empty value takes a field away, a built-in one takes only
+  `--hidden=`, what is used is not removed. A `note:` line on stderr says how many entries count otherwise.
 - `tasks time import <file> --area=<area> [--dry-run] [--format=json]` imports a `time-blocks/1` file
   (`time_import`): one line per day (`+added ~replaced -removed =unchanged kept n`), a `conflict:` line on stderr for
   each entry changed by hand that the import left. Exit 1 when a day failed.
