@@ -219,23 +219,45 @@ local function runs_extras(path, first)
   return false
 end
 
+---`core.hooksPath` and `pull.rebase` of the repository, in one call (nil: not set, or set to nothing).
+---@param root string
+---@return string|nil hooks_path
+---@return string|nil pull_rebase
+local function settings(root)
+  local args = { "config", "-z", "--get-regexp", "^(core\\.hookspath|pull\\.rebase)$" }
+  local found = {}
+  -- `key LF value NUL`, the keys in lower case; of several values the last one counts, as for `git config <key>`
+  for entry in (git(root, args) or ""):gmatch("[^%z]+") do
+    local key, value = entry:match("^([^\n]*)\n(.*)$")
+    found[key or entry] = value ~= "" and value or nil
+  end
+  return found["core.hookspath"], found["pull.rebase"]
+end
+
 ---Where the hook of the vault `root` goes, and the vault's folder in its repository.
 ---@param root string
 ---@return { path: string, extra_path: string, extras_run: boolean, rebase_path: string, merge_path: string, prefix: string, hooks_path: string|nil, pull_rebase: string|nil }|nil
 ---@return string|nil err
 local function locate(root)
-  local common, cerr = git(root, { "rev-parse", "--path-format=absolute", "--git-common-dir" })
-  if not common then
+  -- one call for all three (a process is slow on Windows); the prefix last: it is empty at the top level
+  local args = {
+    "rev-parse",
+    "--path-format=absolute",
+    "--git-common-dir",
+    "--show-toplevel",
+    "--show-prefix",
+  }
+  local said, cerr = git(root, args)
+  if not said then
     return nil, cerr
   end
-  local prefix = git(root, { "rev-parse", "--show-prefix" }) or ""
-  local hooks_path = git(root, { "config", "core.hooksPath" })
-  local pull_rebase = git(root, { "config", "pull.rebase" })
+  local lines = vim.split(fsio.lf(said), "\n", { plain = true })
+  local common, top, prefix = lines[1], lines[2] or root, lines[3] or ""
+  local hooks_path, pull_rebase = settings(root)
   local own = fsio.norm(common) .. "/hooks/pre-commit"
   local extras_run = runs_extras(own, true)
-  if not extras_run and hooks_path and hooks_path ~= "" then
+  if not extras_run and hooks_path then
     -- the folder git takes hooks from (`~` expanded; a relative one counts from the top level)
-    local top = git(root, { "rev-parse", "--show-toplevel" }) or root
     local active = git(top, { "rev-parse", "--path-format=absolute", "--git-path", "hooks" })
     local global = active and fsio.norm(active) .. "/pre-commit"
     if global and vim.uv.fs_realpath(global) ~= vim.uv.fs_realpath(own) then
@@ -249,8 +271,8 @@ local function locate(root)
     rebase_path = fsio.norm(common) .. "/hooks/pre-rebase",
     merge_path = fsio.norm(common) .. "/hooks/post-merge",
     prefix = prefix,
-    hooks_path = hooks_path ~= "" and hooks_path or nil,
-    pull_rebase = pull_rebase ~= "" and pull_rebase or nil,
+    hooks_path = hooks_path,
+    pull_rebase = pull_rebase,
   }
 end
 
@@ -271,6 +293,7 @@ end
 ---@param opts? { root?: string }
 ---@return Tasks.HookStatus|nil
 ---@return string|nil err
+---@return table|nil where  # what `locate` found (for `install`)
 function M.status(opts)
   local root, rerr = vault.root(opts)
   if not root then
@@ -313,7 +336,9 @@ function M.status(opts)
     },
     pull_rebase = where.pull_rebase,
     pull_rebase_ok = REBASING[where.pull_rebase or ""] == true,
-  }
+  },
+    nil,
+    where
 end
 
 ---@param path string
@@ -338,12 +363,11 @@ end
 ---@return Tasks.HookStatus|nil status  the states are what they were before; `pull_rebase_set` when it was set now
 ---@return string|nil err
 function M.install(opts)
-  local status, err = M.status(opts)
-  if not status then
+  local status, err, where = M.status(opts)
+  if not status or not where then
     return nil, err
   end
   local root = vault.root(opts) --[[@as string]]
-  local where = locate(root) --[[@as table]]
   local target = where.path
   local current = status.state
   if status.extras_run or status.other then

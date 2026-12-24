@@ -7,7 +7,9 @@ local uv = vim.uv or vim.loop
 -- The repositories a spec makes do not read the global git config of the machine: its `core.hooksPath` ran a chain of
 -- shell hooks at every commit, push and cherry-pick (a spec of `tasks push` took twice as long on Windows), and a hook
 -- or a setting there could decide a test. A spec that needs hooks sets `core.hooksPath` in its own repository.
-vim.env.GIT_CONFIG_GLOBAL = "/dev/null"
+-- `TESTS/gitconfig` takes its place: no background maintenance and no fsync for repositories that live for one spec.
+vim.env.GIT_CONFIG_GLOBAL =
+  vim.fs.normalize(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/gitconfig")
 
 local H = {}
 

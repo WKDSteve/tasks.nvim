@@ -3,7 +3,10 @@
 
 return function(H)
   local res = vim.system({ "git", "config", "--global", "--list" }, { text = true }):wait()
-  H.eq(vim.trim(res.stdout or ""), "", "a spec sees no global git config")
+  local seen = vim.split(vim.trim(res.stdout or ""), "\n", { plain = true })
+  table.sort(seen)
+  local want = { "core.fsync=none", "gc.auto=0", "maintenance.auto=false" }
+  H.eq(seen, want, "a spec sees TESTS/gitconfig and nothing of the machine's")
 
   local R =
     dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/vault_remote_fixture.lua")(H)
