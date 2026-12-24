@@ -25,6 +25,7 @@
 
 local fsio = require("tasks_nvim.fsio")
 local vault = require("tasks_nvim.vault")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -44,7 +45,7 @@ M.ATTRIBUTES = {
 ---@return string|nil err
 local function git(dir, args)
   local res = vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true }):wait()
-  if res.code ~= 0 then
+  if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end
   return vim.trim(res.stdout or "")
@@ -71,7 +72,7 @@ function M.driver(ancestor, ours, theirs)
     .system({ "git", "merge-file", "-q", work, ancestor, theirs }, { text = true })
     :wait()
   local result = "kept-ours"
-  if res.code == 0 then
+  if proc.code(res) == 0 then
     local merged = fsio.read(work)
     if merged and fsio.write_atomic(ours, merged) then
       result = "merged"

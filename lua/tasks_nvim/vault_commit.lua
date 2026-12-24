@@ -31,6 +31,7 @@ local index = require("tasks_nvim.index")
 local model = require("tasks_nvim.model")
 local mutate = require("tasks_nvim.mutate")
 local vault = require("tasks_nvim.vault")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -47,7 +48,7 @@ local function git(dir, args, o)
   local res = vim
     .system(vim.list_extend({ "git", "-C", dir }, args), { text = true, env = o.env, stdin = o.stdin })
     :wait()
-  if res.code ~= 0 then
+  if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end
   return res.stdout or ""
@@ -157,7 +158,7 @@ local function run_hook_file(top, name, args, env)
     return false, ("cannot run the %s hook: %s"):format(name, tostring(res))
   end
   local said = vim.trim((res.stdout or "") .. (res.stderr or ""))
-  return res.code == 0, said
+  return proc.code(res) == 0, said
 end
 
 ---Run the repository's hook `name` (`core.hooksPath` and `.git/hooks` count) with `args`; one that is not installed
@@ -185,7 +186,7 @@ local function run_hook(top, name, args, env)
   if res.code ~= 0 and git_without_hook_command() then
     return run_hook_file(top, name, args, env)
   end
-  return res.code == 0, said
+  return proc.code(res) == 0, said
 end
 
 ---Run `fn` with `GIT_INDEX_FILE` set for this process, so every git the engine starts (`index.stage_area`) works on

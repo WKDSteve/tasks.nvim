@@ -120,6 +120,11 @@ the version is not tagged yet (the repository is not published).
 - `tasks.check` called warnings about calendar entries (`time-unknown-type`, `time-unknown-attr`, `time-path-dangling`,
   `time-open-past`, `time-open-tz`) and findings of severity info errors; they are `warn` there and carry their mark in
   the text output.
+- A git or a hook ended by a signal (the OOM killer) counts as failed: `vim.system` reports it as `code = 0`, so a killed
+  `git merge-file` passed ours off as the merge (what the other session had written was gone), a killed `git stash show`
+  let `tasks push --sync` drop an autostash that is not in the tree, and a killed hook let the commit through. Half a
+  list of tags or changed paths is none. Spec `tasks_killed_git_spec`.
+
 - `tasks commit` works with a git before 2.36 (Ubuntu 22.04 has 2.34): without `git hook run` the hook file of
   `core.hooksPath` or `.git/hooks` runs itself, an installed hook can still refuse the commit, one that cannot be
   started is a refusal with the reason, and none installed is skipped. It used to fail every commit with "'hook' is not

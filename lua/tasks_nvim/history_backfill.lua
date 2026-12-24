@@ -27,6 +27,7 @@ local fsio = require("tasks_nvim.fsio")
 local history = require("tasks_nvim.history")
 local model = require("tasks_nvim.model")
 local vault = require("tasks_nvim.vault")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -44,7 +45,7 @@ local function git(dir, args, env)
   if not ok then
     return nil, "git cannot be started"
   end
-  if res.code ~= 0 then
+  if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end
   return res.stdout or ""

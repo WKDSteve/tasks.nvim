@@ -23,6 +23,7 @@ local model = require("tasks_nvim.model")
 local scan = require("tasks_nvim.scan")
 local vault = require("tasks_nvim.vault")
 local waits = require("tasks_nvim.waits")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -251,7 +252,7 @@ end
 local function git(dir, args, stdin)
   local res =
     vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true, stdin = stdin }):wait()
-  if res.code ~= 0 then
+  if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end
   return res.stdout or ""
