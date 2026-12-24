@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Reading a repository or a vault with git starts no program its own configuration names (with a lib.nvim that has
+  `lib.nvim.git.safe`); `commit`, `add` and `push` keep the hooks and filters. `tasks_nvim.git_cmd`, spec `tasks_git_read_spec`.
 - A vault in a folder that is really called `$NAME` (with that variable set) is listed as itself: moving, promoting or deleting a
   checklist entry takes its attachments along, `rename` follows a name through the calendar, and a contact with attachments is not deleted.
 - `--vault=.` and the vault of a linked worktree are the working directory, also when a folder on the way is called `$NAME`.

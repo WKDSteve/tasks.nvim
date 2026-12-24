@@ -13,6 +13,7 @@
 ---
 --- Not its job: the documents, writing the field, looking up tags.
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local fsio = require("tasks_nvim.fsio")
 local proc = require("tasks_nvim.proc")
 
@@ -290,14 +291,17 @@ function M.tag_reader(dir_of)
       cache[key] = false
       local dir = dir_of(repo)
       if dir then
-        local ok, job = pcall(vim.system, {
-          "git",
-          "-C",
-          dir,
-          "for-each-ref",
-          "--format=%(refname:short)\t%(creatordate:short)",
-          "refs/tags",
-        }, { text = true })
+        local ok, job = pcall(
+          vim.system,
+          git_cmd.cmd({
+            "-C",
+            dir,
+            "for-each-ref",
+            "--format=%(refname:short)\t%(creatordate:short)",
+            "refs/tags",
+          }),
+          { text = true }
+        )
         local res = ok and job:wait(30000) or nil
         if res and proc.code(res) == 0 then
           local tags = {}

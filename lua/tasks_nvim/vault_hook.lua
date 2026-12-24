@@ -32,6 +32,7 @@
 --- Not its job: the check itself (`index.stage_area` with `check`), or `core.hooksPath` (a global hooks folder must
 --- hand over to `.git/hooks`, as the one of `setup-claude-code` does).
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local fsio = require("tasks_nvim.fsio")
 local proc = require("tasks_nvim.proc")
 local vault = require("tasks_nvim.vault")
@@ -68,7 +69,7 @@ local REBASING = { ["true"] = true, merges = true, interactive = true, i = true,
 ---@return string|nil stdout
 ---@return string|nil err
 local function git(dir, args)
-  local res = vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true }):wait()
+  local res = vim.system(git_cmd.cmd(vim.list_extend({ "-C", dir }, args)), { text = true }):wait()
   if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end

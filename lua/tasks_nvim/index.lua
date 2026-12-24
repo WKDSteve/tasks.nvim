@@ -17,6 +17,7 @@
 ---
 --- Not its job: finding tasks (`scan`) or any UI around the result.
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local events = require("tasks_nvim.events")
 local fsio = require("tasks_nvim.fsio")
 local model = require("tasks_nvim.model")
@@ -250,8 +251,9 @@ end
 ---@return string|nil stdout
 ---@return string|nil err
 local function git(dir, args, stdin)
-  local res =
-    vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true, stdin = stdin }):wait()
+  local res = vim
+    .system(git_cmd.cmd(vim.list_extend({ "-C", dir }, args)), { text = true, stdin = stdin })
+    :wait()
   if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end

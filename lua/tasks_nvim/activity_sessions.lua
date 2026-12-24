@@ -9,6 +9,7 @@
 ---
 --- Not its job: the figures per day (`activity`), the code repositories, the contract document (`contract.activity`).
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local proc = require("tasks_nvim.proc")
 
 local M = {}
@@ -190,8 +191,7 @@ end
 ---@return boolean|string info                # truncated, or why there is none (`no_git`, `no_repository`, `git_failed`)
 function M.read(root, since)
   local from = require("tasks_nvim.model").add_days(since, -LEAD_DAYS)
-  local cmd = {
-    "git",
+  local cmd = git_cmd.cmd({
     "-C",
     root,
     "-c",
@@ -207,7 +207,7 @@ function M.read(root, since)
     tostring(M.MAX_COMMITS + 1),
     "--",
     ".",
-  }
+  })
   local ok, res = pcall(function()
     return vim.system(cmd, { text = true, timeout = M.TIMEOUT_MS }):wait()
   end)

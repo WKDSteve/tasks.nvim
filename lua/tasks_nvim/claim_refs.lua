@@ -26,6 +26,7 @@
 ---
 --- Not its job: the rules of a claim (`claims`), and any other ref of the repository.
 
+local git_cmd = require("tasks_nvim.git_cmd")
 local fsio = require("tasks_nvim.fsio")
 local proc = require("tasks_nvim.proc")
 local vault = require("tasks_nvim.vault")
@@ -76,7 +77,7 @@ end
 ---@return string raw  # stdout, also of a call that failed
 local function git(root, args, o)
   o = o or {}
-  local cmd = vim.list_extend({ "git", "-C", root }, args)
+  local cmd = git_cmd.cmd(vim.list_extend({ "-C", root }, args))
   local ok, job = pcall(vim.system, cmd, {
     stdin = o.stdin,
     timeout = o.timeout,
