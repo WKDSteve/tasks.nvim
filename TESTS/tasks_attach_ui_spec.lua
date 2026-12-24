@@ -66,11 +66,33 @@ return function(H)
     return assert(mutate.new("lib.nvim", { root = root, today = F.TODAY, title = title }))
   end
 
+  ---`cmd.attach_screenshot` and its answer, which comes on a later tick.
+  ---@param id string
+  ---@return table|nil res
+  local function shoot(id)
+    local answers, res = 0, nil
+    cmd.attach_screenshot(id, nil, function(r)
+      answers, res = answers + 1, r
+    end)
+    vim.wait(2000, function()
+      return answers > 0
+    end, 5)
+    eq(answers, 1, "attach_screenshot answered once for " .. id)
+    return res
+  end
+  ---Wait until `text` was said.
+  ---@param text string
+  local function wait_said(text)
+    return vim.wait(2000, function()
+      return said():find(text, 1, true) ~= nil
+    end, 5)
+  end
+
   local ok_run, err = pcall(function()
     -- ── the clipboard image is attached, and the task becomes a folder task ──
     local t1 = new_task("From the clipboard")
     seam(PNG)
-    local res = cmd.attach_screenshot(t1.id)
+    local res = shoot(t1.id)
     ok(res, "the clipboard image is attached")
     local folder = scan.find(t1.id, { root = root })
     ok(
@@ -202,6 +224,86 @@ return function(H)
       end, 5)
       has(said(), "no image in the clipboard", "an empty clipboard says so")
 
+      -- ── `attach_screenshot` (the dashboard, the form) does not wait either ──
+      local calls = #spawned
+      local answers = {}
+      local function shot_later(id, opts)
+        cmd.attach_screenshot(id, opts, function(got, dropped)
+          answers[#answers + 1] = { id = id, res = got, dropped = dropped }
+        end)
+        calls = calls + 1
+        eq(#spawned, calls, "attach_screenshot started the clipboard program")
+        return spawned[calls]
+      end
+      local function answered(n)
+        return vim.wait(2000, function()
+          return #answers >= n
+        end, 5)
+      end
+      local held = {}
+      local t10 = new_task("Shot later")
+      notes = {}
+      local job = shot_later(t10.id, {
+        hold = function(write)
+          held[#held + 1] = #shots_of(t10.id)
+          write()
+          held[#held + 1] = #shots_of(t10.id)
+        end,
+      })
+      eq(#answers, 0, "no answer before the program ends")
+      eq(#held, 0, "nothing is held while the program runs")
+      job.on_exit({ code = 0, stdout = PNG })
+      ok(answered(1) and answers[1].res, "the image is attached once it is there: " .. said())
+      eq(held, { 0, 1 }, "the writing, and only it, ran inside `hold`")
+
+      -- a newer attach to the same task drops the older one, whichever entry it came from
+      local t11 = new_task("Shot twice")
+      answers, notes = {}, {}
+      local older = shot_later(t11.id)
+      from_clipboard(t11.id)
+      calls = calls + 1
+      local newer = spawned[calls]
+      older.on_exit({ code = 0, stdout = PNG })
+      ok(answered(1), "the older one answers")
+      eq(answers[1].dropped, true, "...that it was dropped")
+      eq(#shots_of(t11.id), 0, "...and wrote nothing")
+      newer.on_exit({ code = 0, stdout = PNG })
+      ok(attached_said(t11.id), "the newer one attaches")
+      eq(#shots_of(t11.id), 1, "one screenshot")
+
+      -- no longer wanted: neither the clipboard image nor the newest screenshot is attached
+      local late = H.tmpdir() .. "/late"
+      vim.fn.mkdir(late, "p")
+      local late_fh = assert(io.open(late .. "/Late.png", "wb"))
+      late_fh:write(PNG)
+      late_fh:close()
+      vim.uv.fs_utime(late .. "/Late.png", NOW - 30, NOW - 30)
+      cmd.attach_opts.dirs = { late }
+      local t12 = new_task("Shot unwanted")
+      answers, notes = {}, {}
+      shot_later(t12.id, {
+        cancelled = function()
+          return true
+        end,
+      }).on_exit({ code = 1, stdout = "" })
+      ok(answered(1) and answers[1].dropped, "a cancelled call is dropped")
+      eq(#shots_of(t12.id), 0, "the fallback is not taken for it")
+      eq(said(), "", "and says nothing")
+
+      -- an empty clipboard: the newest screenshot, once the program has said so
+      answers, held = {}, {}
+      job = shot_later(t12.id, {
+        hold = function(write)
+          held[#held + 1] = true
+          write()
+        end,
+      })
+      eq(#shots_of(t12.id), 0, "the fallback waits for the clipboard's answer")
+      job.on_exit({ code = 1, stdout = "" })
+      ok(answered(1) and answers[1].res, "the newest screenshot is attached: " .. said())
+      eq(#shots_of(t12.id), 1, "one screenshot")
+      eq(#held, 1, "its writing is held too")
+
       -- an older lib.nvim without save_async: `save`, which waits (here for its replaced runner)
       package.loaded["lib.nvim.clipboard_image"] = { save = real_clip.save }
       cmd.attach_opts.clipboard.system = function()
@@ -229,7 +331,7 @@ return function(H)
     local t2 = new_task("From a screenshot")
     notes = {}
     seam("", shots)
-    local res2 = cmd.attach_screenshot(t2.id)
+    local res2 = shoot(t2.id)
     ok(res2, "with nothing on the clipboard the newest screenshot is attached")
     eq(
       res2.source ~= nil and res2.source:find("clipboard", 1, true) == nil,
@@ -242,7 +344,7 @@ return function(H)
     local before = H.read(scan.find(t3.id, { root = root }).path)
     notes = {}
     seam("")
-    eq(cmd.attach_screenshot(t3.id), nil, "no image anywhere: nothing is attached")
+    eq(shoot(t3.id), nil, "no image anywhere: nothing is attached")
     local after = scan.find(t3.id, { root = root })
     eq(H.read(after.path), before, "the task file is as it was")
     eq(vim.uv.fs_stat(vim.fs.dirname(after.path) .. "/assets"), nil, "no assets folder was made")
@@ -267,6 +369,7 @@ return function(H)
     notes = {}
     seam(PNG)
     run_form(3, "Form with a shot")
+    ok(wait_said("attached lib.nvim/form-with-a-shot"), "the attach follows: " .. said())
     local made =
       assert(scan.find("lib.nvim/form-with-a-shot", { root = root }), "the task was created")
     ok(made.path:match("/form%-with%-a%-shot/form%-with%-a%-shot%.md$"), "as a folder task")
@@ -315,6 +418,7 @@ return function(H)
     notes = {}
     seam("")
     run_form(3, "Form without a shot")
+    wait_said("no screenshot attached to lib.nvim/form-without-a-shot")
     local bare =
       assert(scan.find("lib.nvim/form-without-a-shot", { root = root }), "the task is made anyway")
     eq(
@@ -362,9 +466,11 @@ return function(H)
       cb(nil)
     end
     dash.open({ tasks = {}, root = root, filter = {} }, { persist = false, backend = "select" })
-    vim.wait(100, function()
-      return false
-    end)
+    eq(menus, 2, "the list does not come back before the image is there")
+    vim.wait(2000, function()
+      return menus >= 3
+    end, 5)
+    eq(menus, 3, "then it is opened once more")
     local dashed = assert(scan.find(t4.id, { root = root }))
     eq(
       #vim.fn.glob(vim.fs.dirname(dashed.path) .. "/assets/*", false, true),

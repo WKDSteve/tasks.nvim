@@ -365,6 +365,94 @@ return function(H)
     )
     reset_fixture()
 
+    -- ── `ga`: the clipboard program is not waited for, its writing causes one scan ──
+    local real_system = vim.system
+    local clip_jobs = {}
+    vim.system = function(argv, o, on_exit) ---@diagnostic disable-line: duplicate-set-field
+      if argv[1] ~= "wl-paste" then
+        return real_system(argv, o, on_exit)
+      end
+      clip_jobs[#clip_jobs + 1] = on_exit
+      return {
+        wait = function()
+          error("ga waited for the clipboard program", 0)
+        end,
+      }
+    end
+    local no_shots = H.tmpdir() .. "/no-screenshots"
+    vim.fn.mkdir(no_shots, "p")
+    cmd.attach_opts = {
+      root = root,
+      dirs = { no_shots },
+      clipboard = {
+        platform = "linux",
+        has = function(exe)
+          return exe == "wl-paste"
+        end,
+      },
+    }
+    local ga_ok, ga_err = pcall(function()
+      local alpha_dir = root .. "/lib.nvim/ROADMAP/tasks/alpha"
+      local IMAGE = { code = 0, stdout = "\137PNG\r\n\26\nimage-bytes" }
+      close_all()
+      cmd.list({ flags = {}, args = {} })
+      p = opened(4)
+      flush(300)
+      p:focus("list")
+      flush()
+      eq(assert(p:current()).task.id, "lib.nvim/alpha")
+      loads0 = loads
+      keys("ga")
+      eq(#clip_jobs, 1, "ga asked the clipboard program")
+      eq(vim.uv.fs_stat(alpha_dir), nil, "and nothing is written before it answers")
+      eq(loads, loads0, "nor is the list read again")
+
+      -- the watcher is not deaf meanwhile: a change from outside shows
+      change_until(function()
+        add("lib.nvim", "aaa", "Newcomer", "doing", { { "prio", "1" } })
+      end, function()
+        local pp = current_picker()
+        return pp ~= nil and pp:count() == 5 and not pp.finder.task:running()
+      end, "a new task while the clipboard program runs")
+      flush(500)
+      asked, loads0 = 0, loads
+      clip_jobs[1](IMAGE)
+      ok(
+        wait_for(function()
+          return loads > loads0
+        end),
+        "the list is read again once the image is attached"
+      )
+      flush(900)
+      ok(vim.uv.fs_stat(alpha_dir .. "/alpha.md"), "alpha is a folder task now")
+      eq(loads - loads0, 1, "exactly one scan: the echo of the attach is muted")
+      eq(asked, 0, "the watcher did not even ask")
+      eq(assert(p:current()).task.id, "lib.nvim/alpha", "the cursor stays on the task")
+
+      -- closed before the clipboard answered: nothing is attached, and it is said
+      keys("ga")
+      eq(#clip_jobs, 2)
+      close_all()
+      clip_jobs[2](IMAGE)
+      ok(
+        wait_for(function()
+          return said():find("the dashboard was closed", 1, true) ~= nil
+        end),
+        "a dropped attach is said"
+      )
+      eq(
+        #vim.fn.glob(alpha_dir .. "/assets/screenshots/*", false, true),
+        1,
+        "the closed dashboard attached nothing more"
+      )
+    end)
+    vim.system = real_system
+    cmd.attach_opts = nil
+    close_all()
+    vim.fn.delete(root .. "/lib.nvim/ROADMAP/tasks/alpha", "rf")
+    reset_fixture()
+    ok(ga_ok, tostring(ga_err))
+
     -- ── closing releases everything ───────────────────────────────────────
     close_all()
     eq(

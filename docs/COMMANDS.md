@@ -109,7 +109,7 @@ opened with them) or "clear all", then a value (`(any)` clears one chip) |
 | `J` / `K` | stage view: move the task down / up among its stage's tasks: `order` becomes a fraction between the two neighbours, nothing is renumbered. `order` only breaks ties behind status and prio, so the move shows among tasks of equal status and prio |
 | `r` | rescan the vault now (the list also refreshes by itself, see "Live refresh"); keeps the cursor task and the marks |
 | `gp` | preview the task file under the cursor in the browser through mdview.nvim ([Browser preview](#browser-preview-mdview)); the single-task menu of the plain fallback has "preview the file (mdview)" |
-| `ga` | attach a screenshot to the task under the cursor: the clipboard image, else the newest screenshot (`attach.screenshot_dirs`, `attach.max_age_s`), the same as `:Tasks attach <id> from=clipboard\|latest`; the task becomes a folder task and the link is copied to the `+` register (nothing available: one message, nothing attached). The single-task menu of the plain fallback has "attach a screenshot" |
+| `ga` | attach a screenshot to the task under the cursor: the clipboard image, else the newest screenshot (`attach.screenshot_dirs`, `attach.max_age_s`), the same as `:Tasks attach <id> from=clipboard\|latest`; the task becomes a folder task and the link is copied to the `+` register (nothing available: one message, nothing attached). The editor does not wait for the clipboard tool: the attach follows when it has answered, a second `ga` on the same task before that replaces the first, and closing the dashboard drops it (a message says so). The single-task menu of the plain fallback has "attach a screenshot" |
 | `gb` / `gr` | the Backlog picker (`:Tasks folder <area> backlog`) / `ROADMAP/ROADMAP.md` of the area under the cursor |
 | `gh` / `gH` | hand the task under the cursor to an agent, the same as `:Tasks agent <id> mode=prefill` / `mode=run` (see `:Tasks agent` below): ai-desktop's job intake, else ai.nvim; it says what happened and asks where `:Tasks agent` asks. Only while the AI functions are on (`setup({ ai = ... })`): otherwise neither key nor help line nor menu entry. The single-task menu of the plain fallback has "hand to an agent (prefill)" and "hand to an agent and run it" |
 | `g?` | key help float (any key closes it) |
@@ -255,7 +255,7 @@ form asks **"Attach assets?"**: *Yes* creates a folder task (`<slug>/<slug>.md`,
 `--folder` does), makes `assets/` and opens the file explorer on it (filetree.nvim's
 `:Filetree open` when installed, else Neovim's directory browser); *Yes, attach a screenshot* creates the
 folder task too and attaches the clipboard image to it, else the newest screenshot (as
-`:Tasks attach <id> from=clipboard|latest`; the link goes into the new task, which opens); without an image
+`:Tasks attach <id> from=clipboard|latest`; the link goes into the new task, which opens, once the clipboard tool has answered); without an image
 anywhere the task is still made and one message says that nothing was attached; *No* creates a plain task
 file; `<Esc>` / `q` creates nothing and leaves the form open with everything typed. The task is written by `tasks.mutate.new`, the one write path the CLI uses as well; an
 error of the engine (a tag with a forbidden character, say) is shown in the form, which stays

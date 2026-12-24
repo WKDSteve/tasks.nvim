@@ -1444,14 +1444,29 @@ local function open_picker(engine, Snacks, state)
       if not task then
         return
       end
-      -- The task becomes a folder task (its file moves): the watcher is held so that is not read as an outside
-      -- change, and the list is read again once.
-      local res = held(function()
-        return cmd().attach_screenshot(task.id)
+      -- The image comes later (the clipboard program is not waited for). Then the task becomes a folder task (its
+      -- file moves): the watcher is held for that writing, so it is not read as an outside change, and the list is
+      -- read again once. While the program runs the watcher stays on: a change from outside shows as always.
+      local wrote = false
+      cmd().attach_screenshot(task.id, {
+        cancelled = function()
+          return picker.closed == true
+        end,
+        hold = function(write)
+          wrote = true
+          held(write)
+        end,
+      }, function(_, dropped)
+        if dropped and picker.closed then
+          notify.info(
+            ("no screenshot attached to %s: the dashboard was closed before the clipboard answered"):format(
+              task.id
+            )
+          )
+        elseif wrote then
+          refresh_keep(picker, true)
+        end
       end)
-      if res then
-        refresh_keep(picker, true)
-      end
     end,
     tasks_backlog = function(picker)
       local task = current_task(picker)
@@ -1760,8 +1775,12 @@ local function open_select(state)
       {
         label = "attach a screenshot (clipboard, else newest)",
         run = function()
-          cmd().attach_screenshot(task.id)
-          again()
+          -- the list comes back when the image is there: the attach moves the task's file
+          cmd().attach_screenshot(task.id, nil, function(_, dropped)
+            if not dropped then
+              again()
+            end
+          end)
         end,
       },
       {

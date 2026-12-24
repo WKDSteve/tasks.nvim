@@ -32,6 +32,12 @@ return {
     docs = "docs/COMMANDS.md",
   },
   {
+    id = "tasks.attach-screenshot",
+    title = "ga in the dashboard (and the answer of the new-task form) attaches the clipboard image, else the newest screenshot",
+    surface = { "keymap:ga" },
+    docs = "docs/COMMANDS.md",
+  },
+  {
     id = "tasks.cli-index-staged",
     title = "tasks index <area> --staged builds the index from git's staging area and stages it",
     surface = { "cli:tasks index --staged" },

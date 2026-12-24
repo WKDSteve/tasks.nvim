@@ -36,6 +36,7 @@ local M = {}
 ---@field exact? boolean                     # `upload`: the asset is called `name` or nothing is attached (no counter).
 ---@field kind? string                       # The asset kind (default: `screenshot` for clipboard and latest).
 ---@field cancelled? fun(): boolean          # `attach_async`: asked before anything is written; true drops the call.
+---@field hold? fun(write: fun())            # Runs `write`, which does all the writing, at once (a watcher mutes it).
 
 ---The folders screenshots usually land in, per system.
 ---@param os_name? "windows"|"macos"|"linux"
@@ -117,6 +118,15 @@ end
 ---@return table|nil res
 ---@return string|nil err
 local function place(id, mode, src, ext, opts)
+  if opts.hold then
+    local res, err
+    local unheld = vim.tbl_extend("force", {}, opts)
+    unheld.hold = nil
+    opts.hold(function()
+      res, err = place(id, mode, src, ext, unheld)
+    end)
+    return res, err
+  end
   local base = {
     root = opts.root,
     today = opts.today,

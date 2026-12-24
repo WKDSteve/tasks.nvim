@@ -3023,10 +3023,22 @@ local function insert_at_cursor(path, text)
   return false
 end
 
----Task id -> the number of its newest `:Tasks attach <id> from=clipboard`: an older one for the same task whose image
----comes later is dropped. The token belongs to the task: an attach to another task meanwhile is a wish of its own.
+---Task id -> the number of its newest clipboard attach (`:Tasks attach <id> from=clipboard`, `M.attach_screenshot`):
+---an older one for the same task whose image comes later is dropped. The token belongs to the task: an attach to
+---another task meanwhile is a wish of its own.
 ---@type table<string, integer>
 local clipboard_attach_seq = {}
+
+---Take the next number for `id`: every clipboard attach to that task still waiting is an older one from now on.
+---@param id string
+---@return fun(): boolean superseded  # Whether a newer one was started since.
+local function next_clipboard_attach(id)
+  local seq = (clipboard_attach_seq[id] or 0) + 1
+  clipboard_attach_seq[id] = seq
+  return function()
+    return seq ~= clipboard_attach_seq[id]
+  end
+end
 
 ---Say what an attach did, and put its link where it can be pasted: at the cursor of the task when it is open in a
 ---window, else into the `+` register.
@@ -3109,9 +3121,6 @@ function M.task_attach(ctx)
     end
     if from == "clipboard" then
       local source = require("tasks_nvim.attach_source")
-      local target = ctx.args.id
-      local seq = (clipboard_attach_seq[target] or 0) + 1
-      clipboard_attach_seq[target] = seq
       -- `M.attach_opts`: the seam of the specs (a fake clipboard, the vault).
       local base = M.attach_opts or {}
       source.attach_async(
@@ -3121,9 +3130,7 @@ function M.task_attach(ctx)
           name = name,
           kind = kind,
           root = base.root or vault.root(),
-          cancelled = function()
-            return seq ~= clipboard_attach_seq[target]
-          end,
+          cancelled = next_clipboard_attach(ctx.args.id),
         }),
         function(cres, cerr)
           if cerr == source.CANCELLED then
@@ -3162,26 +3169,50 @@ end
 ---one entry the new-task form and the dashboard share with `:Tasks attach <id> from=...`: the same
 ---`attach_source`, the same report, no second way. With neither source there is one message that names both
 ---and nothing is attached (the task itself is not touched).
+---
+---Does not wait for the clipboard program (on Windows a PowerShell start): the attach and its report follow when it
+---has answered. A newer clipboard attach to the same task drops an older one still waiting, before it wrote anything;
+---`opts.cancelled` drops it too (a dashboard that was closed). The vault is the one of the call.
 ---@param id string  # `<area>/<slug>`
----@return table|nil res  # the result of `attach_source.attach`; nil: nothing attached
-function M.attach_screenshot(id)
+---@param opts? { cancelled?: fun(): boolean, hold?: fun(write: fun()) }  # as in `attach_source`
+---@param on_done? fun(res: table|nil, dropped: boolean)  # the result of `attach_source.attach`; nil: nothing attached
+function M.attach_screenshot(id, opts, on_done)
+  opts = opts or {}
+  on_done = on_done or function() end
   local source = require("tasks_nvim.attach_source")
   -- `M.attach_opts`: the seam of the specs (a fake clipboard, a folder, the clock).
   local base = M.attach_opts or {}
   local before = scan.find(id)
-  local res, clip_err = source.attach(id, "clipboard", base)
-  local latest_err
-  if not res then
-    res, latest_err = source.attach(id, "latest", base)
-  end
-  if not res then
-    notify.warn(
-      ("no screenshot attached to %s: %s; %s"):format(id, tostring(clip_err), tostring(latest_err))
-    )
-    return nil
-  end
-  report_attach(res, before)
-  return res
+  local superseded = next_clipboard_attach(id)
+  local asked = vim.tbl_extend("force", base, {
+    root = base.root or vault.root(),
+    hold = opts.hold,
+    cancelled = function()
+      return superseded() or (opts.cancelled ~= nil and opts.cancelled())
+    end,
+  })
+  source.attach_async(id, "clipboard", asked, function(res, clip_err)
+    if clip_err == source.CANCELLED then
+      on_done(nil, true)
+      return
+    end
+    local latest_err
+    if not res then
+      res, latest_err = source.attach(id, "latest", asked)
+    end
+    if res then
+      report_attach(res, before)
+    else
+      notify.warn(
+        ("no screenshot attached to %s: %s; %s"):format(
+          id,
+          tostring(clip_err),
+          tostring(latest_err)
+        )
+      )
+    end
+    on_done(res, false)
+  end)
 end
 
 ---`:Tasks done <id> [done_in=...] [commits=repo@sha,...] [date=YYYY-MM-DD] [outcome=seen reason=...] [--yes]`
