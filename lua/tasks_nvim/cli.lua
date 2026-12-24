@@ -1556,8 +1556,8 @@ function commands.order(ctx)
   if opt.format == "json" then
     ctx.say(vim.json.encode({
       variant = variant,
-      entries = #order.entries > 0 and order.entries or vim.empty_dict(),
-      held = #order.held > 0 and order.held or vim.empty_dict(),
+      entries = order.entries,
+      held = order.held,
     }))
   else
     for i, e in ipairs(order.entries) do

@@ -69,6 +69,24 @@ return function(H)
   eq(code, 0)
   ok(text:find("1  lib.nvim/base", 1, true), text)
   ok(text:find("not ordered:", 1, true), text)
+  -- a parked task holds what it blocks; what only comes after it goes on
+  task("hard", { prio = 1, blocked_by = "[lib.nvim/idea]" })
+  task("soft", { prio = 1, after = "[lib.nvim/idea]" })
+  local with_parked, waiting, parked_doc = order()
+  ok(with_parked:find("soft", 1, true), with_parked)
+  ok(not with_parked:find("hard", 1, true), with_parked)
+  ok(waiting:find("hard", 1, true), waiting)
+  for _, e in ipairs(parked_doc.held) do
+    if e.id == "lib.nvim/hard" then
+      eq(e.why, "waits for lib.nvim/idea")
+    end
+  end
+
+  -- an empty list is a list
+  local _, json = run({ "order", "cascade.nvim", "--format=json" })
+  ok(json:find('"entries":[]', 1, true), json)
+  ok(json:find('"held":[]', 1, true), json)
+
   eq((run({ "order" })), 2)
   eq((run({ "order", "lib.nvim", "--variant=nope" })), 2)
 end
