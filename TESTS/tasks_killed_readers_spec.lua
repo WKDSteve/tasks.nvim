@@ -13,16 +13,21 @@ return function(H)
 
   ---Run `fn` while every process that ends well is told to have been killed.
   ---@param fn fun(): any, any
+  ---@param only? string  only the commands that have this word
+  ---@param code? integer  what it is told to have ended with (124: a timeout)
   ---@return any, any
-  local function killed(fn)
+  local function killed(fn, only, code)
     local real = vim.system
-    local function told(res)
-      if res.code ~= 0 then
-        return res
+    local function teller(cmd)
+      return function(res)
+        if res.code ~= 0 or (only and not vim.tbl_contains(cmd, only)) then
+          return res
+        end
+        return vim.tbl_extend("force", res, { code = code or 0, signal = 9 })
       end
-      return vim.tbl_extend("force", res, { signal = 9 })
     end
     vim.system = function(cmd, opts, on_exit)
+      local told = teller(cmd)
       local job = real(cmd, opts, on_exit and function(res)
         on_exit(told(res))
       end or nil)
@@ -81,4 +86,26 @@ return function(H)
   end
   local _, err = killed(dates_async)
   ok(tostring(err):find("exit 137", 1, true), "and the reason is told: " .. tostring(err))
+
+  -- the reason is the signal or the time, never the half of a log git got to
+  _, err = killed(readers["busy.commits"])
+  eq(err, "git was killed by signal 9", "busy.commits: the reason of a killed git")
+  _, err = killed(readers["busy.commits"], nil, 124)
+  eq(err, "no answer from git within 30 s", "busy.commits: the reason of a git that was too slow")
+
+  -- plan_history: each of its git calls
+  local plan_file = root .. "/lib.nvim/ROADMAP/plans/way.md"
+  H.write(plan_file, "---\ntitle: Way\nstatus: active\nphase_order: [one]\n---\n")
+  R.git(root, { "add", "." })
+  R.git(root, { "commit", "-q", "-m", "a plan" })
+  local function history()
+    return assert(require("tasks_nvim.plan_history").of("lib.nvim/way", { root = root }))
+  end
+  local whole = history()
+  ok(whole.history and whole.start, "plan_history: control, a git that ends has the days")
+  for _, word in ipairs({ "rev-parse", "log" }) do
+    local half = killed(history, word)
+    eq(half.history, false, "plan_history: a killed git " .. word .. " has none")
+    ok(half.why and half.why ~= "", "plan_history: and says why")
+  end
 end

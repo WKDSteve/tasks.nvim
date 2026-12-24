@@ -142,6 +142,14 @@ local function git(dir, args)
   end
   local res = job:wait(30000)
   if proc.code(res) ~= 0 then
+    local signal = res.signal or 0
+    if signal ~= 0 then
+      -- what it printed up to then is half an answer, no reason
+      local said = vim.trim(res.stderr or "")
+      local why = res.code == 124 and "no answer from git within 30 s"
+        or ("git was killed by signal %d"):format(signal)
+      return nil, said ~= "" and said or why
+    end
     return nil, vim.trim((res.stderr or "") .. (res.stdout or ""))
   end
   return res.stdout or "", nil
