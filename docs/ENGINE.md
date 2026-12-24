@@ -1899,5 +1899,6 @@ place set by hand, due date, value per effort, effort; `--variant=quick` by valu
 - **Apart, with the reason:** parked tasks, decisions, a `start` day still to come, blockers outside the area, cycles, and
   whatever is blocked by one of those. An `after` (or a stage without a gate) to such a task holds nothing back.
 - **The reason** of a line names the figures, `for me` / `for pair`, and who has claimed the task.
-- `--actor=cdx|me|pair|none` shows the lines of that actor only; the order is reckoned over all of them.
+- `--actor=cdx|me|pair|none` shows the ordered lines of that actor only (what is listed apart stays whole); the order is
+  reckoned over all of them.
 - `--format=json` prints `{ variant, entries: [{ id, why, actor?, claimed_by? }], held: [{ id, why }] }`.

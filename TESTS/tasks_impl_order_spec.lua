@@ -144,6 +144,20 @@ return function(H)
   ok(not cdx_held:find("agents", 1, true), cdx_held)
   eq((order({ "--actor=me" })), "mine")
 
+  -- several held blockers: the first one the task names is told, whichever was found first
+  local tail = {}
+  for i = 1, 12 do
+    task("link" .. i, { prio = 3, blocked_by = "[lib.nvim/behind]" })
+    task("tail" .. i, { prio = 3, blocked_by = ("[lib.nvim/link%d, lib.nvim/ask]"):format(i) })
+    tail["lib.nvim/tail" .. i] = "waits for lib.nvim/link" .. i
+  end
+  local _, _, many = order()
+  local told = {}
+  for _, e in ipairs(many.held) do
+    told[e.id] = tail[e.id] and e.why or nil
+  end
+  eq(told, tail)
+
   -- an empty list is a list
   local _, json = run({ "order", "cascade.nvim", "--format=json" })
   ok(json:find('"entries":[]', 1, true), json)

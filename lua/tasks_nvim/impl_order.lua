@@ -173,16 +173,26 @@ function M.build(plan, index, opts)
     end
   end
 
-  -- what is blocked by a held task is held too, however long the chain; the first blocker the task names is told
-  local spread = true
+  -- what is blocked by a held task is held too, however long the chain
+  local spread, behind = true, {}
   while spread do
     spread = false
     for id in pairs(rest) do
       for _, b in ipairs(nodes[id].open_blockers) do
         if held[b] then
-          held[id], rest[id], spread = "waits for " .. b, nil, true
+          held[id], rest[id], spread = "waits", nil, true
+          behind[#behind + 1] = id
           break
         end
+      end
+    end
+  end
+  -- the reason names the first held blocker the task lists; told only now, so it is the same on every call
+  for _, id in ipairs(behind) do
+    for _, b in ipairs(nodes[id].open_blockers) do
+      if held[b] then
+        held[id] = "waits for " .. b
+        break
       end
     end
   end
