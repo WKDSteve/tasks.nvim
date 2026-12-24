@@ -5,6 +5,7 @@
 
 local backlog_cache = require("tasks_nvim.backlog_cache")
 local fsio = require("tasks_nvim.fsio")
+local git_cmd = require("tasks_nvim.git_cmd")
 local release = require("tasks_nvim.release")
 local scan = require("tasks_nvim.scan")
 local vault = require("tasks_nvim.vault")
@@ -34,7 +35,7 @@ M.SCHEMA = "tasks-release-notes/1"
 ---@return string|nil out
 ---@return string|nil err
 local function git(dir, args)
-  local cmd = vim.list_extend({ "git", "-C", dir }, args)
+  local cmd = git_cmd.cmd(vim.list_extend({ "-C", dir }, args))
   local ok, proc = pcall(vim.system, cmd, { text = true })
   if not ok then
     return nil, "git cannot be run"

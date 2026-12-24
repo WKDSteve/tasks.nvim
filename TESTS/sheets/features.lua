@@ -68,6 +68,12 @@ return {
     docs = "docs/COMMANDS.md",
   },
   {
+    id = "tasks.cli-release-notes",
+    title = "tasks release-notes <repo>@<tag>: the tasks by their commits since the tag before, and the plans that aim at the tag",
+    surface = { "cli:tasks release-notes" },
+    docs = "docs/COMMANDS.md",
+  },
+  {
     id = "tasks.meetings",
     title = ":Tasks meeting new|open|list|close: meeting notes through the write door, whose documents carry the engine's commit",
     surface = { "command:Tasks meeting" },

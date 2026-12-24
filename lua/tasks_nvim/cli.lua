@@ -5123,7 +5123,7 @@ commands["release-notes"] = function(ctx)
       doc[key] = json.array(doc[key])
     end
     ctx.say(json.encode(doc))
-    return 0
+    return #doc.incomplete > 0 and 1 or 0
   end
   ctx.say(("%s@%s\tsince %s"):format(doc.repo, doc.tag, doc.previous or "the first commit"))
   for _, t in ipairs(doc.tasks) do

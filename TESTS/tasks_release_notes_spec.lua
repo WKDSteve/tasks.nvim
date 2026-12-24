@@ -70,7 +70,16 @@ return function(H)
     "updated: 2026-01-01",
   })
 
+  -- a git call goes through `git_cmd`: a foreign checkout's configuration starts no program while it is only read
+  local git_cmd = require("tasks_nvim.git_cmd")
+  local cmd_was, asked = git_cmd.cmd, {}
+  git_cmd.cmd = function(args, env)
+    asked[args[3]] = true
+    return cmd_was(args, env)
+  end
   local doc, err = notes.collect("app@v0.2.0", { root = root, repos_dir = repos })
+  git_cmd.cmd = cmd_was
+  eq(asked, { ["rev-parse"] = true, ["for-each-ref"] = true, ["rev-list"] = true })
   ok(doc, err)
   eq(doc.previous, "v0.1.0")
   eq(#doc.tasks, 2, vim.inspect(doc.tasks))
@@ -103,6 +112,18 @@ return function(H)
   has(table.concat(said, "\n"), "app/inside")
   eq(run({ "release-notes", "app@v0.2.0", "--format=json" }), 0)
   eq(vim.json.decode(table.concat(said, "\n")).schema, "tasks-release-notes/1")
+  -- a list that may be short says so with the exit code, in both formats
+  local collect_was = notes.collect
+  notes.collect = function(...)
+    local found, why = collect_was(...)
+    found.incomplete = { "app/ROADMAP/tasks/locked.md" }
+    return found, why
+  end
+  eq(run({ "release-notes", "app@v0.2.0" }), 1)
+  has(table.concat(warned, "\n"), "locked.md")
+  eq(run({ "release-notes", "app@v0.2.0", "--format=json" }), 1)
+  eq(#vim.json.decode(table.concat(said, "\n")).incomplete, 1)
+  notes.collect = collect_was
   -- no answer is never an empty list
   eq(run({ "release-notes", "app@v9.9.9" }), 2)
   has(table.concat(warned, "\n"), "no tag v9.9.9")

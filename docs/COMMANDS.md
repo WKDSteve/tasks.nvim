@@ -913,6 +913,16 @@ missing, `unchecked`: no checkout of the repository), the tag that fulfils it an
 `$REPOS_DIR/<repo>` (or `--repos-dir`), read once per repository. `--format=json` is the `tasks.release_state` document.
 `tasks check` says `release-due` (hint) and `release-missing` (warning, an exact tag missing 7 days after the finish day).
 
+### `tasks release-notes <repo>@<vX.Y.Z> [--format=tsv|json] [--repos-dir=path]`
+
+What is in a release (headless only): the open and finished tasks whose `commits=` lie between the release tag before
+and this one, then the plans and projects whose `release:` names the tag. The first line says since which tag; for the
+first release it is the whole history. "Before" is the highest earlier version the tag has in its history, so a fix release on
+an old branch is compared with its own line. The range comes from the checkout `$REPOS_DIR/<repo>` (or `--repos-dir`).
+
+Without a checkout or the tag it ends with exit 2 and the reason, never with an empty list; exit 1 means a file of the
+vault could not be read and the list may be short. `--format=json` follows `schemas/tasks-release-notes/1`.
+
 ### `tasks merge <target-id> <id>...` and `tasks merge --new=<area> "<title>" <id>...`
 
 Folds acceptance tasks (hand tests, tag `needs-live-test`) into one collection round, the rules of `TOOLS/abnahme-merge`
