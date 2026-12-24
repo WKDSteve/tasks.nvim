@@ -94,8 +94,11 @@ end
 ---@return string[] lines
 local function collect(proc, name)
   local res = proc:wait(TIMEOUT_MS)
-  if res.code ~= 0 then
+  -- a process a signal ended is `code = 0, signal = N` with a part of the lines
+  local signal = res.signal or 0
+  if res.code ~= 0 or signal ~= 0 then
     local why = res.code == 124 and ("no answer within %d s"):format(TIMEOUT_MS / 1000)
+      or signal ~= 0 and ("killed by signal %d"):format(signal)
       or ("exit %d: %s"):format(res.code, vim.trim((res.stderr or ""):sub(1, 500)))
     io.stderr:write(("error: `tasks %s` failed (%s)\n"):format(name, why))
     os.exit(1)

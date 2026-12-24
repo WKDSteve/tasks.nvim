@@ -7,7 +7,8 @@
 
 return function(H)
   if vim.fn.has("win32") == 1 then
-    return -- no signals there: a process that is ended has an exit code
+    print("n/a  no signals on Windows: a process that is ended has an exit code")
+    return
   end
   local eq, ok = H.eq, H.ok
   local R =

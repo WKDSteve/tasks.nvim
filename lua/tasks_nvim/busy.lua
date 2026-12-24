@@ -17,6 +17,7 @@
 --- Not its job: reserving (`claims`), refusing a write, any other machine (claims live on this one).
 
 local claims = require("tasks_nvim.claims")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -134,12 +135,12 @@ end
 local function git(dir, args)
   local cmd = { "git", "-C", dir }
   vim.list_extend(cmd, args)
-  local ok, proc = pcall(vim.system, cmd, { text = true })
+  local ok, job = pcall(vim.system, cmd, { text = true })
   if not ok then
-    return nil, tostring(proc)
+    return nil, tostring(job)
   end
-  local res = proc:wait(30000)
-  if res.code ~= 0 then
+  local res = job:wait(30000)
+  if proc.code(res) ~= 0 then
     return nil, vim.trim((res.stderr or "") .. (res.stdout or ""))
   end
   return res.stdout or "", nil

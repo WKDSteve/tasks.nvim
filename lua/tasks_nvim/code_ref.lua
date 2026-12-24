@@ -23,6 +23,7 @@
 local M = {}
 
 local fsio = require("tasks_nvim.fsio")
+local proc = require("tasks_nvim.proc")
 
 M.SCHEMA = "code-ref/1"
 M.FENCE_LANG = "code-ref"
@@ -562,7 +563,7 @@ local function git(root, args)
   local ok, res = pcall(function()
     return vim.system(vim.list_extend({ "git", "-C", root }, args), { text = true }):wait(10000)
   end)
-  if not ok or not res or res.code ~= 0 then
+  if not ok or not res or proc.code(res) ~= 0 then
     return nil
   end
   return vim.trim(res.stdout or "")

@@ -33,6 +33,7 @@
 --- hand over to `.git/hooks`, as the one of `setup-claude-code` does).
 
 local fsio = require("tasks_nvim.fsio")
+local proc = require("tasks_nvim.proc")
 local vault = require("tasks_nvim.vault")
 
 local M = {}
@@ -68,7 +69,7 @@ local REBASING = { ["true"] = true, merges = true, interactive = true, i = true,
 ---@return string|nil err
 local function git(dir, args)
   local res = vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true }):wait()
-  if res.code ~= 0 then
+  if proc.code(res) ~= 0 then
     return nil, ("git %s: %s"):format(args[1], vim.trim(res.stderr or ""))
   end
   return vim.trim(res.stdout or "")

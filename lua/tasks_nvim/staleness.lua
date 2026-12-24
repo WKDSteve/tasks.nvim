@@ -29,6 +29,7 @@
 --- when `Tasks.Filter.stale_refs` is set), printing, git history beyond "last
 --- touched". Uncommitted edits are not seen (commit first, as the workflow does).
 
+local exit_code = require("tasks_nvim.proc").code
 local fsio = require("tasks_nvim.fsio")
 local vault = require("tasks_nvim.vault")
 
@@ -286,7 +287,7 @@ local function repo_answers(base, timeout_ms)
   local ok, res = pcall(function()
     return vim.system(repo_cmd(base), { text = true, env = GIT_ENV }):wait(timeout_ms)
   end)
-  return ok and res.code == 0
+  return ok and exit_code(res) == 0
 end
 
 ---The `git log` that dates `paths` (relative to `base`).
@@ -326,7 +327,7 @@ local function parse_log(ok, res, paths, timeout_ms)
   if not ok then
     return nil, "git could not run: " .. tostring(res), "stop"
   end
-  if res.code ~= 0 then
+  if exit_code(res) ~= 0 then
     local first = (res.stderr or ""):match("^[^\r\n]*") or ""
     if first:find("not a git repository", 1, true) then
       return nil, "not a git repository", "no_repo"
@@ -334,7 +335,7 @@ local function parse_log(ok, res, paths, timeout_ms)
     if res.code == 124 then
       return nil, ("git log timed out after %d ms"):format(timeout_ms), "stop"
     end
-    return nil, "git log failed: " .. first
+    return nil, "git log failed: " .. (first ~= "" and first or "exit " .. exit_code(res))
   end
   local wanted = {}
   for _, rel in ipairs(paths) do
@@ -626,7 +627,7 @@ function M.git_dates_async(base, rels, gopts, cb)
               repo_cmd(base),
               timeout,
               guarded(#paths, function(ok2, res2)
-                if not (ok2 and res2.code == 0) then
+                if not (ok2 and exit_code(res2) == 0) then
                   -- git cannot be used on this repo at all: halving would cost 2n-1 spawns for nothing
                   stopped, failed = true, failed + #paths
                 else

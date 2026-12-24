@@ -9,6 +9,8 @@
 ---
 --- Not its job: the figures per day (`activity`), the code repositories, the contract document (`contract.activity`).
 
+local proc = require("tasks_nvim.proc")
+
 local M = {}
 
 M.GAP_DEFAULT = 60
@@ -212,7 +214,7 @@ function M.read(root, since)
   if not ok then
     return nil, "no_git"
   end
-  if res.code ~= 0 then
+  if proc.code(res) ~= 0 then
     local err = res.stderr or ""
     if err:find("not a git repository", 1, true) then
       return nil, "no_repository"

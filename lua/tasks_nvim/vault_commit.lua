@@ -69,7 +69,7 @@ local function git_version()
     return M.system({ "git", "--version" }, { text = true, env = { LC_ALL = "C", LANGUAGE = "C" } })
       :wait()
   end)
-  if not started or not res or res.code ~= 0 then
+  if not started or not res or proc.code(res) ~= 0 then
     return nil, nil
   end
   local major, minor = (res.stdout or ""):match("(%d+)%.(%d+)")
@@ -93,7 +93,7 @@ end
 local function hooks_dir(top)
   local res = M.system({ "git", "-C", top, "rev-parse", "--git-path", "hooks" }, { text = true })
     :wait()
-  local out = res.code == 0 and vim.trim(res.stdout or "") or ""
+  local out = proc.code(res) == 0 and vim.trim(res.stdout or "") or ""
   if out == "" then
     return nil
   end

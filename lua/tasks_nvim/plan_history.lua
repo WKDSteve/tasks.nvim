@@ -23,6 +23,7 @@ local claims = require("tasks_nvim.claims")
 local fsio = require("tasks_nvim.fsio")
 local model = require("tasks_nvim.model")
 local plans = require("tasks_nvim.plans")
+local proc = require("tasks_nvim.proc")
 local projects = require("tasks_nvim.projects")
 local scan = require("tasks_nvim.scan")
 local vault = require("tasks_nvim.vault")
@@ -71,7 +72,7 @@ local function git(dir, args, stdin)
   if res.code == 124 then
     return nil, ("git %s took longer than %d s"):format(args[1], M.TIMEOUT_MS / 1000)
   end
-  if res.code ~= 0 then
+  if proc.code(res) ~= 0 then
     return nil, ("git %s failed"):format(args[1])
   end
   return res.stdout or "", nil
