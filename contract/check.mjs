@@ -308,6 +308,10 @@ mutate("a history point with a negative count by prio", "history-dimensions", (d
 mutate("a history point with some figures by field but not all", "history-dimensions", (d) => delete d.points[3].by_severity);
 mutate("a history point with figures by field and no open", "history-dimensions", (d) => delete d.points[0].open);
 mutate("an inverse of a contact that is no operation", "result-contacts", (d) => (d.results[0].inverse.op = "contact_rename"));
+mutate("a chapter without its title", "chapters", (d) => delete d.recordings[0].chapters[0].title);
+mutate("a chapter that begins at a fraction", "chapters", (d) => (d.recordings[0].chapters[0].start_ms = 0.5));
+mutate("a chapters file outside assets", "chapters", (d) => (d.recordings[0].file = "one.chapters.vtt"));
+mutate("a chapter problem nobody knows", "chapters", (d) => (d.recordings[2].problems[0].code = "odd"));
 mutate("a participant whose contact is no id", "meeting-participants", (d) => (d.participants[0].contact = "rick"));
 mutate("a participant with one candidate", "meeting-participants", (d) => (d.participants[1].contact_candidates = ["lib.nvim/anna-muster"]));
 mutate("a history entry without its participant line", "contact-history", (d) => delete d.history[0].participant);

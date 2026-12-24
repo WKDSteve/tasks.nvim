@@ -73,6 +73,7 @@ M.CAPABILITIES = {
   "attach",
   "board_external",
   "bodies",
+  "chapters",
   "check",
   "check_etag",
   "checklist",
@@ -5195,6 +5196,50 @@ function M.checklist(params, opts)
     doc.incomplete = vim.tbl_map(function(e)
       return M.redact(root, tostring(e))
     end, errors)
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+---`tasks.chapters`: the recordings below the folder of a task (also a finished one), plan, project, path, meeting,
+---contact or checklist entry, each with its chapters (`tasks_nvim.chapters`). Capability `chapters`.
+---@param id string
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.chapters(id, opts)
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local target, err = require("tasks_nvim.mutate").attach_target(id, root)
+    if not target then
+      target = scan.find(id, { root = root })
+    end
+    if not target then
+      return nil, { code = "not_found", message = redact(root, tostring(err)), retryable = false }
+    end
+    local found, truncated = require("tasks_nvim.chapters").of(root, target, M.LIMITS.list_items)
+    local doc = M.head("tasks.chapters", root)
+    doc.id = target.id
+    local lines = { target.id }
+    doc.recordings = vim.tbl_map(function(r)
+      lines[#lines + 1] = r.asset .. "\t" .. (r.etag or "")
+      return json.object({
+        asset = r.asset,
+        file = r.file,
+        etag = r.etag,
+        chapters = vim.tbl_map(function(c)
+          return json.object({
+            start_ms = c.start_ms,
+            end_ms = c.end_ms,
+            title = clip(c.title, M.LIMITS.title),
+          })
+        end, r.chapters),
+        problems = vim.tbl_map(json.object, r.problems),
+      })
+    end, found)
+    doc.recordings_truncated = truncated or nil
     return seal(doc, builder.rev_of(lines)), nil
   end)
 end

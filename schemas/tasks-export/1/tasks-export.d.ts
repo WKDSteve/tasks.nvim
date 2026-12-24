@@ -34,6 +34,7 @@ export type TasksExport =
   | MeetingParse
   | Contacts
   | ContactDocument
+  | ChaptersDocument
   | ContactsExport
   | TimeEntries
   | TimeStats
@@ -1450,6 +1451,47 @@ export type ContactDocument = Head & {
    * More meetings than the list holds.
    */
   history_truncated?: true;
+};
+/**
+ * tasks.chapters: the video and sound files below `assets/` of a task, plan, project, path, meeting, contact or checklist entry, each with its chapters from `<name>.chapters.vtt` (WebVTT) beside it. Capability `chapters`.
+ */
+export type ChaptersDocument = Head & {
+  kind: "tasks.chapters";
+  rev: Rev;
+  digest: Digest;
+  id: string;
+  /**
+   * At most 100, by name.
+   */
+  recordings: {
+    /**
+     * The recording, relative to the folder of its file.
+     */
+    asset: string;
+    /**
+     * Its chapters file, there or not. Two recordings that differ only in their ending share one.
+     */
+    file: string;
+    /**
+     * The version of a file: `sha256:` and 16 hex digits of the hash of its bytes.
+     */
+    etag?: string;
+    /**
+     * By start, at most 500.
+     */
+    chapters: Chapter[];
+    /**
+     * What the file holds and the chapters do not say as written: a write of the chapters loses it and has no inverse.
+     */
+    problems: {
+      code: "bad-header" | "bad-cue" | "order" | "overlap" | "too-many";
+      line: number;
+    }[];
+  }[];
+  /**
+   * There are more than 100 recordings.
+   */
+  recordings_truncated?: true;
 };
 /**
  * tasks.contacts_export: the valid contacts of the vault (or of an area or group, a tag, an organisation) as one vCard or CSV text, by id, as `tasks contacts export` writes it: a CSV cell that starts like a spreadsheet formula gets a leading `'` unless `raw`. The text holds the mail addresses and numbers of third parties: a reader saves it for the person and never logs it. Capability `contacts_export`.
@@ -3485,6 +3527,20 @@ export interface ContactEntry {
   valid: boolean;
   problems: Problem[];
 }
+/**
+ * A named stretch of a recording, in whole milliseconds.
+ */
+export interface Chapter {
+  start_ms: number;
+  /**
+   * Absent: up to the end of the recording.
+   */
+  end_ms?: number;
+  /**
+   * Untrusted text, one line.
+   */
+  title: string;
+}
 export interface TimeTypeInfo {
   name: string;
   /**
@@ -4584,6 +4640,7 @@ export interface ResultEntry {
     | "meeting_attend"
     | "meeting_followups"
     | "board_save"
+    | "chapters_set"
     | "path_new"
     | "path_set"
     | "path_close"
@@ -5033,7 +5090,18 @@ export interface Inverse {
     | "entry_move"
     | "entry_relist"
     | "entry_from_item"
-    | "entry_to_item";
+    | "entry_to_item"
+    | "chapters_set";
+  /**
+   * `chapters_set`: the recording (capability `chapters`).
+   */
+  asset?: string;
+  /**
+   * `chapters_set`: the chapters there were (capability `chapters`); an empty list when there was no file.
+   */
+  chapters?: {
+    list: Chapter[];
+  };
   /**
    * `time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day. `extra` and `unknown_type` are what the engine does not know of it (capability `time_restore`): send them back as they are.
    */

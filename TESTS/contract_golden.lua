@@ -109,6 +109,42 @@ local function write_task_with_tree(root)
   )
 end
 
+---Write the task of the golden cases `chapters` and `result-chapters`: a folder task with three recordings.
+---@param root string
+local function write_recordings(root)
+  local dir = root .. "/lib.nvim/ROADMAP/tasks/lesson"
+  vim.fn.mkdir(dir .. "/assets/videos", "p")
+  local function put(name, text)
+    local fh = assert(io.open(dir .. "/" .. name, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  put(
+    "lesson.md",
+    "---\ntitle: Lesson\nstatus: open\ncreated: 2026-10-01\n---\n\nThree recordings.\n"
+  )
+  for _, name in ipairs({ "one.webm", "three.mp4", "two.mp4" }) do
+    put("assets/videos/" .. name, "video")
+  end
+  put(
+    "assets/videos/one.chapters.vtt",
+    table.concat({
+      "WEBVTT",
+      "",
+      "00:00:00.000 --> 00:05:12.000",
+      "Einleitung",
+      "",
+      "00:05:12.000 --> 99:59:59.999",
+      "Fragen &amp; Antworten",
+      "",
+    }, "\n")
+  )
+  put(
+    "assets/videos/two.chapters.vtt",
+    "WEBVTT\n\n00:10.000 --> 00:20.000\nEins\n\nspäter\nZwei\n"
+  )
+end
+
 ---Write the plans and tasks of the golden cases of `touches`: the plan `ship` with a member that plays into `docs`, the
 ---plan `docs` that plays into `hub`, a task of `hub` and a task without a plan that plays into `hub` and `docs`.
 ---@param root string
@@ -2178,6 +2214,51 @@ G.cases = {
     request = function(root)
       G.write_contacts(root)
       return '{"params":{"format":"csv","area":"lib.nvim","delimiter":";"}}'
+    end,
+  },
+  {
+    -- the recordings of a task with their chapters (capability `chapters`): one with chapters, one whose file holds a
+    -- cue nobody can read, one without a file
+    name = "chapters",
+    method = "chapters",
+    fresh = true,
+    request = function(root)
+      write_recordings(root)
+      return '{"params":{"id":"lib.nvim/lesson"}}'
+    end,
+  },
+  {
+    -- writing chapters (capability `chapters`): a file made, a second write without the version refused, a recording
+    -- that is not there
+    name = "result-chapters",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      write_recordings(root)
+      local id, asset = "lib.nvim/lesson", "assets/videos/three.mp4"
+      return encode({
+        client_op_id = "golden-chapters",
+        ops = {
+          {
+            op = "chapters_set",
+            id = id,
+            asset = asset,
+            chapters = {
+              list = {
+                { start_ms = 0, title = "Start & Ziel" },
+                { start_ms = 61500, title = "Kapitel <2>" },
+              },
+            },
+          },
+          { op = "chapters_set", id = id, asset = asset, chapters = { list = {} } },
+          {
+            op = "chapters_set",
+            id = id,
+            asset = "assets/videos/none.mp4",
+            chapters = { list = { { start_ms = 0, title = "x" } } },
+          },
+        },
+      })
     end,
   },
   {

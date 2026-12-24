@@ -95,6 +95,9 @@
       "$ref": "#/$defs/ContactDocument"
     },
     {
+      "$ref": "#/$defs/ChaptersDocument"
+    },
+    {
       "$ref": "#/$defs/ContactsExport"
     },
     {
@@ -2391,6 +2394,59 @@
         },
         "items": { "type": "array", "items": { "$ref": "#/$defs/ChecklistEntry" } },
         "incomplete": { "type": "array", "items": { "type": "string" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "Chapter": {
+      "description": "A named stretch of a recording, in whole milliseconds.",
+      "type": "object",
+      "required": ["start_ms", "title"],
+      "properties": {
+        "start_ms": { "type": "integer", "minimum": 0, "maximum": 359999999 },
+        "end_ms": { "type": "integer", "minimum": 1, "maximum": 359999999, "description": "Absent: up to the end of the recording." },
+        "title": { "type": "string", "minLength": 1, "description": "Untrusted text, one line." }
+      },
+      "additionalProperties": false
+    },
+    "ChaptersDocument": {
+      "description": "tasks.chapters: the video and sound files below `assets/` of a task, plan, project, path, meeting, contact or checklist entry, each with its chapters from `<name>.chapters.vtt` (WebVTT) beside it. Capability `chapters`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "id", "recordings"],
+      "properties": {
+        "kind": { "const": "tasks.chapters" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "id": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
+        "recordings": {
+          "type": "array",
+          "description": "At most 100, by name.",
+          "items": {
+            "type": "object",
+            "required": ["asset", "file", "chapters", "problems"],
+            "properties": {
+              "asset": { "type": "string", "pattern": "^assets/", "description": "The recording, relative to the folder of its file." },
+              "file": { "type": "string", "pattern": "^assets/.*\\.chapters\\.vtt$", "description": "Its chapters file, there or not. Two recordings that differ only in their ending share one." },
+              "etag": { "$ref": "#/$defs/Etag", "description": "The version of the chapters file (`if_match` of `chapters_set`); absent when there is none." },
+              "chapters": { "type": "array", "items": { "$ref": "#/$defs/Chapter" }, "description": "By start, at most 500." },
+              "problems": {
+                "type": "array",
+                "description": "What the file holds and the chapters do not say as written: a write of the chapters loses it and has no inverse.",
+                "items": {
+                  "type": "object",
+                  "required": ["code", "line"],
+                  "properties": {
+                    "code": { "enum": ["bad-header", "bad-cue", "order", "overlap", "too-many"] },
+                    "line": { "type": "integer", "minimum": 1 }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "recordings_truncated": { "const": true, "description": "There are more than 100 recordings." }
       },
       "unevaluatedProperties": false
     },
@@ -6875,7 +6931,18 @@
       "required": ["op", "id"],
       "properties": {
         "op": {
-          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "path_questions", "path_xp", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_from_item", "entry_to_item"]
+          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "path_questions", "path_xp", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_from_item", "entry_to_item", "chapters_set"]
+        },
+        "asset": {
+          "description": "`chapters_set`: the recording (capability `chapters`).",
+          "type": "string"
+        },
+        "chapters": {
+          "description": "`chapters_set`: the chapters there were (capability `chapters`); an empty list when there was no file.",
+          "type": "object",
+          "required": ["list"],
+          "properties": { "list": { "type": "array", "items": { "$ref": "#/$defs/Chapter" } } },
+          "additionalProperties": false
         },
         "entry": {
           "description": "`time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day. `extra` and `unknown_type` are what the engine does not know of it (capability `time_restore`): send them back as they are.",
@@ -7178,7 +7245,7 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "path_xp", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_log", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "chapters_set", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "path_xp", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_log", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
         },
         "id": {
           "type": "string"
@@ -7227,7 +7294,7 @@
           "type": "string"
         },
         "etag": {
-          "description": "`board_save`: the version of the board file now (send it as `if_match` to replace it).",
+          "description": "`board_save`, `chapters_set`: the version of the board or chapters file now (send it as `if_match` to replace it); absent when `chapters_set` left no file.",
           "$ref": "#/$defs/Etag"
         },
         "created": {

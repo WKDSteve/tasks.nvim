@@ -1,0 +1,69 @@
+{
+  "client_op_id": "golden-chapters",
+  "digest": "sha256:7e9de7f648470f96",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "asset": "assets/videos/three.mp4",
+      "changed_ids": [
+        "lib.nvim/lesson"
+      ],
+      "etag": "sha256:7dd3cece9b64d099",
+      "file": "lib.nvim/ROADMAP/tasks/lesson/assets/videos/three.chapters.vtt",
+      "id": "lib.nvim/lesson",
+      "inverse": {
+        "asset": "assets/videos/three.mp4",
+        "chapters": {
+          "list": []
+        },
+        "id": "lib.nvim/lesson",
+        "if_match": "sha256:7dd3cece9b64d099",
+        "op": "chapters_set"
+      },
+      "n": 1,
+      "ok": true,
+      "op": "chapters_set",
+      "outcome": "created"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "conflict",
+        "details": {
+          "actual": "sha256:7dd3cece9b64d099"
+        },
+        "message": "the chapters of lib.nvim/lesson are not the version the change was made on",
+        "retryable": false
+      },
+      "n": 2,
+      "ok": false,
+      "op": "chapters_set",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "not_found",
+        "message": "lib.nvim/lesson has no such recording",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "chapters_set",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

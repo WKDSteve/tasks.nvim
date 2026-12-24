@@ -60,6 +60,9 @@ the version is not tagged yet (the repository is not published).
 - `tasks-export/1` (additive, capability `activity_sessions`): `tasks.activity` with `by: session` and `gap` names the working
   sessions from the commits of the vault (`tasks activity --by=session --gap=`). `tasks_nvim.activity_sessions`, spec
   `tasks_activity_sessions_spec`. Task `tasks.nvim/activity-sessions-aus-dem-git-verlauf-des-vaults`.
+- `tasks-export/1` and `tasks-ops/1` (additive, capability `chapters`): `tasks.chapters` names the recordings of a task,
+  plan, project, path, meeting, contact or checklist entry with their chapters from `<name>.chapters.vtt` (WebVTT), and the
+  operation `chapters_set` writes them. `tasks_nvim.chapters`, spec `tasks_chapters_spec`.
 - `tasks-ops/1` (capability `board_external`): `board_save` with `format: external` takes the endings `.drawio`, `.kra`, `.one`,
   `.png`, `.rnote`, `.svg` and `.xopp` (before: any ending but a page's, and no `.svg`), and no new board writes over a preview
   or a picture board of the same name. Task `tasks.nvim/board-format-external-board-save-nimmt-die-datei-einer`.

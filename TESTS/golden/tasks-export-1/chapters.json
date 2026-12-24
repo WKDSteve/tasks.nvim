@@ -1,0 +1,60 @@
+{
+  "digest": "sha256:b7633fe3aad39c96",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "id": "lib.nvim/lesson",
+  "kind": "tasks.chapters",
+  "plugin": "tasks.nvim",
+  "recordings": [
+    {
+      "asset": "assets/videos/one.webm",
+      "chapters": [
+        {
+          "end_ms": 312000,
+          "start_ms": 0,
+          "title": "Einleitung"
+        },
+        {
+          "start_ms": 312000,
+          "title": "Fragen & Antworten"
+        }
+      ],
+      "etag": "sha256:e3c3663d435bb57c",
+      "file": "assets/videos/one.chapters.vtt",
+      "problems": []
+    },
+    {
+      "asset": "assets/videos/three.mp4",
+      "chapters": [],
+      "file": "assets/videos/three.chapters.vtt",
+      "problems": []
+    },
+    {
+      "asset": "assets/videos/two.mp4",
+      "chapters": [
+        {
+          "end_ms": 20000,
+          "start_ms": 10000,
+          "title": "Eins"
+        }
+      ],
+      "etag": "sha256:2e2265b93c04e063",
+      "file": "assets/videos/two.chapters.vtt",
+      "problems": [
+        {
+          "code": "bad-cue",
+          "line": 6
+        }
+      ]
+    }
+  ],
+  "rev": "rev:5b2e5e",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

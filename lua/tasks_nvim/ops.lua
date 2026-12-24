@@ -208,6 +208,7 @@ M.OPS = {
   "meeting_attend",
   "meeting_followups",
   "board_save",
+  "chapters_set",
   "path_new",
   "path_set",
   "path_close",
@@ -579,6 +580,7 @@ local FIELDS = {
     preview = "string",
     if_match = "string",
   },
+  chapters_set = { id = "string", asset = "string", chapters = "object", if_match = "string" },
 }
 
 for _, name in ipairs({
@@ -3871,6 +3873,58 @@ local function do_board_save(op, ctx)
   }
 end
 
+---`chapters_set` { id, asset, chapters: { list }, if_match? }: write the chapters of a recording (`tasks_nvim.chapters`) into
+---`<name>.chapters.vtt` beside it; an empty list takes the file away. A file that is there is replaced only on the
+---version read. The text of the task or meeting stays as it is, so its version does too.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_chapters_set(op, ctx)
+  if op.id == nil or op.asset == nil or op.chapters == nil then
+    return refuse("invalid_argument", "chapters_set needs id, asset and chapters")
+  end
+  for key in pairs(op.chapters) do
+    if key ~= "list" then
+      return refuse("invalid_argument", "chapters must be { list }")
+    end
+  end
+  local r, err, info = require("tasks_nvim.chapters").set(op.id, {
+    root = ctx.root,
+    asset = op.asset,
+    chapters = op.chapters.list,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    return meeting_failure(ctx, err, info)
+  end
+  local outcome = "unchanged"
+  if r.changed then
+    outcome = r.created and (ctx.dry and "would_create" or "created")
+      or (ctx.dry and "would_change" or "changed")
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    outcome = outcome,
+    file = rel(ctx, r.path),
+    asset = r.asset,
+    etag_before = r.etag_before,
+    etag = r.etag,
+    changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
+  }
+  if r.changed and not ctx.dry and r.before then
+    entry.inverse = json.object({
+      op = "chapters_set",
+      id = r.id,
+      asset = r.asset,
+      chapters = json.object({ list = vim.tbl_map(json.object, r.before) }),
+      if_match = r.etag,
+    })
+  end
+  return entry
+end
+
 -- ── checklists ───────────────────────────────────────────────────────────────
 
 ---`created` of `fields` (the inverse of a delete carries it), or nil and why it is not one.
@@ -5371,6 +5425,7 @@ local HANDLERS = {
   meeting_attend = do_meeting_attend,
   meeting_followups = do_meeting_followups,
   board_save = do_board_save,
+  chapters_set = do_chapters_set,
   set = do_set,
   new = do_new,
   reorder = do_reorder,

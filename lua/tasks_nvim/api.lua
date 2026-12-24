@@ -308,6 +308,13 @@ local methods = {
       return contract.checklist(params, opts)
     end,
   },
+  chapters = {
+    params = { id = "string" },
+    required = { "id" },
+    run = function(params, opts)
+      return contract.chapters(params.id, opts)
+    end,
+  },
   contact = {
     params = { id = "string" },
     required = { "id" },
