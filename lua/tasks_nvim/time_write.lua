@@ -5,8 +5,8 @@
 --- Every write reads and writes the file of its day under that file's lock, on the version the caller read
 --- (`if_match`, else the version on disk), and renders the whole file again (`time_entries.render`): the entries in
 --- order, the prose above them. A day file that has a broken line is not written (the line would be lost): the change is
---- refused until the file is mended by hand. A day whose last entry goes keeps its file (its prose may matter); a day
---- file without entries and prose is removed.
+--- refused until the file is mended by hand. A day whose last entry goes keeps its file when something else stands in
+--- it (prose, frontmatter keys of its own); a day file without entries, prose and such keys is removed.
 ---
 --- `opts.calendar` names the calendar of a new entry (`work`, the default, or `study`); a change or removal reads it from
 --- the id. An import has no such choice: it writes the work time only.
@@ -139,10 +139,16 @@ function M.edit_day(area, date, transform, opts)
         ("a day takes %d entries at most"):format(te.MAX_DAY),
         { code = "payload_too_large" }
     end
-    local empty = #entries == 0 and #day.prose == 0
+    local empty = #entries == 0 and #day.prose == 0 and #(day.meta or {}) == 0
     local text
     if not empty then
-      local shape = { date = date, tz = day.tz or opts.tz, prose = day.prose, entries = entries }
+      local shape = {
+        date = date,
+        tz = day.tz or opts.tz,
+        meta = day.meta,
+        prose = day.prose,
+        entries = entries,
+      }
       text = te.render(shape, today)
       -- the date of `updated` alone is no change
       if cur and te.render(shape, day.updated or today) == cur then
