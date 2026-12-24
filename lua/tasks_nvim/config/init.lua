@@ -321,6 +321,10 @@ function M.validate(opts)
   return out
 end
 
+-- LUA-98 exception: most options have a check of their own that also normalizes the value and
+-- words its own message, and the messages are collected here for the front end to show. The
+-- schema of lib.lua.config.new has no such custom checks.
+
 ---Set the options and return a copy of the state. Every call starts from the defaults, so an option an
 ---earlier call set and this one leaves out is back at its default; `ignored()` lists what THIS call threw
 ---away (the earlier call's problems belong to options that are no longer in force).
