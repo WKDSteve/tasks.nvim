@@ -932,11 +932,19 @@ function M.plan(opts)
         for _, x in ipairs(t[key] or {}) do
           if member_ids[x] then
             plan.repoints[#plan.repoints + 1] = { id = t.id, key = key, list = t[key] }
+            -- this task is written too: a claim on it must not stop the merge half way
+            local ok, gerr = claims.guard(root, t.id, { by = by, force = force, note = note })
+            if not ok then
+              refuse(t.id, tostring(gerr))
+            end
             break
           end
         end
       end
     end
+  end
+  if #plan.refusals > 0 then
+    return plan, nil
   end
 
   -- the notes of the plans: of the members, and of those an earlier call finished before it came to the notes
