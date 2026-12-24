@@ -88,6 +88,8 @@ the version is not tagged yet (the repository is not published).
   of another editor), and removed a file that had only those left. They are kept now. Spec `tasks_time_set_spec`.
 - Writing a calendar day turned a day file with CRLF endings into LF, also when the change said nothing new (the file
   and its etag changed). Spec `tasks_time_set_spec`.
+- `tasks unclaim` removed whatever claim stood there at its end: one that somebody else took while the release was
+  under way (after an expired claim) was lost. Spec `tasks_claim_spec`.
 - `tasks done --unblock` (and the same question in Neovim) takes the finished tasks out of `blocked_by` of the tasks it
   opens: `check` reported them (`blocked-by-done`), and the strict gate refused the push.
 - `tasks.check` called warnings about calendar entries (`time-unknown-type`, `time-unknown-attr`, `time-path-dangling`,

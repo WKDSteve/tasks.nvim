@@ -688,6 +688,28 @@ function M.remove(root, id)
   return gone
 end
 
+---Take away the claim a caller has looked at, under its lock: one taken meanwhile (a claim is not written under the
+---lock of the task file alone) stays.
+---@param root string
+---@param id string
+---@param seen Tasks.Claim|nil  # The claim as it was read, nil when there was none.
+local function remove_seen(root, id, seen)
+  local path = claim_path(root, id)
+  if not path then
+    return
+  end
+  fsio.with_lock(path, function()
+    local cur = M.read(root, id)
+    if
+      not cur
+      or (seen and cur.by == seen.by and cur.since == seen.since and cur.until_ == seen.until_)
+    then
+      M.remove(root, id)
+    end
+    return true
+  end)
+end
+
 ---Carry the claim of a task over to its new id (`move_area`): the file is copied unchanged (same `by`, `since`, `until`,
 ---place), then the old one goes. No claim under `from` is no error and makes none under `to`.
 ---@param root string
@@ -1006,7 +1028,7 @@ function M.release(id, opts)
     end
   end
   if finished then
-    M.remove(root, id)
+    remove_seen(root, id, claim)
     local base = fsio.norm(root) .. "/"
     local function rel(path)
       local p = fsio.norm(path)
@@ -1042,7 +1064,7 @@ function M.release(id, opts)
     end
   end
   local had = claim ~= nil
-  M.remove(root, id)
+  remove_seen(root, id, claim)
   return { id = id, released = had, status = back }, nil
 end
 

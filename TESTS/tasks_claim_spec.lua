@@ -593,4 +593,18 @@ return function(H)
   eq(claims.read(root, ed), nil, "the claim is gone")
   eq(scan.find(ed, { root = root }).status, "parked")
   vim.notify = real_notify
+
+  -- ── a claim taken while a release is under way stays ──
+  local raced = task("raced", "doing")
+  ok(claims.acquire(raced, with({ by = "old@there", now = T0 })))
+  local real_set = mutate.set
+  mutate.set = function(...)
+    local r, e, i = real_set(...)
+    ok(claims.acquire(raced, with({ by = "new@there", now = T2 })))
+    return r, e, i
+  end
+  local released, rel_err = claims.release(raced, with({ by = "old@there", now = T2 }))
+  mutate.set = real_set
+  ok(released, tostring(rel_err))
+  eq((claims.read(root, raced) or {}).by, "new@there", "the claim of the other one is not removed")
 end
