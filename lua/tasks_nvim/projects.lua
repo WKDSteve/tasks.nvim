@@ -460,6 +460,8 @@ M.WORDS = {
     none = "Noch keine Pläne und keine Lernpfade.",
     head_paths = "| Lernpfad | Status | Punkte | Offen | Fortschritt |",
     own = "Eigene Tasks des Projekts: %d offen.",
+    head_projects = "| Teilprojekt | Status | Lernpfade | Fortschritt |",
+    with_parts = "Mit den Teilprojekten: Lernpfade %d/%d fertig, %d %%.",
   },
   en = {
     stages = "Stages",
@@ -469,6 +471,8 @@ M.WORDS = {
     none = "No plans and no learning paths yet.",
     head_paths = "| Learning path | Status | Points | Open | Progress |",
     own = "Own tasks of the project: %d open.",
+    head_projects = "| Sub-project | Status | Learning paths | Progress |",
+    with_parts = "With the sub-projects: learning paths %d/%d finished, %d %%.",
   },
 }
 
@@ -538,10 +542,12 @@ end
 ---The overview of a project as the body of a marker block: its plans in the order of its stages (a plan of no listed
 ---stage last), each with status and what is open, then its learning paths (`ctx.paths`, the open path files: points,
 ---open ones, progress; finished ones at 100 %), then the tasks of the project itself. Open plans come from the plan
----files, finished ones from the Backlogs. A project with paths and no plans shows no table of plans. Pure given its
----inputs. The words are `ctx.lang`'s (`WORDS`; English without one: pass `lang_for`).
+---files, finished ones from the Backlogs. A project with paths and no plans shows no table of plans. An overview project
+---(`includes`) also has a table of its sub-projects, each with the learning paths of everything below it, and the sum of
+---them all with its own (each path once). Pure given its inputs (`ctx.projects`, the open project files, are read when
+---it includes some and they are not given). The words are `ctx.lang`'s (`WORDS`; English without one: pass `lang_for`).
 ---@param project Tasks.PlanFile
----@param ctx { plans: Tasks.PlanFile[], open: Tasks.Task[], finished?: Tasks.Task[], root?: string, paths?: Tasks.PlanFile[], lang?: "de"|"en" }
+---@param ctx { plans: Tasks.PlanFile[], open: Tasks.Task[], finished?: Tasks.Task[], root?: string, paths?: Tasks.PlanFile[], projects?: Tasks.PlanFile[], lang?: "de"|"en" }
 ---@return string
 function M.overview(project, ctx)
   local w = M.WORDS[ctx.lang or "en"] or M.WORDS.en
@@ -613,9 +619,22 @@ function M.overview(project, ctx)
     lines[#lines + 1] = w.done_when .. ": " .. cell(project.target)
   end
   local path_rows = ctx.paths and M.path_rows(project.id, ctx.paths, finished, idx) or {}
+  local parts, parts_index = {}, nil
+  if project.includes and #project.includes > 0 and ctx.paths then
+    local includes = require("tasks_nvim.includes")
+    parts_index = includes.index({ root = ctx.root, projects = ctx.projects, finished = finished })
+    for _, id in ipairs(project.includes) do
+      if parts_index[id] and id ~= project.id then
+        parts[#parts + 1] = parts_index[id]
+      end
+    end
+  end
   if #rows == 0 and #path_rows == 0 and ctx.paths then
-    -- the paths were looked for too: neither a table of plans nor one of paths
-    vim.list_extend(lines, { "", w.none })
+    -- the paths were looked for too: neither a table of plans nor one of paths (an overview of other projects only has
+    -- the table of those)
+    if #parts == 0 then
+      vim.list_extend(lines, { "", w.none })
+    end
   elseif #rows > 0 or #path_rows == 0 then
     vim.list_extend(lines, { "", w.head_plans, "|---|---|---|---|---|" })
     for _, r in ipairs(rows) do
@@ -644,6 +663,22 @@ function M.overview(project, ctx)
         r.percent
       )
     end
+  end
+  if #parts > 0 then
+    local includes = require("tasks_nvim.includes")
+    vim.list_extend(lines, { "", w.head_projects, "|---|---|---|---|" })
+    for _, it in ipairs(parts) do
+      local sum = includes.sum_of(parts_index, it.id, ctx.paths, finished)
+      lines[#lines + 1] = ("| `%s` %s | %s | %s | %s |"):format(
+        cell(it.id),
+        cell(it.title),
+        cell(it.status),
+        sum.total > 0 and ("%d/%d"):format(sum.done, sum.total) or "-",
+        sum.total > 0 and ("%d %%"):format(sum.percent) or "-"
+      )
+    end
+    local all = includes.sum_of(parts_index, project.id, ctx.paths, finished)
+    vim.list_extend(lines, { "", w.with_parts:format(all.done, all.total, all.percent) })
   end
   local own = M.members(project.id, ctx.open)
   lines[#lines + 1] = ""

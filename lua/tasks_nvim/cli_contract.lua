@@ -311,12 +311,14 @@ local function ratio(done, total)
 end
 
 ---The TSV line of a project: the file's cells, then what it adds up to (plans finished/all, tasks finished/all, days
----still open, learning paths finished/all with their mean progress), and last what it waits for (`requires`).
+---still open, learning paths finished/all with their mean progress), how it is nested (`includes <ids>`, `part of
+---<ids>`; an overview's paths are those of everything below it too), and last what it waits for (`requires`).
 ---@param f Tasks.PlanFile
 ---@param r Tasks.ProjectRollup
 ---@param wait? string  # `requires.waiting_text`.
+---@param nested? string[]
 ---@return string
-local function project_line(f, r, wait)
+local function project_line(f, r, wait, nested)
   local cells = {
     file_line(f),
     "plans " .. ratio(r.plans_done, r.plans_total),
@@ -324,17 +326,21 @@ local function project_line(f, r, wait)
     ("%s d open"):format(require("tasks_nvim.estimate").fmt_days(r.days_open)),
     ("paths %s %d %%"):format(ratio(r.paths_done or 0, r.paths_total or 0), r.paths_percent or 0),
   }
+  for _, text in ipairs(nested or {}) do
+    cells[#cells + 1] = fsio.clean(text)
+  end
   if wait then
     cells[#cells + 1] = fsio.clean(wait)
   end
   return table.concat(cells, "\t")
 end
 
----Every project of the areas asked for, with its rollup and what it waits for: `{ file, rollup, wait? }`.
+---Every project of the areas asked for, with its rollup, how it is nested and what it waits for:
+---`{ file, rollup, wait?, nested? }`.
 ---@param ctx Tasks.CliCtx
 ---@param set table<string, boolean>|nil
 ---@param plan_files Tasks.PlanFile[]
----@return { file: Tasks.PlanFile, rollup: Tasks.ProjectRollup, wait?: string }[]|nil rows
+---@return { file: Tasks.PlanFile, rollup: Tasks.ProjectRollup, wait?: string, nested?: string[] }[]|nil rows
 ---@return string|nil err
 local function project_rows(ctx, set, plan_files)
   local files, err = projects.all({ root = ctx.eo.root })
@@ -349,6 +355,8 @@ local function project_rows(ctx, set, plan_files)
   local rows = {}
   local path_files = require("tasks_nvim.paths").all({ root = ctx.eo.root }) or {}
   local req, req_index = require("tasks_nvim.requires"), nil
+  local includes, inc_index = require("tasks_nvim.includes"), nil
+  local any_includes = includes.any(files)
   for _, f in ipairs(files) do
     local own_area = set == nil or set[f.area] == true
     local has_plan_here = false
@@ -366,6 +374,22 @@ local function project_rows(ctx, set, plan_files)
           { plans = plan_files, open = open, finished = finished, paths = path_files }
         ),
       }
+      if any_includes then
+        inc_index = inc_index
+          or includes.index({ root = ctx.eo.root, projects = files, finished = finished })
+        local row, nested = rows[#rows], {}
+        if f.includes and #f.includes > 0 then
+          local sum = includes.sum_of(inc_index, f.id, path_files, finished)
+          row.rollup.paths_done, row.rollup.paths_total = sum.done, sum.total
+          row.rollup.paths_percent = sum.percent
+          nested[#nested + 1] = "includes " .. table.concat(f.includes, ", ")
+        end
+        local parents = includes.parents(inc_index, f.id)
+        if #parents > 0 then
+          nested[#nested + 1] = "part of " .. table.concat(parents, ", ")
+        end
+        row.nested = nested
+      end
       if req.names(f) then
         req_index = req_index
           or req.index({
@@ -519,7 +543,7 @@ local function run_projects(ctx, helpers)
     return 1
   end
   for _, row in ipairs(rows) do
-    ctx.say(project_line(row.file, row.rollup, row.wait))
+    ctx.say(project_line(row.file, row.rollup, row.wait, row.nested))
   end
   return 0
 end

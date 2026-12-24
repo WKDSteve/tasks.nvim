@@ -70,6 +70,7 @@ M.PROJECT_KINDS = { "learning" }
 ---@field requires_raw? string[]      # `requires` as the file writes them (ids or wikilinks).
 ---@field requires_entries? { id: string, kind?: "foreign"|"bad"|"unknown" }[]  # `requires` in the file's order, entries that are no id of this vault kept (`requires.read`).
 ---@field requires_gate? "soft"|"hard"  # What an unmet requirement does (absent: `soft`).
+---@field includes? string[]          # A project: the projects it is the overview of (ids; `tasks_nvim.includes`).
 ---@field touches? string[]           # A plan only: the other plans it plays into (ids; `tasks_nvim.touches`).
 ---@field touches_raw? string[]       # `touches` as the file writes them (ids or wikilinks).
 ---@field release? Tasks.ReleaseEntry[]  # A plan or project: the release due once it is finished (`tasks_nvim.release`).
@@ -276,7 +277,10 @@ function M.parse(text, ctx)
     local project = model.field_text(meta.project, "project", bad)
     if file_kind == "project" then
       if meta.project ~= nil or meta.phase ~= nil then
-        bad("project-nested", "a project is not part of another project: no project: or phase:")
+        bad(
+          "project-nested",
+          "a project names no project it is part of: no project: or phase: (an overview project lists its parts with includes:)"
+        )
       end
       local project_kind = model.field_text(meta.project_kind, "project_kind", bad)
       if project_kind then
@@ -330,6 +334,8 @@ function M.parse(text, ctx)
     end
     -- what a path or project builds on (`tasks_nvim.requires`); a plan has neither field
     require("tasks_nvim.requires").read(meta, plan, bad, ctx.link_resolver)
+    -- the projects an overview project includes (`tasks_nvim.includes`)
+    require("tasks_nvim.includes").read(meta, plan, bad, ctx.link_resolver)
     -- the other plans a plan plays into (`tasks_nvim.touches`); a path or project has no such field
     if meta.touches ~= nil then
       if file_kind ~= "plan" then
@@ -1220,6 +1226,7 @@ M.SET_KEYS = {
     "cover",
     "requires",
     "requires_gate",
+    "includes",
     "release",
   },
   path = {
@@ -1383,8 +1390,8 @@ local function set_impl(id, patch, opts)
         return nil, release_err, { code = "invalid_argument" }
       end
       pairs_[#pairs_ + 1] = { key, #list > 0 and list or mutate.REMOVE }
-    elseif key == "requires" then
-      local list, lerr = require("tasks_nvim.requires").ids_of(value, resolver)
+    elseif key == "requires" or key == "includes" then
+      local list, lerr = require("tasks_nvim.requires").ids_of(value, resolver, key)
       if not list then
         return nil, lerr, { code = "invalid_argument" }
       end
@@ -1530,6 +1537,18 @@ local function set_impl(id, patch, opts)
     if after.requires and #after.requires > 0 then
       local req = require("tasks_nvim.requires")
       local problems = req.problems(after, req.index({ root = root }))
+      if #problems > 0 then
+        return nil, problems[1].message, { code = "invalid_argument", problems = problems }
+      end
+    end
+  end
+
+  -- the projects it is the overview of: projects of the vault, no circle
+  for _, kv in ipairs(pairs_) do
+    if kv[1] == "includes" and kv[2] ~= mutate.REMOVE then
+      local includes = require("tasks_nvim.includes")
+      local problems =
+        includes.problems(file.id, kv[2] --[[@as string[] ]], includes.index({ root = root }))
       if #problems > 0 then
         return nil, problems[1].message, { code = "invalid_argument", problems = problems }
       end
@@ -1923,7 +1942,7 @@ local function close_impl(id, opts)
   return { id = id, from = plan.path, to = target, readme = readme_state }, nil
 end
 
--- ── the overview block of a project, after one of its paths changed ──
+-- ── the overview block of a project, after one of its paths or a project it includes changed ──
 
 ---Rewrite the generated blocks of the project files `ids` (`<!-- GENERATED:plan scope=... overview=<id> -->`): a path
 ---that came, changed or ended makes the table of its project old. Independent of `chain.marker_docs`: the file of the
@@ -1965,10 +1984,20 @@ end
 ---@param ids table<string, boolean>
 ---@param root string
 ---@param dry boolean|nil
-local function settle_overviews(res, ids, root, dry)
+---@param skip? string  # A project whose own block stays: only the overviews above it are renewed.
+local function settle_overviews(res, ids, root, dry, skip)
   if not res or dry then
     return
   end
+  -- the overview projects above them show the same figures
+  local files = require("tasks_nvim.projects").all({ root = root }) or {}
+  local includes = require("tasks_nvim.includes")
+  if includes.any(files) then
+    for _, id in ipairs(includes.above(includes.index({ root = root, projects = files }), ids)) do
+      ids[id] = true
+    end
+  end
+  ids[skip or ""] = nil
   local notes = refresh_overviews(ids, root)
   if #notes > 0 then
     res.notes = res.notes or {}
@@ -2000,6 +2029,20 @@ end
 ---@return string|nil err
 ---@return table|nil info
 function M.set(id, patch, opts)
+  if opts and opts.kind == "project" and not opts.dry_run then
+    local res, err, info = set_impl(id, patch, opts)
+    local at = res and res.changed and vault.root(opts)
+    if res and at then
+      -- the row of the project in the overviews above it; its own table when what it includes changed
+      local own = patch.includes ~= nil
+      settle_overviews(res, { [id] = true }, at, false, not own and id or nil)
+      if own then
+        local text = fsio.read(res.path)
+        res.etag_after = text and fsio.etag(text) or res.etag_after
+      end
+    end
+    return res, err, info
+  end
   local root = opts and opts.kind == "path" and not opts.dry_run and vault.root(opts) or nil
   local ids = {}
   if root then
@@ -2023,6 +2066,12 @@ function M.close(id, opts)
   local root = opts and opts.kind == "path" and not opts.dry_run and vault.root(opts) or nil
   local project = root and project_of_path(id, root)
   local res, err, info = close_impl(id, opts)
+  if res and opts and opts.kind == "project" and not opts.dry_run then
+    local at = vault.root(opts)
+    if at then
+      settle_overviews(res, { [id] = true }, at)
+    end
+  end
   if root and res and project then
     settle_overviews(res, { [project] = true }, root)
   end

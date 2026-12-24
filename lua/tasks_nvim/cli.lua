@@ -333,7 +333,9 @@ commands:
                                           the figures of today)
   projects [<area>]                       the project files: id, status, location, title, plans finished/all, tasks
                                           finished/all, days still open, learning paths finished/all and their mean
-                                          progress (paths 1/4 40 %)
+                                          progress (paths 1/4 40 %); an overview project (set <id>
+                                          "includes=[a/b,c/d]") counts the paths of the projects it includes too,
+                                          and the line says "includes ..." or "part of ..."
   projects --of=<id>                      print the overview table of one project (add --write=<file> to put it into a block)
   order <area> [--variant=default|quick] [--first-plan=<area>/<plan>] [--format=json]   the open tasks in working
                                           order (edges first, then prio or value per effort); what an agent cannot start is listed apart
@@ -4502,7 +4504,7 @@ local function close_by_hand(ctx, kind)
     local n = #res.holding
     local s = n == 1 and "" or "s"
     local what = kind == "plan" and ("task" .. s)
-      or ("task" .. s .. ", plan" .. s .. " or learning path" .. s)
+      or ("task" .. s .. ", plan" .. s .. ", learning path" .. s .. " or sub-project" .. s)
     ctx.warn(
       ("error: %s still has %d open %s: %s"):format(id, n, what, table.concat(res.holding, ", "))
     )

@@ -446,10 +446,14 @@ function M.overview_body(id, root, sh, lang)
   end
   local path_files = require("tasks_nvim.paths").all({ root = root }) or {}
   return {
-    body = projects.overview(
-      project,
-      { plans = sh.files, open = sh.open, root = root, paths = path_files, lang = lang }
-    ),
+    body = projects.overview(project, {
+      plans = sh.files,
+      open = sh.open,
+      root = root,
+      paths = path_files,
+      projects = sh.projects,
+      lang = lang,
+    }),
   }
 end
 

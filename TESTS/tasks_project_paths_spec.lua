@@ -245,7 +245,10 @@ return function(H)
   )
   code, _, err = run({ "project-close", curriculum.id })
   eq(code, 1)
-  has(err, curriculum.id .. " still has 1 open task, plan or learning path: " .. lesson)
+  has(
+    err,
+    curriculum.id .. " still has 1 open task, plan, learning path or sub-project: " .. lesson
+  )
   local door = assert(require("tasks_nvim.ops").run({
     ops = { { op = "project_close", id = curriculum.id } },
   }, o)).results[1]

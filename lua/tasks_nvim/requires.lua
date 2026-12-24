@@ -136,9 +136,11 @@ end
 ---(resolved to its id: the file is written with ids). Each once.
 ---@param value string[]|string
 ---@param resolver? Tasks.LinkResolver
+---@param field? string  # The key the errors name (default `requires`; `includes` of a project is read the same way).
 ---@return string[]|nil ids
 ---@return string|nil err
-function M.ids_of(value, resolver)
+function M.ids_of(value, resolver, field)
+  field = field or "requires"
   local items = value
   if type(value) ~= "table" then
     -- `a/b,c/d` or the flow list `[a/b, c/d]` of the shell (`tasks set <id> "requires=[a/b,c/d]"`)
@@ -153,9 +155,9 @@ function M.ids_of(value, resolver)
     local text = vim.trim(tostring(item))
     if text ~= "" then
       if text:find("[\r\n]") then
-        return nil, "requires: an entry must be one line"
+        return nil, field .. ": an entry must be one line"
       end
-      local id, err = wikilinks.typed_id(text, "requires", resolver)
+      local id, err = wikilinks.typed_id(text, field, resolver)
       if not id then
         return nil, err
       end

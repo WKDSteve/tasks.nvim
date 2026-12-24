@@ -12,7 +12,7 @@
 ---  - the series of the learning figures of these paths, and the time types the study time uses.
 ---
 --- What leads out of the export goes, and `notes` names it: a link to a file that is not part of it becomes its label,
---- `project`, `target`, `requires` and `competence` lose an id that is not part of it, an entry of the study time its `path=`.
+--- `project`, `target`, `requires`, `includes` and `competence` lose an id that is not part of it, an entry of the study time its `path=`.
 ---
 --- Cases never go along. A case is `sap-<digits>` and `cs-<digits>`, `CS<digits>` and `INC<digits>`, and a bare number of 6
 --- to 10 digits that is no date, no public SAP note and no part of a web address or a picture. Each becomes `(removed)`; a path, an
@@ -385,7 +385,8 @@ local function without_arrows(ctx, rel, id, body)
 end
 
 ---The frontmatter keys of a path that name something of the vault.
-local REFERENCES = { "project", "target", "requires", "competence", "blocked_by", "after", "plan" }
+local REFERENCES =
+  { "project", "target", "requires", "includes", "competence", "blocked_by", "after", "plan" }
 
 ---The frontmatter without the ids, links and tags that lead out of the export.
 ---@param ctx Tasks.LearnExportCtx

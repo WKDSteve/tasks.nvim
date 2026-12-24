@@ -443,6 +443,13 @@ function M.close_projects(project_ids, opts)
   local finished, req_index
   for _, file in ipairs(files) do
     local holding, parked = {}, {}
+    -- a project it includes is open work of an overview project
+    for _, id in ipairs(file.includes or {}) do
+      local part = id ~= file.id and projects.find(id, { root = opts.root }) or nil
+      if part and part.status ~= "parked" and part.status ~= "done" then
+        holding[#holding + 1] = id
+      end
+    end
     for _, t in ipairs(projects.members(file.id, all)) do
       if t.status ~= "done" then
         holding[#holding + 1] = t.id

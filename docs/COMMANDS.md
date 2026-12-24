@@ -681,6 +681,16 @@ circle is refused. `tasks path <id>` shows each requirement and what the path wa
 projects` and the generated overview of a project add `waits for <id>` (hard) or `builds on <id> (not finished)`
 (soft); `check` reports `requires-unknown` and `requires-cycle`.
 
+**A project that is the overview of others.** `tasks set <id> "includes=[a/b,c/d]"` writes `includes:` into the file of
+the overview project; the projects it names stay unchanged, may be part of several overviews and may include others
+themselves. Only projects of the vault are taken (open or finished), a circle is refused, an empty value removes the
+list. `tasks projects` then counts the learning paths of everything below the overview too, each path once, and says
+`includes <ids>` in its line and `part of <ids>` in the lines of its parts. The generated overview (`projects --of=<id>`)
+has a table of the sub-projects (status, learning paths, progress) beside its own paths and their sum; it renews itself
+when a path or a project below changes. The overview is not finished while a sub-project is open (a parked one does not
+hold it). `check` reports `project-includes-unknown` and `project-includes-cycle`. It says nothing about the order:
+that is `requires`. `learn next` and `path` do not read it, and the documents of the contract do not show it yet.
+
 A point of the draft marked `{promote …}` (`- [ ] Exercise {#key} {promote effort=S tags=a,b after=<id>}`; fields
 `area`, `tags`, `after`, `effort`, `actor`, `xp`, all optional, values without blanks) is made a task while the path is
 written: the path then shows `→ <id>` where the mark was, the task's summary is the point's text. Every mark is judged

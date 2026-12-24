@@ -194,7 +194,9 @@ appears in the generated index. `check`: `bad-after`, `bad-order`, `bad-plan`, `
 `after-dangling` (errors), `plan-unknown` (error), `plan-area`, `plan-phase`, `plan-target-unknown`, `plan-no-open-task` (a plan
 in `doing` with no open task left: `plan-close` it, or give it tasks), `project-no-open-work` (the same for a project) (warnings),
 `project-bad-kind` (error: `project_kind` of a project file is not `learning`), `project-kind-missing` (info: learning paths
-name a project that has no plan and does not say `project_kind: learning`),
+name a project that has no plan and does not say `project_kind: learning`), `project-includes-unknown` and
+`project-includes-cycle` (errors: `includes` of an overview project, `tasks_nvim.includes`), `plan-includes` / `path-includes`
+(error: only a project includes others), `project-bad-includes` (error: an entry is no id, or named twice),
 `plan-acceptance-uncovered` (a hint for a task with steps), and a broken plan file reports its own codes.
 `touches: [<plan ids>]` on a task or a plan file names the other plans it plays into (`tasks_nvim.touches`): never a
 membership, never a blocker, never counted (`closes_plan`, `plans.members`, the stages and the critical path do not read

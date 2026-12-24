@@ -2202,6 +2202,42 @@ local function project_findings(findings, open_ids, names, scan_opts, is_finishe
       busy[t.project] = true
     end
   end
+  -- what an overview project includes: projects of the vault, no circle; an open one keeps the overview busy
+  local includes = require("tasks_nvim.includes")
+  if includes.any(project_files) then
+    local idx = includes.index({ root = scan_opts.root, projects = project_files })
+    for _, file in ipairs(project_files) do
+      for _, id in ipairs(file.includes or {}) do
+        local it = idx[id]
+        if it and id ~= file.id and not it.done and it.status ~= "parked" then
+          busy[file.id] = true
+        elseif not it and checked[file.area] then
+          add(
+            findings,
+            "error",
+            "project-includes-unknown",
+            file,
+            "includes " .. id .. ": no project of that id (open or finished)"
+          )
+        end
+      end
+    end
+    for _, way in ipairs(includes.cycles(idx)) do
+      for _, id in ipairs(way) do
+        local file = idx[id].file
+        if file and checked[file.area] then
+          add(
+            findings,
+            "error",
+            "project-includes-cycle",
+            file,
+            "includes closes a circle: " .. includes.cycle_text(way)
+          )
+          break
+        end
+      end
+    end
+  end
   -- a finished project only: a finished task, plan or path shares the Backlog but is no project
   local finished_project = projects.finished_lookup(scan_opts.root, "project")
   -- the projects with a plan, open or finished; the Backlogs are read only when a project asks for it

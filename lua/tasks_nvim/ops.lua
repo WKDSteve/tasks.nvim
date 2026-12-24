@@ -2319,9 +2319,10 @@ local function close_file(op, ctx, kind)
       if holding then
         return refuse(
           "invalid_argument",
-          ("%s still has %d open task%s, plan%s or learning path%s"):format(
+          ("%s still has %d open task%s, plan%s, learning path%s or sub-project%s"):format(
             op.id,
             #holding,
+            #holding == 1 and "" or "s",
             #holding == 1 and "" or "s",
             #holding == 1 and "" or "s",
             #holding == 1 and "" or "s"
