@@ -214,6 +214,21 @@ return function(H)
     eq(rcode, 1, rsaid)
     has(rsaid, "has files and is no vault")
 
+    -- ── which vault and which repository it is ──────────────────────────────
+    vim.uv.chdir(root)
+    eq(vault.root({ root = "." }), root, "--vault=. is the working directory")
+    eq(vault.root({ root = "../vault" }), root)
+    local code, said = run({ "new", "lib.nvim", "Hier", "--vault=." })
+    eq(code, 0, said)
+    ok(fsio.is_file(root .. "/lib.nvim/ROADMAP/tasks/hier.md"), said)
+    eq(tree(other), before, "the other vault is as it was")
+
+    -- a linked worktree whose `.git` file names its clone relative to itself
+    local clone, wt = literal .. "/clone", literal .. "/wt"
+    vim.fn.mkdir(clone .. "/.git/worktrees/wt", "p")
+    H.write(wt .. "/.git", "gitdir: ../clone/.git/worktrees/wt\n")
+    eq(vault.worktree_vault(clone, wt), wt)
+
     -- ── the other direction: what is typed or configured ────────────────────
     -- the value of the variable is a folder whose own name holds the name of another variable
     vim.env[INNER], vim.env[NAME] = literal, "val"
