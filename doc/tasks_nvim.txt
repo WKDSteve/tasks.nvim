@@ -394,4 +394,11 @@ number is unknown (never 0), a broken task is listed with `valid: false`,
 and each task carries an `etag`; `rev` and `digest` say whether anything
 changed.
 
+==============================================================================
+COMMAND TAGS                                              *tasks-command-tags*
+
+                                                                 *:TasksVault*
+:TasksVault
+    The task vault: open, search and create notes and vaults.
+
  vim:tw=78:ts=8:ft=help:norl:
