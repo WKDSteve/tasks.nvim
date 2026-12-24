@@ -335,6 +335,122 @@ return function(H)
   )
   vim.cmd("enew!")
 
+  -- The area picker stays open while another window is visited: what is written, and what a path is relative to, is
+  -- the place the verb was typed in.
+  do
+    local answer
+    cmd.select = function(_, _, cb)
+      answer = cb
+    end
+    local elsewhere = H.tmpdir()
+    vim.fn.mkdir(elsewhere .. "/deep/er", "p")
+    ---The verb typed on line 2 of a file outside the vault, then a window with another file entered.
+    local function ask_and_leave(verb, flags)
+      vim.cmd("silent! only")
+      local asked_buf = vim.fn.bufadd(elsewhere .. "/deep/er/asked.md")
+      vim.fn.bufload(asked_buf)
+      vim.api.nvim_buf_set_lines(asked_buf, 0, -1, false, { "one", "see: ", "three" })
+      vim.api.nvim_win_set_buf(0, asked_buf)
+      vim.api.nvim_win_set_cursor(0, { 2, 4 })
+      local asked_win = vim.api.nvim_get_current_win()
+      answer = nil
+      quiet(function()
+        cmd[verb](ctx({}, flags))
+      end)
+      ok(answer ~= nil, verb .. ": the picker is asked")
+      vim.cmd("split")
+      local other_buf = vim.fn.bufadd(elsewhere .. "/other.md")
+      vim.fn.bufload(other_buf)
+      vim.api.nvim_buf_set_lines(other_buf, 0, -1, false, { "a", "b", "c" })
+      vim.api.nvim_win_set_buf(0, other_buf)
+      vim.api.nvim_win_set_cursor(0, { 3, 0 })
+      local other_win = vim.api.nvim_get_current_win()
+      return asked_buf,
+        asked_win,
+        function(what)
+          eq(vim.api.nvim_get_current_win(), other_win, what .. ": the focus stays")
+          eq(
+            table.concat(vim.api.nvim_win_get_cursor(other_win), ","),
+            "3,0",
+            what .. ": its cursor"
+          )
+          eq(
+            table.concat(vim.api.nvim_buf_get_lines(other_buf, 0, -1, false), "|"),
+            "a|b|c",
+            what .. ": the visited buffer is untouched"
+          )
+        end
+    end
+    local function text_of(buf)
+      return table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "|")
+    end
+    local function choose_lib()
+      quiet(function()
+        answer("lib.nvim")
+      end)
+    end
+    local real_root = vim.fs.normalize(vim.uv.fs_realpath(root))
+    local from_asked =
+      ops.relative_to(elsewhere .. "/deep/er/asked.md", real_root .. "/lib.nvim/Backlog")
+    local wanted = {
+      paste = { flags = { rel = true }, text = from_asked },
+      link = { flags = {}, text = ("[lib.nvim backlog](%s/README.md)"):format(from_asked) },
+    }
+    for _, verb in ipairs({ "paste", "link" }) do
+      local want = wanted[verb]
+      local buf, win, undisturbed = ask_and_leave(verb, want.flags)
+      choose_lib()
+      eq(
+        text_of(buf),
+        "one|see: " .. want.text .. "|three",
+        verb .. " lands where it was asked for"
+      )
+      eq(vim.api.nvim_win_get_cursor(win)[1], 2, verb .. ": the cursor there is behind the text")
+      undisturbed(verb)
+
+      buf, _, undisturbed = ask_and_leave(verb, want.flags)
+      vim.api.nvim_buf_set_lines(buf, 0, 0, false, { "zero" })
+      choose_lib()
+      eq(text_of(buf), "zero|one|see: " .. want.text .. "|three", verb .. " follows a moved line")
+      undisturbed(verb .. ", moved")
+
+      buf, win, undisturbed = ask_and_leave(verb, want.flags)
+      vim.api.nvim_win_close(win, true)
+      choose_lib()
+      eq(
+        text_of(buf),
+        "one|see: " .. want.text .. "|three",
+        verb .. " reaches a buffer without a window"
+      )
+      undisturbed(verb .. ", window closed")
+
+      buf, _, undisturbed = ask_and_leave(verb, want.flags)
+      vim.api.nvim_buf_set_lines(buf, 1, 2, false, { "rewritten" })
+      choose_lib()
+      eq(text_of(buf), "one|rewritten|three", verb .. " leaves a changed line alone")
+      eq(copied, want.text, verb .. ": the text is in the register instead")
+      has(notes[1].msg, "has changed or is gone")
+      undisturbed(verb .. ", line changed")
+
+      buf, _, undisturbed = ask_and_leave(verb, want.flags)
+      vim.api.nvim_buf_delete(buf, { force = true })
+      choose_lib()
+      eq(copied, want.text, verb .. ": the buffer is gone, the text is in the register")
+      has(notes[1].msg, "has changed or is gone")
+      undisturbed(verb .. ", buffer gone")
+    end
+    -- the paths that are only copied are relative to the same file
+    for _, verb in ipairs({ "clipboard", "cdx" }) do
+      local _, _, undisturbed = ask_and_leave(verb, { rel = true })
+      choose_lib()
+      has(copied, from_asked, verb .. " --rel is relative to the file it was typed in")
+      undisturbed(verb)
+    end
+    cmd.select = nil
+    vim.cmd("silent! only")
+    vim.cmd("enew!")
+  end
+
   -- stray words are refused, not dropped
   quiet(function()
     cmd.clipboard(ctx({ target = "lib" }, {}, { "oops" }))

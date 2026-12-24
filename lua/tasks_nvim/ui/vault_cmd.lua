@@ -126,10 +126,59 @@ local function split_words(root, first, second)
   return area, second, nil
 end
 
+---Where a verb was typed. The area picker stays open while another window is visited, so what a verb writes, and
+---what `--rel` is relative to, is this place and not the window that is current when the answer comes.
+---@class Tasks.VaultCmd.Asked
+---@field win integer
+---@field buf integer
+---@field name string               the file of the buffer, "" for none
+---@field cursor integer[]|nil      (1,0)-based; nil: the line was changed or deleted since, or the buffer is gone
+
+---@return Tasks.VaultCmd.Asked
+local function asked_here()
+  local buf = vim.api.nvim_get_current_buf()
+  return {
+    win = vim.api.nvim_get_current_win(),
+    buf = buf,
+    name = vim.api.nvim_buf_get_name(buf),
+    cursor = vim.api.nvim_win_get_cursor(0),
+  }
+end
+
+local asked_ns = vim.api.nvim_create_namespace("tasks_nvim.vault_cmd.asked")
+
+---Hold the line of `asked` while a question is open. The returned function lets go of it and brings `asked.cursor`
+---up to date: the line may have moved, but not have been changed.
+---@param asked Tasks.VaultCmd.Asked
+---@return fun()
+local function hold_line(asked)
+  local lnum, col = asked.cursor[1], asked.cursor[2]
+  local text = vim.api.nvim_buf_get_lines(asked.buf, lnum - 1, lnum, false)[1] or ""
+  local mark = vim.api.nvim_buf_set_extmark(asked.buf, asked_ns, lnum - 1, 0, {
+    end_row = lnum - 1,
+    end_col = #text,
+    invalidate = true,
+  })
+  return function()
+    asked.cursor = nil
+    if not vim.api.nvim_buf_is_loaded(asked.buf) then
+      return
+    end
+    local pos = vim.api.nvim_buf_get_extmark_by_id(asked.buf, asked_ns, mark, { details = true })
+    vim.api.nvim_buf_del_extmark(asked.buf, asked_ns, mark)
+    if not pos[1] or pos[3].invalid then
+      return
+    end
+    if vim.api.nvim_buf_get_lines(asked.buf, pos[1], pos[1] + 1, false)[1] == text then
+      asked.cursor = { pos[1] + 1, col }
+    end
+  end
+end
+
 ---Settle area and part, asking the buffer and then a picker when the area was not typed.
 ---@param ctx table
 ---@param root string
----@param cb fun(area: string, part: string, dir: string)
+---@param cb fun(area: string, part: string, dir: string, asked: Tasks.VaultCmd.Asked)
 local function with_target(ctx, root, cb)
   local area, part, err = split_words(root, ctx.args.target, ctx.args.part)
   if err then
@@ -137,13 +186,14 @@ local function with_target(ctx, root, cb)
     return
   end
   part = part or ops.DEFAULT_PART
+  local asked = asked_here()
   local function go(chosen)
     local dir, derr = ops.part_dir(root, chosen, part)
     if not dir then
       notify.error(derr or "no such part")
       return
     end
-    cb(chosen, part, dir)
+    cb(chosen, part, dir, asked)
   end
   if area then
     return go(area)
@@ -157,8 +207,10 @@ local function with_target(ctx, root, cb)
     notify.warn(("The vault has no area yet: :TasksVault create %s <area> makes one"):format(root))
     return
   end
+  local let_go = hold_line(asked)
   local select = M.select or vim.ui.select
   select(names, { prompt = "Area> " }, function(choice)
+    let_go()
     if choice then
       go(choice)
     end
@@ -203,13 +255,14 @@ local function subject(root, area, part, dir, ctx)
   return dir
 end
 
----The path as the verb writes it: absolute, or with `--rel` relative to the current file.
+---The path as the verb writes it: absolute, or with `--rel` relative to the file the verb was typed in.
 ---@param path string
 ---@param ctx table
+---@param asked Tasks.VaultCmd.Asked
 ---@return string
-local function shown(path, ctx)
+local function shown(path, ctx, asked)
   if ctx.flags and ctx.flags.rel then
-    return ops.relative_to(vim.api.nvim_buf_get_name(0), path)
+    return ops.relative_to(asked.name, path)
   end
   return fsio.norm(path)
 end
@@ -222,21 +275,42 @@ local function open_file(path)
   end
 end
 
----Put `text` into the current buffer at the cursor. A buffer that cannot take it gets the clipboard instead.
+---Put `text` at the cursor of the place the verb was typed in, without taking the focus there. A buffer that cannot
+---take it, or whose line is not the same any more, gets the clipboard instead.
 ---@param text string
 ---@param what string
-local function insert_at_cursor(text, what)
-  local buf = vim.api.nvim_get_current_buf()
-  local ok = vim.bo[buf].modifiable
-    and vim.bo[buf].buftype ~= "terminal"
-    and pcall(vim.api.nvim_put, { text }, "c", true, true)
-  if ok then
-    return
+---@param asked Tasks.VaultCmd.Asked
+local function insert_at_cursor(text, what, asked)
+  local buf, cursor = asked.buf, asked.cursor
+  local function put()
+    local view = vim.fn.winsaveview()
+    local waiting_here = vim.api.nvim_get_current_win() == asked.win and view.lnum == cursor[1]
+    vim.api.nvim_win_set_cursor(0, cursor)
+    vim.api.nvim_put({ text }, "c", true, true)
+    if not waiting_here then
+      vim.fn.winrestview(view)
+    end
+  end
+  local why = "This buffer cannot take text"
+  if not cursor then
+    why = "The line this was asked for has changed or is gone"
+  elseif vim.bo[buf].modifiable and vim.bo[buf].buftype ~= "terminal" then
+    local shows = vim.api.nvim_win_is_valid(asked.win)
+      and vim.api.nvim_win_get_buf(asked.win) == buf
+    local ok
+    if shows then
+      ok = pcall(vim.api.nvim_win_call, asked.win, put)
+    else
+      ok = pcall(vim.api.nvim_buf_call, buf, put)
+    end
+    if ok then
+      return
+    end
   end
   if copy(text) then
-    notify.warn(("This buffer cannot take text; %s is in the + register instead"):format(what))
+    notify.warn(("%s; %s is in the + register instead"):format(why, what))
   else
-    notify.error("This buffer cannot take text and the clipboard is not available")
+    notify.error(("%s and the clipboard is not available: %s"):format(why, text))
   end
 end
 
@@ -269,12 +343,12 @@ function M.clipboard(ctx)
   if not root then
     return
   end
-  with_target(ctx, root, function(area, part, dir)
+  with_target(ctx, root, function(area, part, dir, asked)
     local path = subject(root, area, part, dir, ctx)
     if not path then
       return
     end
-    local text = shown(path, ctx)
+    local text = shown(path, ctx, asked)
     if copy(text) then
       notify.info("Copied " .. text)
     else
@@ -290,12 +364,12 @@ function M.paste(ctx)
   if not root then
     return
   end
-  with_target(ctx, root, function(area, part, dir)
+  with_target(ctx, root, function(area, part, dir, asked)
     local path = subject(root, area, part, dir, ctx)
     if not path then
       return
     end
-    insert_at_cursor(shown(path, ctx), "the path")
+    insert_at_cursor(shown(path, ctx, asked), "the path", asked)
   end)
 end
 
@@ -306,14 +380,14 @@ function M.link(ctx)
   if not root then
     return
   end
-  with_target(ctx, root, function(area, part, dir)
+  with_target(ctx, root, function(area, part, dir, asked)
     local path = ops.part_entry(root, area, part) or (fsio.is_dir(dir) and dir or nil)
     if not path then
       notify.warn(("%s has no %s folder yet (%s)"):format(area, part, dir))
       return
     end
-    local target = ops.relative_to(vim.api.nvim_buf_get_name(0), path)
-    insert_at_cursor(ops.markdown_link(("%s %s"):format(area, part), target), "the link")
+    local target = ops.relative_to(asked.name, path)
+    insert_at_cursor(ops.markdown_link(("%s %s"):format(area, part), target), "the link", asked)
   end)
 end
 
@@ -391,12 +465,12 @@ function M.cdx(ctx)
   if not root then
     return
   end
-  with_target(ctx, root, function(area, part, dir)
+  with_target(ctx, root, function(area, part, dir, asked)
     local path = subject(root, area, part, dir, ctx)
     if not path then
       return
     end
-    local text = M.cdx_prompt(area, part, shown(path, ctx))
+    local text = M.cdx_prompt(area, part, shown(path, ctx, asked))
     if copy(text) then
       notify.info("Copied a prompt for " .. area .. " " .. part)
     else
