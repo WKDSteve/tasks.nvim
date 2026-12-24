@@ -3007,12 +3007,12 @@ end
 ---@param text string
 ---@return boolean inserted
 local function insert_at_cursor(path, text)
-  local want = vim.fs.normalize(path)
+  local want = vim.fs.normalize(path, { expand_env = false })
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local buf = vim.api.nvim_win_get_buf(win)
     if
       vim.bo[buf].buftype == ""
-      and vim.fs.normalize(vim.api.nvim_buf_get_name(buf)) == want
+      and vim.fs.normalize(vim.api.nvim_buf_get_name(buf), { expand_env = false }) == want
       and vim.bo[buf].modifiable
     then
       local fm_end = frontmatter_end_at(buf, vim.api.nvim_win_get_cursor(win)[1])

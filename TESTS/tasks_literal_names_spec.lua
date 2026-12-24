@@ -229,6 +229,29 @@ return function(H)
     H.write(wt .. "/.git", "gitdir: ../clone/.git/worktrees/wt\n")
     eq(vault.worktree_vault(clone, wt), wt)
 
+    vim.fn.mkdir(literal .. "/lib.nvim/.git", "p")
+    vim.fn.mkdir(other .. "/lib.nvim/.git", "p")
+    H.write(literal .. "/lib.nvim/lua/x.lua", "x")
+    local where, top = require("tasks_nvim.code_ref").relative(literal .. "/lib.nvim/lua/x.lua")
+    eq(
+      { where, top },
+      { "lua/x.lua", literal .. "/lib.nvim" },
+      "git runs in the repository of the file"
+    )
+    -- ── what is started or handed on ────────────────────────────────────────
+    local sheet_run = require("tasks_nvim.sheet_run")
+    H.write(literal .. "/testing.nvim/scripts/testing.lua", "")
+    H.write(other .. "/testing.nvim/scripts/testing.lua", "")
+    local function none()
+      return nil
+    end
+    local beside = { vault = root, getenv = none, data_dir = base .. "/no-data" }
+    eq(sheet_run.locate(beside), literal .. "/testing.nvim/scripts/testing.lua")
+    beside.cli = literal .. "/testing.nvim/scripts/testing.lua"
+    eq(sheet_run.locate(beside), beside.cli)
+    eq(require("tasks_nvim.agent").payload({ id = "lib.nvim/x" }, root, "", "run", "k").vault, root)
+    eq(require("tasks_nvim.draft").payload("x", root, {}).vault, root)
+
     -- ── the other direction: what is typed or configured ────────────────────
     -- the value of the variable is a folder whose own name holds the name of another variable
     vim.env[INNER], vim.env[NAME] = literal, "val"
@@ -249,6 +272,13 @@ return function(H)
     vim.uv.chdir(base)
     eq(vault.root({ root = "$" .. NAME .. "/vault" }), foreign, "a typed variable is expanded")
     eq(fsio.doc_path("$" .. INNER .. "/x.md"), literal .. "/x.md")
+    local function getenv(name)
+      return name == "TESTING_NVIM_DIR" and "$" .. INNER .. "/testing.nvim" or nil
+    end
+    eq(
+      sheet_run.locate({ vault = foreign, getenv = getenv, data_dir = base }),
+      literal .. "/testing.nvim/scripts/testing.lua"
+    )
     -- a typed folder is searched as what it was expanded to: no Markdown file there, none of the other folder's
     vim.fn.mkdir(literal .. "/docs", "p")
     H.write(literal .. "/docs/mine.md", "no link\n")

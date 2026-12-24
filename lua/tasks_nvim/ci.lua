@@ -114,7 +114,8 @@ end
 ---@return string
 local function engine_command()
   local here = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p")
-  local plugin = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(vim.fs.normalize(here))))
+  local plugin =
+    vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(vim.fs.normalize(here, { expand_env = false }))))
   return ("nvim --headless -u NONE -l %s/scripts/tasks.lua --vault=."):format(plugin)
 end
 
