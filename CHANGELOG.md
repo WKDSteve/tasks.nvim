@@ -5,6 +5,10 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Fixed
+
+- `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
+
 ### Added
 
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to

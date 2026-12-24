@@ -3585,6 +3585,7 @@ function M.done_preview(id, opts)
     today = opts.today,
     outcome = opts.outcome,
     outcome_reason = opts.outcome_reason,
+    by = opts.by,
   })
   if not pv then
     return nil, error_codes.classify(err, info, { patterns = M.ERROR_PATTERNS })
