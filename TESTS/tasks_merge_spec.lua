@@ -512,6 +512,18 @@ return function(H)
   eq(r.code, 0, r.err)
   has(H.read(lock_file), "`" .. l1 .. "`")
 
+  -- ── who waits on a member is written too: a claim on such a task is judged before the first write ──
+  local cw_m = acceptance("cw-member", nil)
+  local cw_t = acceptance("cw-target", nil)
+  local cw_w = acceptance("cw-waiter", { { "after", "[" .. cw_m .. "]" } })
+  ok(claims.acquire(cw_w, { root = root, by = "somebody@else", index = false }))
+  local before_cw = tree()
+  r = run({ "merge", cw_t, cw_m })
+  eq(r.code, 1, r.out)
+  has(r.err, "claimed by somebody@else")
+  eq(tree(), before_cw, "nothing is written")
+  ok(claims.release(cw_w, { root = root, by = "somebody@else" }))
+
   -- ── what the command takes ──
   eq(run({ "merge" }).code, 2, "no arguments")
   eq(run({ "merge", "--new=" .. AREA, "Only one", good1 }).code, 2, "a new round needs two")
