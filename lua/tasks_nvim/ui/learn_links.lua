@@ -149,14 +149,17 @@ end
 ---@param buf integer
 ---@param rows Tasks.LearnRow[]           # The points with links, top down.
 ---@param levels table<integer, integer>  # Buffer row -> fold level (missing: 0).
----@param win? integer                    # The window whose width and cursor count (nil: only `conceal`).
+---@param win? integer                    # The window whose cursor row keeps its text (nil: only `conceal`).
 function M.draw(buf, rows, levels, win)
   vim.api.nvim_buf_clear_namespace(buf, M.ns, 0, -1)
   local width, cursor
   if win and vim.api.nvim_win_is_valid(win) then
-    local info = vim.fn.getwininfo(win)[1]
-    if vim.wo[win].wrap then
-      width = math.max(1, info.width - info.textoff)
+    -- virtual lines are the buffer's, not a window's: they must fit the narrowest window that shows it
+    for _, w in ipairs(vim.fn.win_findbuf(buf)) do
+      if vim.wo[w].wrap then
+        local info = vim.fn.getwininfo(w)[1]
+        width = math.min(width or math.huge, math.max(1, info.width - info.textoff))
+      end
     end
     cursor = vim.api.nvim_win_get_cursor(win)[1]
   end
@@ -176,7 +179,13 @@ function M.draw(buf, rows, levels, win)
     while hidden[anchor] do
       anchor = anchor - 1
     end
-    if lines and anchor >= 1 and (levels[anchor] or 0) <= r.level then
+    local usable = lines and anchor >= 1 and (levels[anchor] or 0) <= r.level
+    if usable then
+      -- the line of a code fence is hidden by the Markdown highlighting itself, and would take the labels with it
+      local above = vim.api.nvim_buf_get_lines(buf, anchor - 1, anchor, false)[1] or ""
+      usable = not (above:match("^[%s>]*```") or above:match("^[%s>]*~~~"))
+    end
+    if lines and usable then
       hidden[r.row] = true
       vim.api.nvim_buf_set_extmark(buf, M.ns, r.row - 1, 0, { conceal_lines = "" })
       below[anchor] = below[anchor] or {}

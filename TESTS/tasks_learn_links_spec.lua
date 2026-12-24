@@ -194,6 +194,50 @@ return function(H)
   ok(where(shown, "[image]") < where(shown, "Zuletzt 3.20 Teil"), table.concat(shown, "\n"))
   vim.cmd("silent undo")
 
+  -- below the line of a code fence (hidden by the Markdown highlighting) no labels stand: the point stays a line
+  vim.api.nvim_buf_set_lines(buf, 13, 14, false, {
+    "- [ ] Code",
+    "  ```",
+    "  x",
+    "  ```",
+    "- [ ] Zuletzt " .. reading(20, 26),
+  })
+  at(1)
+  learn.refresh(buf)
+  local function hidden_rows()
+    local out = {}
+    for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, links.ns, 0, -1, { details = true })) do
+      if m[4].conceal_lines then
+        out[#out + 1] = m[2] + 1
+      end
+    end
+    return out
+  end
+  -- (13 follows a fold and keeps its own line as well, see above)
+  eq(hidden_rows(), { 9, 10 }, "18 stands below a fence")
+  vim.cmd("silent undo")
+
+  -- two windows: the labels fit the narrower one
+  learn.refresh(buf)
+  vim.cmd("silent 40vsplit")
+  vim.wo.wrap = true
+  local narrow = math.min(vim.api.nvim_win_get_width(0), vim.api.nvim_win_get_width(win))
+  ok(vim.api.nvim_win_get_width(0) ~= vim.api.nvim_win_get_width(win))
+  vim.api.nvim_set_current_win(win)
+  learn.refresh(buf)
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(buf, links.ns, 0, -1, { details = true })) do
+    for _, text in ipairs(flat(m[4].virt_lines or {})) do
+      ok(vim.fn.strdisplaywidth(text) <= narrow, "cut off in the narrow window: " .. text)
+    end
+  end
+  vim.cmd("silent only")
+  at(1)
+
+  -- a long line is read in one pass
+  local t0 = vim.uv.hrtime()
+  eq(#mdlinks.inline("[a" .. ("](x)"):rep(20000)), 1)
+  ok((vim.uv.hrtime() - t0) / 1e9 < 5, "quadratic: " .. (vim.uv.hrtime() - t0) / 1e9 .. " s")
+
   -- ── nothing was changed, and `off` gives everything back ──
   eq(table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n") .. "\n", original)
   eq(H.read(file), original)

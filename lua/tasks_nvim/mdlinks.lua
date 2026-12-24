@@ -153,32 +153,39 @@ end
 function M.inline(line)
   local found, out = {}, {}
   line_links(line, 1, found)
+  if #found == 0 then
+    return out
+  end
+  -- which `[` each `]` closes, in one pass (looking back from every link is quadratic on a long line)
   local spans = code_spans(line)
+  local open_of, stack, span = {}, {}, 1
+  local pos = line:find("[%[%]]")
+  while pos do
+    while spans[span] and spans[span][2] < pos do
+      span = span + 1
+    end
+    local in_code = spans[span] ~= nil and pos >= spans[span][1]
+    if not in_code and not escaped(line, pos) then
+      if line:sub(pos, pos) == "[" then
+        stack[#stack + 1] = pos
+      else
+        open_of[pos] = table.remove(stack)
+      end
+    end
+    pos = line:find("[%[%]]", pos + 1)
+  end
   for _, l in ipairs(found) do
     -- `](` or `](<` before the target; anything else is a reference definition
     local close = line:sub(l.col - 2, l.col - 1) == "](" and l.col - 2
       or line:sub(l.col - 3, l.col - 1) == "](<" and l.col - 3
       or nil
-    local rest = line:sub(l.col_end + 1)
-    local tail = rest:match("^>?%s*%)")
-      or rest:match('^>?%s+"[^"]*"%s*%)')
-      or rest:match("^>?%s+'[^']*'%s*%)")
+    -- matched from the end of the target on, without a copy of the rest of the line for each link
+    local after = l.col_end + 1
+    local tail = line:match("^>?%s*%)", after)
+      or line:match('^>?%s+"[^"]*"%s*%)', after)
+      or line:match("^>?%s+'[^']*'%s*%)", after)
     if close and tail and not escaped(line, close) then
-      -- back to the `[` this `]` closes
-      local depth, open = 0, nil
-      for i = close - 1, 1, -1 do
-        local c = line:sub(i, i)
-        if (c == "[" or c == "]") and not escaped(line, i) and not in_spans(spans, i) then
-          if c == "]" then
-            depth = depth + 1
-          elseif depth == 0 then
-            open = i
-            break
-          else
-            depth = depth - 1
-          end
-        end
-      end
+      local open = open_of[close]
       if open then
         local image = line:sub(open - 1, open - 1) == "!" and not escaped(line, open - 1)
         local from = image and open - 1 or open
