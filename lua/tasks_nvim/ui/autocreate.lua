@@ -37,7 +37,8 @@ local MAX_TITLE_CHARS = 80
 function M.clean(text)
   text = text:gsub("\27%[[%d;:?]*[ -/]*[@-~]", ""):gsub("\27%][^\7\27]*\7?", "")
   text = text:gsub("\r\n?", "\n"):gsub("[%z\1-\8\11\12\14-\31\127]", "")
-  return (text:gsub("^%s*\n", ""):gsub("%s+$", ""))
+  -- the end by one match from the start: `%s+$` tries again at every blank, seconds for a long run of them
+  return text:gsub("^%s*\n", ""):match("^(.*%S)") or ""
 end
 
 ---@param v any
@@ -53,8 +54,12 @@ function M.problem(ctx)
   if type(ctx) ~= "table" then
     return "the context must be a table"
   end
+  -- the size first: nothing below walks over a text of any length
+  if type(ctx.text) == "string" and #ctx.text > require("tasks_nvim.draft").MAX_TEXT then
+    return "'text' is larger than 64 KiB"
+  end
   for _, key in ipairs({ "plugin", "text" }) do
-    if type(ctx[key]) ~= "string" or vim.trim(ctx[key]) == "" then
+    if type(ctx[key]) ~= "string" or not ctx[key]:find("%S") then
       return ("'%s' must be a non-empty string"):format(key)
     end
   end
@@ -71,8 +76,9 @@ function M.problem(ctx)
   if M.clean(ctx.text) == "" then
     return "'text' holds nothing but control characters"
   end
-  if #ctx.text > require("tasks_nvim.draft").MAX_TEXT then
-    return "'text' is larger than 64 KiB"
+  -- A file name may hold a line break outside Windows: its next line would be a line of the form.
+  if ctx.file and vim.fn.fnamemodify(ctx.file, ":p"):find("[%z\1-\31\127]") then
+    return "'file' holds a control character"
   end
   if ctx.kind and not vim.tbl_contains(require("tasks_nvim.model").KINDS, ctx.kind) then
     return ("'kind' is none of tasks.nvim: %s"):format(ctx.kind)

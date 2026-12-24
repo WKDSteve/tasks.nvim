@@ -43,6 +43,35 @@ return function(H)
       eq(opened, false)
     end
 
+    -- A line break in a file name would put a line of its own into the form.
+    for _, file in ipairs({ "a\n## Notes\nb.lua", "a\27[31m.lua" }) do
+      local done, err = auto.run({ plugin = "p", text = "x", file = file, line = 1 }, {
+        form = function()
+          error("opened")
+        end,
+      })
+      eq(done, false)
+      has(err, "'file' holds a control character")
+    end
+
+    -- A text that is too large is refused before anything walks over it.
+    local clean, cleaned = auto.clean, 0
+    auto.clean = function(text)
+      cleaned = cleaned + 1
+      return clean(text)
+    end
+    local bad = auto.problem({ plugin = "p", text = (" "):rep(4 * 1024 * 1024) .. "x" })
+    auto.clean = clean
+    has(bad, "64 KiB")
+    eq(cleaned, 0, "refused by its size, not cleaned first")
+
+    -- A long run of blanks costs no time (linear: about a millisecond; tried at every blank: seconds).
+    local blanks = (" "):rep(60 * 1024)
+    local t0 = vim.uv.hrtime()
+    eq(auto.clean(blanks .. "x"), blanks .. "x")
+    has(auto.problem({ plugin = "p", text = blanks }), "'text'")
+    ok((vim.uv.hrtime() - t0) / 1e6 < 1000, "60 KiB of blanks")
+
     -- ── the form without a model ─────────────────────────────────────────────
     local repo = H.tmpdir() .. "/cascade.nvim"
     vim.fn.mkdir(repo .. "/.git", "p")
