@@ -2409,6 +2409,32 @@ G.cases = {
     method = "history",
     request = '{"params":{"area":"lib.nvim","since":"2025-12-22","until":"2026-01-04","resolution":"week"}}',
   },
+  -- what was reached on a day (capability `history_events`)
+  {
+    name = "history-events",
+    method = "history",
+    fresh = true,
+    request = function(root)
+      local function put(rel, lines)
+        local path = root .. "/" .. rel
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        local fh = assert(io.open(path, "wb"))
+        fh:write("---\n" .. table.concat(lines, "\n") .. "\n---\n\nText.\n")
+        fh:close()
+      end
+      local function done(day, slug, extra)
+        put(
+          "lib.nvim/Backlog/TASKS/" .. day .. "_" .. slug .. ".md",
+          vim.list_extend({ "title: " .. slug, "status: done", "created: 2026-01-01" }, extra)
+        )
+      end
+      done("2026-03-02", "stage-a", { "plan: lib.nvim/reach", "phase: first" })
+      done("2026-03-03", "stage-b", { "plan: lib.nvim/reach", "phase: first" })
+      done("2026-03-05", "reach", { "closed_kind: plan", "project: lib.nvim/goal" })
+      done("2026-03-06", "goal", { "closed_kind: project" })
+      return '{"params":{"since":"2026-03-01","until":"2026-03-07"}}'
+    end,
+  },
   -- the figures by field (capability `history_dimensions`): a day whose rows are not all new has none, the day after has all
   {
     name = "history-dimensions",

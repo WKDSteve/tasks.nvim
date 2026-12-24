@@ -45,6 +45,7 @@
     "hello",
     "history",
     "history_dimensions",
+    "history_events",
     "icon",
     "if_match",
     "intent",
