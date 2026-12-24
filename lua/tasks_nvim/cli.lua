@@ -472,7 +472,9 @@ commands:
                                           give an open task another slug of its area: the file (or folder) and every
                                           reference to the id follow (blocked_by, after, refs, point:, plan target,
                                           milestones, meetings, learning point arrows, relative links); --dry-run lists
-                                          what would change
+                                          what would change. A learning path is renamed by the same words: point:,
+                                          refs, arrows, requires, milestones and the path= of calendar entries
+                                          follow (plans and projects are not renamed)
   reopen <area>/<slug> [--status=open|doing|blocked|parked|decision] [--commit] [--commit-message=text]
                                           bring a finished task back to ROADMAP/tasks (the id, or the name of its file
                                           in Backlog/): its row leaves Backlog/README.md, done_in and remind go, the
@@ -5449,6 +5451,61 @@ function M.reopen_id(arg)
   return area .. "/" .. model.slug_of(file, "backlog")
 end
 
+---`rename` of a learning path.
+---@param ctx Tasks.CliCtx
+---@param id string
+---@param slug string
+---@return integer
+local function rename_path(ctx, id, slug)
+  local args, eo = ctx.args, ctx.eo
+  local path_rename = require("tasks_nvim.path_rename")
+  local opts = {
+    root = eo.root,
+    today = eo.today,
+    index = args.opt["no-index"] ~= true,
+    by = args.opt.by --[[@as string|nil]],
+    force = args.opt.force == true,
+    note = args.opt.note --[[@as string|nil]],
+  }
+  local dry = args.opt["dry-run"] == true
+  local result, err
+  if dry then
+    result, err = path_rename.preview(id, slug, opts)
+  else
+    result, err = path_rename.rename(id, slug, opts)
+  end
+  if not result then
+    ctx.warn("error: " .. tostring(err))
+    return 1
+  end
+  for _, c in ipairs(result.conflicts or {}) do
+    ctx.warn(("error: %s (%s)"):format(c.message, c.code))
+  end
+  if result.ok == false then
+    return 1
+  end
+  ctx.say(
+    ("%s\t%s\t%s"):format(
+      dry and "would-rename" or "renamed",
+      fsio.clean(result.id),
+      fsio.clean(result.new_id)
+    )
+  )
+  for _, r in ipairs(dry and result.references or result.rewritten) do
+    ctx.say(
+      ("%s\t%s\t%s"):format(
+        dry and "would-change" or "changed",
+        r.kind,
+        fsio.clean(r.id or r.path or "")
+      )
+    )
+  end
+  for _, n in ipairs(result.notes) do
+    ctx.warn("warn: " .. fsio.clean(n))
+  end
+  return 0
+end
+
 ---`tasks rename <area>/<slug> <new-slug> [--dry-run] [--no-index]`: an open task under another slug of its area, every
 ---reference along (`tasks_nvim.moves`). Exit 0 renamed (or would be), 1 refused, 2 usage.
 ---@param ctx Tasks.CliCtx
@@ -5468,6 +5525,14 @@ function commands.rename(ctx)
     return 2
   end
   local moves = require("tasks_nvim.moves")
+  -- a learning path: the same words, its own module
+  local paths = require("tasks_nvim.paths")
+  if
+    not require("tasks_nvim.scan").find(id, { root = eo.root })
+    and paths.find(id, { root = eo.root })
+  then
+    return rename_path(ctx, id, slug)
+  end
   local opts = {
     root = eo.root,
     today = eo.today,
