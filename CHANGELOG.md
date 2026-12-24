@@ -18,6 +18,8 @@ the version is not tagged yet (the repository is not published).
 - A vault in a folder that is really called `$NAME` (with that variable set) is listed as itself: moving, promoting or deleting a
   checklist entry takes its attachments along, `rename` follows a name through the calendar, and a contact with attachments is not deleted.
 - `--vault=.` and the vault of a linked worktree are the working directory, also when a folder on the way is called `$NAME`.
+- On Neovim 0.11 a file with a NUL byte in the tree (a picture) no longer ends a command with `--commit` in `E976`, nor does a
+  calendar file with one in a UID.
 - A code reference, `:Tasks sheet-run` and the jobs for the agent name the repository and the vault they are about, also when a
   folder on the way is called `$NAME`.
 - `--to=file:<path>` asks before it replaces a file also when the value of a variable in the path holds another `$NAME`, and when
