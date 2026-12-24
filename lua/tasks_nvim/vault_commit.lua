@@ -628,7 +628,7 @@ function M.snapshot(opts)
     end
     local f = io.open(root .. "/" .. path, "rb")
     if f then
-      snap[path] = vim.fn.sha256(f:read("*a") or "")
+      snap[path] = fsio.sha256(f:read("*a") or "")
       f:close()
     else
       snap[path] = "-"
