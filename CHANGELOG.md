@@ -7,6 +7,7 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `Backlog/README.md`: a `## TASKS` / `## FEATURES` section that `merge=union` left twice or with a stale count is folded into one by `tasks push` and by the next row added or removed (`mutate.readme_normalize`).
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added

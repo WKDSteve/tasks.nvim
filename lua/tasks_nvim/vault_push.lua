@@ -481,6 +481,19 @@ local function refresh_index(wt, prefix, base, areas)
         return ("index of %s: %s"):format(area, tostring(err))
       end
       paths[#paths + 1] = prefix .. area .. "/ROADMAP/TASKS.md"
+      -- `merge=union` can leave a section of the Backlog index twice or with a stale count.
+      local readme = vault.backlog_readme(root, area)
+      local text = fsio.read(readme)
+      if text then
+        local fixed, folded = require("tasks_nvim.mutate").readme_normalize(text)
+        if folded then
+          local wrote, werr = fsio.write_atomic(readme, fixed)
+          if not wrote then
+            return ("Backlog index of %s: %s"):format(area, tostring(werr))
+          end
+          paths[#paths + 1] = prefix .. area .. "/Backlog/README.md"
+        end
+      end
     end
   end
   table.sort(paths)

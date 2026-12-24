@@ -2511,6 +2511,131 @@ function M.readme_create(path, area, bucket, rel, row)
   return res, err
 end
 
+---@param line string
+---@return boolean
+local function is_separator(line)
+  return line:match("^|%s*%-%-%-") ~= nil
+end
+
+---A row of the table of a section: neither its head nor its separator.
+---@param line string
+---@return boolean
+local function is_index_row(line)
+  return line:match("^|") ~= nil and not is_separator(line) and not line:match("^|%s*Datei%s*|")
+end
+
+---Fold the `## FEATURES` / `## TASKS` sections of a `Backlog/README.md` text so that each is there once with the right
+---count. `merge=union` keeps both sides of a changed heading, which leaves a section twice or with a stale count. A row
+---for a file that is listed twice stays once (the first); lines that are no table stay. Sound text is returned as is.
+---@param text string
+---@return string text
+---@return boolean changed
+function M.readme_normalize(text)
+  local eol = fsio.eol_of(text)
+  local body = fsio.lf(text)
+  local trailing = body:sub(-1) == "\n"
+  if trailing then
+    body = body:sub(1, -2)
+  end
+
+  local preamble, sections, groups, current = {}, {}, {}, nil
+  for _, line in ipairs(vim.split(body, "\n", { plain = true })) do
+    if line:match("^##%s") then
+      current = { heading = line, lines = {}, bucket = line:match("^##%s+(%u+)%f[%W]") }
+      if current.bucket ~= "FEATURES" and current.bucket ~= "TASKS" then
+        current.bucket = nil
+      end
+      sections[#sections + 1] = current
+      if current.bucket then
+        groups[current.bucket] = groups[current.bucket] or {}
+        table.insert(groups[current.bucket], current)
+      end
+    elseif current then
+      current.lines[#current.lines + 1] = line
+    else
+      preamble[#preamble + 1] = line
+    end
+  end
+
+  local changed = false
+  for bucket, group in pairs(groups) do
+    local first = group[1]
+    local separators = 0
+    for _, section in ipairs(group) do
+      for _, line in ipairs(section.lines) do
+        separators = separators + (is_separator(line) and 1 or 0)
+      end
+    end
+    if #group == 1 and separators <= 1 then
+      local count = 0
+      for _, line in ipairs(first.lines) do
+        count = count + (is_index_row(line) and 1 or 0)
+      end
+      local stated = tonumber(first.heading:match("%((%d+)%)"))
+      if stated and stated ~= count then
+        first.heading = ("## %s (%d)"):format(bucket, count)
+        changed = true
+      end
+    else
+      local rows, rest, seen = {}, {}, {}
+      for _, section in ipairs(group) do
+        for _, line in ipairs(section.lines) do
+          if is_index_row(line) then
+            local key = line:match("%]%((%./[^)]+)%)") or line
+            if not seen[key] then
+              seen[key] = true
+              rows[#rows + 1] = line
+            end
+          elseif
+            trim(line) ~= ""
+            and trim(line) ~= "_noch leer_"
+            and not line:match("^|")
+            and not seen[line]
+          then
+            seen[line] = true
+            rest[#rest + 1] = line
+          end
+        end
+        section.drop = section ~= first
+      end
+      first.heading = ("## %s (%d)"):format(bucket, #rows)
+      local lines = { "" }
+      if #rows > 0 then
+        vim.list_extend(lines, { "| Datei | Inhalt |", "|---|---|" })
+        vim.list_extend(lines, rows)
+      else
+        lines[#lines + 1] = "_noch leer_"
+      end
+      if #rest > 0 then
+        lines[#lines + 1] = ""
+        vim.list_extend(lines, rest)
+      end
+      lines[#lines + 1] = ""
+      first.lines = lines
+      changed = true
+    end
+  end
+  if not changed then
+    return text, false
+  end
+
+  local out = vim.list_extend({}, preamble)
+  for _, section in ipairs(sections) do
+    if not section.drop then
+      out[#out + 1] = section.heading
+      vim.list_extend(out, section.lines)
+    end
+  end
+  while out[#out] == "" do
+    out[#out] = nil
+  end
+  local joined = table.concat(out, "\n") .. (trailing and "\n" or "")
+  if eol == "\r\n" then
+    joined = joined:gsub("\n", "\r\n")
+  end
+  return joined, true
+end
+
 ---Add `row` to the `## <bucket> (N)` section of a `Backlog/README.md` text.
 ---
 ---A section holding the `_noch leer_` placeholder gets a table instead; a
@@ -2524,6 +2649,8 @@ end
 ---@return string text
 ---@return boolean changed
 function M.readme_add_row(text, bucket, filename, row)
+  local folded
+  text, folded = M.readme_normalize(text)
   local eol = fsio.eol_of(text)
   local body = fsio.lf(text)
   local trailing = body:sub(-1) == "\n"
@@ -2562,7 +2689,7 @@ function M.readme_add_row(text, bucket, filename, row)
     local sep, placeholder
     for i = heading + 1, last do
       if lines[i]:find(marker, 1, true) then
-        return text, false
+        return text, folded
       end
       if not sep and lines[i]:match("^|%s*%-%-%-") then
         sep = i
@@ -2622,6 +2749,8 @@ end
 ---@return string text
 ---@return boolean changed
 function M.readme_remove_row(text, bucket, filename)
+  local folded
+  text, folded = M.readme_normalize(text)
   local eol = fsio.eol_of(text)
   local body = fsio.lf(text)
   local trailing = body:sub(-1) == "\n"
@@ -2638,7 +2767,7 @@ function M.readme_remove_row(text, bucket, filename)
     end
   end
   if not heading then
-    return text, false
+    return text, folded
   end
   local last = #lines
   for i = heading + 1, #lines do
@@ -2655,7 +2784,7 @@ function M.readme_remove_row(text, bucket, filename)
     end
   end
   if not at then
-    return text, false
+    return text, folded
   end
   table.remove(lines, at)
   last = last - 1
