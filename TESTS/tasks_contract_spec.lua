@@ -199,6 +199,7 @@ return function(H)
     "waits_for",
     "xp",
     "claim_place",
+    "move_versions",
     "relinked",
     "task_assets",
     "activity_sessions",

@@ -750,12 +750,45 @@ end
 ---@field today string
 ---@field dry boolean
 ---@field touched table<string, boolean>   # Areas whose index must be written.
+---@field written table<string, Tasks.OwnWrites>   # What moves of this request wrote to the files of other tasks, by id.
 ---@field claimed table<string, string>   # A dry run: the new id an earlier `move_area` of the request takes -> its old id.
 ---@field created table<string, Tasks.PendingTask>   # A dry run: the tasks earlier `new` operations would create.
 ---@field drafts table<string, Tasks.DraftTask>   # A dry run: the files of those tasks, for later operations on them.
 ---@field files table<string, Tasks.PendingFile>   # A dry run: the plans and projects earlier `plan_new`/`project_new` would create.
 ---@field defer_stale_refs? boolean   # The editor: marker blocks recorded with `--stale=refs` stay as they are (no `git log`).
 ---@field attach? Tasks.AttachSourceOpts   # Specs: a fake clipboard; the folders of `attach_dirs` (`api`), never of an operation.
+
+---The writes of this request to the file of a task it was not about, as one unbroken row: each began at the version the
+---one before left. A write that began at another version found a change of somebody else, and the row starts anew.
+---@class Tasks.OwnWrites
+---@field from table<string, true>  # The versions the row began at or went through.
+---@field first string
+---@field last string
+
+---@param ctx Tasks.OpsCtx
+---@param id string
+---@param before string
+---@param after string
+local function own_write(ctx, id, before, after)
+  local row = ctx.written[id]
+  if not row or row.last ~= before then
+    row = { from = {}, first = before, last = after }
+    ctx.written[id] = row
+  end
+  row.from[before] = true
+  row.last = after
+end
+
+---The version a caller's `if_match` stands for now: the caller saw the file before this request wrote to it, and
+---nobody else changed it since. Any other version stays as it is, so the check against the file still refuses it.
+---@param ctx Tasks.OpsCtx
+---@param id any
+---@param if_match any
+---@return any
+local function current_version(ctx, id, if_match)
+  local row = if_match ~= nil and ctx.written[id] or nil
+  return row and row.from[if_match] and row.last or if_match
+end
 
 ---A failure from `mutate` whose reason has no code: its validation messages are all about the request.
 ---@param ctx Tasks.OpsCtx
@@ -1962,6 +1995,19 @@ local function do_move_area(op, ctx)
       changed[#changed + 1] = w.id
       rewritten[#rewritten + 1] = { kind = w.kind, id = w.id }
     end
+    local versions, listed = {}, {}
+    for _, w in ipairs(r.versions) do
+      own_write(ctx, w.id, w.before, w.after)
+      local seen = listed[w.id]
+      if seen and seen.etag_after == w.before then
+        seen.etag_after = w.after
+      elseif seen then
+        seen.etag_before, seen.etag_after = w.before, w.after
+      else
+        listed[w.id] = { id = w.id, etag_before = w.before, etag_after = w.after }
+        versions[#versions + 1] = listed[w.id]
+      end
+    end
     local entry = {
       ok = true,
       id = r.id,
@@ -1972,6 +2018,7 @@ local function do_move_area(op, ctx)
       file = rel(ctx, r.to),
       rewritten = rewritten,
       relinked = relinked_entry(r.relinked),
+      versions = #versions > 0 and versions or nil,
       changed_ids = changed,
       inverse = json.object({
         op = "move_area",
@@ -5492,6 +5539,11 @@ for _, name in ipairs(M.OPS) do
           return fail(ctx, gitbusy.message(what, where), { code = "locked", retryable = true })
         end
       end
+      -- a change an earlier move of this request made is not a change behind the caller's back
+      local seen = current_version(ctx, op.id, op.if_match)
+      if seen ~= op.if_match then
+        op = vim.tbl_extend("force", op, { if_match = seen })
+      end
       return settle_after(
         name,
         claims.with_identity({ by = op.by, force = op.force, note = op.note }, handler, op, ctx),
@@ -5525,6 +5577,7 @@ door = contract_ops.make({
       today = today,
       dry = params.dry_run == true,
       touched = {},
+      written = {},
       claimed = {},
       created = {},
       drafts = {},
@@ -5540,6 +5593,12 @@ door = contract_ops.make({
   finish = function(ctx, results)
     if ctx.dry then
       return
+    end
+    -- a later move may have written to a task an earlier one moved: its inverse names the version the request left
+    for _, entry in ipairs(results) do
+      if entry.ok and entry.op == "move_area" and entry.inverse then
+        entry.inverse.if_match = current_version(ctx, entry.inverse.id, entry.inverse.if_match)
+      end
     end
     local areas = vim.tbl_keys(ctx.touched)
     table.sort(areas)

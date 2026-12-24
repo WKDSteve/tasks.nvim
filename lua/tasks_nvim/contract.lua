@@ -143,6 +143,7 @@ M.CAPABILITIES = {
   "milestones",
   "move_area",
   "move_area_preview",
+  "move_versions",
   "next",
   "next_not_category",
   "node_note",

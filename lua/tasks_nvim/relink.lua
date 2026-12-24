@@ -45,6 +45,7 @@ local DATE_PREFIX = "^%d%d%d%d%-%d%d%-%d%d_"
 ---@class Tasks.RelinkResult
 ---@field links integer             # Links rewritten (or, for a dry run, to be).
 ---@field files string[]            # Files changed.
+---@field versions { path: string, before: string, after: string }[]   # The `etag`s of each file written (none in a dry run).
 ---@field edits Tasks.RelinkEdit[]
 ---@field errors string[]           # Files that could not be written (the move itself stays).
 
@@ -279,6 +280,7 @@ local function apply(path, fn, dry, res)
   end
   local new, edits = fn(first)
   local ok, err = true, nil
+  local before = first
   if not dry and #edits > 0 then
     ok, err = fsio.with_lock(path, function()
       local text = fsio.read(path)
@@ -287,6 +289,7 @@ local function apply(path, fn, dry, res)
         return true
       end
       if text ~= first then
+        before = text
         new, edits = fn(text)
         if #edits == 0 then
           return true
@@ -301,6 +304,10 @@ local function apply(path, fn, dry, res)
   end
   if edits and #edits > 0 then
     res.files[#res.files + 1] = path
+    if not dry then
+      res.versions[#res.versions + 1] =
+        { path = path, before = fsio.etag(before), after = fsio.etag(new) }
+    end
     for _, e in ipairs(edits) do
       res.links = res.links + 1
       res.edits[#res.edits + 1] = { path = path, line = e.line, from = e.from, to = e.to }
@@ -310,7 +317,7 @@ end
 
 ---@return Tasks.RelinkResult
 local function result()
-  return { links = 0, files = {}, edits = {}, errors = {} }
+  return { links = 0, files = {}, versions = {}, edits = {}, errors = {} }
 end
 
 ---After `moves` happened: the links that named a moved file (or a file in a moved folder) follow it, in the files below

@@ -1,6 +1,6 @@
 {
   "client_op_id": "golden-run",
-  "digest": "sha256:a6c58d4d1c665624",
+  "digest": "sha256:177649ebb1abe5b8",
   "dry_run": false,
   "engine": {
     "git": "0000000",
@@ -179,6 +179,18 @@
         {
           "id": "lib.nvim/beta",
           "kind": "blocked_by"
+        }
+      ],
+      "versions": [
+        {
+          "etag_after": "sha256:3bb78bb2c361af2b",
+          "etag_before": "sha256:9d5ce5ad27c4572c",
+          "id": "cascade.nvim/iota"
+        },
+        {
+          "etag_after": "sha256:6c1a9835c18292cc",
+          "etag_before": "sha256:620cc776de61a987",
+          "id": "lib.nvim/beta"
         }
       ]
     }

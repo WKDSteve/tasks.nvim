@@ -309,6 +309,7 @@ mutate("a history point with a negative count by prio", "history-dimensions", (d
 mutate("a history point with some figures by field but not all", "history-dimensions", (d) => delete d.points[3].by_severity);
 mutate("a history point with figures by field and no open", "history-dimensions", (d) => delete d.points[0].open);
 mutate("an inverse of a contact that is no operation", "result-contacts", (d) => (d.results[0].inverse.op = "contact_rename"));
+mutate("a move that names a task without its version after", "result-run", (d) => (d.results.find((r) => r.outcome === "moved").versions = [{ id: "a/b", etag_before: "sha256:0123456789abcdef" }]));
 mutate("a working order without its variant", "work-order", (d) => delete d.variant);
 mutate("a working order entry without its reason", "work-order", (d) => delete d.entries[0].why);
 mutate("a held task with a code nobody knows", "work-order", (d) => (d.held[0].code = "odd"));

@@ -4969,6 +4969,23 @@ export interface ResultEntry {
     files: number;
   };
   /**
+   * `move_area`: the files of other tasks this move wrote to (a changed id, a mended link), each with its version before and after. A caller that holds `etag_before` of such a task may send `etag_after` in the next request; within one request the engine does so itself (capability `move_versions`; only when there were some).
+   *
+   * @minItems 1
+   */
+  versions?: [
+    {
+      id: string;
+      etag_before: Etag;
+      etag_after: Etag;
+    },
+    ...{
+      id: string;
+      etag_before: Etag;
+      etag_after: Etag;
+    }[]
+  ];
+  /**
    * The milestones this operation reached: their last member was finished by it (capability `milestones`; only when there is one).
    */
   milestones_reached?: string[];

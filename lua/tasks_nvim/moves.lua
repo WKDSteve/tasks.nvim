@@ -336,6 +336,23 @@ local function attempt(fn, ...)
   return ok == true, err
 end
 
+---The open task whose own file `path` is (`tasks/<slug>.md`, `tasks/<slug>/<slug>.md`), nil for any other file.
+---@param root string
+---@param path string
+---@return string|nil
+local function task_of(root, path)
+  local area, rest = tostring(vault_relative(root, path)):match("^([^/]+)/ROADMAP/tasks/(.+)%.md$")
+  if not area then
+    return nil
+  end
+  local folder, name = rest:match("^([^/]+)/([^/]+)$")
+  if folder and folder ~= name then
+    return nil
+  end
+  local slug = folder or rest
+  return not slug:find("/", 1, true) and (area .. "/" .. slug) or nil
+end
+
 ---@class Tasks.MoveOpts
 ---@field root? string
 ---@field today? string
@@ -355,7 +372,8 @@ end
 ---@param id string
 ---@param to_area string
 ---@param opts? Tasks.MoveOpts
----@return table|nil result  # `{ id, new_id, area, from_area, from, to, rewritten, notes, etag_before, etag_after }`
+---@return table|nil result  # `{ id, new_id, area, from_area, from, to, rewritten, notes, etag_before, etag_after,
+---versions }`; `versions`: `{ id, before, after }` of each write to the file of another task, in the order they were made
 ---@return string|nil err
 ---@return table|nil info    # `{ code = "conflict"|"invalid_argument"|"not_found"|"io", ... }`
 function M.move(id, to_area, opts)
@@ -502,6 +520,15 @@ function M.move(id, to_area, opts)
   -- the task file as it lies in the moved folder before it takes the new name
   local moved_file = task.folder and (dst_dir .. "/" .. vim.fs.basename(task.path)) or nil
 
+  -- the `etag`s of every write to another task's file: whoever holds the version before it can tell the write of this
+  -- move from a change of somebody else
+  local versions = {}
+  local function wrote_task(other_id, before, after)
+    if other_id and before and after and before ~= after then
+      versions[#versions + 1] = { id = other_id, before = before, after = after }
+    end
+  end
+
   local function execute()
     local changed_msg = id .. " changed while it was being moved; nothing was changed, run it again"
     if task.folder then
@@ -557,6 +584,7 @@ function M.move(id, to_area, opts)
         if not r then
           return nil, "cannot rewrite " .. other_id .. ": " .. tostring(serr), sinfo
         end
+        wrote_task(other_id, r.etag_before, r.etag_after)
       end
     end
     -- the target in the form it has (a bare `[[slug]]` still names the moved task and stays; an id or an
@@ -597,7 +625,11 @@ function M.move(id, to_area, opts)
         if not new then
           return true
         end
-        return fsio.write_atomic(ref.path, new)
+        local done, derr = fsio.write_atomic(ref.path, new)
+        if done then
+          wrote_task(task_of(root, ref.path), fsio.etag(text), fsio.etag(new))
+        end
+        return done, derr
       end)
       if not wrote then
         return nil, "cannot rewrite " .. ref.path .. ": " .. tostring(werr)
@@ -689,6 +721,9 @@ function M.move(id, to_area, opts)
   local relinked
   if opts.relink ~= false then
     relinked = relink.follow(root, link_moves, { skip = { report.to } })
+    for _, v in ipairs(relinked.versions) do
+      wrote_task(task_of(root, v.path), v.before, v.after)
+    end
     for _, e in ipairs(relinked.errors) do
       notes[#notes + 1] = "a link to the task was not moved along: " .. e
     end
@@ -712,6 +747,7 @@ function M.move(id, to_area, opts)
     notes = notes,
     etag_before = etag,
     etag_after = after and fsio.etag(after) or nil,
+    versions = versions,
   },
     nil
 end

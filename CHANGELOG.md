@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Moving several tasks that link to or name each other in one request no longer refuses the later ones as "changed since it was
+  read": what an earlier move of the request wrote is followed, a change of somebody else is still a conflict. The entry of a
+  move names those writes as `versions` (capability `move_versions`), and its `inverse` holds the version the request left.
 - `claim`, `unclaim` and `list` in a vault that shares its claims no longer fail when `origin` does not answer in time (on Windows git's
   network helper kept the pipes open, and the wait gave nil): the claim holds on this machine and the note says why. A command that
   writes a claim waits 30 s for `origin`, one that reads 10 s.
