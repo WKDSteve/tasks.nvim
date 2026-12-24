@@ -95,4 +95,53 @@ return function(H)
   eq(doc.schedule[1].done, 2)
   eq(doc.schedule[1].open_min, 2)
   eq(call("path", { id = "lib.nvim/signale" }).schedule, nil)
+
+  -- ── writing hours, and the generated schedule that follows ────────────────
+  local ops = require("tasks_nvim.ops")
+  local file = root .. "/lib.nvim/ROADMAP/paths/takt.md"
+  H.write(
+    file,
+    table.concat({
+      "---",
+      "title: Takt",
+      "status: doing",
+      "created: 2026-01-01",
+      "updated: 2026-01-01",
+      "---",
+      "",
+      "## Zeitplan",
+      "",
+      "<!-- GENERATED:schedule start -->",
+      "| alt |",
+      "<!-- GENERATED:schedule end -->",
+      "",
+      "## Lernpunkte",
+      "",
+      "- [ ] Woche {h=4} {#w1}",
+      "",
+    }, "\n")
+  )
+  local function node_set(fields)
+    fields.op, fields.id, fields.point = "node_set", "lib.nvim/takt", "w1"
+    return ops.run({ ops = { fields } }, { root = root, today = "2026-01-02" }).results[1]
+  end
+  local r = node_set({ h = "8-10", done_h = "3" })
+  ok(r.ok, vim.inspect(r))
+  local text = H.read(file)
+  ok(text:find("{h=8-10} {done_h=3}", 1, true), text)
+  ok(text:find("(gebraucht 3 h)", 1, true), text)
+  eq(r.inverse.h, "4")
+  eq(r.inverse.done_h, "")
+  local node = call("path", { id = "lib.nvim/takt" }).nodes[1]
+  eq(node.h, { min = 8, max = 10 })
+  eq(node.done_h, 3)
+  -- a state change alone moves the column "Stand"
+  ok(node_set({ state = "learned" }).ok)
+  ok(H.read(file):find("| erledigt |", 1, true), H.read(file))
+  -- removing, and a value that is no number
+  ok(node_set({ done_h = "" }).ok)
+  ok(not H.read(file):find("done_h", 1, true))
+  local before = H.read(file)
+  eq(node_set({ h = "viel" }).error.code, "invalid_argument")
+  eq(H.read(file), before)
 end

@@ -4099,6 +4099,17 @@ export interface PathNode {
    */
   image?: string;
   note?: string;
+  /**
+   * The planned hours of the point ({h=8} or {h=8-10}). Capability `path_hours`.
+   */
+  h?: {
+    min: number;
+    max: number;
+  };
+  /**
+   * The hours the point took ({done_h=N}). Capability `path_hours`.
+   */
+  done_h?: number;
   progress: PathProgress1;
   optional_progress?: PathProgress2;
   /**

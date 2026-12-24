@@ -588,7 +588,7 @@ function M.sync_point(task, opts)
     if not set then
       return nil, serr
     end
-    local text = head .. lernbaum.render(tree)
+    local text = head .. require("tasks_nvim.path_schedule").refresh(lernbaum.render(tree))
     text = fm.update_text(text, { { "updated", opts.today or model.today() } }) or text
     local wrote, werr = fsio.write_atomic(c.path, text)
     if not wrote then

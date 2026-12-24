@@ -92,7 +92,8 @@ return function(H)
     "checklist",
     "folder",
     -- `point` works on the learning tree in the buffer under the cursor; tasks-ops/1 `node_set` is the headless way
-    -- to change a mark (`learn` is in both tables, see OPTIONS)
+    -- to change a mark (`learn` is in both tables, see OPTIONS); the hours of a point (`h`, `done_h`) are written the
+    -- same way (`tasks point --h= --done-h=`), the buffer is edited by hand
     "open",
     "planfile",
     "preview",

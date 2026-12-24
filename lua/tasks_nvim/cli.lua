@@ -172,12 +172,13 @@ commands:
                                           {safety} points come first (`safety` lines); --machine lists only the open
                                           points that may be practised on that machine (`todo`) and says how many
                                           are hidden (`hidden`); `env` reads NVIM_MACHINE_ROLE (empty/default: private); without --machine the text output filters by that role (--machine=all shows every point; JSON stays whole)
-  point <area>/<slug> <key|#n> [--state=open|learned|seen|dropped|blocked] [--result=text] [--reason=text] [--ack]
+  point <area>/<slug> <key|#n> [--state=open|learned|seen|dropped|blocked] [--result=text] [--reason=text] [--h=8-10] [--done-h=2] [--ack]
                                           change one learning point of a path (the operation node_set); seen and
                                           dropped need a reason; closing (learned, seen) a point on or under a
                                           {safety} mark needs --ack: you read it; --result=<text> writes the
                                           **Ergebnis:** line of the point's exercise block (an exercise with a
-                                          **Nachweis:** is learned only with it; both in one call)
+                                          **Nachweis:** is learned only with it; both in one call); --h / --done-h: the planned
+                                          and taken hours ({h=}, {done_h=}; "" removes); a generated ## Zeitplan follows
   path <area>/<slug> --schedule [--write]
                                           the table of ## Zeitplan made from the tree: each point with planned hours
                                           ({h=8} or {h=8-10}; {done_h=9} the hours it took), its result (the child
@@ -2072,16 +2073,19 @@ commands.point = function(ctx)
   local args = ctx.args
   local id, ref = args.pos[1], args.pos[2]
   local state, result = args.opt.state, args.opt.result
+  local h, done_h = args.opt.h, args.opt["done-h"]
   if
     not id
     or not ref
     or #args.pos > 2
     or (state ~= nil and type(state) ~= "string")
     or (result ~= nil and type(result) ~= "string")
-    or (state == nil and result == nil)
+    or (h ~= nil and type(h) ~= "string")
+    or (done_h ~= nil and type(done_h) ~= "string")
+    or (state == nil and result == nil and h == nil and done_h == nil)
   then
     ctx.warn(
-      "error: usage: point <area>/<slug> <key|#n> [--state=open|learned|seen|dropped|blocked] [--result=text] [--reason=text] [--ack]  (a state or a result)"
+      "error: usage: point <area>/<slug> <key|#n> [--state=open|learned|seen|dropped|blocked] [--result=text] [--reason=text] [--h=8-10] [--done-h=2] [--ack]  (a state, a result or hours)"
     )
     return 2
   end
@@ -2093,6 +2097,8 @@ commands.point = function(ctx)
         point = ref,
         state = state,
         result = result,
+        h = h,
+        done_h = done_h,
         reason = args.opt.reason,
         ack = args.opt.ack == true or nil,
       },
