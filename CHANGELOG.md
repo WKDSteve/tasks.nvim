@@ -14,6 +14,8 @@ the version is not tagged yet (the repository is not published).
   folder on the way is called `$NAME`.
 - `--to=file:<path>` asks before it replaces a file also when the value of a variable in the path holds another `$NAME`, and when
   the path cannot be resolved.
+- `attach.screenshot_dirs` and `--latest=<folder>` expand `~` and variables themselves, once, also with a lib.nvim that takes a folder
+  as it is named; `:checkhealth` names the same folders.
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added

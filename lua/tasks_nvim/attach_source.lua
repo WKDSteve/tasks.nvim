@@ -62,19 +62,21 @@ function M.suggested_dirs(os_name, home)
   return { home .. "/Pictures/Screenshots", home .. "/Pictures" }
 end
 
----The folders `latest` looks into.
+---The folders `latest` looks into, as they are called on the disk: `~` and variables in the setting and in a typed `dir`
+---are expanded here, once (`fs.latest_file` takes a folder as it is named). `dirs` comes from a caller, not from a person.
 ---@param opts? Tasks.AttachSourceOpts
 ---@return string[]
 function M.screenshot_dirs(opts)
+  local expand = require("lib.nvim.cross.fs.expand_path")
   if opts and opts.dir and opts.dir ~= "" then
-    return { opts.dir }
+    return { expand(opts.dir) }
   end
   if opts and opts.dirs and #opts.dirs > 0 then
     return opts.dirs
   end
   local configured = require("tasks_nvim.config").get().attach
   if configured and #configured.screenshot_dirs > 0 then
-    return configured.screenshot_dirs
+    return vim.tbl_map(expand, configured.screenshot_dirs)
   end
   return M.suggested_dirs()
 end

@@ -246,7 +246,7 @@ function M.check()
   end
   local dirs = require("tasks_nvim.attach_source").screenshot_dirs()
   local found = vim.tbl_filter(function(dir)
-    return vim.fn.isdirectory(vim.fn.expand(dir)) == 1
+    return vim.fn.isdirectory(dir) == 1
   end, dirs)
   if #found > 0 then
     ok("screenshot folders for `attach --latest`: " .. table.concat(found, ", "))
