@@ -17,6 +17,8 @@ the version is not tagged yet (the repository is not published).
 - `Backlog/README.md` keeps one heading per section: git's `union` left `## TASKS (n)` several times, each with a part of the
   rows and a wrong count. `done`, `reopen`, `tasks commit` and `tasks push` put the rows of a section under one heading, each once,
   the newest first. `reopen` finds a row below a second heading. `mutate.readme_tidy`, spec `tasks_readme_tidy_spec`.
+- `attach.screenshot_dirs` and `--latest=<folder>` expand `~` and variables themselves, once, also with a lib.nvim that takes a folder
+  as it is named; `:checkhealth` names the same folders.
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added
