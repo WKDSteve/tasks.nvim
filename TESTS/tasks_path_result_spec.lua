@@ -73,7 +73,7 @@ return function(H)
   eq(both.ok, false)
   has(both.error.message, "note or result")
   local empty = run({ { op = "node_set", id = ID, point = "u1" } })
-  has(empty.error.message, "a state, a note, a result or xp")
+  has(empty.error.message, "a state, a note, a result, xp or hours")
   local ctl = run({ { op = "node_set", id = ID, point = "u1", result = "a\rb" } })
   eq(ctl.ok, false, "a carriage return breaks the line")
   -- the result is one line: a second line `**Nachweis:** …` would add a second mark to the block

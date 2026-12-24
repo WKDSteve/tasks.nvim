@@ -172,7 +172,7 @@ return function(H)
   eq(winfo.code, "invalid_argument")
   has(werr, "no exercise block")
   local _, nerr2 = paths.point(id, "u2", nil, nil, o)
-  has(nerr2, "give a state, a note, a result or xp")
+  has(nerr2, "give a state, a note, a result, xp or hours")
 
   local checked = assert(check.run({ root = root, area = A }))
   local hint
