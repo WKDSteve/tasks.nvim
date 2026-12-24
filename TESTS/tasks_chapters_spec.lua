@@ -308,4 +308,23 @@ return function(H)
   else
     print("n/a  no symbolic link or junction can be made here")
   end
+
+  -- a vault in a folder that is really called `$NAME`, with NAME set: its own recordings, not those of the folder the
+  -- variable points at
+  local NAME = "TASKS_NVIM_CHAPTERS_SPEC"
+  local base = H.tmpdir()
+  local literal = base .. "/$" .. NAME
+  vim.fn.mkdir(literal, "p")
+  assert(vim.uv.fs_rename(F.vault(H), literal .. "/vault"))
+  for folder, name in pairs({ ["$" .. NAME] = "own", val = "foreign" }) do
+    local at = base .. "/" .. folder .. "/vault/lib.nvim/ROADMAP/tasks/lesson/"
+    H.write(at .. "lesson.md", text)
+    H.write(at .. "assets/" .. name .. ".mp4", "video")
+  end
+  vim.env[NAME] = "val"
+  local called, there = pcall(contract.chapters, id, { root = literal .. "/vault" })
+  vim.env[NAME] = nil
+  ok(called and there, vim.inspect(there))
+  eq(#there.recordings, 1)
+  eq(there.recordings[1].asset, "assets/own.mp4")
 end

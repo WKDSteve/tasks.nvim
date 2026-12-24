@@ -325,7 +325,7 @@ function M.of(root, file, limit)
     return out, false
   end
   local names = {}
-  for name, kind in vim.fs.dir(dir .. "/assets", { depth = 3 }) do
+  for name, kind in fsio.dir(dir .. "/assets", { depth = 3 }) do
     if kind == "file" and M.is_recording(name) then
       names[#names + 1] = "assets/" .. name:gsub("\\", "/")
     end
