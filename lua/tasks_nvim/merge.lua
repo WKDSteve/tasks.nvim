@@ -404,6 +404,10 @@ end
 ---@param note string
 ---@return string
 function M.insert_note(text, note)
+  if fsio.eol_of(text) == "\r\n" then
+    -- the headings are matched on LF; the file keeps its own line ending
+    return (M.insert_note(fsio.lf(text), note):gsub("\n", "\r\n"))
+  end
   local at = text:find("\n## Notizen[ \t]*\n")
   if not at then
     return (text:gsub("%s+$", "")) .. "\n\n## Notizen\n\n" .. note

@@ -490,6 +490,9 @@ return function(H)
   local crlf_text = H.read(task_path(crlf_t))
   has(crlf_text, "Herkunft: `" .. crlf_m .. "`")
   ok(not crlf_text:gsub("\r\n", ""):find("[\r\n]"), "the round keeps CRLF, no mixed endings")
+  local noted =
+    merge.insert_note("# P\r\n\r\n## Notizen\r\n\r\nold\r\n\r\n## Rest\r\n\r\nx\r\n", "- note\n")
+  eq(noted, "# P\r\n\r\n## Notizen\r\n\r\nold\r\n- note\r\n\r\n## Rest\r\n\r\nx\r\n")
 
   -- ── what the command takes ──
   eq(run({ "merge" }).code, 2, "no arguments")
