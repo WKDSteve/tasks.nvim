@@ -165,6 +165,7 @@ M.CAPABILITIES = {
   "path_reward",
   "path_set",
   "path_tags",
+  "path_xp",
   "paths",
   "paths_levels",
   "plan_assets",

@@ -51,6 +51,8 @@
 ---    has an `inverse`. A plan is finished with `plan_close`, not by `status: done`
 ---  - `path_set` { id, patch, if_match? }: the same for a learning path (`title`, `status`, `areas`, `target`, `project`,
 ---    `links`, `icon`, `cover`, `tags`)
+---  - `path_xp` { id, points?, rewards?, if_match? }: the XP of several points and the rewards of the levels of a path in one
+---    write, all or nothing (`points`: key or `#index` to XP, `rewards`: level number or `done` to text; `""` takes away)
 ---  - `path_from_draft` { area, text, slug? }: a whole learning path from the text of a draft (`tasks_nvim.path_draft`, what
 ---    `tasks path-new --from` does): checked as `check` checks a path, written only when nothing is wrong (at most 100000
 ---    characters; `slug` as `path_new` judges it). A draft with findings is an answer, not a failure of the request:
@@ -215,6 +217,7 @@ M.OPS = {
   "path_reward",
   "path_levels",
   "path_questions",
+  "path_xp",
   "path_from_draft",
   "milestone_new",
   "milestone_set",
@@ -426,6 +429,7 @@ local FIELDS = {
   path_reward = { id = "string", level = "string", given = "boolean", if_match = "string" },
   path_levels = { id = "string", levels = "object", if_match = "string" },
   path_questions = { id = "string", add = "strings", remove = "strings", if_match = "string" },
+  path_xp = { id = "string", points = "object", rewards = "object", if_match = "string" },
   path_from_draft = { area = "string", text = "string", slug = "string" },
   milestone_new = {
     area = "string",
@@ -2843,6 +2847,73 @@ local function do_path_questions(op, ctx)
       op = "path_questions",
       id = r.id,
       [key == "add" and "remove" or "add"] = json.array(r.questions),
+      if_match = r.etag_after,
+    })
+  end
+  return entry
+end
+
+---The XP of several points and the rewards of the levels of a path in one write (`paths.set_xp`), its own inverse: the
+---same two maps with what stood there, `""` where there was nothing.
+---@param op table
+---@param ctx table
+---@return table entry
+local function do_path_xp(op, ctx)
+  local points, rewards = op.points or {}, op.rewards or {}
+  if op.id == nil or (next(points) == nil and next(rewards) == nil) then
+    return refuse("invalid_argument", "path_xp needs id and points or rewards")
+  end
+  for name, xp in pairs(points) do
+    if type(name) ~= "string" or (type(xp) ~= "number" and xp ~= "") then
+      return refuse(
+        "invalid_argument",
+        'path_xp: points maps the key or #index of a point to its XP, "" removes them'
+      )
+    end
+  end
+  for ref, reward in pairs(rewards) do
+    if type(ref) ~= "string" or type(reward) ~= "string" then
+      return refuse(
+        "invalid_argument",
+        'path_xp: rewards maps the number of a level or done to a text, "" removes it'
+      )
+    end
+    if has_control(reward) then
+      return refuse("invalid_argument", "rewards contain a control character")
+    end
+  end
+  local r, err, info = require("tasks_nvim.paths").set_xp(
+    op.id,
+    { points = points, rewards = rewards },
+    {
+      root = ctx.root,
+      today = ctx.today,
+      if_match = op.if_match,
+      dry_run = ctx.dry,
+    }
+  )
+  if not r then
+    if info and (info.code == "invalid_argument" or info.code == "not_found") then
+      return refuse(info.code, contract.redact(ctx.root, tostring(err)))
+    end
+    return mutate_failure(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    outcome = r.changed and (ctx.dry and "would_change" or "changed") or "unchanged",
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    etag_after = (not ctx.dry) and r.etag_after or nil,
+    changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
+  }
+  if r.changed and not ctx.dry then
+    local before = r.before
+    entry.inverse = json.object({
+      op = "path_xp",
+      id = r.id,
+      points = next(before.points) and json.object(before.points) or nil,
+      rewards = next(before.rewards) and json.object(before.rewards) or nil,
       if_match = r.etag_after,
     })
   end
@@ -5313,6 +5384,7 @@ local HANDLERS = {
   path_reward = do_path_reward,
   path_levels = do_path_levels,
   path_questions = do_path_questions,
+  path_xp = do_path_xp,
   path_from_draft = do_path_from_draft,
   promote = do_promote,
   unpromote = do_unpromote,

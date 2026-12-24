@@ -36,6 +36,9 @@ the version is not tagged yet (the repository is not published).
   takes `h` and `done_h` (with inverse, `tasks point --h= --done-h=`); the nodes of `tasks.path` carry `h` and
   `done_h` (capability `path_hours`).
 - `tasks order <area>`: the open tasks in working order (edges, then priority or value per effort), with the reason.
+- `tasks-ops/1` (additive, capability `path_xp`): the operation `path_xp` writes the XP of several points and the rewards of the
+  levels of a learning path in one go, all or nothing, with an inverse of its own; a reward granted already is not
+  replaced. `paths.set_xp`. Spec `tasks_path_xp_spec`. Task `tasks-desktop/ki-vorschlaege-xp-und-belohnungen`.
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to
   `## Selbstcheck` of a learning path or takes some out (each the inverse of the other), and `tasks.path` names the questions
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that

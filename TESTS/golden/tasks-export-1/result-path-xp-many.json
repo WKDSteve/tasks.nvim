@@ -1,0 +1,83 @@
+{
+  "client_op_id": "golden-path-xp-many",
+  "digest": "sha256:72f54d6b3eaa9fc1",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/rust-lernen"
+      ],
+      "etag_after": "sha256:2e1220a0ae938f07",
+      "etag_before": "sha256:5baf37391e1dec3f",
+      "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
+      "id": "lib.nvim/rust-lernen",
+      "n": 1,
+      "ok": true,
+      "op": "path_levels",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/rust-lernen"
+      ],
+      "etag_after": "sha256:4c7ac505df13e96e",
+      "etag_before": "sha256:2e1220a0ae938f07",
+      "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
+      "id": "lib.nvim/rust-lernen",
+      "inverse": {
+        "id": "lib.nvim/rust-lernen",
+        "if_match": "sha256:4c7ac505df13e96e",
+        "op": "path_xp",
+        "points": {
+          "book": 30,
+          "plain": ""
+        },
+        "rewards": {
+          "1": "",
+          "done": ""
+        }
+      },
+      "n": 2,
+      "ok": true,
+      "op": "path_xp",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "no such learning point: nowhere",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "path_xp",
+      "outcome": "failed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "path_xp needs id and points or rewards",
+        "retryable": false
+      },
+      "n": 4,
+      "ok": false,
+      "op": "path_xp",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -619,6 +619,71 @@ function M.set_levels(id, spec, opts)
   end)
 end
 
+---Write the XP of several points of an open path and the rewards of its levels in one go: all or nothing, under the lock
+---of the file. `change.points` maps a point (its key, or `#<index>`) to its XP, `change.rewards` a level (`"1"`, `"done"`)
+---to its reward; `""` takes either away. `result.before` is the same shape with what stood there (the way back). A level
+---is not made here, and a reward granted already (`[x]`) is not replaced.
+---@param id string
+---@param change { points?: table<string, integer|string>, rewards?: table<string, string> }
+---@param opts? { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---@return table|nil result
+---@return string|nil err
+---@return table|nil info
+function M.set_xp(id, change, opts)
+  local bad = { code = "invalid_argument" }
+  return edit_body(id, opts or {}, function(body, result)
+    result.before = { points = {}, rewards = {} }
+    if next(change.points or {}) then
+      local tree = lernbaum.parse(body)
+      local seen = {}
+      for name, xp in pairs(change.points) do
+        local node = lernbaum.node(tree, name)
+        if not node then
+          return nil, "no such learning point: " .. tostring(name), bad
+        end
+        if seen[node.index] then
+          return nil,
+            ("a learning point is named twice: %s, %s"):format(seen[node.index], name),
+            bad
+        end
+        seen[node.index] = name
+        result.before.points[name] = node.xp_own or ""
+        local set, err = lernbaum.set_xp(tree, name, xp)
+        if not set then
+          return nil, ("%s: %s"):format(name, err), bad
+        end
+      end
+      body = lernbaum.render(tree)
+    end
+    if next(change.rewards or {}) then
+      local lv = lernlevel.parse(body)
+      local spec = lernlevel.spec_of(lv)
+      if not spec then
+        return nil, "the levels of the path have problems: correct ## Level first", bad
+      end
+      for ref, reward in pairs(change.rewards) do
+        local level = ref == "done" and spec.done
+          or (ref:match("^%d+$") and spec.list[tonumber(ref)])
+          or nil
+        if not level then
+          return nil, "no such level: " .. ref, bad
+        end
+        if level.given then
+          return nil, ("the reward of level %s is granted already"):format(ref), bad
+        end
+        result.before.rewards[ref] = level.reward or ""
+        level.reward = reward
+      end
+      local out, err = lernlevel.write(body, spec)
+      if not out then
+        return nil, err, bad
+      end
+      body = out
+    end
+    return body
+  end)
+end
+
 ---Add questions to `## Selbstcheck` of an open path (`selfcheck.add`), or take some out again (`selfcheck.remove`, the
 ---way back). `result.questions` is what was written or taken out, as it stands in the file.
 ---@param id string

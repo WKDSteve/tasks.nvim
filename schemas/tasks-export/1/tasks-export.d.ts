@@ -4515,6 +4515,7 @@ export interface ResultEntry {
     | "path_reward"
     | "path_levels"
     | "path_questions"
+    | "path_xp"
     | "path_from_draft"
     | "milestone_new"
     | "milestone_set"
@@ -4933,6 +4934,7 @@ export interface Inverse {
     | "path_reward"
     | "path_levels"
     | "path_questions"
+    | "path_xp"
     | "milestone_set"
     | "contact_new"
     | "contact_set"
@@ -4997,6 +4999,18 @@ export interface Inverse {
    * `path_questions` that added questions: take them out again (capability `path_questions`).
    */
   remove?: string[];
+  /**
+   * `path_xp`: the XP each point had, by its key or `#<index>`; `""` where it had none (capability `path_xp`).
+   */
+  points?: {
+    [k: string]: number | "";
+  };
+  /**
+   * `path_xp`: the reward each level had, by its number or `done`; `""` where it had none (capability `path_xp`).
+   */
+  rewards?: {
+    [k: string]: string;
+  };
   /**
    * `unpromote`: the path or task the learning point is in.
    */

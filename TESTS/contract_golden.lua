@@ -1767,6 +1767,35 @@ G.cases = {
     end,
   },
   {
+    -- the XP of two points and the rewards of two levels in one write (capability `path_xp`), then the way back; a point
+    -- that is not there refuses the whole
+    name = "result-path-xp-many",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      write_xp_path(root)
+      local P = "lib.nvim/rust-lernen"
+      return encode({
+        client_op_id = "golden-path-xp-many",
+        ops = {
+          {
+            op = "path_levels",
+            id = P,
+            levels = { list = { { threshold = 10, unit = "xp" } }, done = {} },
+          },
+          {
+            op = "path_xp",
+            id = P,
+            points = { plain = 15, book = 30 },
+            rewards = { ["1"] = "Tee", done = "Kino" },
+          },
+          { op = "path_xp", id = P, points = { plain = 5, nowhere = 5 } },
+          { op = "path_xp", id = P },
+        },
+      })
+    end,
+  },
+  {
     -- questions added to a path (capability `path_questions`), a heading among them made plain text, then taken out by
     -- text; both ways at once refused
     name = "result-path-questions",

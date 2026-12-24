@@ -6839,7 +6839,7 @@
       "required": ["op", "id"],
       "properties": {
         "op": {
-          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "path_questions", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_from_item", "entry_to_item"]
+          "enum": ["set", "reorder", "tick_step", "answer", "set_body", "set_section", "move_area", "view_save", "view_delete", "plan_set", "project_set", "meeting_set", "meeting_attend", "path_set", "node_set", "unpromote", "path_reward", "path_levels", "path_questions", "path_xp", "milestone_set", "contact_new", "contact_set", "contact_delete", "time_add", "time_set", "time_remove", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_from_item", "entry_to_item"]
         },
         "entry": {
           "description": "`time_add` as the inverse of `time_remove`: the calendar entry as it was, with where it came from (capability `time_ops`); `id` is its day. `extra` and `unknown_type` are what the engine does not know of it (capability `time_restore`): send them back as they are.",
@@ -6889,6 +6889,16 @@
           "description": "`path_questions` that added questions: take them out again (capability `path_questions`).",
           "type": "array",
           "items": { "type": "string" }
+        },
+        "points": {
+          "description": "`path_xp`: the XP each point had, by its key or `#<index>`; `\"\"` where it had none (capability `path_xp`).",
+          "type": "object",
+          "additionalProperties": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "const": "" }] }
+        },
+        "rewards": {
+          "description": "`path_xp`: the reward each level had, by its number or `done`; `\"\"` where it had none (capability `path_xp`).",
+          "type": "object",
+          "additionalProperties": { "type": "string" }
         },
         "container": {
           "description": "`unpromote`: the path or task the learning point is in.",
@@ -7132,7 +7142,7 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_log", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "path_xp", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_log", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
         },
         "id": {
           "type": "string"
