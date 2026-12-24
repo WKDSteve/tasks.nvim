@@ -803,7 +803,7 @@ function M.plan_files(dir)
   if not fsio.is_dir(dir) then
     return out
   end
-  for name, kind in vim.fs.dir(dir) do
+  for name, kind in fsio.dir(dir) do
     local slug = name:match("^(.+)%.md$")
     if kind == "file" and slug then
       out[#out + 1] = { path = dir .. "/" .. name, slug = slug, folder = false }

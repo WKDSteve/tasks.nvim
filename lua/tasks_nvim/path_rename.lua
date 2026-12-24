@@ -129,7 +129,7 @@ local function days_of(root, id)
       local cal = calendar or nil
       local dir = te.dir(root, a.name, cal)
       if fsio.is_dir(dir) and not vault.leaves(root, dir) then
-        for name, kind in vim.fs.dir(dir) do
+        for name, kind in fsio.dir(dir) do
           local date = name:match("^(%d%d%d%d%-%d%d%-%d%d)%.md$")
           local file = dir .. "/" .. name
           local text = kind == "file" and date and fsio.read(file)
@@ -286,7 +286,7 @@ function M.preview(id, slug, opts)
   work.history = {}
   local history_dir = learn_history.dir(root)
   if fsio.is_dir(history_dir) and not vault.leaves(root, history_dir) then
-    for name, kind in vim.fs.dir(history_dir) do
+    for name, kind in fsio.dir(history_dir) do
       local file_path = history_dir .. "/" .. name
       local text = kind == "file"
         and name:match("^learn%-%d%d%d%d%-%d%d%.jsonl$")

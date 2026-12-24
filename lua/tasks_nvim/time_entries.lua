@@ -1615,7 +1615,7 @@ function M.area(area, opts)
     return out, { escape }
   end
   local names = {}
-  for name, kind in vim.fs.dir(dir) do
+  for name, kind in fsio.dir(dir) do
     local date = name:match("^(.+)%.md$")
     if kind == "file" and date then
       names[#names + 1] = date

@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- A vault in a folder that is really called `$NAME` (with that variable set) is listed as itself: moving, promoting or deleting a
+  checklist entry takes its attachments along, `rename` follows a name through the calendar, and a contact with attachments is not deleted.
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added

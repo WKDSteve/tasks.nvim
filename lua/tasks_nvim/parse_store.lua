@@ -54,7 +54,7 @@ end
 ---@param dir string
 ---@param out string[]
 local function stamp_dir(dir, out)
-  for name, kind in vim.fs.dir(dir, { depth = 8 }) do
+  for name, kind in fsio.dir(dir, { depth = 8 }) do
     if kind == "file" and name:sub(-4) == ".lua" then
       local st = uv.fs_stat(dir .. "/" .. name)
       out[#out + 1] = ("%s:%d.%d:%d"):format(

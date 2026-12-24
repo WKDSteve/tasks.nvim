@@ -283,7 +283,7 @@ function M.lists(root)
   if not fsio.is_dir(root) then
     return out
   end
-  for name, kind in vim.fs.dir(root) do
+  for name, kind in fsio.dir(root) do
     if kind == "directory" and name:sub(1, #M.PREFIX) == M.PREFIX then
       local l = M.list(root, name)
       if l then
@@ -522,7 +522,7 @@ function M.list_delete(id, opts)
       return nil, "no list " .. id, { code = "not_found" }
     end
     local leftovers = {}
-    for name, kind in vim.fs.dir(l.dir) do
+    for name, kind in fsio.dir(l.dir) do
       if list_lock(name) and old_lock_held(l.dir, name) then
         return nil, id .. " is locked by another writer", { code = "locked", retryable = true }
       end
@@ -877,7 +877,7 @@ function M.entries(root, list)
   local before = entry_cache[dir] or {}
   local now = {}
   local listed = {}
-  for name, kind in vim.fs.dir(dir) do
+  for name, kind in fsio.dir(dir) do
     listed[name] = kind
   end
   for name, kind in pairs(listed) do
@@ -949,7 +949,7 @@ end
 function M.entry_ids(root)
   local ids, seen = {}, {}
   for _, l in ipairs(M.lists(root)) do
-    for name, kind in vim.fs.dir(l.dir) do
+    for name, kind in fsio.dir(l.dir) do
       local slug
       if kind == "file" and name:sub(-3) == ".md" and name ~= M.LIST_FILE then
         slug = name:sub(1, -4)
@@ -1191,7 +1191,7 @@ function M.add(list, title, opts)
       return nil, "no list " .. list, { code = "not_found" }
     end
     local count = 0
-    for name in vim.fs.dir(l.dir) do
+    for name in fsio.dir(l.dir) do
       if list_lock(name) then
         if old_lock_held(l.dir, name) then
           return nil, list .. " is locked by another writer", { code = "locked", retryable = true }
@@ -1872,7 +1872,7 @@ end
 local function tree_of(dir, own)
   local out = {}
   local function walk(d)
-    for name in vim.fs.dir(d) do
+    for name in fsio.dir(d) do
       local p = d .. "/" .. name
       if d == dir and own_lock(name, own) then
         goto continue
@@ -2435,7 +2435,7 @@ function M.promote(id, area, opts)
       folder_of_entry = fsio.dirname(entry.path)
       local to_dir = fsio.dirname(made.path)
       local own = vim.fs.basename(entry.path)
-      for name in vim.fs.dir(folder_of_entry) do
+      for name in fsio.dir(folder_of_entry) do
         if name ~= own and not own_lock(name, own) then
           local from, to = folder_of_entry .. "/" .. name, to_dir .. "/" .. name
           if fsio.is_link(from) then
@@ -2532,7 +2532,7 @@ function M.relist(id, to, opts)
       return nil, "no list " .. to, { code = "not_found" }
     end
     local count = 0
-    for name in vim.fs.dir(l.dir) do
+    for name in fsio.dir(l.dir) do
       if not list_lock(name) then
         count = count + 1
       end
@@ -2606,7 +2606,7 @@ function M.relist(id, to, opts)
       if entry.folder then
         folder_of_entry = fsio.dirname(entry.path)
         local own = vim.fs.basename(entry.path)
-        for name in vim.fs.dir(folder_of_entry) do
+        for name in fsio.dir(folder_of_entry) do
           if name ~= own and not own_lock(name, own) then
             local from, dest = folder_of_entry .. "/" .. name, dest_dir .. "/" .. name
             if fsio.is_link(from) then

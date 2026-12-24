@@ -6170,9 +6170,11 @@ local function check_sources(ctx)
   if given then
     local path = fsio.doc_path(given)
     if fsio.is_dir(path) then
-      files = vim.fs.find(function(name)
-        return name:match("%.md$") ~= nil
-      end, { path = path, type = "file", limit = math.huge })
+      for name, kind in fsio.dir(path, { depth = math.huge }) do
+        if kind == "file" and name:match("%.md$") then
+          files[#files + 1] = path .. "/" .. name
+        end
+      end
       table.sort(files)
     else
       files = { path }
@@ -6705,7 +6707,7 @@ local function is_foreign_folder(root)
     return false
   end
   local any = false
-  for name, kind in vim.fs.dir(root) do
+  for name, kind in fsio.dir(root) do
     any = any or name:sub(1, 1) ~= "."
     if kind == "directory" then
       local sub = root .. "/" .. name
