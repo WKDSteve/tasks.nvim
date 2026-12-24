@@ -38,6 +38,7 @@
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
 local vault = require("tasks_nvim.vault")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -76,7 +77,7 @@ local function run(dir, args)
       }
     )
     :wait()
-  return vim.trim(res.stdout or ""), vim.trim(res.stderr or ""), res.code
+  return vim.trim(res.stdout or ""), vim.trim(res.stderr or ""), proc.code(res)
 end
 
 ---@param dir string
@@ -179,7 +180,7 @@ local function merge_body(base, ours, theirs)
   local merged
   if fsio.write_atomic(b, base) and fsio.write_atomic(o, ours) and fsio.write_atomic(t, theirs) then
     local res = vim.system({ "git", "merge-file", "-p", o, b, t }, { text = true }):wait()
-    merged = res.code == 0 and res.stdout or nil
+    merged = proc.code(res) == 0 and res.stdout or nil
   end
   os.remove(b)
   os.remove(o)
@@ -251,7 +252,7 @@ local function stage_text(wt, n, f)
   local res = vim
     .system({ "git", "-C", wt, "show", (":%d:%s"):format(n, f) }, { text = true })
     :wait()
-  return res.code == 0 and res.stdout or nil
+  return proc.code(res) == 0 and res.stdout or nil
 end
 
 ---Solve an unmerged task file (`merge_task`) and stage it.
@@ -323,7 +324,7 @@ local function solve_conflicts(wt, prefix, areas, side)
         local res = vim
           .system({ "git", "merge-file", "-p", "--union", ours, base, theirs }, { text = true })
           :wait()
-        merged = res.code >= 0 and res.code < 127 and res.stdout or nil
+        merged = res.code >= 0 and proc.code(res) < 127 and res.stdout or nil
       end
       os.remove(base)
       os.remove(ours)
@@ -570,13 +571,14 @@ local function sync_checkout(top, prefix, remote_ref, notes)
   if stash_after ~= "" and stash_after ~= stash_before then
     -- git left the autostash behind (it could not apply it cleanly): drop it only when its files are in the tree
     local plain = {}
-    for _, f in ipairs(lines_of(run(top, { "stash", "show", "--name-only", "stash@{0}" }))) do
+    local files, _, listed = run(top, { "stash", "show", "--name-only", "stash@{0}" })
+    for _, f in ipairs(lines_of(files)) do
       if not generated_kind(rel_of(prefix, f)) then
         plain[#plain + 1] = f
       end
     end
-    local same = true
-    if #plain > 0 then
+    local same = listed == 0
+    if same and #plain > 0 then
       local _, _, dc = run(top, vim.list_extend({ "diff", "--quiet", "stash@{0}", "--" }, plain))
       same = dc == 0
     end
@@ -607,7 +609,7 @@ local function content_ids(top, prefix, shas)
   local function pipe(args, stdin)
     local res =
       vim.system(vim.list_extend({ "git", "-C", top }, args), { text = true, stdin = stdin }):wait()
-    return res.code == 0 and res.stdout or ""
+    return proc.code(res) == 0 and res.stdout or ""
   end
   local own = {
     "--",

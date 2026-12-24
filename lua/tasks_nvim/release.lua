@@ -14,6 +14,7 @@
 --- Not its job: the documents, writing the field, looking up tags.
 
 local fsio = require("tasks_nvim.fsio")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -289,7 +290,7 @@ function M.tag_reader(dir_of)
       cache[key] = false
       local dir = dir_of(repo)
       if dir then
-        local ok, proc = pcall(vim.system, {
+        local ok, job = pcall(vim.system, {
           "git",
           "-C",
           dir,
@@ -297,8 +298,8 @@ function M.tag_reader(dir_of)
           "--format=%(refname:short)\t%(creatordate:short)",
           "refs/tags",
         }, { text = true })
-        local res = ok and proc:wait(30000) or nil
-        if res and res.code == 0 then
+        local res = ok and job:wait(30000) or nil
+        if res and proc.code(res) == 0 then
           local tags = {}
           for line in (res.stdout or ""):gmatch("[^\r\n]+") do
             local name, date = line:match("^(.-)\t(%d%d%d%d%-%d%d%-%d%d)$")

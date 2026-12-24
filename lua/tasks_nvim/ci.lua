@@ -36,6 +36,7 @@ local check = require("tasks_nvim.check")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
 local vault = require("tasks_nvim.vault")
+local proc = require("tasks_nvim.proc")
 
 local M = {}
 
@@ -172,7 +173,7 @@ function M.changed_paths(root, rev)
     if not ok then
       return nil, tostring(res)
     end
-    if res.code ~= 0 then
+    if proc.code(res) ~= 0 then
       return nil, vim.trim(res.stderr or "")
     end
     return res.stdout or ""
