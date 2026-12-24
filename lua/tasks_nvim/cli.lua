@@ -981,7 +981,7 @@ local SPECS = {
     value = { "by", "note", "commit-message" },
     flag = { "dry-run", "no-index", "force", "commit" },
   },
-  point = { value = { "state", "reason", "result" }, flag = { "ack" } },
+  point = { value = { "state", "reason", "result", "h", "done-h" }, flag = { "ack" } },
   -- `latest` is both: `--latest` (the configured screenshot folders) and `--latest=<folder>`.
   attach = {
     value = { "name", "kind", "latest", "by", "note" },

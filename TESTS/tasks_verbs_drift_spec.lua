@@ -350,7 +350,7 @@ return function(H)
     -- CLI's, `time types` asks in the editor what the options of `time type` and `time category` say in the CLI. The day of
     -- `time add` is a word of the CLI and `--date` in the editor (default: today)
     ["time"] = {
-      composer = { "date" },
+      composer = {},
       cli = {
         "area",
         "at",

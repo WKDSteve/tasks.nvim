@@ -970,26 +970,6 @@ export type Finished = Head & {
   incomplete: string[];
 };
 /**
- * A plan or project that was finished, or a stage of a plan whose last open task was finished (capability `history_events`). The day comes from the date in the name of the Backlog file.
- */
-export type HistoryEvent = {
-  day: Date;
-  kind: "plan_done" | "phase_done" | "project_done";
-  /**
-   * The plan or project; for `phase_done` the plan of the stage.
-   */
-  id: string;
-  area: string;
-  /**
-   * `phase_done` only: the stage.
-   */
-  phase?: string;
-  /**
-   * The project of the plan, when it names one.
-   */
-  project?: string;
-};
-/**
  * tasks.history (capability `history`): the figures of the overview over time, one point per day or week of the window `since`..`until` (both included), oldest first. The levels come from the series the engine writes down below `_Telemetry/history/` of the vault (a row per day and area whose figures changed; `first` and `last` are the first and last day that has a row of the areas asked for, absent without a series). The series lies outside the revision, as the finished tasks do.
  */
 export type History = Head & {
@@ -1018,19 +998,6 @@ export type History = Head & {
   incomplete: string[];
 };
 /**
- * A run of commits of the vault with at most `gap` minutes between two of them. It belongs to the day it began; one commit gives `start` equal to `end`.
- */
-export type ActivitySession = {
-  /**
-   * `YYYY-MM-DDTHH:MM`, the clock of the machine of the engine.
-   */
-  start: string;
-  end: string;
-  commits: number;
-  created: number;
-  finished: number;
-};
-/**
  * tasks.activity (capability `activity`): what happened per day or week of the window `since`..`until` (both included; default: the 90 days up to today; at most 800 rows), oldest first, and the sum (`total`): tasks created and finished, the balance, the effort of both and the lead time. It comes from the files alone (no series, no git), so a reader fetches it once and plays it back. `undated` counts the Backlog files without a day in their name: in no row. Lies outside the revision, as `tasks.finished` does.
  */
 export type Activity = Head & {
@@ -1039,6 +1006,10 @@ export type Activity = Head & {
   since: Date;
   until: Date;
   by: "day" | "week" | "session";
+  /**
+   * The area or area group asked for; absent for the whole vault.
+   */
+  area?: string;
   /**
    * `by: session` only: the longest pause inside a session, in minutes.
    */
@@ -1055,10 +1026,6 @@ export type Activity = Head & {
    * `by: session` only: why there is no history to read.
    */
   unavailable?: "no_git" | "no_repository" | "git_failed";
-  /**
-   * The area or area group asked for; absent for the whole vault.
-   */
-  area?: string;
   /**
    * @maxItems 800
    */
@@ -3115,6 +3082,39 @@ export interface HistoryPoint {
   value?: number;
 }
 /**
+ * A plan or project that was finished, or a stage of a plan whose last open task was finished (capability `history_events`). The day comes from the date in the name of the Backlog file.
+ */
+export interface HistoryEvent {
+  day: Date;
+  kind: "plan_done" | "phase_done" | "project_done";
+  /**
+   * The plan or project; for `phase_done` the plan of the stage.
+   */
+  id: string;
+  area: string;
+  /**
+   * `phase_done` only: the stage.
+   */
+  phase?: string;
+  /**
+   * The project of the plan, when it names one.
+   */
+  project?: string;
+}
+/**
+ * A run of commits of the vault with at most `gap` minutes between two of them. It belongs to the day it began; one commit gives `start` equal to `end`.
+ */
+export interface ActivitySession {
+  /**
+   * `YYYY-MM-DDTHH:MM`, the clock of the machine of the engine.
+   */
+  start: string;
+  end: string;
+  commits: number;
+  created: number;
+  finished: number;
+}
+/**
  * One day, or one week from Monday to Sunday cut to the window, of `tasks.activity` (or the sum of the window, `total`). `created` counts the tasks, open or finished, whose `created` is a day of the row; `finished` the tasks whose Backlog file names a day of the row.
  */
 export interface ActivityRow {
@@ -4152,6 +4152,8 @@ export interface PathNode {
    */
   image?: string;
   note?: string;
+  progress: PathProgress1;
+  optional_progress?: PathProgress2;
   /**
    * The planned hours of the point ({h=8} or {h=8-10}). Capability `path_hours`.
    */
@@ -4163,8 +4165,6 @@ export interface PathNode {
    * The hours the point took ({done_h=N}). Capability `path_hours`.
    */
   done_h?: number;
-  progress: PathProgress1;
-  optional_progress?: PathProgress2;
   /**
    * The point is `{optional}` or below one: it counts for nothing that says how far the path is. Capability `optional_points`.
    */
@@ -4525,6 +4525,7 @@ export interface ResultEntry {
     | "time_add"
     | "time_set"
     | "time_remove"
+    | "time_log"
     | "time_import"
     | "time_type_set"
     | "time_type_remove"
@@ -5103,13 +5104,6 @@ export interface Inverse {
    */
   list?: string;
   /**
-   * `time_remove` as the inverse of `time_log`: the entry that `time_log` ended (its place in the day) and the end it had, or `open` (capability `time_log`). Send it back as it is.
-   */
-  previous?: {
-    n: number;
-    patch: {};
-  };
-  /**
    * `entry_add`, `entry_set`: the tags the entry had (capability `checklists`).
    */
   tags?: string[];
@@ -5121,6 +5115,13 @@ export interface Inverse {
    * `reorder`, `entry_move`: the task or entry to go right before (capability `entry_order` for an entry).
    */
   before?: string;
+  /**
+   * `time_remove` as the inverse of `time_log`: the entry that `time_log` ended (its place in the day) and the end it had, or `open` (capability `time_log`). Send it back as it is.
+   */
+  previous?: {
+    n: number;
+    patch: {};
+  };
   if_match?: Etag;
 }
 /**
