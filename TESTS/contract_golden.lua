@@ -1767,6 +1767,26 @@ G.cases = {
     end,
   },
   {
+    -- questions added to a path (capability `path_questions`), a heading among them made plain text, then taken out by
+    -- text; both ways at once refused
+    name = "result-path-questions",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      write_xp_path(root)
+      local P = "lib.nvim/rust-lernen"
+      return encode({
+        client_op_id = "golden-path-questions",
+        ops = {
+          { op = "path_questions", id = P, add = { "Was ist ein Borrow?", "## Was ist `move`?" } },
+          { op = "path_questions", id = P, add = { "Was ist ein Borrow?" } },
+          { op = "path_questions", id = P, remove = { "Was ist `move`?" } },
+          { op = "path_questions", id = P, add = { "a?" }, remove = { "b?" } },
+        },
+      })
+    end,
+  },
+  {
     -- the meetings of a window (capability `meetings`): one with time, address, tasks, notifications and a folder,
     -- one all day, one broken (still listed with its problems), one without a date (counted in `undated`)
     name = "meetings",

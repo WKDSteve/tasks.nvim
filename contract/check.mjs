@@ -415,6 +415,9 @@ mutate("a level of a kind nobody defined", "path-xp", (d) => (d.levels[0].kind =
 mutate("a level ref that is neither a number nor done", "path-xp", (d) => (d.levels[0].ref = "first"));
 mutate("a level state above 100 percent", "path-xp", (d) => (d.path.level.percent = 140));
 mutate("a level problem without its code prefix", "path-xp", (d) => (d.level_problems[0].code = "order"));
+mutate("a self check without its questions", "path-xp", (d) => delete d.self_check.questions);
+mutate("a question that is no text", "path-xp", (d) => (d.self_check.questions = [3]));
+mutate("an inverse that adds no texts", "result-path-questions", (d) => (d.results[2].inverse.add = [1]));
 mutate("an inverse reward without its level", "result-path-xp", (d) => (d.results[2].inverse.level = "zwei"));
 mutate("an xp_clear that is false", "result-path-xp", (d) => (d.results[0].inverse.xp_clear = false));
 

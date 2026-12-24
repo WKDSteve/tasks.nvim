@@ -1726,6 +1726,17 @@ export type PathDocument = Head & {
   body_truncated: boolean;
   nodes: PathNode[];
   progress: PathProgress;
+  /**
+   * The questions of `## Selbstcheck` and how many there should be. Capability `path_questions`.
+   */
+  self_check?: {
+    /**
+     * One line each, as written (untrusted), in file order.
+     */
+    questions: string[];
+    min: number;
+    max: number;
+  };
   xp?: PathXp3;
   /**
    * The lines of `## Level` in file order, the line of the whole path last; only when the file has the section. Capability `xp`.
@@ -4439,6 +4450,7 @@ export interface ResultEntry {
     | "unpromote"
     | "path_reward"
     | "path_levels"
+    | "path_questions"
     | "path_from_draft"
     | "milestone_new"
     | "milestone_set"
@@ -4592,6 +4604,10 @@ export interface ResultEntry {
    * What a reorder wrote: these `set` operations give every file it wrote its old `order` back (send them all instead of `inverse`, which only restores the place: a task that had no `order` would keep one, and the neighbours the move numbered stay numbered).
    */
   restore?: Inverse[];
+  /**
+   * `path_questions`: the questions written or taken out, as they stand in the file (capability `path_questions`).
+   */
+  questions?: string[];
   /**
    * Ids whose files this operation wrote (a dry run: none).
    */
@@ -4851,6 +4867,7 @@ export interface Inverse {
     | "unpromote"
     | "path_reward"
     | "path_levels"
+    | "path_questions"
     | "milestone_set"
     | "contact_new"
     | "contact_set"
@@ -4907,6 +4924,14 @@ export interface Inverse {
    */
   given?: boolean;
   levels?: LevelsSpec;
+  /**
+   * `path_questions` that took questions out: they come back at the end of the list (capability `path_questions`).
+   */
+  add?: string[];
+  /**
+   * `path_questions` that added questions: take them out again (capability `path_questions`).
+   */
+  remove?: string[];
   /**
    * `unpromote`: the path or task the learning point is in.
    */

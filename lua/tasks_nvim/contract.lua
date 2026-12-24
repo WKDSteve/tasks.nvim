@@ -158,6 +158,7 @@ M.CAPABILITIES = {
   "path_marks",
   "path_needs_result",
   "path_new",
+  "path_questions",
   "path_reward",
   "path_set",
   "path_tags",
@@ -6244,6 +6245,9 @@ function M.path(id, opts)
     local text = fsio.read(f.path) or ""
     local parsed = require("lib.nvim.markdown.frontmatter").parse(text)
     local body = parsed and parsed.body or ""
+    -- capability `path_questions`: read from the whole body, before it is cut
+    local selfcheck = require("tasks_nvim.selfcheck")
+    local questions = selfcheck.texts(body)
     local truncated = #body > M.LIMITS.body_bytes
     if truncated then
       body = body:sub(1, M.LIMITS.body_bytes)
@@ -6259,6 +6263,11 @@ function M.path(id, opts)
     doc.nodes = node_entries(tree, lernbaum)
     doc.progress = progress_entry(tree.progress)
     doc.tree_problems = problem_entries(tree)
+    doc.self_check = json.object({
+      questions = json.array(questions),
+      min = selfcheck.MIN,
+      max = selfcheck.MAX,
+    })
     doc.xp = tree.has_xp and xp_entry(tree.xp) or nil
     -- capability `path_hours`: the sessions of `## Zeitplan` (the points with planned hours, `path_schedule.rows`),
     -- each with its hours, so a page can open a path's sessions; only when the path has hours

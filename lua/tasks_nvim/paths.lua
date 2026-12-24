@@ -605,4 +605,33 @@ function M.set_levels(id, spec, opts)
   end)
 end
 
+---Add questions to `## Selbstcheck` of an open path (`selfcheck.add`), or take some out again (`selfcheck.remove`, the
+---way back). `result.questions` is what was written or taken out, as it stands in the file.
+---@param id string
+---@param change { add?: string[], remove?: string[] }  # One of the two.
+---@param opts? { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---@return table|nil result
+---@return string|nil err
+---@return table|nil info
+function M.set_questions(id, change, opts)
+  local selfcheck = require("tasks_nvim.selfcheck")
+  return edit_body(id, opts or {}, function(body, result)
+    local out, more
+    if change.add then
+      -- a new section is headed in the language the vault's marker file names
+      local root = (opts or {}).root or require("tasks_nvim.vault").root(opts or {})
+      local marker = root and require("tasks_nvim.vault_marker").read(root)
+      out, more = selfcheck.add(body, change.add, { lang = marker and marker.lang or nil })
+      result.questions = out and more or nil
+    else
+      out, more = selfcheck.remove(body, change.remove or {})
+      result.questions = change.remove
+    end
+    if not out then
+      return nil, tostring(more), { code = "invalid_argument" }
+    end
+    return out
+  end)
+end
+
 return M

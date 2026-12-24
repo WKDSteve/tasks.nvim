@@ -1,7 +1,7 @@
 {
   "body": "\n## Lernpunkte\n\n- [ ] Übung: Dateien anlegen {#dateien}\n  > **Aufgabe:** Lege drei Dateien an.\n  > **Nachweis:** Ausgabe von `ls -l` einfügen.\n  > **Ergebnis:**\n- [ ] Übung: Rechte setzen {#rechte}\n  > **Aufgabe:** Setze die Rechte.\n  > **Nachweis:** Ausgabe von `ls -l` einfügen.\n  > **Ergebnis:** -rw-r--r-- a.txt\n",
   "body_truncated": false,
-  "digest": "sha256:29d3004079a1b184",
+  "digest": "sha256:7a9e88fd0c4cedfd",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -93,6 +93,11 @@
   },
   "rev": "rev:de7c79",
   "schema": 1,
+  "self_check": {
+    "max": 12,
+    "min": 8,
+    "questions": []
+  },
   "tree_problems": [],
   "vault": {
     "id": "vault"

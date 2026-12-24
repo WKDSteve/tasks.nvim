@@ -1267,6 +1267,14 @@ the XP (or percent) missing, `open_rewards` the rewards reached but not granted.
 `level-bad-mark`, `level-order` (thresholds that do not rise), `level-badge-outside`, `level-badge-missing`
 (warnings) and, for a path with levels, the hint `xp-missing` (points without XP count nothing towards them).
 
+#### The questions of the self check
+
+`## Selbstcheck` holds 8 to 12 questions: the numbered items or bullets at the left edge, each with the lines that belong
+to it; what stands in a comment or a code block is none. `tasks_nvim.selfcheck` reads them, adds some below the last one
+and takes some out again; `paths.set_questions(id, { add = … })` or `{ remove = … }` writes under the lock of the file (the
+op `path_questions`). A question to add may be foreign text, an answer of a model: `selfcheck.clean` makes one line of it
+that opens no section, list, code block or comment.
+
 #### Hours and the schedule
 
 A path with a fixed rhythm (weeks, sessions) keeps its sessions as points of the tree and its schedule made from them,

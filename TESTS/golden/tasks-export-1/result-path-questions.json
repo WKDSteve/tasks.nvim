@@ -1,0 +1,94 @@
+{
+  "client_op_id": "golden-path-questions",
+  "digest": "sha256:31ae93c823ab7737",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/rust-lernen"
+      ],
+      "etag_after": "sha256:7b0a937ed90f72d1",
+      "etag_before": "sha256:5baf37391e1dec3f",
+      "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
+      "id": "lib.nvim/rust-lernen",
+      "inverse": {
+        "id": "lib.nvim/rust-lernen",
+        "if_match": "sha256:7b0a937ed90f72d1",
+        "op": "path_questions",
+        "remove": [
+          "Was ist ein Borrow?",
+          "Was ist `move`?"
+        ]
+      },
+      "n": 1,
+      "ok": true,
+      "op": "path_questions",
+      "outcome": "changed",
+      "questions": [
+        "Was ist ein Borrow?",
+        "Was ist `move`?"
+      ]
+    },
+    {
+      "changed_ids": [],
+      "etag_after": "sha256:7b0a937ed90f72d1",
+      "etag_before": "sha256:7b0a937ed90f72d1",
+      "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
+      "id": "lib.nvim/rust-lernen",
+      "n": 2,
+      "ok": true,
+      "op": "path_questions",
+      "outcome": "unchanged",
+      "questions": []
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/rust-lernen"
+      ],
+      "etag_after": "sha256:be4e2dbdf9c86420",
+      "etag_before": "sha256:7b0a937ed90f72d1",
+      "file": "lib.nvim/ROADMAP/paths/rust-lernen.md",
+      "id": "lib.nvim/rust-lernen",
+      "inverse": {
+        "add": [
+          "Was ist `move`?"
+        ],
+        "id": "lib.nvim/rust-lernen",
+        "if_match": "sha256:be4e2dbdf9c86420",
+        "op": "path_questions"
+      },
+      "n": 3,
+      "ok": true,
+      "op": "path_questions",
+      "outcome": "changed",
+      "questions": [
+        "Was ist `move`?"
+      ]
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "invalid_argument",
+        "message": "path_questions needs id and one of add and remove",
+        "retryable": false
+      },
+      "n": 4,
+      "ok": false,
+      "op": "path_questions",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

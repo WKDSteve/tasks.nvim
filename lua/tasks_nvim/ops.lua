@@ -214,6 +214,7 @@ M.OPS = {
   "unpromote",
   "path_reward",
   "path_levels",
+  "path_questions",
   "path_from_draft",
   "milestone_new",
   "milestone_set",
@@ -421,6 +422,7 @@ local FIELDS = {
   },
   path_reward = { id = "string", level = "string", given = "boolean", if_match = "string" },
   path_levels = { id = "string", levels = "object", if_match = "string" },
+  path_questions = { id = "string", add = "strings", remove = "strings", if_match = "string" },
   path_from_draft = { area = "string", text = "string", slug = "string" },
   milestone_new = {
     area = "string",
@@ -2756,6 +2758,56 @@ local function do_path_levels(op, ctx)
         list = json.array(list),
         done = r.before.done and json.object(r.before.done) or nil,
       }),
+      if_match = r.etag_after,
+    })
+  end
+  return entry
+end
+
+---Add questions to `## Selbstcheck` of a path, or take some out (`paths.set_questions`): one of `add` and `remove`. What
+---is added is made one line that opens nothing (`selfcheck.clean`); `questions` says what was written. The inverse of
+---one is the other: a question taken out comes back at the end of the list.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_path_questions(op, ctx)
+  if op.id == nil or (op.add == nil) == (op.remove == nil) then
+    return refuse("invalid_argument", "path_questions needs id and one of add and remove")
+  end
+  local key = op.add ~= nil and "add" or "remove"
+  local texts = type(op[key]) == "string" and { op[key] } or op[key]
+  for _, text in ipairs(texts) do
+    if has_control(text) then
+      return refuse("invalid_argument", key .. " contains a control character")
+    end
+  end
+  local r, err, info = require("tasks_nvim.paths").set_questions(op.id, { [key] = texts }, {
+    root = ctx.root,
+    today = ctx.today,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    if info and (info.code == "invalid_argument" or info.code == "not_found") then
+      return refuse(info.code, contract.redact(ctx.root, tostring(err)))
+    end
+    return mutate_failure(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    outcome = r.changed and (ctx.dry and "would_change" or "changed") or "unchanged",
+    file = rel(ctx, r.path),
+    etag_before = r.etag_before,
+    etag_after = (not ctx.dry) and r.etag_after or nil,
+    questions = json.array(r.questions),
+    changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
+  }
+  if r.changed and not ctx.dry then
+    entry.inverse = json.object({
+      op = "path_questions",
+      id = r.id,
+      [key == "add" and "remove" or "add"] = json.array(r.questions),
       if_match = r.etag_after,
     })
   end
@@ -5167,6 +5219,7 @@ local HANDLERS = {
   node_set = do_node_set,
   path_reward = do_path_reward,
   path_levels = do_path_levels,
+  path_questions = do_path_questions,
   path_from_draft = do_path_from_draft,
   promote = do_promote,
   unpromote = do_unpromote,
