@@ -1975,6 +1975,43 @@ local function nested_routes()
     },
 
     {
+      path = { "activity" },
+      args = {
+        {
+          name = "from",
+          type = "STRING",
+          optional = true,
+          values = { "week", "month", "today", "7d", "2w" },
+          desc = "week (default), month, or the first day: YYYY-MM-DD, today, <n>d or <n>w ago",
+        },
+        {
+          name = "to",
+          type = "STRING",
+          optional = true,
+          values = { "today" },
+          desc = "The last day, written like the first (default: today)",
+        },
+      },
+      flags = {
+        {
+          name = "gap",
+          type = "STRING",
+          values = { "30", "60", "120", "240" },
+          desc = "Minutes without a commit that end a session, 30 to 240 (default: 60)",
+        },
+        {
+          name = "area",
+          type = "TASK_AREA",
+          desc = "Only this area or group (default: every area)",
+        },
+      },
+      desc = "Tasks made and finished in a week, a month or a window of days, and the sessions, in a float; p and n turn to the period before and after",
+      run = function(ctx)
+        require("tasks_nvim.ui.activity_cmd").run(ctx)
+      end,
+    },
+
+    {
       path = { "time" },
       args = {
         {

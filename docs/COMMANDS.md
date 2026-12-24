@@ -1459,6 +1459,20 @@ in the editor:
 Every write goes through the write door (`time_add`, `time_set`). Changing and removing an entry, the figures and the
 calendar files are headless ([`tasks time`](#headless-time)); in the editor the day file is a Markdown file like any other.
 
+### `:Tasks activity [week|month|<from> [<to>]]`
+
+What happened in a period, in a float: per day the tasks made and finished, the balance, the effort of both in days and the
+lead time (median and p90, in days) with the sum below, then the sessions (runs of commits of the vault with their commits
+and the tasks they made and finished). The figures are those of `tasks activity` (`--by=day`, `--by=session`).
+
+- `week` (the default, from Monday) and `month` are those of today; `<from> [<to>]` is any window, a day written `YYYY-MM-DD`,
+  `today`, `<n>d` or `<n>w` (days or weeks ago), `<to>` today by default. More than 31 days have a row per week.
+- `p` turns to the period before, `n` to the one after (the week, the month, or as many days again); `q`, `<Esc>` or
+  leaving the window closes it.
+- `--gap=<minutes>` is the pause that ends a session (30 to 240, default 60), `--area=` narrows to an area or a group.
+
+A vault that is no git repository has the figures but no sessions, and the float says so.
+
 ### `:Tasks checklist [<list>]`, `checklist new`, `checklist add`
 
 The checklists of the vault (folders `_list-<slug>/`, [Checklists](ENGINE.md#checklists-_list-)) in the editor. (The
