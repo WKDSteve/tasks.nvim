@@ -124,6 +124,82 @@ local function line_links(line, lnum, out)
   end
 end
 
+---@class Tasks.MdInline
+---@field from integer        # First byte of the link (its `[`, or the `!` of an image).
+---@field to integer          # Last byte of the link (its `)`).
+---@field label string        # The text between the brackets as written.
+---@field label_from integer
+---@field label_to integer
+---@field target string       # The target as written (without `<` `>`).
+---@field image boolean       # `![alt](target)`
+
+---Whether the byte at `pos` is escaped by a backslash.
+---@param line string
+---@param pos integer
+---@return boolean
+local function escaped(line, pos)
+  local n = 0
+  while pos - n > 1 and line:byte(pos - n - 1) == 92 do
+    n = n + 1
+  end
+  return n % 2 == 1
+end
+
+---The whole links `[label](target)` of one line, outside code spans, left to right: where each begins and ends. A
+---reference definition is none, nor is a `](` whose brackets or parentheses do not close. A link in the label of
+---another one (an image that is a link) is part of the outer one.
+---@param line string
+---@return Tasks.MdInline[]
+function M.inline(line)
+  local found, out = {}, {}
+  line_links(line, 1, found)
+  local spans = code_spans(line)
+  for _, l in ipairs(found) do
+    -- `](` or `](<` before the target; anything else is a reference definition
+    local close = line:sub(l.col - 2, l.col - 1) == "](" and l.col - 2
+      or line:sub(l.col - 3, l.col - 1) == "](<" and l.col - 3
+      or nil
+    local rest = line:sub(l.col_end + 1)
+    local tail = rest:match("^>?%s*%)")
+      or rest:match('^>?%s+"[^"]*"%s*%)')
+      or rest:match("^>?%s+'[^']*'%s*%)")
+    if close and tail and not escaped(line, close) then
+      -- back to the `[` this `]` closes
+      local depth, open = 0, nil
+      for i = close - 1, 1, -1 do
+        local c = line:sub(i, i)
+        if (c == "[" or c == "]") and not escaped(line, i) and not in_spans(spans, i) then
+          if c == "]" then
+            depth = depth + 1
+          elseif depth == 0 then
+            open = i
+            break
+          else
+            depth = depth - 1
+          end
+        end
+      end
+      if open then
+        local image = line:sub(open - 1, open - 1) == "!" and not escaped(line, open - 1)
+        local from = image and open - 1 or open
+        while #out > 0 and out[#out].from >= from do
+          out[#out] = nil
+        end
+        out[#out + 1] = {
+          from = from,
+          to = l.col_end + #tail,
+          label = line:sub(open + 1, close - 1),
+          label_from = open + 1,
+          label_to = close - 1,
+          target = l.target,
+          image = image,
+        }
+      end
+    end
+  end
+  return out
+end
+
 ---Every link of `text` outside the frontmatter and code, in the order of the file.
 ---@param text string
 ---@return Tasks.MdLink[]

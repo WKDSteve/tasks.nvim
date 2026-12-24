@@ -1295,7 +1295,9 @@ They work on a buffer that holds a learning path (`<area>/ROADMAP/paths/<slug>.m
   whole tree on its heading as virtual text (`7 gelernt · 2 angeschaut · 1 entfällt · 3 offen`), a fold per parent
   (`foldmethod=expr`, all open at first; `off` gives the window its fold options back), and a placeholder line
   `[image] assets/...` below each point with an image (`(missing)` when the file is not there). It redraws while you
-  type. `setup({ learning = { auto = true } })` puts it on by itself when a path or a task with `## Lernpunkte` is
+  type. The links of a point show as their labels: `Lesen: 3.1 Prozess · 3.2 Zustände` instead of a dozen rows of
+  relative paths. The text of the file is not touched, and the line of the cursor always shows it as written, so `gx`
+  on a target works there. The window gets `conceallevel=2` for it while the view is on. `setup({ learning = { auto = true } })` puts it on by itself when a path or a task with `## Lernpunkte` is
   shown.
 - `:Tasks learn image` shows the image of the point under the cursor: through images.nvim in the terminal, else the
   whole file in mdview.nvim's browser preview, else its path as a message. Only a file below the `assets/` of the path

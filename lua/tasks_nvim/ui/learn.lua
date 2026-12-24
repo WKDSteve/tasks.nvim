@@ -9,8 +9,8 @@
 ---    the file's lock, checked against the version on disk) and reloaded; a task file, or a buffer with unsaved
 ---    changes, is changed in the buffer (write it yourself). A promoted point is refused: its state belongs to the task.
 ---  - `attach` / `detach`: the view. The progress of each parent (and of the whole tree on the heading) as virtual text,
----    a placeholder line below each point with an image, folds per parent (`foldexpr`). Buffer-local autocommands
----    (group `TasksLearn`) keep it current; the keys of `keys.learning` are mapped buffer-local (none by default).
+---    a placeholder line below each point with an image, the links of a point as their labels
+---    (`tasks_nvim.ui.learn_links`), folds per parent (`foldexpr`). Buffer-local autocommands (group `TasksLearn`) keep it current; the keys of `keys.learning` are mapped buffer-local (none by default).
 ---  - `promote_at` / `unpromote_at` (and `promote_ref` / `unpromote_ref` for `:Tasks promote <id>#<key>`): the engine's
 ---    `tasks_nvim.promote`; the container is reloaded, a new task is opened.
 ---  - `image`: the image of the point under the cursor through images.nvim, else the file in mdview.nvim's browser
@@ -25,6 +25,7 @@ local notify = require("lib.nvim.notify").create("[tasks]")
 local exercise = require("tasks_nvim.exercise")
 local fsio = require("tasks_nvim.fsio")
 local lernbaum = require("tasks_nvim.lernbaum")
+local learn_links = require("tasks_nvim.ui.learn_links")
 local lernlevel = require("tasks_nvim.lernlevel")
 local soft = require("tasks_nvim.soft")
 local vault = require("tasks_nvim.vault")
@@ -52,6 +53,8 @@ local MIDDOT = "\194\183" -- U+00B7
 ---@field levels table<integer, integer>      # Buffer row -> fold level of the line.
 ---@field wins table<integer, table>          # Window -> its fold options before the view set them.
 ---@field keys string[]                       # The keys mapped in the buffer.
+---@field links Tasks.LearnRow[]              # The points with links, as of the last redraw.
+---@field row? integer                        # The cursor row the labels were drawn for.
 ---@field level? integer                      # The highest level seen since the view was put on (said once).
 
 ---The buffers the view is attached to.
@@ -762,7 +765,30 @@ function M.optional_text(tree)
   return text
 end
 
----Draw the progress and the image placeholders anew (and the folds of an attached buffer).
+---The window whose width and cursor the labels of a buffer are drawn for: the current one, else the first that shows it.
+---@param buf integer
+---@return integer|nil
+local function label_window(buf)
+  local win = vim.api.nvim_get_current_win()
+  if vim.api.nvim_win_get_buf(win) == buf then
+    return win
+  end
+  return vim.fn.win_findbuf(buf)[1]
+end
+
+---Draw the labels of the links of an attached buffer (the row of the cursor keeps its text).
+---@param buf integer
+local function draw_links(buf)
+  local st = attached[buf]
+  if not st then
+    return
+  end
+  local win = label_window(buf)
+  st.row = win and vim.api.nvim_win_get_cursor(win)[1] or nil
+  learn_links.draw(buf, st.links, st.levels, win)
+end
+
+---Draw the progress and the image placeholders anew (and the folds and link labels of an attached buffer).
 ---@param buf integer
 function M.refresh(buf)
   if not vim.api.nvim_buf_is_valid(buf) then
@@ -772,7 +798,12 @@ function M.refresh(buf)
   local snap = M.snapshot(buf)
   local file = vim.api.nvim_buf_get_name(buf)
   local count = vim.api.nvim_buf_line_count(buf)
+  -- what stands behind and below the rows: a row the labels stand in for takes it along
+  local eol, below = {}, {}
   local function mark(row, opts)
+    if opts.virt_text then
+      eol[row] = opts.virt_text[1][1]
+    end
     if row >= 1 and row <= count then
       pcall(vim.api.nvim_buf_set_extmark, buf, M.ns, row - 1, 0, opts)
     end
@@ -834,11 +865,30 @@ function M.refresh(buf)
         text = text .. " (missing)"
       end
       local indent = string.rep(" ", node.indent + 2)
-      mark(row, { virt_lines = { { { indent .. text, "Comment" } } } })
+      below[row] = indent .. text
+      mark(row, { virt_lines = { { { below[row], "Comment" } } } })
     end
   end
-  if attached[buf] then
+  local st = attached[buf]
+  if st then
     compute_folds(buf, snap)
+    st.links = {}
+    for _, node in ipairs(snap.tree.nodes) do
+      local row = snap.offset + node.line
+      local text = vim.api.nvim_buf_get_lines(buf, row - 1, row, false)[1] or ""
+      local links = learn_links.links_of(text)
+      if #links > 0 then
+        st.links[#st.links + 1] = {
+          row = row,
+          text = text,
+          links = links,
+          level = st.levels[row] or 0,
+          eol = eol[row],
+          below = below[row],
+        }
+      end
+    end
+    draw_links(buf)
   end
 end
 
@@ -862,7 +912,8 @@ function M.foldexpr(lnum)
   return tostring(st.levels[lnum] or 0)
 end
 
-local FOLD_OPTIONS = { "foldmethod", "foldexpr", "foldlevel" }
+-- the options the view sets in a window, and gives back
+local WIN_OPTIONS = { "foldmethod", "foldexpr", "foldlevel", "conceallevel" }
 
 ---@param buf integer
 ---@param win integer
@@ -872,7 +923,7 @@ local function fold_window(buf, win)
     return
   end
   local old = {}
-  for _, name in ipairs(FOLD_OPTIONS) do
+  for _, name in ipairs(WIN_OPTIONS) do
     old[name] = vim.api.nvim_get_option_value(name, { win = win, scope = "local" })
   end
   st.wins[win] = old
@@ -883,6 +934,9 @@ local function fold_window(buf, win)
   )
   vim.api.nvim_set_option_value("foldmethod", "expr", { win = win, scope = "local" })
   vim.api.nvim_set_option_value("foldlevel", 99, { win = win, scope = "local" })
+  if old.conceallevel < 2 then
+    vim.api.nvim_set_option_value("conceallevel", 2, { win = win, scope = "local" })
+  end
 end
 
 ---Whether the view is attached to a buffer.
@@ -943,7 +997,7 @@ function M.attach(buf)
     M.refresh(buf)
     return
   end
-  attached[buf] = { tick = -1, starts = {}, levels = {}, wins = {}, keys = {} }
+  attached[buf] = { tick = -1, starts = {}, levels = {}, wins = {}, keys = {}, links = {} }
   for _, win in ipairs(vim.fn.win_findbuf(buf)) do
     fold_window(buf, win)
   end
@@ -966,6 +1020,26 @@ function M.attach(buf)
     desc = "tasks.nvim: folds of the learning tree in a new window",
     callback = function(ev)
       fold_window(ev.buf, vim.api.nvim_get_current_win())
+      draw_links(ev.buf)
+    end,
+  })
+  vim.api.nvim_create_autocmd({ "CursorMoved", "WinEnter" }, {
+    group = group,
+    buffer = buf,
+    desc = "tasks.nvim: the learning point under the cursor shows its links as written",
+    callback = function(ev)
+      local st = attached[ev.buf]
+      if st and (ev.event == "WinEnter" or st.row ~= vim.api.nvim_win_get_cursor(0)[1]) then
+        draw_links(ev.buf)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("WinResized", {
+    group = group,
+    buffer = buf,
+    desc = "tasks.nvim: wrap the link labels of the learning tree anew",
+    callback = function()
+      draw_links(buf)
     end,
   })
   vim.api.nvim_create_autocmd("BufWipeout", {
@@ -1002,6 +1076,7 @@ function M.detach(buf)
   attached[buf] = nil
   if vim.api.nvim_buf_is_valid(buf) then
     vim.api.nvim_buf_clear_namespace(buf, M.ns, 0, -1)
+    vim.api.nvim_buf_clear_namespace(buf, learn_links.ns, 0, -1)
     pcall(vim.api.nvim_clear_autocmds, { group = M.AUGROUP, buffer = buf })
     for _, key in ipairs(st.keys) do
       pcall(vim.keymap.del, "n", key, { buffer = buf })
@@ -1009,7 +1084,7 @@ function M.detach(buf)
   end
   for win, old in pairs(st.wins) do
     if vim.api.nvim_win_is_valid(win) then
-      for _, name in ipairs(FOLD_OPTIONS) do
+      for _, name in ipairs(WIN_OPTIONS) do
         pcall(vim.api.nvim_set_option_value, name, old[name], { win = win, scope = "local" })
       end
     end

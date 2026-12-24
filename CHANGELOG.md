@@ -21,6 +21,11 @@ the version is not tagged yet (the repository is not published).
   `previous`. In the CLI `tasks time log`. Spec `tasks_time_log_spec`.
 - `tasks rename` renames a learning path too: `point:`, `refs`, learning point arrows, `requires`/`touches`,
   `includes:`, the `path=` of calendar entries and the relative links follow. Spec `tasks_path_rename_spec`.
+- `:Tasks learn` shows the links of a learning point as their labels. A line that wraps because of its targets is hidden
+  and its text with the labels stands in its place, wrapped to the window; the line of the cursor shows the text as
+  written, so a target can be followed with `gx`. The buffer and the file stay as they are. New `mdlinks.inline`,
+  module `ui.learn_links`, spec `tasks_learn_links_spec`. Task
+  `tasks.nvim/lernbaum-in-neovim-links-eines-punkts-als-labels-zeigen`.
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to
   `## Selbstcheck` of a learning path or takes some out (each the inverse of the other), and `tasks.path` names the questions
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that

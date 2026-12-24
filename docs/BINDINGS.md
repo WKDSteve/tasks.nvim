@@ -23,7 +23,7 @@ keymaps and no autocommands at load time (the browser preview adds a short-lived
 | `preview` | `<id>` | browser preview through mdview.nvim |
 | `web` | (none) | open `tasks.html` of the tasks-web checkout (`open.web_dir`, else `$REPOS_DIR/tasks-web`) in the system browser |
 | `folder` | `<area> [tasks\|roadmap\|backlog\|handover\|notes\|all] [--action=] [--list] [--to=]` | picker over an area folder |
-| `learn` | `[toggle\|on\|off\|image\|follow]` | the learning tree view in this buffer: progress, folds, image placeholders; the image or the promoted task of the point under the cursor |
+| `learn` | `[toggle\|on\|off\|image\|follow]` | the learning tree view in this buffer: progress, folds, image placeholders, links as their labels (the line of the cursor as written, `gx` on a target there); the image or the promoted task of the point under the cursor |
 | `point` | `[next\|open\|learned\|seen\|dropped\|blocked] [reason...]` | the mark of the learning point under the cursor; `[~]` and `[-]` ask for the reason, and `[x]` on an exercise point whose `Nachweis` has no `Ergebnis` yet asks for the result |
 | `promote` | `[<area>/<slug>#<key\|n>] [--area= --title= --actor= --dry-run --no-index]` | make a task of a learning point (default: the one under the cursor) and open it |
 | `unpromote` | `[<area>/<slug>#<key\|n>] [--dry-run --no-index]` | take a promotion back while the task holds no work |
