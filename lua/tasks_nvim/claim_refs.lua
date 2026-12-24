@@ -50,9 +50,14 @@ M.GRACE = 3600
 ---How old the mirror may be for a command that only reads, in seconds.
 M.MAX_AGE = 60
 
----How long git may take for one call over the network, in milliseconds.
-M.FETCH_MS = 10000
+---How long git may take for one call over the network, in milliseconds: `READ_MS` when a command only reads (it goes on
+---with what is known), the other two when it writes a claim.
+M.READ_MS = 10000
+M.FETCH_MS = 30000
 M.PUSH_MS = 30000
+
+---The same for a call that stays on this machine.
+M.LOCAL_MS = 120000
 
 ---The largest claim taken from `origin`, in bytes.
 M.MAX_BYTES = 16 * 1024
@@ -77,21 +82,29 @@ end
 local function git(root, args, o)
   o = o or {}
   local cmd = vim.list_extend({ "git", "-C", root }, args)
+  local res ---@type vim.SystemCompleted|nil
   local ok, job = pcall(vim.system, cmd, {
     stdin = o.stdin,
-    timeout = o.timeout,
     env = { GIT_TERMINAL_PROMPT = "0", GCM_INTERACTIVE = "never" },
-  })
+  }, function(done)
+    res = done
+  end)
   if not ok then
     return nil, tostring(job), ""
   end
-  local res = job:wait()
+  -- not `timeout` and `job:wait()`: on Windows only git itself is ended, its helper of the network keeps the pipes open,
+  -- and `wait` answers nil after twice the time
+  local ms = o.timeout or M.LOCAL_MS
+  vim.wait(ms, function()
+    return res ~= nil
+  end, 10, true)
+  if not res then
+    pcall(job.kill, job, "sigkill")
+    return nil, ("git %s: no answer within %g s"):format(args[1], ms / 1000), ""
+  end
   local out = res.stdout or ""
   if proc.code(res) ~= 0 then
     local err = vim.trim(res.stderr or "")
-    if o.timeout and res.signal and res.signal ~= 0 then
-      err = ("no answer within %d s"):format(o.timeout / 1000)
-    end
     return nil, ("git %s: %s"):format(args[1], err ~= "" and err or "failed"), out
   end
   return out, nil, out
@@ -174,9 +187,10 @@ end
 ---@field claim? Tasks.Claim
 
 ---@param root string
+---@param ms? integer  # How long it may take (default `FETCH_MS`).
 ---@return boolean|nil ok
 ---@return string|nil err
-local function fetch(root)
+local function fetch(root, ms)
   local out, err = git(root, {
     "fetch",
     "--quiet",
@@ -186,7 +200,7 @@ local function fetch(root)
     "--no-write-fetch-head",
     "origin",
     "+" .. M.PREFIX .. "*:" .. M.PREFIX .. "*",
-  }, { timeout = M.FETCH_MS })
+  }, { timeout = ms or M.FETCH_MS })
   return out ~= nil or nil, err
 end
 
@@ -315,7 +329,7 @@ function M.refresh(root, o)
     if fresh() then
       return true
     end
-    local got, ferr = fetch(root)
+    local got, ferr = fetch(root, max_age > 0 and M.READ_MS or nil)
     stamp(root, ferr)
     if not got then
       return nil, ferr

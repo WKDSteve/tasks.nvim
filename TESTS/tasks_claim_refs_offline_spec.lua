@@ -36,6 +36,29 @@ return function(H)
     eq(claims.read(b, ONE).by, "chat-a", "B sees the claim made without a network")
   end
 
+  -- an origin that does not answer in time: git is ended, what it started still holds its pipes (the hook here, the
+  -- helper of https in the wild), and nobody waits for that
+  do
+    X.reset()
+    local hook = a .. "/.git/hooks/pre-push"
+    local kept = H.read(hook)
+    H.write(hook, "#!/bin/sh\nsleep 6\nexit 1\n")
+    local push_ms = refs.PUSH_MS
+    refs.PUSH_MS = 300
+    local code, said = X.run(a, { "claim", ONE, "--by=chat-a" })
+    refs.PUSH_MS = push_ms
+    H.write(hook, kept)
+    eq(code, 0, "the claim holds here: " .. said)
+    ok(
+      said:find("no answer within 0.3 s", 1, true),
+      "and it says why others do not see it: " .. said
+    )
+    eq(claims.read(a, ONE).by, "chat-a")
+    eq(on_origin(), "", "nothing on origin yet")
+    ok(claims.acquire(ONE, { root = a, by = "chat-a", for_ = "9h" }), "the next one")
+    eq(on_origin(), "refs/claims/lib.nvim/one", "takes it along")
+  end
+
   -- a refresh with an age asks once
   do
     X.reset()

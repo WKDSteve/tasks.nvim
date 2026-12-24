@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `claim`, `unclaim` and `list` in a vault that shares its claims no longer fail when `origin` does not answer in time (on Windows git's
+  network helper kept the pipes open, and the wait gave nil): the claim holds on this machine and the note says why. A command that
+  writes a claim waits 30 s for `origin`, one that reads 10 s.
 - A vault in a folder that is really called `$NAME` (with that variable set) is listed as itself: moving, promoting or deleting a
   checklist entry takes its attachments along, `rename` follows a name through the calendar, and a contact with attachments is not deleted.
 - `--vault=.` and the vault of a linked worktree are the working directory, also when a folder on the way is called `$NAME`.
