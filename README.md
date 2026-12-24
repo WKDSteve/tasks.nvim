@@ -411,6 +411,7 @@ resolve.resolve("lib.nvim/alpha", { roots = { vault_a, vault_b } })  -- several 
 
 | | |
 | --- | --- |
+| [docs/GLOSSARY.md](docs/GLOSSARY.md) | what the terms of this repository mean |
 | [docs/WORKFLOWS.md](docs/WORKFLOWS.md) | scenarios: what to do when, what works today, what is planned |
 | [docs/COMMANDS.md](docs/COMMANDS.md) | every `:Tasks` verb, flag and the dashboard |
 | [docs/BINDINGS.md](docs/BINDINGS.md) | commands, dashboard and form keys, autocommands |
