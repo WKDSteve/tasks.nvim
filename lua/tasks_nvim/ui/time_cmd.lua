@@ -121,7 +121,7 @@ function M.open(id)
     return
   end
   local path = te.day_path(root, area, date, calendar)
-  local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
+  local ok, err = pcall(require("lib.nvim.buffer.open_literal"), path)
   if not ok then
     notify.error(("cannot open %s: %s"):format(id, tostring(err)))
     return

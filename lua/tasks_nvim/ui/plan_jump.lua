@@ -63,7 +63,7 @@ end
 
 ---@param path string
 local function open(path)
-  local ok, err = pcall(vim.cmd, "split " .. vim.fn.fnameescape(path))
+  local ok, err = pcall(require("lib.nvim.buffer.open_literal"), path, { cmd = "split" })
   if not ok then
     notify.error(tostring(err))
   end

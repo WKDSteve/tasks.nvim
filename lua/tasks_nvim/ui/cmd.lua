@@ -276,7 +276,10 @@ function M.retarget_buffers(from, to)
         local refused = 0
         for _, win in ipairs(vim.fn.win_findbuf(buf)) do
           local moved = pcall(vim.api.nvim_win_call, win, function()
-            vim.cmd("silent keepalt edit " .. vim.fn.fnameescape(to))
+            require("lib.nvim.buffer.open_literal")(
+              to,
+              { mods = { silent = true, keepalt = true } }
+            )
           end)
           if not moved then
             refused = refused + 1
@@ -299,7 +302,7 @@ end
 
 ---@param path string
 local function open_file(path)
-  local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
+  local ok, err = pcall(require("lib.nvim.buffer.open_literal"), path)
   if not ok then
     notify.error(("cannot open %s: %s"):format(path, tostring(err)))
   end
@@ -1474,7 +1477,7 @@ local function open_explorer(dir)
       return
     end
   end
-  pcall(vim.cmd, "edit " .. vim.fn.fnameescape(dir))
+  pcall(require("lib.nvim.buffer.open_literal"), dir)
 end
 
 ---@see open_explorer

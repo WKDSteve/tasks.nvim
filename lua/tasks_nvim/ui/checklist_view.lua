@@ -426,7 +426,7 @@ local function actions(buf)
       desc = "open the entry as a file",
       fn = function()
         with_entry(buf, function(e)
-          local ok, err = pcall(vim.cmd.edit, vim.fn.fnameescape(e.path))
+          local ok, err = pcall(require("lib.nvim.buffer.open_literal"), e.path)
           if not ok then
             notify.error(("cannot open %s: %s"):format(e.id, tostring(err)))
           end

@@ -105,13 +105,13 @@ end
 ---@return boolean ok
 ---@return string|nil err
 local function default_opener(path)
-  local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
+  local ok, err = pcall(require("lib.nvim.buffer.open_literal"), path)
   if not ok then
     return false, tostring(err)
   end
-  -- The path travels as ONE argument (table form). `fnameescape` is right for `:edit`, but a user
-  -- command splits its tail with `<f-args>`, which keeps the backslash `fnameescape` put before a
-  -- `#`, `%` or `'` -- `:MDView start` would then be handed `C:/Users/O\'Neil/...`.
+  -- The path travels as ONE argument (table form): a user command splits its tail with `<f-args>`,
+  -- which keeps the backslash `fnameescape` would put before a `#`, `%` or `'` -- `:MDView start`
+  -- would then be handed `C:/Users/O\'Neil/...`.
   ok, err = pcall(vim.cmd, { cmd = "MDView", args = { "start", path } })
   if not ok then
     return false, tostring(err)

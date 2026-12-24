@@ -216,7 +216,7 @@ end
 
 ---@param path string
 local function open_file(path)
-  local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
+  local ok, err = pcall(require("lib.nvim.buffer.open_literal"), path)
   if not ok then
     notify.error(("cannot open %s: %s"):format(path, tostring(err)))
   end

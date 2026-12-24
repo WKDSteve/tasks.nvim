@@ -89,7 +89,7 @@ end
 ---@param m Tasks.Meeting
 ---@param section? string
 function M.open(m, section)
-  local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(m.path))
+  local ok, err = pcall(require("lib.nvim.buffer.open_literal"), m.path)
   if not ok then
     notify.error(("cannot open %s: %s"):format(m.id, tostring(err)))
     return

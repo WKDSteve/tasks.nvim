@@ -939,7 +939,7 @@ local function open_area_doc(state, task, which)
   end
   local path = ("%s/%s/ROADMAP/ROADMAP.md"):format(state.root, task.area)
   if vim.fn.filereadable(path) == 1 then
-    local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
+    local ok, err = pcall(require("lib.nvim.buffer.open_literal"), path)
     if not ok then
       notify.error(("cannot open %s: %s"):format(path, tostring(err)))
     end
@@ -1579,7 +1579,7 @@ local function open_picker(engine, Snacks, state)
     function adapter:jump(item)
       handle.close()
       if item and item.file then
-        pcall(vim.cmd, "edit " .. vim.fn.fnameescape(item.file))
+        pcall(require("lib.nvim.buffer.open_literal"), item.file)
       end
     end
     adapter.refresh_keep = function(keep_marks)
@@ -1760,7 +1760,7 @@ local function open_select(state)
         label = "open the file",
         run = function()
           touch({ task })
-          local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(task.path))
+          local ok, err = pcall(require("lib.nvim.buffer.open_literal"), task.path)
           if not ok then
             notify.error(("cannot open %s: %s"):format(task.path, tostring(err)))
           end

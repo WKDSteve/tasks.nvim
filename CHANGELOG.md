@@ -19,6 +19,8 @@ the version is not tagged yet (the repository is not published).
   the newest first. `reopen` finds a row below a second heading. `mutate.readme_tidy`, spec `tasks_readme_tidy_spec`.
 - `attach.screenshot_dirs` and `--latest=<folder>` expand `~` and variables themselves, once, also with a lib.nvim that takes a folder
   as it is named; `:checkhealth` names the same folders.
+- Every place that opens a file of the vault takes its path by the letter (`lib.nvim.buffer.open_literal`): a folder with a line break
+  in its name did not open, and on Windows neither did one that is really called `$NAME` (with that variable set).
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added
