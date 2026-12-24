@@ -100,6 +100,14 @@ local function less(a, b)
   return false
 end
 
+---Which of two tasks that could both be next the default order takes first.
+---@param a Tasks.PlanNode
+---@param b Tasks.PlanNode
+---@return boolean
+function M.before(a, b)
+  return less(key_of(a), key_of(b))
+end
+
 ---Why a task is not ordered by itself; nil when it can be.
 ---@param node Tasks.PlanNode
 ---@param today string

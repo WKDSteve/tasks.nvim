@@ -1473,6 +1473,21 @@ and the tasks they made and finished). The figures are those of `tasks activity`
 
 A vault that is no git repository has the figures but no sessions, and the float says so.
 
+### `:Tasks order <area>|all`
+
+The open tasks in the order to work through them, in a float: one line per task with its title and the reason, then what
+is not ordered and why. It is the order of `tasks order` ([the rules](ENGINE.md#working-order-tasks-order-area)), computed
+from the files each time and stored nowhere.
+
+- `<CR>` opens the task under the cursor.
+- `J` and `K` move it down and up by one line. That writes the field `order` (the first move among tasks without one also
+  numbers those before it), so the place stays in every later order. A move past a task of another priority, status or
+  stage is refused with the reason: change the priority or the dependency instead.
+- `v` switches between `default` and `quick` (value per effort first, without the places set by hand), `r` reads the files
+  again; `q`, `<Esc>` or leaving the window closes it.
+- `--variant=quick`, `--first-plan=<area>/<plan>` (that plan and what it waits for first) and `--actor=cdx|me|pair|none`
+  (only the lines of that actor) are those of the command line.
+
 ### `:Tasks checklist [<list>]`, `checklist new`, `checklist add`
 
 The checklists of the vault (folders `_list-<slug>/`, [Checklists](ENGINE.md#checklists-_list-)) in the editor. (The

@@ -1896,6 +1896,7 @@ place set by hand, due date, value per effort, effort; `--variant=quick` by valu
 
 - **A move by hand stays.** It is the field `order` of the task, written by the operation `reorder` (a drag in the apps) or
   `tasks set <id> order=<n>`; `default` reads it on every call, among tasks of the same priority. `quick` leaves it out.
+  In the editor `:Tasks order <area>` shows the order in a float where `J` and `K` move a task ([COMMANDS.md](COMMANDS.md)).
 - **Apart, with the reason:** parked tasks, decisions, a `start` day still to come, blockers outside the area, cycles, and
   whatever is blocked by one of those. An `after` (or a stage without a gate) to such a task holds nothing back.
 - **The reason** of a line names the figures, `for me` / `for pair`, and who has claimed the task.

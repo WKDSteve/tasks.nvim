@@ -9,6 +9,7 @@
 local activity = require("tasks_nvim.activity")
 local contract = require("tasks_nvim.contract")
 local fsio = require("tasks_nvim.fsio")
+local list_float = require("tasks_nvim.ui.list_float")
 local model = require("tasks_nvim.model")
 local notify = require("lib.nvim.notify").create("[tasks]")
 
@@ -208,35 +209,12 @@ function M.read(p, query, opts)
   return M.lines(docs[1], docs[2])
 end
 
----Where the float lies for `lines`: centred, never larger than the editor.
----@param lines string[]
----@param title string
----@return table
-local function layout(lines, title)
-  local width = vim.fn.strdisplaywidth(title)
-  for _, l in ipairs(lines) do
-    width = math.max(width, vim.fn.strdisplaywidth(l))
-  end
-  width = math.min(width, math.max(10, vim.o.columns - 6))
-  local height = math.min(#lines, math.max(3, vim.o.lines - 6))
-  return {
-    relative = "editor",
-    row = math.max(0, math.floor((vim.o.lines - height) / 2) - 1),
-    col = math.max(0, math.floor((vim.o.columns - width - 2) / 2)),
-    width = width,
-    height = height,
-    border = "rounded",
-    title = title,
-    title_pos = "center",
-  }
-end
-
 ---Open the float on a period; `p` and `n` turn it to the one before and after, `q` and `<Esc>` close it.
 ---@param p Tasks.ActivityPeriod
 ---@param query { area?: string, gap?: integer }
 ---@return integer|nil win
 function M.open(p, query)
-  local buf, win ---@type integer, integer
+  local float ---@type Tasks.ListFloat|nil
   ---@param period Tasks.ActivityPeriod
   ---@return boolean shown
   local function show(period)
@@ -245,43 +223,21 @@ function M.open(p, query)
       notify.error(tostring(err))
       return false
     end
-    if not buf then
-      buf = vim.api.nvim_create_buf(false, true)
-      vim.bo[buf].bufhidden = "wipe"
-      vim.bo[buf].filetype = "tasks-activity"
-    end
-    vim.bo[buf].modifiable = true
-    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-    vim.bo[buf].modifiable = false
-    local place = layout(
-      lines,
-      (" Activity %s to %s%s "):format(
-        period.since,
-        period["until"],
-        query.area and (", " .. query.area) or ""
-      )
+    local title = (" Activity %s to %s%s "):format(
+      period.since,
+      period["until"],
+      query.area and (", " .. query.area) or ""
     )
-    if win then
-      vim.api.nvim_win_set_config(win, place)
-      vim.api.nvim_win_set_cursor(win, { 1, 0 })
+    if float then
+      float.show(lines, title)
     else
-      place.style = "minimal"
-      win = vim.api.nvim_open_win(buf, true, place)
-      vim.wo[win].wrap = false
+      float = list_float.open(lines, title, "tasks-activity")
     end
     p = period
     return true
   end
-  if not show(p) then
+  if not show(p) or not float then
     return nil
-  end
-  local function close()
-    if vim.api.nvim_win_is_valid(win) then
-      pcall(vim.api.nvim_win_close, win, true)
-    end
-  end
-  local function map(lhs, fn, desc)
-    vim.keymap.set("n", lhs, fn, { buffer = buf, nowait = true, silent = true, desc = desc })
   end
   local function turn(dir)
     return function()
@@ -291,19 +247,9 @@ function M.open(p, query)
       end
     end
   end
-  map("p", turn(-1), "tasks: the period before")
-  map("n", turn(1), "tasks: the period after")
-  map("q", close, "tasks: close")
-  map("<Esc>", close, "tasks: close")
-  vim.api.nvim_create_autocmd({ "WinLeave", "BufLeave" }, {
-    buffer = buf,
-    once = true,
-    callback = function()
-      -- scheduled: a window cannot be closed from inside the event that is leaving it
-      vim.schedule(close)
-    end,
-  })
-  return win
+  float.map("p", turn(-1), "tasks: the period before")
+  float.map("n", turn(1), "tasks: the period after")
+  return float.win
 end
 
 ---`:Tasks activity [week|month|<from> [<to>]] [--gap=60] [--area=]`

@@ -275,9 +275,12 @@ end
 ---Every write goes through `mutate.set` with `expect` on `order`, so a task another writer ordered meanwhile is not
 ---overwritten. Not all-or-nothing: what was written stays (the numbers keep the relative order of the tasks they were
 ---given to, so a half-finished move does not scramble the list).
+---
+---A list sorted otherwise than the plan where no `order` decides (`impl_order`) passes its comparison as `opts.before`:
+---the tasks the move has to number get their numbers in the order that list shows.
 ---@param id string
 ---@param spec Tasks.ReorderSpec
----@param opts { root: string, today?: string, index?: boolean, dry_run?: boolean, max_writes?: integer, drafts?: table<string, Tasks.DraftTask> }  # `drafts`: a dry run's tasks that earlier `new` operations would create
+---@param opts { root: string, today?: string, index?: boolean, dry_run?: boolean, max_writes?: integer, drafts?: table<string, Tasks.DraftTask>, before?: fun(a: Tasks.PlanNode, b: Tasks.PlanNode): boolean }  # `drafts`: a dry run's tasks that earlier `new` operations would create
 ---@return Tasks.ReorderResult|nil result
 ---@return string|nil err
 ---@return table|nil info
@@ -332,14 +335,19 @@ function M.reorder(id, spec, opts)
   ---@type Tasks.Task[]
   local seq = {}
   local current = 0
-  for _, other_id in ipairs(built.stages[node.stage + 1] or {}) do
-    local other = built.nodes[other_id]
-    if planner.group_key(other) == group then
-      if other_id == id then
-        current = #seq + 1
-      else
-        seq[#seq + 1] = other.task
-      end
+  local members = vim.tbl_filter(function(other_id)
+    return planner.group_key(built.nodes[other_id]) == group
+  end, built.stages[node.stage + 1] or {})
+  if opts.before then
+    table.sort(members, function(a, b)
+      return opts.before(built.nodes[a], built.nodes[b])
+    end)
+  end
+  for _, other_id in ipairs(members) do
+    if other_id == id then
+      current = #seq + 1
+    else
+      seq[#seq + 1] = built.nodes[other_id].task
     end
   end
   ---@type table<string, integer>

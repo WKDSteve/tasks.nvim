@@ -49,8 +49,6 @@ return function(H)
     "migrate-actor",
     -- `milestone-new` makes a milestone file from a shell; the editor shows them with `:Tasks milestones`
     "milestone-new",
-    -- `order` computes the working order of an area from a shell; its view is for the desktop app, later
-    "order",
     -- `path` prints the XP overview of a learning path for a person planning it in a shell; the editor shows XP and
     -- levels in `:Tasks learn`
     "path",
@@ -129,6 +127,8 @@ return function(H)
     -- the float takes its period as words (`week`, `month`, a first and a last day) and the area as an option, and shows
     -- the days and the sessions together
     ["activity"] = { composer = { "area" }, cli = { "by", "format", "since", "until" } },
+    -- the editor shows the order in a float; `--format=json` is for a script
+    ["order"] = { composer = {}, cli = { "format" } },
     ["answer"] = { composer = {}, cli = { "no-index" } },
     ["attach"] = {
       composer = {},

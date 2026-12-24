@@ -1561,6 +1561,41 @@ local function nested_routes()
     },
 
     {
+      path = { "task", "order" },
+      args = {
+        {
+          name = "area",
+          type = "TASK_AREA",
+          allow_all = true,
+          desc = "Area or group to order, or all",
+        },
+      },
+      flags = {
+        {
+          name = "variant",
+          type = "STRING",
+          values = { "default", "quick" },
+          desc = "default: priority and the place set by hand first; quick: value per effort first",
+        },
+        {
+          name = "first-plan",
+          type = "TASK_PLAN",
+          desc = "The tasks of this plan and what they wait for before all others",
+        },
+        {
+          name = "actor",
+          type = "STRING",
+          values = { "cdx", "me", "pair", "none" },
+          desc = "Only the lines of this actor",
+        },
+      },
+      desc = "The open tasks in the order to work through them, in a float: <CR> opens one, J and K move it",
+      run = function(ctx)
+        require("tasks_nvim.ui.order_cmd").run(ctx)
+      end,
+    },
+
+    {
       path = { "task", "estimate" },
       args = {
         {
