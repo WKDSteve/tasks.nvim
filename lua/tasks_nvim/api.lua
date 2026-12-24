@@ -507,7 +507,7 @@ local methods = {
     end,
   },
   done_preview = {
-    params = { id = "string", outcome = "string", outcome_reason = "string" },
+    params = { id = "string", outcome = "string", outcome_reason = "string", by = "string" },
     required = { "id" },
     run = function(params, opts)
       return contract.done_preview(
@@ -515,6 +515,7 @@ local methods = {
         vim.tbl_extend("force", opts or {}, {
           outcome = params.outcome,
           outcome_reason = params.outcome_reason,
+          by = params.by,
         })
       )
     end,
