@@ -9,6 +9,8 @@ return function(H)
   local vcommit = require("tasks_nvim.vault_commit")
   local fsio = require("tasks_nvim.fsio")
 
+  -- the clock of the "young" files stands still: on a busy machine more than two seconds pass between two steps
+  local started = os.time()
   local root = F.vault(H)
   ---@param args string[]
   local function git(args)
@@ -81,7 +83,9 @@ return function(H)
 
     -- Files written a moment ago: the time alone could hide a second write, so their contents decide.
     restore()
-    vcommit.clock = os.time
+    vcommit.clock = function()
+      return started
+    end
     before = vcommit.snapshot({ root = root })
     eq(reads, 5, "five young files are read")
     H.write(dir .. "theirs.md", "one\n")
