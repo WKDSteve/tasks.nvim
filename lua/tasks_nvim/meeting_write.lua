@@ -1461,8 +1461,10 @@ local function in_the_way(dir, name, ending, preview_rel)
   if vim.list_contains(PICTURES, ending) then
     return has_drawn_board(dir, name)
   end
+  -- a drawn board of the name with another ending shares the preview name: a later save of the new one would
+  -- write over that board's preview
   if has_drawn_board(dir, name) then
-    return false
+    return true
   end
   for _, picture in ipairs(PICTURES) do
     if fsio.is_file(dir .. "/" .. M.BOARDS_DIR .. "/" .. name .. "." .. picture) then

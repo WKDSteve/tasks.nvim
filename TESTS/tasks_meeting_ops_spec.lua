@@ -444,6 +444,9 @@ return function(H)
     "nor with a preview of another ending"
   )
   eq(board("pic-2", "ink", "board.json", { preview = "board.svg" }).outcome, "created")
+  -- another drawn format of the name would share the ink board's preview
+  H.write(uploads .. "/draw.excalidraw", "{}")
+  eq(code(board("skizze", "excalidraw", "draw.excalidraw")), "conflict")
   -- a board of a task: the task becomes a folder task
   eq(
     one({
