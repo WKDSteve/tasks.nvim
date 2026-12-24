@@ -91,7 +91,16 @@ return function(H)
       seen[f.code] = f.severity or f.level
     end
   end
-  eq(seen["time-unknown-type"], "warning")
-  eq(seen["time-unknown-attr"], "warning")
+  eq(seen["time-unknown-type"], "warn")
+  eq(seen["time-unknown-attr"], "warn")
+  -- the document calls them what they are: a warning, no error
+  local doc =
+    assert(require("tasks_nvim.contract").check({ area = A }, { root = root, today = F.TODAY }))
+  local said = {}
+  for _, f in ipairs(doc.findings) do
+    said[f.code] = f.severity
+  end
+  eq(said["time-unknown-type"], "warn")
+  eq(said["time-unknown-attr"], "warn")
   eq(seen["time-bad-type"], nil)
 end

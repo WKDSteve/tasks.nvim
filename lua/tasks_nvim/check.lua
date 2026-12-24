@@ -230,11 +230,13 @@ local M = {}
 ---@field hints Tasks.Finding[]  # Hints (severity `info`): never fail a run, never counted as a warning.
 
 ---@param list Tasks.Finding[]
----@param severity "error"|"warn"
+---@param severity "error"|"warn"|"info"
 ---@param code string
 ---@param task Tasks.Task|{ area: string, path: string, id?: string }
 ---@param message string
 local function add(list, severity, code, task, message)
+  -- another word would be counted as a warning and printed without its mark
+  assert(severity == "error" or severity == "warn" or severity == "info", severity)
   list[#list + 1] = {
     code = code,
     severity = severity,
@@ -1341,7 +1343,7 @@ local function time_findings(findings, names, scan_opts, today, calendar, path_f
         if not te.is_type(e.type, book) then
           add(
             findings,
-            "warning",
+            "warn",
             "time-unknown-type",
             day,
             ("line %d: the type '%s' is not known: the entry is kept and counts nothing"):format(
@@ -1354,7 +1356,7 @@ local function time_findings(findings, names, scan_opts, today, calendar, path_f
         if fault then
           add(
             findings,
-            "warning",
+            "warn",
             "time-path-dangling",
             day,
             ("line %d: path %s: %s"):format(e.line, e.path, fault)
@@ -1363,7 +1365,7 @@ local function time_findings(findings, names, scan_opts, today, calendar, path_f
         for _, pair in ipairs(e.extra or {}) do
           add(
             findings,
-            "warning",
+            "warn",
             "time-unknown-attr",
             day,
             (
@@ -1379,7 +1381,7 @@ local function time_findings(findings, names, scan_opts, today, calendar, path_f
           if e.open then
             add(
               findings,
-              "warning",
+              "warn",
               "time-open-past",
               day,
               ("line %d: the entry begun at %s is still open on a day gone by: it counts nothing until it has its end"):format(
@@ -1390,7 +1392,7 @@ local function time_findings(findings, names, scan_opts, today, calendar, path_f
           elseif e.open_start then
             add(
               findings,
-              "warning",
+              "warn",
               "time-open-past",
               day,
               ("line %d: the entry ended at %s still has no beginning on a day gone by: it counts nothing until it has its beginning"):format(
@@ -1405,7 +1407,7 @@ local function time_findings(findings, names, scan_opts, today, calendar, path_f
           if e.open then
             add(
               findings,
-              "warning",
+              "warn",
               "time-open-tz",
               day,
               ("line %d: the open entry begun at %s counts up to now on this machine's clock, not in the zone %s of the file"):format(

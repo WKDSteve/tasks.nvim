@@ -2268,7 +2268,8 @@ function M.check(params, opts)
     for _, f in ipairs(result.findings) do
       findings[#findings + 1] = json.object({
         code = f.code,
-        severity = f.severity == "warn" and "warn" or "error",
+        -- a hint among the findings (severity info) is no error: the document has the two words
+        severity = f.severity == "error" and "error" or "warn",
         area = f.area,
         id = f.id,
         etag = f.id and etags[f.id] or nil,

@@ -66,6 +66,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks.check` called warnings about calendar entries (`time-unknown-type`, `time-unknown-attr`, `time-path-dangling`,
+  `time-open-past`, `time-open-tz`) and findings of severity info errors; they are `warn` there and carry their mark in
+  the text output.
 - `tasks commit` works with a git before 2.36 (Ubuntu 22.04 has 2.34): without `git hook run` the hook file of
   `core.hooksPath` or `.git/hooks` runs itself, an installed hook can still refuse the commit, one that cannot be
   started is a refusal with the reason, and none installed is skipped. It used to fail every commit with "'hook' is not

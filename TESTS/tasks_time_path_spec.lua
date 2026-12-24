@@ -174,7 +174,7 @@ return function(H)
       local folder = f.path:match("/(%u+)/2026%-12%-02%.md$")
       ok(folder, f.path .. ": " .. f.message)
       table.insert(found[folder], f.code .. " " .. (f.message:match("^line %d+") or ""))
-      eq(f.severity, "warning")
+      eq(f.severity, "warn")
     end
   end
   for folder, list in pairs(found) do

@@ -320,7 +320,7 @@ return function(H)
   new_revs("no file")
   eq(read().days[1].work, 60)
   eq(read().incomplete, {})
-  eq(findings(), { "time-unknown-type warning" })
+  eq(findings(), { "time-unknown-type warn" })
 
   file("none")
   new_revs("a file")
@@ -360,7 +360,7 @@ return function(H)
   -- the file breaks: an error, the documents say so, the built-in types go on, and the revision is another one
   H.write(path, "{ broken")
   new_revs("a broken file")
-  eq(findings(), { "time-types-invalid error", "time-unknown-type warning" })
+  eq(findings(), { "time-types-invalid error", "time-unknown-type warn" })
   eq(read().days[1].work, 60)
   for _, m in ipairs(METHODS) do
     eq(read(m).incomplete, { "time-types.json: not a JSON object" }, m)

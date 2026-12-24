@@ -188,6 +188,13 @@ return function(H)
       end
     end
     eq(res.infos, infos)
+    -- the document has no word for a hint: it is told as a warning, never as an error
+    local told = assert(require("tasks_nvim.contract").check({}, { root = root, today = TODAY }))
+    local errors = 0
+    for _, f in ipairs(told.findings) do
+      errors = errors + (f.severity == "error" and 1 or 0)
+    end
+    eq(errors, res.errors, "the document names as many errors as the check")
     ok(infos >= 1, "the hint is a finding at severity info")
     has(
       text_out,
