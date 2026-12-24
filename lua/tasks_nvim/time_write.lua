@@ -293,6 +293,117 @@ function M.fields_of(e, book)
   return out
 end
 
+---`old` with another end, or open again (`stop` nil). Everything else stays.
+---@param old Tasks.TimeEntry
+---@param stop string|nil
+---@param book Tasks.TimeBook
+---@return Tasks.TimeEntry|nil
+---@return string|nil
+local function with_end(old, stop, book)
+  local fields = M.fields_of(old, book)
+  fields["end"], fields.open = stop, stop == nil or nil
+  local e, err = te.validate(fields, { restore = true, book = book })
+  if not e then
+    return nil, err
+  end
+  e.n, e.extra = old.n, old.extra
+  return e
+end
+
+---Begin an entry at a time of the day (the log short form): the running entry, the last one that begins before it and
+---ends after it or is open, ends there. The new one reaches to the next entry of the day; without one it is open on
+---`today` and a quarter hour long on another day. Both changes are one write. The time is rounded to the quarter hour.
+---@param area string
+---@param date string
+---@param fields { at: string, type: string, title?: string, tags?: string[] }
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, tz?: string, calendar?: string }
+---@return (Tasks.TimeEdit|{ n: integer, ended?: { n: integer, patch: table } })|nil
+---@return string|nil
+---@return table|nil
+function M.log(area, date, fields, opts)
+  local minutes = te.minutes_of(fields.at)
+  if not minutes then
+    return nil, "at must be HH:MM", { code = "invalid_argument" }
+  end
+  minutes = math.min(math.floor((minutes + 7) / 15) * 15, 24 * 60 - 15)
+  local function hhmm(x)
+    return ("%02d:%02d"):format(math.floor(x / 60), x % 60)
+  end
+  local at = hhmm(minutes)
+  local today = opts.today or model.today()
+  local book = book_of(opts)
+  local placed, ended
+  local r, err, info = M.edit_day(area, date, function(day)
+    local running, next_start
+    for _, x in ipairs(day.entries) do
+      local from = x.start and te.minutes_of(x.start)
+      if from then
+        if from == minutes then
+          return nil,
+            ("%s has an entry that begins at %s already"):format(day.id, at),
+            { code = "conflict" }
+        elseif from > minutes then
+          next_start = math.min(next_start or from, from)
+        elseif
+          (x.open or te.minutes_of(x["end"], true) > minutes)
+          and (not running or from > te.minutes_of(running.start))
+        then
+          running = x
+        end
+      end
+    end
+    local stop = next_start and hhmm(next_start) or nil
+    if not stop and date ~= today then
+      stop = hhmm(minutes + 15)
+    end
+    local e, verr = te.validate({
+      type = fields.type,
+      title = fields.title,
+      tags = fields.tags,
+      start = at,
+      ["end"] = stop,
+      open = stop == nil or nil,
+    }, { book = book })
+    if not e then
+      return nil, verr
+    end
+    local shortened
+    if running then
+      if running.source and running.edited then
+        return nil,
+          ("%s: the running entry is an imported one changed by hand, end it yourself"):format(
+            day.id
+          ),
+          { code = "conflict" }
+      end
+      local serr
+      shortened, serr = with_end(running, at, book)
+      if not shortened then
+        return nil, serr
+      end
+    end
+    local list = {}
+    for _, x in ipairs(day.entries) do
+      list[#list + 1] = x == running and shortened or x
+    end
+    e.n = #list + 1
+    list[#list + 1] = e
+    placed = place_of(list, e)
+    if running then
+      ended = {
+        n = place_of(list, shortened),
+        patch = running.open and { open = true } or { ["end"] = running["end"] },
+      }
+    end
+    return list
+  end, vim.tbl_extend("force", opts, { today = today }))
+  if not r then
+    return nil, err, info
+  end
+  r.n, r.ended = placed, ended
+  return r, nil
+end
+
 ---Change entry `n` of a day: `patch` maps fields to their new value (`vim.NIL` removes `reason`, `note`, `title`,
 ---`tags`, `path`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
 ---closes an open entry; `open = true` opens a closed one again (its end goes). The same for the other side: a `start`
@@ -416,7 +527,8 @@ end
 
 ---Remove entry `n` of a day; the answer holds what it was (`removed_entry`) for an undo.
 ---@param id string
----@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean }
+---`previous` puts the end of another entry of the day back in the same write (the undo of `log`).
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, previous?: { n: integer, patch: table } }
 ---@return (Tasks.TimeEdit|{ removed_entry: table })|nil
 ---@return string|nil
 ---@return table|nil
@@ -435,11 +547,29 @@ function M.remove(id, opts)
     if not old then
       return nil, eerr, { code = "not_found" }
     end
-    gone = M.fields_of(old, book_of(opts))
+    local book = book_of(opts)
+    gone = M.fields_of(old, book)
+    local before, back
+    if opts.previous then
+      local p = opts.previous
+      local patch = type(p) == "table" and p.patch or nil
+      before = type(p) == "table" and day.entries[p.n] or nil
+      if not before or before == old or not before.start or type(patch) ~= "table" then
+        return nil, "previous: expected { n, patch } of another timed entry of the day"
+      end
+      if (patch.open == true) == (type(patch["end"]) == "string") then
+        return nil, "previous: patch takes an end, or open = true"
+      end
+      local berr
+      back, berr = with_end(before, patch.open ~= true and patch["end"] or nil, book)
+      if not back then
+        return nil, berr
+      end
+    end
     local list = {}
     for _, x in ipairs(day.entries) do
       if x ~= old then
-        list[#list + 1] = x
+        list[#list + 1] = x == before and back or x
       end
     end
     return list

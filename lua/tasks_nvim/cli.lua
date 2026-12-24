@@ -253,6 +253,7 @@ commands:
                                           work time, from the private study time, and the sum (tasks.time_by_path)
   time gaps [area] [--since=] [--until=] [--format=json]
                                           the stretches between the entries of a day no entry covers (default: today)
+  time log <area> "[HH:MM] <title> [beginnen] [#tag]" [--date=<YYYY-MM-DD>] [--type=] [--calendar=work|study] [--dry-run]
   time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--calendar=work|study] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md, with --calendar=study to the study time
                                           (<area>/STUDY/<day>.md, id <area>/STUDY/<day>#<n>, never work time); types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, administrative, break, lunch_break, away,
@@ -882,6 +883,7 @@ local SPECS = {
       "reduces-target",
       "hidden",
       "at",
+      "date",
     },
     flag = { "dry-run" },
   },
@@ -3711,6 +3713,30 @@ TIME_SUBS.add = function(ctx, rest)
   return code
 end
 
+---`time log <area> "<line>" [--date=<YYYY-MM-DD>] [--type=] [--calendar=work|study] [--dry-run]`: begin an entry from
+---the short form and end the running one there; without a time in the line it begins now, without `--date` today.
+TIME_SUBS.log = function(ctx, rest)
+  local opt = ctx.args.opt
+  local area, line = rest[1], rest[2]
+  if not area or not line or #rest > 2 then
+    ctx.warn(
+      'error: usage: time log <area> "[HH:MM] <title> [#tag]" [--date=<YYYY-MM-DD>] [--type=] [--calendar=work|study]'
+    )
+    return 2
+  end
+  local read = require("tasks_nvim.time_entries").parse_log(line)
+  local code = meeting_op(ctx, {
+    op = "time_log",
+    area = area,
+    date = opt.date or require("tasks_nvim.model").today(),
+    text = line,
+    at = read and not read.at and os.date("%H:%M") or nil,
+    type = opt.type,
+    calendar = opt.calendar,
+  }, opt["dry-run"] == true)
+  return code
+end
+
 ---The options `time set` changes an entry by, in the order the messages name them.
 local TIME_SET_OPTS = { "time", "start", "end", "type", "title", "tags", "note", "path" }
 
@@ -4154,6 +4180,10 @@ commands.time = function(ctx)
         return 2
       end
     end
+  end
+  if ctx.args.opt.date ~= nil and sub ~= "log" then
+    ctx.warn("error: --date belongs to time log")
+    return 2
   end
   if ctx.args.opt.path ~= nil and sub ~= "add" and sub ~= "set" then
     ctx.warn("error: --path belongs to time add and time set")

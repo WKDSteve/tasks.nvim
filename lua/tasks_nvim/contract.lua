@@ -210,6 +210,7 @@ M.CAPABILITIES = {
   "time_export_calendars",
   "time_export_ics",
   "time_gaps",
+  "time_log",
   "time_open_entries",
   "time_open_start",
   "time_ops",

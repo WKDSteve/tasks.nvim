@@ -7015,6 +7015,16 @@
           "description": "`reorder`, `entry_move`: the task or entry to go right before (capability `entry_order` for an entry).",
           "type": "string"
         },
+        "previous": {
+          "description": "`time_remove` as the inverse of `time_log`: the entry that `time_log` ended (its place in the day) and the end it had, or `open` (capability `time_log`). Send it back as it is.",
+          "type": "object",
+          "required": ["n", "patch"],
+          "properties": {
+            "n": { "type": "integer", "minimum": 1 },
+            "patch": { "type": "object" }
+          },
+          "additionalProperties": false
+        },
         "if_match": {
           "$ref": "#/$defs/Etag"
         }
@@ -7120,7 +7130,7 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_log", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
         },
         "id": {
           "type": "string"

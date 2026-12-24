@@ -5092,6 +5092,13 @@ export interface Inverse {
    */
   list?: string;
   /**
+   * `time_remove` as the inverse of `time_log`: the entry that `time_log` ended (its place in the day) and the end it had, or `open` (capability `time_log`). Send it back as it is.
+   */
+  previous?: {
+    n: number;
+    patch: {};
+  };
+  /**
    * `entry_add`, `entry_set`: the tags the entry had (capability `checklists`).
    */
   tags?: string[];
