@@ -590,9 +590,9 @@ return function(H)
       opened = nil
       local made =
         require("tasks_nvim.mutate").new("lib.nvim", { root = vroot, title = "Shown one" })
-      local show = golden("tasks.show")
-      show.target.id = made.id
-      H.write(intent_file, vim.json.encode(show))
+      local shown = golden("tasks.show")
+      shown.target.id = fresh.id
+      H.write(intent_file, vim.json.encode(shown))
       take(intent_file)
       eq(opened, nil)
       ok(vim.api.nvim_buf_get_name(0):find("shown-one.md", 1, true), vim.api.nvim_buf_get_name(0))
