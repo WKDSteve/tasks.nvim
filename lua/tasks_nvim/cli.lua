@@ -39,6 +39,7 @@ local questions = require("tasks_nvim.questions")
 local next_pick = require("tasks_nvim.next_pick")
 local plan_scope = require("tasks_nvim.plan_scope")
 local claims = require("tasks_nvim.claims")
+local claim_refs = require("tasks_nvim.claim_refs")
 local plan_view = require("tasks_nvim.plan_view")
 local scan = require("tasks_nvim.scan")
 local staleness = require("tasks_nvim.staleness")
@@ -495,7 +496,10 @@ commands:
                                           one, --ip the address of this machine (never without it); the same name renews,
                                           an expired claim is taken over, one of somebody else is refused;
                                           set, done, attach and folderize of a claimed task need the claim's name
-                                          as --by=<name> (else: refused, as if somebody else held it)
+                                          as --by=<name> (else: refused, as if somebody else held it);
+                                          a vault with claims.json ({ "schema": 1, "share": "origin" }) shares its
+                                          claims with other machines (refs/claims/* on origin): list, show, next,
+                                          claim and busy --fetch ask for them
   unclaim <area>/<slug> [--by=<name>] [--status=open|parked|decision] [--force --note=<why>]
                                           give it back (a doing task goes to open, --status is written; else no
                                           task file is written); `done` releases by itself
@@ -6835,6 +6839,11 @@ contract_helpers.cellv = cellv
 contract_cli.register(commands, SPECS, contract_helpers)
 require("tasks_nvim.cli_learn").register(commands, SPECS)
 
+---The commands that show who holds a task: they ask `origin` for the claims of other machines first, when the vault
+---shares them and that was not done within the last minute.
+---@type table<string, boolean>
+local READS_CLAIMS = { list = true, next = true, show = true }
+
 function M.run(argv, io)
   io = io or M.stdio
   local function say(line)
@@ -6917,7 +6926,17 @@ function M.run(argv, io)
   ---@type Tasks.CliCtx
   local ctx =
     { io = io, args = args, say = say, warn = warn, out = out, eo = engine_opts(args.opt) }
+  if READS_CLAIMS[name] and not args.opt.done then
+    local root = vault.root(ctx.eo)
+    if root then
+      claim_refs.refresh(root, { max_age = claim_refs.MAX_AGE })
+    end
+  end
   local ok, code = pcall(handler, ctx)
+  local problem = claim_refs.take_problem()
+  if problem then
+    warn("note: " .. problem)
+  end
   if not ok then
     warn("error: " .. tostring(code))
     return 1

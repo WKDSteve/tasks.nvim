@@ -2483,12 +2483,15 @@ local function claim_findings(findings, root, open_ids, names, today)
   end
   local now = claims.now()
   local all = claims.list(root)
+  local mirror = require("tasks_nvim.claim_refs").mirror_dir(root) .. "/"
   for id, claim in pairs(all) do
     local area = vault.parse_id(id)
     if area and checked[area] then
       -- where the file lies: the shared folder or the checkout an older tasks.nvim kept it in
       local path = select(3, claims.read(root, id)) or claims.path(root, id) or id
-      if not open_ids[id] then
+      -- a claim of another machine: its task may not be pulled yet, and a finished one goes with `sweep_orphans`
+      local elsewhere = path:sub(1, #mirror) == mirror
+      if not open_ids[id] and not elsewhere then
         add(
           findings,
           "warn",
@@ -2500,7 +2503,7 @@ local function claim_findings(findings, root, open_ids, names, today)
             path
           )
         )
-      elseif claim.until_ <= now then
+      elseif open_ids[id] and claim.until_ <= now then
         add(
           findings,
           "warn",

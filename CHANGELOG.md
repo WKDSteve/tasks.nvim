@@ -11,6 +11,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Claims on every machine: a vault with `claims.json` (`{ "schema": 1, "share": "origin" }`) keeps each claim as a git ref
+  `refs/claims/<area>/<slug>` on `origin` too. `list`, `show`, `next` and `busy --fetch` show the claims of other machines, `claim`
+  and the writes refuse them like local ones, `unclaim`, `done` and the end of a claim take them away everywhere. Without the
+  file nothing changes. `tasks_nvim.claim_refs`, specs `tasks_claim_refs*_spec`. Task
+  `tasks.nvim/claims-ueber-rechner-hinweg-sichtbar-umsetzung-der`.
 - `tasks-export/1` (additive, capability `history_events`): `tasks.history` carries `events`, the days a plan or project was
   finished and a stage of a plan was emptied. `tasks_nvim.history_events`, spec `tasks_history_events_spec`. Task
   `tasks.nvim/zeitreise-meilenstein-ereignisse-je-tag-plan-erledigt-phase`.

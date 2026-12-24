@@ -9,6 +9,7 @@
 --- commit noise and is no part of the vault's data. The claim itself is the visible sign: `claim` writes no task file
 --- (a shared checkout of the vault stays clean), and `list`, `next`, `show` and `check` read the claim
 --- (`shown_status`: a claimed task shows as `doing`). A `status: doing` from earlier claims or set by hand is still read.
+--- A vault can share its claims with the other machines through `origin` (`claim_refs`): then they are read here too.
 ---
 ---  - `acquire` / `release`   the two verbs (CLI `claim`, `release`); both run under the task file's lock, the very lock
 ---                            `set`, `done` and the text edits hold, so reserving and changing a task never interleave
@@ -412,6 +413,12 @@ function M.dir(root)
   return common and (common .. "/" .. M.DIR) or (root .. "/" .. M.DIR)
 end
 
+---The claims of other machines (it asks this module back, so it is loaded late).
+---@return table
+local function refs()
+  return require("tasks_nvim.claim_refs")
+end
+
 ---The folder an older tasks.nvim kept the claims of this checkout in (`<root>/.claims`), when it is not `dir`: still read,
 ---and moved into `dir` on the next write.
 ---@param root string
@@ -467,6 +474,7 @@ local function decode(text)
   end
   return claim
 end
+M.decode = decode
 
 ---Of two claims of one task (the shared folder's first, then one an older tasks.nvim left in the checkout), the one that
 ---counts: the later `until`, the first on a tie. An expired claim never hides a valid one.
@@ -492,8 +500,36 @@ local function load(path)
   return claim and { claim = claim, etag = fsio.etag(text), path = path, text = text } or nil
 end
 
+---Was claim `a` made (or, begun at the same time, renewed) after `b`?
+---@param a Tasks.Claim
+---@param b Tasks.Claim
+---@return boolean
+function M.newer(a, b)
+  if a.since ~= b.since then
+    return a.since > b.since
+  end
+  return a.until_ > b.until_
+end
+
+---Of the claim this clone wrote and the one `origin` last held (`claim_refs`), the one that counts: the newer one, as
+---taking a task over makes a newer claim. One from `origin` that ran out is none, and one that ran out here hides none.
+---@param own table|nil
+---@param there table|nil
+---@return table|nil
+local function with_origin(own, there)
+  local now = M.now()
+  if not there or there.claim.until_ <= now then
+    return own
+  end
+  if not own or own.claim.until_ <= now or M.newer(there.claim, own.claim) then
+    return there
+  end
+  return own
+end
+
 ---The claim of a task. A file that is no claim is none (a damaged file blocks nobody). A claim an older tasks.nvim left
----in the checkout counts when it runs longer than the one in the shared folder (an expired one never hides a valid one).
+---in the checkout counts when it runs longer than the one in the shared folder (an expired one never hides a valid one);
+---one of another machine (`claim_refs`) counts as this machine last saw it.
 ---@param root string
 ---@param id string
 ---@return Tasks.Claim|nil claim
@@ -502,6 +538,7 @@ end
 function M.read(root, id)
   local old = legacy_dir(root)
   local found = counting(load(claim_path(root, id)), load(old and path_in(old, id)))
+  found = with_origin(found, load(path_in(refs().mirror_dir(root), id)))
   if not found then
     return nil, nil, nil
   end
@@ -540,6 +577,8 @@ local function files_in(base, out)
   end
 end
 
+M.files_in = files_in
+
 ---Every claim of the vault, by task id (of a claim in the shared folder and one an older tasks.nvim left in the checkout,
 ---the one that counts, as in `read`). Reads only: no folder is made.
 ---@param root string
@@ -555,6 +594,11 @@ function M.list(root)
         found[id] = counting(found[id], load(path))
       end
     end
+  end
+  local there = {}
+  files_in(refs().mirror_dir(root), there)
+  for id, path in pairs(there) do
+    found[id] = with_origin(found[id], load(path))
   end
   local out = {}
   for id, f in pairs(found) do
@@ -673,17 +717,21 @@ local function write(root, id, claim)
   return true, nil
 end
 
----Take the claim of a task away (a claim that is not there is no error).
+---Take the claim of a task away (a claim that is not there is no error), also on `origin` when it is shared there.
 ---@param root string
 ---@param id string
+---@param opts? { flush?: boolean }  # `flush = false`: the caller tells `origin` (`claim_refs.flush`) itself.
 ---@return boolean ok
-function M.remove(root, id)
+function M.remove(root, id, opts)
   local old = legacy_dir(root)
   local gone = true
   for _, path in ipairs({ claim_path(root, id), old and path_in(old, id) or false }) do
     if path and fsio.lstat(path) then
       gone = fsio.remove(path) == true and gone
     end
+  end
+  if refs().forget(root, id) and not (opts and opts.flush == false) then
+    refs().flush(root)
   end
   return gone
 end
@@ -701,16 +749,21 @@ local function remove_seen(root, id, seen)
   if not path then
     return true
   end
-  return fsio.with_lock(path, function()
+  local ok, err, info = fsio.with_lock(path, function()
     local cur = M.read(root, id)
     if
       not cur
       or (seen and cur.by == seen.by and cur.since == seen.since and cur.until_ == seen.until_)
     then
-      M.remove(root, id)
+      M.remove(root, id, { flush = false })
     end
     return true
   end)
+  if ok then
+    -- outside the lock: the network may take its time
+    refs().flush(root)
+  end
+  return ok, err, info
 end
 
 ---Carry the claim of a task over to its new id (`move_area`): the file is copied unchanged (same `by`, `since`, `until`,
@@ -751,10 +804,17 @@ function M.sweep_orphans(root)
       local finished = scan.find_done_all(id, { root = root })[1]
       local done_day = finished
         and vim.fs.basename(finished.path or ""):match("^(%d%d%d%d%-%d%d%-%d%d)_")
-      if done_day and claim.since:sub(1, 10) <= done_day and M.remove(root, id) then
+      if
+        done_day
+        and claim.since:sub(1, 10) <= done_day
+        and M.remove(root, id, { flush = false })
+      then
         released[#released + 1] = id
       end
     end
+  end
+  if #released > 0 then
+    refs().flush(root)
   end
   table.sort(released)
   return released
@@ -919,6 +979,8 @@ function M.acquire(id, opts)
     seconds = parsed
   end
   local now = opts.now or M.now()
+  local reached = refs().refresh(root) and refs().enabled(root)
+  local over
   local result
   local function take()
     local existing = M.read(root, id)
@@ -932,6 +994,7 @@ function M.acquire(id, opts)
       if not ok then
         return nil, gerr, ginfo
       end
+      over = reached and refs().sha(root, id) or nil
     end
     local since = (state == "own" and existing) and existing.since or now
     local claim = { by = by, since = since, until_ = M.add_seconds(now, seconds), note = opts.note }
@@ -976,6 +1039,19 @@ function M.acquire(id, opts)
     return nil, lerr, linfo
   end
   ---@cast result -nil
+  if reached then
+    local told = refs().flush(root, { over = { [id] = over } })
+    local lost = told and told.lost[id]
+    if told and not lost then
+      -- another process of this clone may have found out first, and taken the claim back
+      local holds = M.read(root, id)
+      lost = M.state(holds, by, now) == "foreign" and holds or nil
+    end
+    if lost then
+      -- another machine was faster: its claim is on origin, the one made here is gone
+      return nil, held_message(id, lost), { code = "conflict", id = id }
+    end
+  end
   return result, nil
 end
 
@@ -996,6 +1072,7 @@ function M.release(id, opts)
   if not root then
     return nil, rerr
   end
+  refs().refresh(root)
   local scan = require("tasks_nvim.scan")
   local task = scan.find(id, { root = root })
   local claim = M.read(root, id)

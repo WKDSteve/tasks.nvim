@@ -325,7 +325,8 @@ on which machine and from which chat, see below) into
 `.claims/<area>/<slug>.json` in the git folder every worktree of the clone shares (`git rev-parse --git-common-dir`,
 usually `<vault>/.git/.claims/`), so a claim made in one checkout holds in every worktree of the same clone; a vault
 without git (or one below the top of its repository) keeps them in `<vault>/.claims/` (UTC, seconds; a `.gitignore` of
-`*` is made beside it). Either way a claim lives on this machine, makes no commit noise and is no data of the vault
+`*` is made beside it). Either way a claim makes no commit noise and is no data of the vault; it lives on this
+machine, unless the vault shares its claims (below)
 (decision D1 of 2026-12-07: before, each checkout had its own `.claims/`, and `next`, `list` and `busy` of another
 worktree did not see a claim). Claims an older tasks.nvim left in `<checkout>/.claims/` are still read and move into the
 shared folder on the next claim; a claim in the shared folder wins over one left in a checkout. The claim is the visible sign: `claim` writes no task file and no
@@ -370,6 +371,24 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   `until`, `note`) reads as before; a field that is not well formed is dropped, the claim stays. `:Tasks claim` and the
   `claim` of the ops door write `host`, `role`, `where` and `session` the same way (the editor's, the engine process's);
   never `ip`, and the door takes no `where` or `on` parameter yet.
+- **On every machine (`claims.json`, `tasks_nvim.claim_refs`).** A vault with the file `claims.json` in its root,
+  `{ "schema": 1, "share": "origin" }`, shares its claims through its remote `origin`, one git ref a claim:
+  `refs/claims/<area>/<slug>` points at a commit with one file, `claim.json` (decision of 2026-12-20,
+  `tasks.nvim/entscheidung-claims-ueber-rechner-hinweg-sichtbar-machen`, option 1). No branch moves, so no workflow
+  runs. Commit the file once and every clone that has it takes part; without it (or with one that is not exactly this,
+  which is named in a `note:`) nothing is fetched or pushed, so a vault that must not be pushed simply has none. The
+  file is not a key of `tasks-vault.json`, as an older engine refuses a vault whose marker has a key it does not know.
+  `claim`, `unclaim`, `done` and every other command that ends or moves a claim tell `origin` at once; `list`, `show`
+  and `next` ask it when that was not done for a minute, `claim`, `unclaim` and `busy --fetch` always. The answer is kept in
+  `.claims/.origin/`, so reading a vault starts no git, and `set` or `done` go by what this machine last saw. A claim of
+  another machine then counts like one of another worktree: it is shown, and it refuses a claim and a write. Of two
+  machines that claim at once one is refused: a push names the commit it expects on `origin`. Passing a claim
+  (`--force --note=`) replaces it there too, and the other machine drops its own when it next asks. A renewal is a commit
+  on top of the one before, so no push is ever a forced one. Pushes run the repository's `pre-push` hooks. A claim that
+  ran out counts for nobody at once and is taken off `origin` an hour later by whoever pushes a claim next. Without a
+  network a claim holds on its machine, a `note:` says that the others do not see it, and the next command that writes a
+  claim takes it along. Everything in the claim goes to `origin`: the names of machine, worktree, branch and chat, the
+  note, and the address when `--ip` was given.
 - **Expiry.** A claim whose `until` has passed counts as free: `claim` takes it over (and says whose it was), every write
   is allowed, `check` warns `claim-expired`. A chat that died blocks nothing for longer than its duration. Time is UTC
   and always passed in (`opts.now`), so the specs need no waiting.
@@ -391,8 +410,9 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   a claim of an unknown task (open in another worktree) or one taken later stays.
 - **Not built / limits.** The store is a file per claim on one machine: a vault synced by something that is no git
   (OneDrive, Obsidian Sync) does not carry `.claims/` between machines on purpose, and two clones of the vault on one
-  machine are two stores (only the worktrees of one clone share theirs). Not claimed: plans, areas.
-  The module is `tasks_nvim.claims`; its store
+  machine are two stores (only the worktrees of one clone share theirs), unless the vault shares its claims through
+  `origin`. The hub of tasks-desktop does not ask `origin` by itself: it shows what a command of this machine last fetched.
+  Not claimed: plans, areas. The module is `tasks_nvim.claims`; its store
   functions (`read`, `list`, `write`, `remove`) are the one place to replace for another backend (a frontmatter field).
 
 ### Routines (`repeat`)

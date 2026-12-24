@@ -3514,6 +3514,14 @@ local function refresh_task_buffers(id)
   end
 end
 
+---Say when the claim could not be shared with the other machines (`claim_refs`); it holds here all the same.
+local function warn_unshared()
+  local problem = require("tasks_nvim.claim_refs").take_problem()
+  if problem then
+    notify.warn(problem)
+  end
+end
+
 ---`:Tasks claim <id> [for=4h] [by=<name>] [note=<why>] [--renew] [--force]`: reserve a task while somebody works on it
 ---(`tasks_nvim.claims`, the verb the CLI has). Without `by=` the editor is `cdx:<session>` in a Claude Code session,
 ---else `<user>@<host>`.
@@ -3536,6 +3544,7 @@ function M.task_claim(ctx)
     where = here.where,
     session = here.session,
   })
+  warn_unshared()
   if not res then
     notify.error(tostring(err))
     return
@@ -3570,6 +3579,7 @@ function M.task_unclaim(ctx)
     status = ctx.kv.status,
     force = ctx.flags.force == true,
   })
+  warn_unshared()
   if not res then
     notify.error(tostring(err))
     return

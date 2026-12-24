@@ -1060,7 +1060,8 @@ worktree sees the claim; without git in the vault root), never the task file or 
 claim is taken over. `--force --note=<why>` passes a claim of somebody else. `set`, `done`, `attach` and `folderize` take
 `--by`, `--force` and `--note`; `next` takes `--by` and leaves out what others work on. `show` prints `claim: <by> since ... until ...`.
 `unclaim` is the verb for giving back (`release <key>` belongs to the parked tasks). `list --claimed=own|foreign|none` lists the tasks by
-their claim, and the dashboard marks a claimed line (`[claim: mine]`, `[claim: <who>]`). Details: [ENGINE.md](ENGINE.md#claims).
+their claim, and the dashboard marks a claimed line (`[claim: mine]`, `[claim: <who>]`). A vault with a `claims.json`
+(`{ "schema": 1, "share": "origin" }`) shares its claims with other machines through git. Details: [ENGINE.md](ENGINE.md#claims).
 
 ### Headless: `busy` (who writes in a repository now)
 
@@ -1080,7 +1081,7 @@ only reads, and fetches nothing without `--fetch`. One line per finding, tab-sep
 
 The last line is `busy <repo> …` (exit 1) or `free <repo>` (exit 0); a repository that is not there is exit 2. A session
 that works in the main checkout and commits nothing shows only by its uncommitted changes there; a claim on another
-machine is not seen (claims live on this one).
+machine is seen when the vault shares its claims (`claims.json`, [ENGINE.md](ENGINE.md#claims)), with `--fetch` as of now.
 
 ### Headless: `agent-brief` (the brief for an AI agent)
 

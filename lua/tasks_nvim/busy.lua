@@ -4,17 +4,18 @@
 --- `tasks busy <repo>` answers, before a brief, whether somebody else is already working in a repository. It puts three
 --- things side by side, all read, nothing written:
 ---
----  - the tasks of the area of the same name that somebody works on: a valid claim (`.claims/`) or `status: doing`
+---  - the tasks of the area of the same name that somebody works on: a valid claim (`.claims/`, and those of other
+---    machines when the vault shares them, `claim_refs`) or `status: doing`
 ---  - every worktree of the repository (`git worktree list`) with uncommitted changes or commits that are not on the
 ---    base (`origin/main`): path, branch, and how long ago the newest of those changes was made
 ---  - the commits on the base within a time window (`--since`, default 2 hours): who just landed what
 ---
 --- The worktrees testing.nvim makes for a run (`<temp>/testing/snap/<id>/tree`) are its own and never count. Nothing is
---- fetched unless asked (`fetch = true`): the base is what this checkout last saw.
+--- fetched unless asked (`fetch = true`: the repository and the claims): both are what this machine last saw.
 ---
 --- A session that works in the main checkout and commits nothing shows only by its uncommitted changes there.
 ---
---- Not its job: reserving (`claims`), refusing a write, any other machine (claims live on this one).
+--- Not its job: reserving (`claims`), refusing a write, the worktrees of any other machine.
 
 local claims = require("tasks_nvim.claims")
 local proc = require("tasks_nvim.proc")
@@ -316,7 +317,7 @@ end
 ---@field root? string          # The vault; without one, no tasks are named.
 ---@field since? integer        # Seconds, default `DEFAULT_SINCE`.
 ---@field base? string          # Default `origin/main`.
----@field fetch? boolean        # `git fetch origin` first.
+---@field fetch? boolean        # `git fetch origin` first, and the shared claims of the vault.
 ---@field now? integer          # Seconds since the epoch (specs).
 
 ---Look at a repository.
@@ -375,6 +376,9 @@ function M.collect(opts)
     local uv = vim.uv or vim.loop
     if uv.fs_stat(opts.root .. "/" .. repo) then
       area = repo
+      if opts.fetch then
+        require("tasks_nvim.claim_refs").refresh(opts.root)
+      end
       tasks = M.tasks(opts.root, repo, claims.now())
     end
   end
