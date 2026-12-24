@@ -1031,7 +1031,8 @@ function M.apply(plan)
     end
     if #fresh > 0 then
       local parsed = fm.parse(text)
-      local body = parsed and parsed.body or text
+      -- `set_body` takes LF only (a CR is a control character there) and keeps the file's own line ending
+      local body = fsio.lf(parsed and parsed.body or text)
       local doc, err = run({
         op = "set_body",
         id = target_id,
