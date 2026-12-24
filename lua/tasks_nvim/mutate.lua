@@ -85,12 +85,12 @@ function M.find_open(id, root, drafts)
   return scan.find(id, { root = root })
 end
 
----What `attach` and `folderize` put an asset into: an open task, else an open plan or project file (`file_kind`), in
----either form. A plan or project is `{ id, area, slug, path, folder, file_kind }`.
+---What `attach` and `folderize` put an asset into: an open task, else an open plan or project file, a learning path, a
+---meeting or a contact (`file_kind`), in either form. All but a task are `{ id, area, slug, path, folder, file_kind }`.
 ---@param id string
 ---@param root string
 ---@param drafts? table<string, Tasks.DraftTask>
----@return Tasks.Task|{ id: string, area: string, slug: string, path: string, folder: boolean, file_kind: "plan"|"project" }|nil target
+---@return Tasks.Task|{ id: string, area: string, slug: string, path: string, folder: boolean, file_kind: "plan"|"project"|"path"|"meeting"|"contact" }|nil target
 ---@return string|nil err
 function M.attach_target(id, root, drafts)
   -- an entry of a checklist (`_list-<list>/<slug>`): its folder is no area
@@ -136,6 +136,26 @@ function M.attach_target(id, root, drafts)
     end
     if tostring(mfolder):find("as file and as folder", 1, true) then
       return nil, mfolder --[[@as string]]
+    end
+    -- a contact (`<area>/CONTACTS/`): the same; like every write to a contact it goes through no link
+    local cpath, cfolder = vault.resolve_contact(root, area, slug)
+    if cpath then
+      if fsio.is_link(cpath) or vault.leaves(root, fsio.dirname(cpath)) then
+        return nil,
+          ("%s/%s is a symbolic link or junction: nothing is attached to it"):format(area, slug)
+      end
+      return {
+        id = area .. "/" .. slug,
+        area = area,
+        slug = slug,
+        path = fsio.norm(cpath),
+        folder = cfolder == true,
+        file_kind = "contact",
+      },
+        nil
+    end
+    if tostring(cfolder):find("as file and as folder", 1, true) then
+      return nil, cfolder --[[@as string]]
     end
   end
   return nil, ferr
@@ -3833,11 +3853,13 @@ function M.asset_dir(kind)
 end
 
 ---Move a plain task file into its own folder: `tasks/<slug>.md` becomes
----`tasks/<slug>/<slug>.md`. A plan or project file (`file_kind`) the same way below `plans/` or `projects/`.
+---`tasks/<slug>/<slug>.md`. A plan or project file (`file_kind`) the same way below `plans/` or `projects/`, a meeting
+---below `MEETINGS/`, a contact below `CONTACTS/`. A folder that is there already is never taken over.
 ---The file lies one folder deeper afterwards, so every relative link of its text gains a `../` (`mdlinks.shift`) and
----still names the same file.
+---still names the same file. All of it happens under the lock of the plain file: a change another writer makes at the
+---same moment is in the text that moves, or that writer finds the file gone.
 ---@param root string
----@param task Tasks.Task|{ area: string, slug: string, path: string, file_kind?: "plan"|"project" }
+---@param task Tasks.Task|{ area: string, slug: string, path: string, file_kind?: "plan"|"project"|"path"|"meeting"|"contact"|"checklist" }
 ---@return string|nil path  the new task file
 ---@return string|nil err
 ---@return string|nil original  # the text before its links moved (nil: no link changed), for `undo_folder`
@@ -3845,6 +3867,8 @@ local function to_folder(root, task)
   local dest
   if task.file_kind == "meeting" then
     dest = vault.meetings_dir(root, task.area) .. "/" .. task.slug .. "/" .. task.slug .. ".md"
+  elseif task.file_kind == "contact" then
+    dest = vault.contacts_dir(root, task.area) .. "/" .. task.slug .. "/" .. task.slug .. ".md"
   elseif task.file_kind == "checklist" then
     dest = task.folder_path
   elseif task.file_kind then
@@ -3853,41 +3877,43 @@ local function to_folder(root, task)
     dest = vault.folder_task_path(root, task.area, task.slug)
   end
   local dir = fsio.dirname(dest)
-  if fsio.is_dir(dir) then
-    return nil, "folder already exists: " .. dir
-  end
-  local made, merr = fsio.mkdirp(dir)
-  if not made then
-    return nil, "cannot create " .. dir .. ": " .. tostring(merr)
-  end
-  local text, read_err = fsio.read(task.path)
-  if not text then
-    pcall((vim.uv or vim.loop).fs_rmdir, dir)
-    return nil, "cannot read " .. task.path .. ": " .. tostring(read_err)
-  end
-  local shifted, changed = mdlinks.shift(text)
-  local moved, rerr = fsio.rename(task.path, dest)
-  if not moved then
-    pcall((vim.uv or vim.loop).fs_rmdir, dir)
-    return nil, "cannot move " .. task.path .. ": " .. tostring(rerr)
-  end
-  if changed == 0 then
-    return dest, nil, nil
-  end
-  local wrote, werr = fsio.write_atomic(dest, shifted)
-  if not wrote then
-    -- links one level too high are worse than no folder: put the file back as it was
-    if fsio.rename(dest, task.path) then
-      pcall((vim.uv or vim.loop).fs_rmdir, dir)
-      return nil, "cannot rewrite the links of " .. dest .. ": " .. tostring(werr)
+  return fsio.with_lock(task.path, function()
+    if fsio.is_dir(dir) then
+      return nil, "folder already exists: " .. dir
     end
-    return nil,
-      ("cannot rewrite the links of %s (%s); it stays there with links one folder too high"):format(
-        dest,
-        tostring(werr)
-      )
-  end
-  return dest, nil, text
+    local made, merr = fsio.mkdirp(dir)
+    if not made then
+      return nil, "cannot create " .. dir .. ": " .. tostring(merr)
+    end
+    local text, read_err = fsio.read(task.path)
+    if not text then
+      pcall((vim.uv or vim.loop).fs_rmdir, dir)
+      return nil, "cannot read " .. task.path .. ": " .. tostring(read_err)
+    end
+    local shifted, changed = mdlinks.shift(text)
+    local moved, rerr = fsio.rename(task.path, dest)
+    if not moved then
+      pcall((vim.uv or vim.loop).fs_rmdir, dir)
+      return nil, "cannot move " .. task.path .. ": " .. tostring(rerr)
+    end
+    if changed == 0 then
+      return dest, nil, nil
+    end
+    local wrote, werr = fsio.write_atomic(dest, shifted)
+    if not wrote then
+      -- links one level too high are worse than no folder: put the file back as it was
+      if fsio.rename(dest, task.path) then
+        pcall((vim.uv or vim.loop).fs_rmdir, dir)
+        return nil, "cannot rewrite the links of " .. dest .. ": " .. tostring(werr)
+      end
+      return nil,
+        ("cannot rewrite the links of %s (%s); it stays there with links one folder too high"):format(
+          dest,
+          tostring(werr)
+        )
+    end
+    return dest, nil, text
+  end)
 end
 
 ---Undo `to_folder` after a failed `attach`: the task file goes back to
@@ -3913,6 +3939,10 @@ local function undo_folder(plain, folder_file, asset, asset_dir, original)
   pcall(uv.fs_rmdir, dir .. "/" .. M.ASSETS_DIR)
   -- the links go back first: back at its old depth, the shifted text would point one folder too high
   if original then
+    -- somebody changed the file since the conversion: `original` would take that change away
+    if fsio.read(folder_file) ~= (mdlinks.shift(original)) then
+      return false, "the file was changed meanwhile"
+    end
     local wrote, werr = fsio.write_atomic(folder_file, original)
     if not wrote then
       return false, werr
@@ -3927,8 +3957,8 @@ local function undo_folder(plain, folder_file, asset, asset_dir, original)
 end
 
 ---Turn an open task into a folder task so assets can be attached. A task that
----already is one is left alone (`changed = false`). An open plan or project file is turned into its folder form the
----same way (`plans/<slug>/<slug>.md`).
+---already is one is left alone (`changed = false`). An open plan or project file, a learning path, a meeting and a
+---contact are turned into their folder form the same way (`plans/<slug>/<slug>.md`, `CONTACTS/<slug>/<slug>.md`).
 ---@param id string
 ---@param opts? { root?: string, index?: boolean }
 ---@return { id: string, path: string, changed: boolean, index?: Tasks.IndexResult, index_err?: string }|nil result
@@ -4005,8 +4035,9 @@ end
 M.asset_name = asset_name
 
 ---Copy a file into a task's `assets/` folder and give back the Markdown to link
----it. A plain task file becomes a folder task first. `id` may name an open plan or project file, too: it becomes its
----folder form (`plans/<slug>/<slug>.md`) and the asset lies in `assets/` there. `opts.name` renames the
+---it. A plain task file becomes a folder task first. `id` may name an open plan or project file, a learning path, a
+---meeting or a contact, too: it becomes its folder form (`plans/<slug>/<slug>.md`) and the asset lies in `assets/`
+---there. `opts.name` renames the
 ---copy; an asset of that name that already exists is an error, never replaced.
 ---`opts.kind` (`video`, `image`, `screenshot`) puts the copy into the folder of its kind below `assets/`
 ---(`assets/videos/`, `assets/images/`, `assets/screenshots/`); without it the copy lies in `assets/` itself.
@@ -4112,6 +4143,13 @@ function M.attach(id, src, opts)
   local link = (is_image and "![%s](%s)" or "[%s](%s)"):format(name, rel)
   -- The asset is copied and the link is valid; only the `updated` bump can have failed (a locked file, say). It is
   -- reported in the result instead of being dropped.
+  if not bumped then
+    bump_err = tostring(bump_err)
+    if task.file_kind == "contact" then
+      -- the parser quotes the line it stumbles on: no mail address and no number of a contact in a message
+      bump_err = require("tasks_nvim.contacts").scrub(bump_err)
+    end
+  end
 
   local result = {
     id = task.id,
@@ -4120,7 +4158,7 @@ function M.attach(id, src, opts)
     rel = rel,
     link = link,
     folderized = folderized,
-    updated_err = (not bumped) and tostring(bump_err) or nil,
+    updated_err = (not bumped) and bump_err or nil,
   }
   -- only now that the folder stays: the links of other files to the plain file follow it
   if folderized and opts.relink ~= false then

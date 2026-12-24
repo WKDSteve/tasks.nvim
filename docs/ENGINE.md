@@ -67,7 +67,7 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.release` | The release a plan or project is due for (`release:`): `read` (a malformed entry or a repository twice is `release-bad`), `entries_of` (a write's value), `unknown_repos` (against `commit-links.json`) |
 | `tasks_nvim.touches` | The plans a task or a plan plays into (`touches:`): `read` (ids or wikilinks; a bare `[[slug]]` left for the caller to resolve, an entry that is no id `bad-touches`), `problems` (`check`'s `bad-touches`, `touches-own-plan`, `touches-unknown`), `finished_plan_lookup` (a closed plan of a Backlog, never a finished task, project or path). Never a membership: `closes_plan`, `plans.members`, stages and critical path do not read it. | `read`, `problems`, `finished_plan_lookup` |
 | `tasks_nvim.mdlinks` | The relative Markdown links of a file (`[]()`, `![]()`, `[id]: target`), outside the frontmatter, fenced code blocks and inline code; `http(s):`, `mailto:`, any other scheme, `#anchor`, absolute paths and a machine's paths (`$REPOS_DIR/...`, `~/...`) are not relative. `shift` gives every relative link outside `assets/` one `../` more (what `folderize` and `attach` write when a file moves into its folder form), `missing` lists the links whose file is not there (`check`). | `scan`, `is_relative`, `is_asset`, `shift`, `resolve`, `missing` |
-| `tasks_nvim.relink` | Relative links that follow a moved file: `rewrite(text, old_dir, new_dir, moves)` rewrites a link only when it would name another file after the moves (the shortest way, `#anchor` and a leading `./` kept), `follow(root, moves)` does it for the files below `ROADMAP/` and `MEETINGS/` of every area and the moved files (`done`, `reopen`, `moves.move`, `folderize`, `attach`), `repair(root, areas, { dry_run })` mends dead links by slug (`tasks relink`). | `rewrite`, `follow`, `repair`, `relpath`, `files` |
+| `tasks_nvim.relink` | Relative links that follow a moved file: `rewrite(text, old_dir, new_dir, moves)` rewrites a link only when it would name another file after the moves (the shortest way, `#anchor` and a leading `./` kept), `follow(root, moves)` does it for the files below `ROADMAP/`, `MEETINGS/` and `CONTACTS/` of every area and the moved files (`done`, `reopen`, `moves.move`, `folderize`, `attach`), `repair(root, areas, { dry_run })` mends dead links by slug (`tasks relink`). | `rewrite`, `follow`, `repair`, `relpath`, `files` |
 | `tasks_nvim.filter_opts` | Turns the textual options of a front end (`status=a,b`, `prio=<=2`, `effort=S,M`, `stale=refs`, ...) into a `Tasks.Filter`. Unknown words and empty values are errors, never silently ignored. | `parse`, `split_commas` |
 | `tasks_nvim.plan` | The plan of a set of open tasks, pure: `blocked_by` (hard), `after` (soft), the stage order of plan files. `classify` / `ready` are THE definition of "can be started" (open / doing / decision with no open blocker; a finished blocker is met; an unknown blocker is not; a parked blocker or a cycle is `stuck`, a task parked itself is `parked` whatever it waits for): `list --ready`, the dashboard, `next` and the plan all ask it. `scope_for` is a task plus everything before it across areas. `build` returns stages (earliest possible, Kahn; soft edges and plan stages move a task later, never make it wait; a soft edge that would close a cycle is dropped with a warning), the order inside a stage (status, effective prio, `order`, leverage, effort, id), `same-file` marks (tasks of one stage naming the same file in `refs`), leverage, the effective prio with the inversion, the critical path (unknown effort counts as one day and is counted), cycles (iterative Tarjan: a long chain cannot overflow the stack; members named, left out of the stages) and warnings. | `index`, `classify`, `ready`, `scope_for`, `build` |
 | `tasks_nvim.edges` | What a change of `blocked_by`, `after`, `plan` or `phase` would break, asked BEFORE the write (`validate(id, proposal, { root })` -> a list of problems, empty when the change is clean). The rules and codes are `check`'s: `blocked-by-self` / `after-self`, `blocked-by-dangling` / `after-dangling` (a finished blocker is met and allowed), `blocked-by-cycle` (judged on the whole graph with the change applied, stage gates of the plan files included; a soft `after` that closes a circle is not an error), `plan-unknown`, `plan-phase` (the plan lists stages and the phase is not one of them; `check` warns, a change that has not happened yet is refused). Pure over one pass of the vault; nothing is written. | `validate` |
@@ -713,6 +713,12 @@ and the notes of an existing contact change with `set_body`, `set_section` and `
 `contact_text`; `contact_write.edit_text`): the same lock, `if_match` and `inverse` as for a task, `updated` is set,
 and the error of such an operation is scrubbed like every other text about a contact. `tick_step` and `add_steps` take
 no contact (a contact has no steps).
+
+**Attachments.** `attach`, `folderize` and `board_save` take a contact id (a business card, a photo, a sketch): the file
+becomes `CONTACTS/<slug>/<slug>.md` and the files lie in `assets/` beside it (the `assets` of the entry). The move
+happens under the lock of the contact and changes only the depth of its relative links and `updated`; a step that fails
+puts the file back as it was. A folder of that name that is there already is refused and left alone, and so is a
+symbolic link or junction.
 
 **Import and export** (`tasks_nvim.contacts_io`, the CLI `tasks contacts import|export`, no contract method): `parse_vcf` and
 `parse_csv` read a text into records, `write_vcf` and `write_csv` write contacts, `import_file` and `import_records` make
@@ -1426,13 +1432,13 @@ folder is an asset, never read as a task. `attach <id> <file>` copies a file to
 (`![]()` for images); `folderize <id>` converts without an attachment. The file lies one
 folder deeper then, so every relative link of its text (not `assets/`, not in code, see
 `tasks_nvim.mdlinks`) gains a `../` and still names the same file; a failed `attach` puts the
-file back with its text as it was. The same holds for plans, projects, paths and meetings. `done` moves the
+file back with its text as it was. The same holds for plans, projects, paths, meetings and contacts. `done` moves the
 whole folder to `Backlog/<bucket>/<date>_<slug>/<date>_<slug>.md` and puts it back when a
 later step fails. `index` links `tasks/<slug>/<slug>.md`. Reasoning: concept section 12.
 
 Relative links follow a file that moves (`tasks_nvim.relink`). `done`, `reopen`, `move_area` (`tasks move`),
-`folderize` and an `attach` that makes the folder form rewrite the relative links of the files below `ROADMAP/` and
-`MEETINGS/` of every area that named the moved file (or a file in its moved folder, an asset say), and the links of
+`folderize` and an `attach` that makes the folder form rewrite the relative links of the files below `ROADMAP/`,
+`MEETINGS/` and `CONTACTS/` of every area that named the moved file (or a file in its moved folder, an asset say), and the links of
 the moved file itself, which sits in another folder now. A link is rewritten only when it would name another file
 after the move; it is then written the shortest way, with its `#anchor` and a leading `./` kept. So `reopen` after
 `done`, or `move_area` back, gives every text as it was: each is the other's inverse. The history below `Backlog/` is

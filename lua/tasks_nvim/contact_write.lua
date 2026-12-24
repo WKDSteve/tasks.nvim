@@ -418,16 +418,18 @@ function M.delete(id, opts)
   if fsio.is_link(found.path) or vault.leaves(root, vim.fs.dirname(found.path)) then
     return nil, id .. " is a symbolic link or junction: it is not deleted", { code = "forbidden" }
   end
-  if found.folder then
-    local dir = vim.fs.dirname(found.path)
-    for name in vim.fs.dir(dir) do
-      if name ~= found.slug .. ".md" then
-        return nil, id .. " has files attached: delete them first", { code = "conflict", id = id }
-      end
-    end
-  end
   local result = { id = found.id, area = found.area, slug = found.slug, path = found.path }
   local ok, werr, winfo = fsio.with_lock(found.path, function()
+    -- looked at under the lock `attach` copies under: an attachment that came a moment ago is seen
+    if found.folder then
+      local own = found.slug .. ".md"
+      for name in vim.fs.dir(vim.fs.dirname(found.path)) do
+        -- the file and its lock (`.<name>.lock`), nothing else
+        if name ~= own and name ~= "." .. own .. ".lock" then
+          return nil, id .. " has files attached: delete them first", { code = "conflict", id = id }
+        end
+      end
+    end
     local cur, rd_err = fsio.read(found.path)
     if not cur then
       return nil, "cannot read " .. found.id .. ": " .. contacts.scrub(tostring(rd_err))

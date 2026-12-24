@@ -6,9 +6,10 @@
 --- the one it named before. A link that still resolves to the same file keeps its text, so moving there and back gives
 --- the text it had (`done` then `reopen`, `move_area` and back: each is the other's inverse).
 ---
---- `follow` runs after a move: the links of the files below `ROADMAP/` and `MEETINGS/` of every area that named a moved
---- file (or a file in a moved folder) follow it, and so do the links of a moved file itself (its folder changed). The
---- history below `Backlog/` is not read on every move (it is the largest part of a vault): `repair` covers it.
+--- `follow` runs after a move: the links of the files below `ROADMAP/`, `MEETINGS/` and `CONTACTS/` of every area that
+--- named a moved file (or a file in a moved folder) follow it, and so do the links of a moved file itself (its folder
+--- changed). The history below `Backlog/` is not read on every move (it is the largest part of a vault): `repair`
+--- covers it.
 ---
 --- `repair` mends what is dead already: a relative link to a `.md` file that is not there is rewritten to the one file
 --- of that slug (`<slug>.md`, its folder form, or `YYYY-MM-DD_<slug>` in a Backlog), preferring the area the link
@@ -23,7 +24,7 @@ local vault = require("tasks_nvim.vault")
 local M = {}
 
 ---The folders of an area whose files `follow` reads after a move.
-M.FOLLOW_DIRS = { "ROADMAP", "MEETINGS" }
+M.FOLLOW_DIRS = { "ROADMAP", "MEETINGS", "CONTACTS" }
 
 ---The folders of an area whose files `repair` reads.
 M.REPAIR_DIRS = { "ROADMAP", "Backlog", "MEETINGS" }
@@ -227,6 +228,7 @@ local function md_files(dir, out)
 end
 
 ---The files of the areas `names` (nil: every area) below the folders `dirs`, without the generated `ROADMAP/TASKS.md`.
+---A folder that is a link out of the vault is left out: what lies there is not the vault's to rewrite.
 ---@param root string
 ---@param dirs string[]
 ---@param names? string[]
@@ -243,7 +245,10 @@ function M.files(root, dirs, names)
   for _, a in ipairs(vault.areas(root)) do
     if not want or want[a.name] then
       for _, d in ipairs(dirs) do
-        md_files(fsio.norm(a.path) .. "/" .. d, out)
+        local dir = fsio.norm(a.path) .. "/" .. d
+        if not vault.leaves(root, dir) then
+          md_files(dir, out)
+        end
       end
     end
   end
@@ -308,8 +313,8 @@ local function result()
 end
 
 ---After `moves` happened: the links that named a moved file (or a file in a moved folder) follow it, in the files below
----`ROADMAP/` and `MEETINGS/` of every area and in the moved files themselves. `opts.skip` names files whose own links
----were moved already (`folderize`). Never raises; what could not be written is in `errors`.
+---`ROADMAP/`, `MEETINGS/` and `CONTACTS/` of every area and in the moved files themselves. `opts.skip` names files whose
+---own links were moved already (`folderize`). Never raises; what could not be written is in `errors`.
 ---@param root string
 ---@param moves Tasks.RelinkMove[]
 ---@param opts? { skip?: string[] }

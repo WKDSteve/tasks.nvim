@@ -579,6 +579,8 @@ itself. Assets attached before stay where they are.
 name become hyphens, and names Windows treats as devices (`nul`, `con`, ...) are refused. The
 file argument is resolved once, by the composer (`~`, `$VAR`, `%VAR%`) and never expanded a second time,
 so `report[1].pdf` is that file, not `report1.pdf`, and a backtick in a name never reaches a shell.
+A contact takes files the same way (a business card, a photo): `attach <area>/<slug> <file>` turns `CONTACTS/<slug>.md`
+into `CONTACTS/<slug>/<slug>.md`, and `task folderize <id>` does it without a file.
 A failed copy
 leaves the task as it was (no half-made folder task). `folderize` converts a task without
 attaching anything. Windows showing

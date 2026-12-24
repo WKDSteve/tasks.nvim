@@ -26,6 +26,12 @@ the version is not tagged yet (the repository is not published).
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that
   opens no section, list, code block or comment. `tasks_nvim.selfcheck`, `paths.set_questions`. Spec
   `tasks_selfcheck_spec`. Task `tasks-desktop/ki-vorschlaege-selbstcheck-fragen`.
+- A contact takes attachments: `attach`, `folderize` and `board_save` accept a contact id, `CONTACTS/<slug>.md` becomes
+  `CONTACTS/<slug>/<slug>.md` with `assets/` beside it. No document changes (`assets` was in the entry already). The
+  conversion to the folder form (tasks, plans and meetings too) now holds the lock of the file, so a change made at the
+  same moment is not lost, and a failed `attach` no longer puts an old text over a newer one; `contact_delete` looks for
+  attachments under the lock; links in and to contact files follow a file that moves. Spec
+  `tasks_contact_attach_spec`. Task `tasks.nvim/kontakte-anhaenge-attach-folderize-und-ordnerform-in-den`.
 - `tasks-export/1` (additive, capabilities `time_type_list`, `time_types_edit`): the types and categories of `time-types.json` can be written.
   `tasks.time_type_list` reads them with the version of the file; `time_type_set`, `time_type_remove`, `time_category_set` and
   `time_category_remove` make, change, hide and remove one, only on that version and all or nothing. A file with a fault
