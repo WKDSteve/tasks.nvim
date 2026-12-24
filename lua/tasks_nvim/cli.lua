@@ -325,6 +325,8 @@ commands:
                                           finished/all, days still open, learning paths finished/all and their mean
                                           progress (paths 1/4 40 %)
   projects --of=<id>                      print the overview table of one project (add --write=<file> to put it into a block)
+  order <area> [--variant=default|quick] [--first-plan=<area>/<plan>] [--format=json]   the open tasks in working
+                                          order (edges first, then prio or value per effort); what an agent cannot start is listed apart
   estimate [<area>] [--for=<id>] [filters as for list]   sums of effort and value, what is missing, quick wins
   list|plan|estimate @<name> [more options]   run a named list (see `lists`); options you give override its own
   lists [save <name>|delete <name>|rename <old> <new>|show <name>] [filters] [--sort=] [--area=] [--desc=]
@@ -666,6 +668,7 @@ local SPECS = {
     },
     flag = { "blocked", "stale-refs", "ready", "unestimated", "with-steps", "check", "quick-win" },
   },
+  order = { value = { "variant", "first-plan", "format" }, flag = {} },
   estimate = {
     value = {
       "for",
@@ -1524,6 +1527,53 @@ function commands.plan(ctx)
   return #scope.errors > 0 and 1 or 0
 end
 
+function commands.order(ctx)
+  local opt = ctx.args.opt
+  local impl = require("tasks_nvim.impl_order")
+  local variant = opt.variant or "default"
+  if not ctx.args.pos[1] then
+    ctx.warn(
+      "usage: order <area> [--variant=default|quick] [--first-plan=<area>/<plan>] [--format=json]"
+    )
+    return 2
+  end
+  if not vim.tbl_contains(impl.VARIANTS, variant) then
+    ctx.warn("error: --variant must be " .. table.concat(impl.VARIANTS, " or "))
+    return 2
+  end
+  if opt.format ~= nil and opt.format ~= "text" and opt.format ~= "json" then
+    ctx.warn("error: --format must be text or json")
+    return 2
+  end
+  local scope, code = load_scope(ctx, "order")
+  if not scope then
+    return code or 1
+  end
+  local order = impl.build(scope.plan, scope.index, {
+    variant = variant,
+    first_plan = opt["first-plan"] --[[@as string|nil]],
+  })
+  if opt.format == "json" then
+    ctx.say(vim.json.encode({
+      variant = variant,
+      entries = #order.entries > 0 and order.entries or vim.empty_dict(),
+      held = #order.held > 0 and order.held or vim.empty_dict(),
+    }))
+  else
+    for i, e in ipairs(order.entries) do
+      ctx.say(("%d  %s  (%s)"):format(i, e.id, e.why))
+    end
+    if #order.held > 0 then
+      ctx.say("not ordered:")
+      for _, e in ipairs(order.held) do
+        ctx.say(("   %s  (%s)"):format(e.id, e.why))
+      end
+    end
+  end
+  return #scope.errors > 0 and 1 or 0
+end
+
+---Sums of effort and value of a scope.
 function commands.estimate(ctx)
   local scope, code = load_scope(ctx, "estimate")
   if not scope then

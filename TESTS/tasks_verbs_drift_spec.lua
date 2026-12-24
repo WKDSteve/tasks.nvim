@@ -54,6 +54,8 @@ return function(H)
     "migrate-actor",
     -- `milestone-new` makes a milestone file from a shell; the editor shows them with `:Tasks milestones`
     "milestone-new",
+    -- `order` computes the working order of an area from a shell; its view is for the desktop app, later
+    "order",
     -- `path` prints the XP overview of a learning path for a person planning it in a shell; the editor shows XP and
     -- levels in `:Tasks learn`
     "path",
