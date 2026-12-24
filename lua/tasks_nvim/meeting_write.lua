@@ -66,6 +66,21 @@ M.CAPTURE_KINDS = { "text", "task", "decision", "question", "board", "photo", "a
 ---@type table<string, string>
 M.BOARD_FORMATS = { ink = "ink.json", excalidraw = "excalidraw" }
 
+---The endings a board of an external app may have (`format: external`).
+---@type table<string, boolean>
+M.EXTERNAL_ENDINGS = {
+  drawio = true,
+  kra = true,
+  one = true,
+  png = true,
+  rnote = true,
+  svg = true,
+  xopp = true,
+}
+
+---The endings that are pictures: such a board is its own preview, and its path is the preview of another format.
+local PICTURES = { "svg", "png" }
+
 ---The folder of the whiteboards below the folder of their file.
 M.BOARDS_DIR = "assets/boards"
 
@@ -1405,19 +1420,56 @@ local function put_bytes(path, data, fresh)
   return fsio.write_atomic(path, data)
 end
 
----The ending of the board file of an external app: the ending of the upload (letters and digits, not one of a page).
+---The ending of the board file of an external app: that of the upload, when it is one of `EXTERNAL_ENDINGS`.
 ---@param upload string
 ---@return string|nil
 local function external_ending(upload)
-  local ext = upload:match("%.([%w]+)$")
-  if not ext then
-    return nil
+  local ext = (upload:match("%.([%w]+)$") or ""):lower()
+  return M.EXTERNAL_ENDINGS[ext] and ext or nil
+end
+
+---The board files of `name` in `dir` that are not pictures.
+---@param dir string
+---@param name string
+---@return boolean
+local function has_drawn_board(dir, name)
+  local base = dir .. "/" .. M.BOARDS_DIR .. "/" .. name .. "."
+  for _, ending in pairs(M.BOARD_FORMATS) do
+    if fsio.is_file(base .. ending) then
+      return true
+    end
   end
-  ext = ext:lower()
-  if ext == "md" or ext == "html" or ext == "htm" or ext == "svg" or ext == "js" or #ext > 10 then
-    return nil
+  for ending in pairs(M.EXTERNAL_ENDINGS) do
+    if ending ~= "svg" and ending ~= "png" and fsio.is_file(base .. ending) then
+      return true
+    end
   end
-  return ext
+  return false
+end
+
+---True when a new board `name` with `ending` (and the preview `preview_rel`) would write over, or share its name with,
+---a file that is not its own: a preview that is there, a picture board of the name, or for a picture board a drawn one.
+---@param dir string
+---@param name string
+---@param ending string
+---@param preview_rel string|nil
+---@return boolean
+local function in_the_way(dir, name, ending, preview_rel)
+  if preview_rel and fsio.is_file(dir .. "/" .. preview_rel) then
+    return true
+  end
+  if vim.list_contains(PICTURES, ending) then
+    return has_drawn_board(dir, name)
+  end
+  if has_drawn_board(dir, name) then
+    return false
+  end
+  for _, picture in ipairs(PICTURES) do
+    if fsio.is_file(dir .. "/" .. M.BOARDS_DIR .. "/" .. name .. "." .. picture) then
+      return true
+    end
+  end
+  return false
 end
 
 ---Save a whiteboard of a meeting, a task, a plan or a project into `assets/boards/`: `<name>.<ending>` (`ink.json`,
@@ -1450,7 +1502,7 @@ function M.board_save(id, opts)
     ending = external_ending(opts.upload)
     if not ending then
       return nil,
-        "the upload of an external board needs the ending of its app (.xopp, .one, ...)",
+        "the upload of an external board must end in .drawio, .kra, .one, .png, .rnote, .svg or .xopp",
         { code = "invalid_argument" }
     end
   else
@@ -1467,6 +1519,11 @@ function M.board_save(id, opts)
     preview_ext = (opts.preview:match("%.(%w+)$") or ""):lower()
     if preview_ext ~= "svg" and preview_ext ~= "png" then
       return nil, "preview must be an .svg or a .png", { code = "invalid_argument" }
+    end
+    if vim.list_contains(PICTURES, ending) then
+      return nil,
+        "a board that is an .svg or a .png is its own preview",
+        { code = "invalid_argument" }
     end
   end
   local data, derr = read_bytes(opts.upload_dir .. "/" .. opts.upload)
@@ -1510,7 +1567,10 @@ function M.board_save(id, opts)
     local free = name .. "-2"
     for n = 2, 99 do
       free = name .. "-" .. n
-      if not (dir and fsio.is_file(dir .. "/" .. M.BOARDS_DIR .. "/" .. free .. "." .. ending)) then
+      local path = dir and (dir .. "/" .. M.BOARDS_DIR .. "/" .. free .. "." .. ending)
+      local free_preview = preview_ext and (M.BOARDS_DIR .. "/" .. free .. "." .. preview_ext)
+        or nil
+      if not (path and (fsio.is_file(path) or in_the_way(dir, free, ending, free_preview))) then
         break
       end
     end
@@ -1526,6 +1586,14 @@ function M.board_save(id, opts)
   end
   if existing and opts.if_match == nil then
     return conflict(M.board_etag(dir .. "/" .. asset))
+  end
+  if
+    not existing
+    and opts.if_match == nil
+    and dir
+    and in_the_way(dir, name, ending, preview_rel)
+  then
+    return conflict(nil)
   end
   if not existing and opts.if_match ~= nil then
     return nil, ("%s has no board %s to replace"):format(target.id, name), { code = "not_found" }

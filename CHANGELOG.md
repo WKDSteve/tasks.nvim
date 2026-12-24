@@ -13,6 +13,9 @@ the version is not tagged yet (the repository is not published).
 - `tasks-export/1` (additive, capability `activity_sessions`): `tasks.activity` with `by: session` and `gap` names the working
   sessions from the commits of the vault (`tasks activity --by=session --gap=`). `tasks_nvim.activity_sessions`, spec
   `tasks_activity_sessions_spec`. Task `tasks.nvim/activity-sessions-aus-dem-git-verlauf-des-vaults`.
+- `tasks-ops/1` (capability `board_external`): `board_save` with `format: external` takes the endings `.drawio`, `.kra`, `.one`,
+  `.png`, `.rnote`, `.svg` and `.xopp` (before: any ending but a page's, and no `.svg`), and no new board writes over a preview
+  or a picture board of the same name. Task `tasks.nvim/board-format-external-board-save-nimmt-die-datei-einer`.
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to
   `## Selbstcheck` of a learning path or takes some out (each the inverse of the other), and `tasks.path` names the questions
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that

@@ -71,6 +71,7 @@ M.CAPABILITIES = {
   "append_note",
   "areas",
   "attach",
+  "board_external",
   "bodies",
   "check",
   "check_etag",
