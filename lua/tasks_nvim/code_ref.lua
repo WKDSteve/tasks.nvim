@@ -665,7 +665,7 @@ function M.capture(buf, first_line, last_line)
   local doc = { schema = M.SCHEMA, repo = name, file = where, lines = { first_line, last_line } }
   if sha and sha:match("^[0-9a-f]+$") and (#sha == 40 or #sha == 64) then
     doc.sha = sha
-    local status = git(root, { "status", "--porcelain", "--", where })
+    local status = git(root, { "--literal-pathspecs", "status", "--porcelain", "--", where })
     doc.dirty = vim.bo[buf].modified or (status ~= nil and status ~= "")
   elseif vim.bo[buf].modified then
     -- no commit yet: the lines refer to no commit
