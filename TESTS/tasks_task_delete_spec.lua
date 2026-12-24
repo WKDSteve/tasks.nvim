@@ -212,23 +212,34 @@ return function(H)
     ok(vim.uv.fs_stat(raced_dir) == nil, "no folder without its task")
   end
 
-  -- ── a delete after the folder form, before the attach locks: nothing attached ─
-  local early = one({ op = "new", area = "lib.nvim", title = "Delete me before the lock" })
-  local early_dir = root .. "/lib.nvim/ROADMAP/tasks/delete-me-before-the-lock"
-  local real_lock = fsio.with_lock
-  local early_deleted, early_err
-  fsio.with_lock = function(...)
+  -- ── a delete before one of the two locks of an attach: nothing attached ──────
+  -- the first lock is the one of the folder form, the second the one of the copy
+  for nth = 1, 2 do
+    local early =
+      one({ op = "new", area = "lib.nvim", title = "Delete me before the lock " .. nth })
+    local early_dir = root .. "/lib.nvim/ROADMAP/tasks/delete-me-before-the-lock-" .. nth
+    local real_lock = fsio.with_lock
+    local early_deleted, early_err
+    local calls = 0
+    fsio.with_lock = function(...)
+      calls = calls + 1
+      if calls == nth then
+        fsio.with_lock = real_lock
+        local cur = assert(scan.find(early.id, { root = root }))
+        eq(cur.folder == true, nth == 2, "the folder form is there before the second lock only")
+        early_deleted, early_err = mutate.delete(
+          early.id,
+          { root = root, if_match = fsio.etag(assert(fsio.read(cur.path))) }
+        )
+      end
+      return real_lock(...)
+    end
+    local early_attached, early_attach_err =
+      mutate.attach(early.id, uploads .. "/u4", { root = root, name = "late.txt" })
     fsio.with_lock = real_lock
-    local cur = assert(scan.find(early.id, { root = root }))
-    early_deleted, early_err =
-      mutate.delete(early.id, { root = root, if_match = fsio.etag(assert(fsio.read(cur.path))) })
-    return real_lock(...)
+    ok(early_deleted ~= nil, "the delete went first: " .. tostring(early_err))
+    eq(early_attached, nil, "an attach to a deleted task is no success")
+    ok(tostring(early_attach_err):find("deleted meanwhile", 1, true), tostring(early_attach_err))
+    ok(vim.uv.fs_stat(early_dir) == nil, "no folder without its task")
   end
-  local early_attached, early_attach_err =
-    mutate.attach(early.id, uploads .. "/u4", { root = root, name = "late.txt" })
-  fsio.with_lock = real_lock
-  ok(early_deleted ~= nil, "the delete went first: " .. tostring(early_err))
-  eq(early_attached, nil, "an attach to a deleted task is no success")
-  ok(tostring(early_attach_err):find("deleted meanwhile", 1, true), tostring(early_attach_err))
-  ok(vim.uv.fs_stat(early_dir) == nil, "no folder without its task")
 end

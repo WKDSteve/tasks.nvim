@@ -3881,6 +3881,14 @@ local function to_folder(root, task)
     if fsio.is_dir(dir) then
       return nil, "folder already exists: " .. dir
     end
+    if not fsio.is_file(task.path) then
+      -- another writer had the lock first and took the file away
+      return nil,
+        ("%s/%s was deleted meanwhile: nothing changed"):format(
+          tostring(task.area),
+          tostring(task.slug)
+        )
+    end
     local made, merr = fsio.mkdirp(dir)
     if not made then
       return nil, "cannot create " .. dir .. ": " .. tostring(merr)
