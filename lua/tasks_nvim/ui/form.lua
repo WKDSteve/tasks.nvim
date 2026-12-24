@@ -219,7 +219,9 @@ function M.pick_icon(buf)
     return false
   end
   vim.api.nvim_buf_set_lines(buf, lnum - 1, lnum, false, { "Icon: " })
-  -- the picker inserts at the cursor: after "Icon: " (a column past the end is the end of the line)
+  -- the picker inserts at the cursor: after "Icon: ". Normal mode stops on the last character, the blank, and the emoji
+  -- would land before it; `onemore` lets the cursor stand behind it (for this buffer in this window only).
+  vim.wo[0][0].virtualedit = "onemore"
   vim.api.nvim_win_set_cursor(0, { lnum, #"Icon: " })
   emojis.insert()
   return true

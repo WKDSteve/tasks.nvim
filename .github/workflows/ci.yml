@@ -106,6 +106,14 @@ jobs:
           path: .deps/snacks.nvim
           # Pinned: third-party code runs inside the specs on the self-hosted runner. Bump on purpose.
           ref: 882c996cf28183f4d63640de0b4c02ec886d01f2
+      # The sheet form-icon picks the icon of a task with the real picker; only that sheet loads it.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          repository: WKDSteve/emojis.nvim
+          path: .deps/emojis.nvim
+          # Pinned: a commit whose own CI was green (no ci-verified branch to follow). Bump on purpose.
+          ref: 1ce198dd26a6351084e5d4cab369e7edc48512ba
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false

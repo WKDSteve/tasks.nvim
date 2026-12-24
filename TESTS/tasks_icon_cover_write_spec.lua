@@ -351,6 +351,11 @@ return function(H)
   ok(ui_form.pick_icon(buf), "picked")
   local after_pick = form.parse(vim.api.nvim_buf_get_lines(buf, 0, -1, false))
   eq(vim.trim(after_pick.icon), CRAB, "the old value is replaced by the pick")
+  eq(
+    vim.api.nvim_buf_get_lines(buf, 1, 2, false)[1],
+    "Icon: " .. CRAB,
+    "behind the blank, not before it"
+  )
   package.loaded["emojis"] = false
   ok(not ui_form.pick_icon(buf), "without emojis.nvim nothing is picked")
   eq(vim.api.nvim_win_get_cursor(0)[1], 2, "the cursor is on the Icon: line")

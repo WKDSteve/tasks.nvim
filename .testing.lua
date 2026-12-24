@@ -104,6 +104,11 @@ return {
           ref = "882c996cf28183f4d63640de0b4c02ec886d01f2",
           why = "The dashboard specs drive the real Snacks picker; without it they would pass with no assertion.",
         },
+        {
+          repo = "WKDSteve/emojis.nvim",
+          ref = "1ce198dd26a6351084e5d4cab369e7edc48512ba",
+          why = "The sheet form-icon picks the icon of a task with the real picker; only that sheet loads it.",
+        },
       },
       env = { TASKS_REQUIRE_SNACKS = "1" },
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves only once it is green there (CI-05)

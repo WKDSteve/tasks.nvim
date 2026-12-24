@@ -26,6 +26,12 @@ return {
     docs = "docs/COMMANDS.md",
   },
   {
+    id = "tasks.form-icon",
+    title = "<C-e> in the form of :Tasks new takes the icon from the picker of emojis.nvim (without it: the cursor on the line and a note)",
+    surface = { "keymap:form <C-e>" },
+    docs = "docs/COMMANDS.md",
+  },
+  {
     id = "tasks.attach-clipboard",
     title = ":Tasks attach <id> from=clipboard saves the image on the system clipboard into the task's assets",
     surface = { "command:Tasks attach from=clipboard" },
