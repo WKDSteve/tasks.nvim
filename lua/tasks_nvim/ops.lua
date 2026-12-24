@@ -225,6 +225,7 @@ M.OPS = {
   "time_add",
   "time_set",
   "time_remove",
+  "time_log",
   "time_import",
   "time_type_set",
   "time_type_remove",
@@ -471,7 +472,19 @@ local FIELDS = {
     point = "string",
     path_if_match = "string",
   },
-  time_remove = { id = "string", if_match = "string" },
+  time_remove = { id = "string", if_match = "string", previous = "object" },
+  time_log = {
+    area = "string",
+    date = "string",
+    text = "string",
+    at = "string",
+    type = "string",
+    title = "string",
+    tags = "strings",
+    calendar = "string",
+    tz = "string",
+    if_match = "string",
+  },
   time_type_set = { id = "string", patch = "object", if_match = "string" },
   time_type_remove = { id = "string", if_match = "string" },
   time_category_set = { id = "string", patch = "object", if_match = "string" },
@@ -4994,17 +5007,74 @@ local function do_time_remove(op, ctx)
     today = ctx.today,
     if_match = op.if_match,
     dry_run = ctx.dry,
+    previous = op.previous,
   })
   if not r then
     return time_failure(ctx, err, info)
   end
   local entry = time_entry(ctx, r, op.id)
-  if r.changed and not ctx.dry then
+  -- an undo of `time_log` has no undo of its own: adding the entry again would not end the other one
+  if r.changed and not ctx.dry and op.previous == nil then
     -- a day whose file went with its last entry has no version to name
     entry.inverse = json.object({
       op = "time_add",
       id = r.id,
       entry = json.object(r.removed_entry),
+      if_match = r.etag_after,
+    })
+  end
+  return entry
+end
+
+---`time_log` { area, date, text? | at, type?, title?, tags?, calendar?, tz?, if_match? }: begin an entry at a time of the
+---day and end the running one there (`time_write.log`). `text` is the short form (`time_entries.parse_log`); a field of
+---the operation goes before what the line says. Without a type it is `work`. The inverse removes the new entry and gives
+---the ended one its end back.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_time_log(op, ctx)
+  if op.area == nil or op.date == nil then
+    return refuse("invalid_argument", "time_log needs area and date")
+  end
+  local read = {}
+  if op.text ~= nil then
+    local parsed, perr = require("tasks_nvim.time_entries").parse_log(op.text)
+    if not parsed then
+      return refuse("invalid_argument", "time_log: " .. perr)
+    end
+    read = parsed
+  end
+  local at = op.at or read.at
+  if at == nil then
+    return refuse("invalid_argument", "time_log needs at, or a text that begins with HH:MM")
+  end
+  local tags = op.tags or read.tags
+  local r, err, info = require("tasks_nvim.time_write").log(op.area, op.date, {
+    at = at,
+    type = op.type or read.type or "work",
+    title = op.title or read.title,
+    tags = tags and #tags > 0 and tags or nil,
+  }, {
+    root = ctx.root,
+    today = ctx.today,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+    tz = op.tz,
+    calendar = op.calendar,
+  })
+  if not r then
+    return time_failure(ctx, err, info)
+  end
+  local id = r.id .. "#" .. tostring(r.n)
+  local entry = time_entry(ctx, r, id)
+  entry.created = true
+  if r.changed and not ctx.dry and r.etag_after then
+    entry.inverse = json.object({
+      op = "time_remove",
+      id = id,
+      previous = r.ended and json.object({ n = r.ended.n, patch = json.object(r.ended.patch) })
+        or nil,
       if_match = r.etag_after,
     })
   end
@@ -5175,6 +5245,7 @@ end
 local HANDLERS = {
   task_delete = do_task_delete,
   time_add = do_time_add,
+  time_log = do_time_log,
   time_set = do_time_set,
   time_remove = do_time_remove,
   time_import = do_time_import,

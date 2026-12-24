@@ -168,6 +168,7 @@ return function(H)
     "time_custom_types",
     "time_export_calendars",
     "time_gaps",
+    "time_log",
     "time_open_entries",
     "time_open_start",
     "time_study",

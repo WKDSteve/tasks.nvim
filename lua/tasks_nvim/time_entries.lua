@@ -388,6 +388,49 @@ function M.time_fields(time)
   return start and { start = start, ["end"] = stop } or nil
 end
 
+-- What a line of the short form says for the two words of a pause; every other line is work.
+local LOG_WORDS = {
+  pause = "break",
+  ["break"] = "break",
+  mittag = "lunch_break",
+  mittagspause = "lunch_break",
+}
+-- A last word that only says that something begins here.
+local LOG_VERBS = { beginnen = true, beginn = true, start = true, starten = true }
+
+---The short form of a log line: `[HH:MM] <title> [beginnen] [#tag ...]`, or `[HH:MM] Pause`.
+---@param text any
+---@return { at?: string, type?: string, title: string, tags: string[] }|nil
+---@return string|nil err
+function M.parse_log(text)
+  if type(text) ~= "string" or text:find("%c") then
+    return nil, "the line must be one line of text"
+  end
+  local words = vim.split(vim.trim(text), "%s+", { trimempty = true })
+  local out = { tags = {} }
+  local h, m = (words[1] or ""):match("^(%d%d?):(%d%d)$")
+  if h then
+    out.at = ("%02d:%s"):format(tonumber(h), m)
+    if not model.is_time(out.at) then
+      return nil, "the time of the line is not HH:MM"
+    end
+    table.remove(words, 1)
+  end
+  while words[#words] and words[#words]:match("^#[%w_.%-]+$") do
+    table.insert(out.tags, 1, table.remove(words):sub(2))
+  end
+  if #words > 1 and LOG_VERBS[words[#words]:lower()] then
+    table.remove(words)
+  end
+  if #words == 0 then
+    return nil, "the line names nothing to begin"
+  end
+  local word = #words == 1 and LOG_WORDS[words[1]:lower()] or nil
+  out.type = word
+  out.title = word and "" or table.concat(words, " ")
+  return out
+end
+
 ---@class Tasks.TimeEntry
 ---@field n integer               # Place in the file, from 1.
 ---@field all_day boolean
