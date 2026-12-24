@@ -23,6 +23,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `done`, `reopen`, `move`, `rename` and `folderize` no longer read every file of the vault to find the links to the moved one: an
+  index of the link targets lies in the git folder of the checkout, and a file is read only when its times, size or file number
+  changed. `tasks_nvim.link_index`, spec `tasks_link_index_spec`. Task
+  `tasks.nvim/relink-follow-kosten-beim-verschieben-kalt-messen-und-bei`.
 - Claims on every machine: a vault with `claims.json` (`{ "schema": 1, "share": "origin" }`) keeps each claim as a git ref
   `refs/claims/<area>/<slug>` on `origin` too. `list`, `show`, `next` and `busy --fetch` show the claims of other machines, `claim`
   and the writes refuse them like local ones, `unclaim`, `done` and the end of a claim take them away everywhere. Without the

@@ -8,8 +8,8 @@
 ---
 --- `follow` runs after a move: the links of the files below `ROADMAP/`, `MEETINGS/` and `CONTACTS/` of every area that
 --- named a moved file (or a file in a moved folder) follow it, and so do the links of a moved file itself (its folder
---- changed). The history below `Backlog/` is not read on every move (it is the largest part of a vault): `repair`
---- covers it.
+--- changed). Only files that link to a moved one are read: `tasks_nvim.link_index` knows them. The history below
+--- `Backlog/` is not looked at on every move (it is the largest part of a vault): `repair` covers it.
 ---
 --- `repair` mends what is dead already: a relative link to a `.md` file that is not there is rewritten to the one file
 --- of that slug (`<slug>.md`, its folder form, or `YYYY-MM-DD_<slug>` in a Backlog), preferring the area the link
@@ -18,6 +18,7 @@
 --- Not its job: what a link is (`tasks_nvim.mdlinks`), wikilinks and ids in the frontmatter (`tasks_nvim.moves`).
 
 local fsio = require("tasks_nvim.fsio")
+local link_index = require("tasks_nvim.link_index")
 local mdlinks = require("tasks_nvim.mdlinks")
 local vault = require("tasks_nvim.vault")
 
@@ -329,7 +330,13 @@ function M.follow(root, moves, opts)
   for _, p in ipairs(opts.skip or {}) do
     skip[key(p)] = true
   end
-  -- a file's text is read only when it can hold such a link: the name of a moved file or folder, or it moved itself
+  -- which files link to a moved one says the index; without one (no git) each is read and searched for the name of a
+  -- moved file or folder. A file that moved itself is always worked out.
+  local index = link_index.open(root)
+  local gone = {}
+  for _, mv in ipairs(index and moves or {}) do
+    gone[#gone + 1] = index:name(mv.from)
+  end
   local needles = {}
   for _, mv in ipairs(moves) do
     local name = fsio.norm(mv.from):match("([^/]+)$")
@@ -353,25 +360,33 @@ function M.follow(root, moves, opts)
       seen[k] = true
       local old = map(path, moves, "to", "from")
       local moved = key(old) ~= k
-      local ok, err = pcall(apply, path, function(text)
-        if not moved then
-          local hit = false
-          for _, n in ipairs(needles) do
-            if text:find(n, 1, true) then
-              hit = true
-              break
+      local ok, err = pcall(function()
+        if index and not moved and not index:links_to(path, gone) then
+          return
+        end
+        apply(path, function(text)
+          if not moved and not index then
+            local hit = false
+            for _, n in ipairs(needles) do
+              if text:find(n, 1, true) then
+                hit = true
+                break
+              end
+            end
+            if not hit then
+              return text, {}
             end
           end
-          if not hit then
-            return text, {}
-          end
-        end
-        return M.rewrite(text, fsio.dirname(old), fsio.dirname(path), moves)
-      end, false, res)
+          return M.rewrite(text, fsio.dirname(old), fsio.dirname(path), moves)
+        end, false, res)
+      end)
       if not ok then
         res.errors[#res.errors + 1] = ("%s: %s"):format(path, tostring(err))
       end
     end
+  end
+  if index then
+    index:save()
   end
   return res
 end
