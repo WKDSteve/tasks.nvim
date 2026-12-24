@@ -7,7 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
-- `Backlog/README.md`: a `## TASKS` / `## FEATURES` section that `merge=union` left twice or with a stale count is folded into one by `tasks push` and by the next row added or removed (`mutate.readme_normalize`).
+- `Backlog/README.md`: a `## TASKS` / `## FEATURES` section that `merge=union` left twice or with a stale count is folded into one by `tasks push` and by the next row added or removed (`mutate.readme_normalize`). Code blocks, other tables, text and headings with more words stay as they are.
+- `tasks push` no longer replays the commits it carried when it brings the checkout to the remote: the replay could leave a local commit that doubled a section of the Backlog index again, which the next push sent once more.
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added

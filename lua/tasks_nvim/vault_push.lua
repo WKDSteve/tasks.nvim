@@ -17,8 +17,8 @@
 ---  3. render the index of every area the commits touch; a changed `TASKS.md` is committed (`tasks: refresh index`)
 ---  4. `git push origin HEAD:main`; when the remote moved (rejected), fetch and start again, up to
 ---     `ATTEMPTS` times; any other refusal (the hook) ends it with git's words
----  5. bring the checkout to `origin/main` (`git rebase --autostash`): the pushed commits drop out, uncommitted
----     files stay; a generated file that conflicts with the stash is rendered anew and the stash is dropped once
+---  5. bring the checkout to `origin/main` (`git rebase --autostash`): the pushed commits are dropped, not replayed
+---     (their changes are there), uncommitted files stay; a generated file that conflicts with the stash is rendered anew and the stash is dropped once
 ---     everything else in it is in the tree. The command does so in a linked worktree; in the main checkout, which
 ---     holds the uncommitted files of other sessions, only with `--sync`
 ---  6. remove the worktree with `git worktree remove` (tried a few times: on Windows a file another program holds
@@ -62,10 +62,11 @@ M.PAUSE_MS = 700
 
 ---@param dir string
 ---@param args string[]
+---@param env? table<string, string>  set on top of the ones every call gets
 ---@return string out
 ---@return string err
 ---@return integer code
-local function run(dir, args)
+local function run(dir, args, env)
   -- Only for a call that names files: git hands the switch on to its hooks, and the check before a push asks with
   -- patterns.
   local cmd = { "git", "-C", dir, "-c", "core.quotePath=false" }
@@ -81,7 +82,11 @@ local function run(dir, args)
       -- (`tasks_nvim.vault_hook`); every other rebase there it refuses
       {
         text = true,
-        env = { GIT_EDITOR = "true", GIT_TERMINAL_PROMPT = "0", TASKS_PUSH_SYNC = "1" },
+        env = vim.tbl_extend(
+          "force",
+          { GIT_EDITOR = "true", GIT_TERMINAL_PROMPT = "0", TASKS_PUSH_SYNC = "1" },
+          env or {}
+        ),
       }
     )
     :wait()
@@ -536,18 +541,52 @@ local function retryable(err)
   return false
 end
 
+---Rebase `top` onto `remote_ref` without the commits in `gone`, whose changes are there already. Replaying one is no
+---no-op when the push changed what it brought: `merge=union` then adds the lines of the Backlog index a second time,
+---without a conflict, and leaves a local commit that the next push would send again.
+---@param top string
+---@param remote_ref string
+---@param gone string[]  full SHAs
+---@return string out
+---@return string err
+---@return integer code
+local function rebase_without(top, remote_ref, gone)
+  if #gone == 0 then
+    return run(top, { "rebase", "--autostash", remote_ref })
+  end
+  -- git hands the todo list to this through its shell: each of these commits is marked `drop`
+  local edit = { "sed -i.bak" }
+  for _, sha in ipairs(gone) do
+    local short = sha:sub(1, 12)
+    edit[#edit + 1] = ("-e 's/^pick %s/drop %s/'"):format(short, short)
+  end
+  return run(top, {
+    "-c",
+    "core.abbrev=12",
+    "-c",
+    "rebase.abbreviateCommands=false",
+    "rebase",
+    "-i",
+    "--no-autosquash",
+    "--empty=drop",
+    "--autostash",
+    remote_ref,
+  }, { GIT_SEQUENCE_EDITOR = table.concat(edit, " ") })
+end
+
 ---After the push: the shared checkout onto `remote_ref`, the files of other sessions left as they are.
 ---@param top string
 ---@param prefix string
 ---@param remote_ref string
 ---@param notes string[]
+---@param gone string[]  local commits the remote has: they are not replayed
 ---@return string sync
-local function sync_checkout(top, prefix, remote_ref, notes)
+local function sync_checkout(top, prefix, remote_ref, notes, gone)
   if run(top, { "symbolic-ref", "-q", "--short", "HEAD" }) == "" then
     return "skipped (detached HEAD)"
   end
   local stash_before = run(top, { "rev-parse", "-q", "--verify", "refs/stash" })
-  local _, err, code = run(top, { "rebase", "--autostash", remote_ref })
+  local _, err, code = rebase_without(top, remote_ref, gone)
   -- A local commit that went out is replayed too when the push changed it (the rendered index): a conflict in a
   -- generated file is solved as in the push, the commit that ends up empty is skipped.
   for _ = 1, 30 do
@@ -1138,7 +1177,22 @@ function M.push(o)
     res.sync = "skipped (the main checkout is shared and stays as it is)"
   elseif o.sync ~= false then
     run(top, { "fetch", "-q", remote, branch })
-    res.sync = sync_checkout(top, prefix, remote_ref, res.notes)
+    -- what this push carried, and the local originals of earlier pushes: the remote has their changes
+    local skipped, gone = {}, {}
+    for _, sk in ipairs(res.skipped) do
+      skipped[sk.sha] = true
+    end
+    for _, sha in ipairs(todo) do
+      if not skipped[sha] then
+        gone[#gone + 1] = sha
+      end
+    end
+    for _, l in ipairs(left_out) do
+      if l.why:find("^its patch is on ") then
+        gone[#gone + 1] = l.sha
+      end
+    end
+    res.sync = sync_checkout(top, prefix, remote_ref, res.notes, gone)
     if #res.skipped > 0 and res.sync:find("^failed: conflict in ") then
       -- the commit that could not be picked cannot be rebased either: the push did its job, the checkout stays as it
       -- was (the rebase was aborted) and keeps the skipped commit for a rebase by hand

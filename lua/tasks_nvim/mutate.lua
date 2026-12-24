@@ -2514,19 +2514,160 @@ end
 ---@param line string
 ---@return boolean
 local function is_separator(line)
-  return line:match("^|%s*%-%-%-") ~= nil
+  return line:match("^|[|:%- \t]*$") ~= nil and line:match("^|%s*:?%-%-") ~= nil
 end
 
----A row of the table of a section: neither its head nor its separator.
+---The head of the index table of a `Backlog/README.md`, in the two languages of the vaults.
 ---@param line string
 ---@return boolean
-local function is_index_row(line)
-  return line:match("^|") ~= nil and not is_separator(line) and not line:match("^|%s*Datei%s*|")
+local function is_index_head(line)
+  local cells = line:gsub("%s", "")
+  return cells == "|Datei|Inhalt|" or cells == "|File|Content|"
+end
+
+---The file a row of the index links, `nil` for any other line.
+---@param line string
+---@return string|nil
+local function entry_key(line)
+  if line:sub(1, 1) ~= "|" then
+    return nil
+  end
+  return line:match("%]%((%./TASKS/[^)]+)%)") or line:match("%]%((%./FEATURES/[^)]+)%)")
+end
+
+---The bucket of a heading that is nothing but `## TASKS (N)` / `## FEATURES (N)`: a heading with more words is one the
+---writer of the file made, and its section is not folded into another.
+---@param line string
+---@return string|nil
+local function index_bucket(line)
+  local name, rest = line:match("^##%s+(%u+)(.*)$")
+  if name ~= "TASKS" and name ~= "FEATURES" then
+    return nil
+  end
+  rest = trim(rest)
+  if rest == "" or rest:match("^%(%d*%)$") then
+    return name
+  end
+  return nil
+end
+
+---Which lines belong to a fenced code block, the fences included.
+---@param lines string[]
+---@return table<integer, boolean>
+local function fenced_lines(lines)
+  local code, fence = {}, nil
+  for i, line in ipairs(lines) do
+    local mark, info = line:match("^ ? ? ?(```+)([^`]*)$")
+    if not mark then
+      mark, info = line:match("^ ? ? ?(~~~+)(.*)$")
+    end
+    if fence then
+      code[i] = true
+      if
+        mark
+        and mark:sub(1, 1) == fence:sub(1, 1)
+        and #mark >= #fence
+        and trim(info --[[@as string]]) == ""
+      then
+        fence = nil
+      end
+    elseif mark then
+      fence, code[i] = mark, true
+    end
+  end
+  return code
+end
+
+---@class Tasks.IndexSection
+---@field heading string
+---@field bucket string|nil
+---@field lines string[]
+---@field code table<integer, boolean>  which of `lines` are code
+---@field drop boolean|nil
+
+---@class Tasks.IndexParts
+---@field rows string[]  the rows of the index table(s)
+---@field head string[]|nil  the first table head with its separator
+---@field heads integer  how many table heads there are
+---@field split boolean  text stands between two index tables
+---@field placeholder boolean
+---@field before string[]  the lines above the first table
+---@field after string[]  the other lines that are no part of the index table
+
+---Take a section apart. A table counts as the index table when it has the index head or a row that links a file of the
+---Backlog; any other table is text, as is a code block.
+---@param section Tasks.IndexSection
+---@return Tasks.IndexParts
+local function index_parts(section)
+  local lines, code = section.lines, section.code
+  ---@type Tasks.IndexParts
+  local parts =
+    { rows = {}, heads = 0, split = false, placeholder = false, before = {}, after = {} }
+  local started, text_since = false, false
+  local i = 1
+  while i <= #lines do
+    local last, is_index = i, false
+    if not code[i] and lines[i]:sub(1, 1) == "|" then
+      while last < #lines and not code[last + 1] and lines[last + 1]:sub(1, 1) == "|" do
+        last = last + 1
+      end
+      for j = i, last do
+        is_index = is_index or entry_key(lines[j]) ~= nil or is_index_head(lines[j])
+      end
+    end
+    if is_index then
+      parts.split = parts.split or text_since
+      for j = i, last do
+        local line = lines[j]
+        if j < last and is_separator(lines[j + 1]) and not entry_key(line) then
+          parts.heads = parts.heads + 1
+          parts.head = parts.head or { line, lines[j + 1] }
+        elseif not is_separator(line) and not is_index_head(line) then
+          parts.rows[#parts.rows + 1] = line
+        end
+      end
+      started = true
+    elseif not code[i] and trim(lines[i]) == "_noch leer_" then
+      parts.placeholder, started = true, true
+    else
+      local list = started and parts.after or parts.before
+      for j = i, last do
+        list[#list + 1] = lines[j]
+        text_since = text_since or (started and trim(lines[j]) ~= "")
+      end
+    end
+    i = last + 1
+  end
+  return parts
+end
+
+---Add the lines of `block`, without the blank ones around it, to `list`, unless the same block is there already.
+---@param list string[][]
+---@param seen table<string, boolean>
+---@param block string[]
+local function add_block(list, seen, block)
+  local from, to = 1, #block
+  while from <= to and trim(block[from]) == "" do
+    from = from + 1
+  end
+  while to >= from and trim(block[to]) == "" do
+    to = to - 1
+  end
+  if from > to then
+    return
+  end
+  local kept = vim.list_slice(block, from, to)
+  local key = table.concat(kept, "\n")
+  if not seen[key] then
+    seen[key] = true
+    list[#list + 1] = kept
+  end
 end
 
 ---Fold the `## FEATURES` / `## TASKS` sections of a `Backlog/README.md` text so that each is there once with the right
 ---count. `merge=union` keeps both sides of a changed heading, which leaves a section twice or with a stale count. A row
----for a file that is listed twice stays once (the first); lines that are no table stay. Sound text is returned as is.
+---for a file that is listed twice stays once (the first). Code blocks, other tables, text and other headings stay as
+---they are (the text of a folded section keeps its place above or below the table). Sound text is returned as is.
 ---@param text string
 ---@return string text
 ---@return boolean changed
@@ -2538,13 +2679,12 @@ function M.readme_normalize(text)
     body = body:sub(1, -2)
   end
 
+  local all = vim.split(body, "\n", { plain = true })
+  local code = fenced_lines(all)
   local preamble, sections, groups, current = {}, {}, {}, nil
-  for _, line in ipairs(vim.split(body, "\n", { plain = true })) do
-    if line:match("^##%s") then
-      current = { heading = line, lines = {}, bucket = line:match("^##%s+(%u+)%f[%W]") }
-      if current.bucket ~= "FEATURES" and current.bucket ~= "TASKS" then
-        current.bucket = nil
-      end
+  for i, line in ipairs(all) do
+    if not code[i] and line:match("^##?%s") then
+      current = { heading = line, lines = {}, code = {}, bucket = index_bucket(line) }
       sections[#sections + 1] = current
       if current.bucket then
         groups[current.bucket] = groups[current.bucket] or {}
@@ -2552,67 +2692,66 @@ function M.readme_normalize(text)
       end
     elseif current then
       current.lines[#current.lines + 1] = line
+      current.code[#current.lines] = code[i]
     else
       preamble[#preamble + 1] = line
     end
   end
 
-  local changed = false
+  local changed, folded = false, false
   for bucket, group in pairs(groups) do
     local first = group[1]
-    local separators = 0
-    for _, section in ipairs(group) do
-      for _, line in ipairs(section.lines) do
-        separators = separators + (is_separator(line) and 1 or 0)
-      end
-    end
-    if #group == 1 and separators <= 1 then
-      local count = 0
-      for _, line in ipairs(first.lines) do
-        count = count + (is_index_row(line) and 1 or 0)
-      end
+    local parts = vim.tbl_map(index_parts, group)
+    local one = parts[1]
+    -- one section with two heads right after each other is two sides of a merge as well; with text between the tables
+    -- somebody made it that way
+    if #group == 1 and (one.heads <= 1 or one.split) then
       local stated = tonumber(first.heading:match("%((%d+)%)"))
-      if stated and stated ~= count then
-        first.heading = ("## %s (%d)"):format(bucket, count)
+      local known = #one.rows > 0 or one.heads > 0 or one.placeholder
+      if stated and known and stated ~= #one.rows then
+        first.heading = ("## %s (%d)"):format(bucket, #one.rows)
         changed = true
       end
     else
-      local rows, rest, seen = {}, {}, {}
-      for _, section in ipairs(group) do
-        for _, line in ipairs(section.lines) do
-          if is_index_row(line) then
-            local key = line:match("%]%((%./[^)]+)%)") or line
-            if not seen[key] then
-              seen[key] = true
-              rows[#rows + 1] = line
-            end
-          elseif
-            trim(line) ~= ""
-            and trim(line) ~= "_noch leer_"
-            and not line:match("^|")
-            and not seen[line]
-          then
-            seen[line] = true
-            rest[#rest + 1] = line
+      local rows, seen, head = {}, {}, nil
+      local before, after, blocks = {}, {}, {}
+      for n, section in ipairs(group) do
+        head = head or parts[n].head
+        for _, row in ipairs(parts[n].rows) do
+          local key = entry_key(row) or row
+          if not seen[key] then
+            seen[key] = true
+            rows[#rows + 1] = row
           end
         end
         section.drop = section ~= first
       end
-      first.heading = ("## %s (%d)"):format(bucket, #rows)
+      for _, p in ipairs(parts) do
+        add_block(before, blocks, p.before)
+      end
+      for _, p in ipairs(parts) do
+        add_block(after, blocks, p.after)
+      end
+
       local lines = { "" }
+      for _, block in ipairs(before) do
+        vim.list_extend(lines, block)
+        lines[#lines + 1] = ""
+      end
       if #rows > 0 then
-        vim.list_extend(lines, { "| Datei | Inhalt |", "|---|---|" })
+        vim.list_extend(lines, head or { "| Datei | Inhalt |", "|---|---|" })
         vim.list_extend(lines, rows)
       else
         lines[#lines + 1] = "_noch leer_"
       end
-      if #rest > 0 then
+      for _, block in ipairs(after) do
         lines[#lines + 1] = ""
-        vim.list_extend(lines, rest)
+        vim.list_extend(lines, block)
       end
       lines[#lines + 1] = ""
+      first.heading = ("## %s (%d)"):format(bucket, #rows)
       first.lines = lines
-      changed = true
+      changed, folded = true, true
     end
   end
   if not changed then
@@ -2626,7 +2765,7 @@ function M.readme_normalize(text)
       vim.list_extend(out, section.lines)
     end
   end
-  while out[#out] == "" do
+  while folded and out[#out] == "" do
     out[#out] = nil
   end
   local joined = table.concat(out, "\n") .. (trailing and "\n" or "")

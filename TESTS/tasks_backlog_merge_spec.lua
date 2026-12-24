@@ -63,6 +63,66 @@ return function(H)
   local removed = mutate.readme_remove_row(twice, "TASKS", "b.md")
   eq(removed, head .. section(2, row("c"), row("a")) .. tail, "a row of the second section")
 
+  -- ── what is no doubled section stays ──────────────────────────────────
+  ---@param ... string
+  local function doc(...)
+    return table.concat({ ... }, "\n") .. "\n"
+  end
+  ---@param text string
+  ---@param message string
+  local function untouched_by_fold(text, message)
+    local got, did = mutate.readme_normalize(text)
+    eq(did, false, message)
+    eq(got, text, message)
+  end
+  local th, ts = "| Datei | Inhalt |", "|---|---|"
+
+  untouched_by_fold(
+    doc("## TASKS (1)", "", "| File | Content |", "| --- | --- |", row("a")),
+    "the English head is no row"
+  )
+  untouched_by_fold(
+    doc("## TASKS (1)", "", th, "|:---|---:|", row("a")),
+    "an aligned separator is no row"
+  )
+  untouched_by_fold(
+    doc("## TASKS (1)", "", th, ts, row("a"), "", "```md", "## TASKS (0)", th, ts, "```"),
+    "a heading in a code block is none"
+  )
+  untouched_by_fold(
+    doc("## TASKS (1)", "", th, ts, row("a"), "", "| Kurz | Lang |", ts, "| x | y |"),
+    "another table is not part of the index"
+  )
+  untouched_by_fold(
+    doc("## TASKS (1)", "", th, ts, row("a"), "", "## TASKS (by hand)", "", "A note."),
+    "a heading with more words is its own section"
+  )
+  untouched_by_fold(
+    doc("## TASKS (2)", "", th, ts, row("a"), "", "### Older", "", th, ts, row("b")),
+    "two tables somebody put text between"
+  )
+
+  -- the text of a folded section keeps its blank lines, its code blocks and its side of the table
+  local intro = { "```", "a", "", "a", "```", "", "See below." }
+  local function with_text(name)
+    local lines = vim.list_extend({ "## TASKS (1)", "" }, intro)
+    return vim.list_extend(lines, { "", th, ts, row(name), "", "After.", "" })
+  end
+  local both = vim.list_extend(with_text("a"), with_text("b"))
+  local want = vim.list_extend({ "## TASKS (2)", "" }, intro)
+  vim.list_extend(want, { "", th, ts, row("a"), row("b"), "", "After." })
+  local got = mutate.readme_normalize(doc(unpack(both)))
+  eq(got, doc(unpack(want)), "text of a folded section")
+  untouched_by_fold(got, "folding twice changes nothing")
+
+  local english = doc("## TASKS (1)", "", "| File | Content |", "| --- | --- |", row("a"))
+    .. doc("## TASKS (1)", "", th, ts, row("b"))
+  eq(
+    mutate.readme_normalize(english),
+    doc("## TASKS (2)", "", "| File | Content |", "| --- | --- |", row("a"), row("b")),
+    "one head for both, and no head among the rows"
+  )
+
   -- ── tasks push ────────────────────────────────────────────────────────
   local R =
     dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/vault_remote_fixture.lua")(H)
@@ -92,7 +152,7 @@ return function(H)
   H.write(root .. readme, mutate.readme_add_row(H.read(root .. readme), "TASKS", "c.md", row("c")))
   commit(root, "finish c")
 
-  local code, said = run(root, { "push" })
+  local code, said = run(root, { "push", "--sync" })
   eq(code, 0, "push: " .. said)
   local remote = git(bare, { "show", "main:lib.nvim/Backlog/README.md" })
   local _, headings_there = remote:gsub("## TASKS %(", "")
@@ -101,4 +161,46 @@ return function(H)
   for _, name in ipairs({ "a", "b", "c" }) do
     ok(remote:find(row(name), 1, true), "row " .. name)
   end
+  eq(git(root, { "log", "--format=%s", "origin/main..HEAD" }), "", "no commit is left behind")
+  eq(vim.trim(H.read(root .. readme)), remote, "the checkout has what the remote has")
+
+  -- a push that did not sync leaves the original; the next one must not replay it onto the folded index either
+  ---@param dir string
+  ---@param name string
+  local function finish(dir, name)
+    H.write(dir .. readme, mutate.readme_add_row(H.read(dir .. readme), "TASKS", name, row(name)))
+    H.write(dir .. "/lib.nvim/note-" .. name .. ".md", name .. "\n")
+    git(dir, { "add", "--", "lib.nvim/note-" .. name .. ".md" })
+    commit(dir, "finish " .. name)
+  end
+  eq(select(2, git(other, { "pull", "-q", "--rebase" })), 0, "the other session catches up again")
+  finish(other, "d.md")
+  eq(select(2, git(other, { "push", "-q", "origin", "main" })), 0, "the other session pushes again")
+  finish(root, "e.md")
+  code, said = run(root, { "push" })
+  eq(code, 0, "push without sync: " .. said)
+
+  H.write(root .. "/lib.nvim/theirs.txt", "not mine\n")
+  git(root, { "add", "--", "lib.nvim/theirs.txt" })
+  local _, committed = git(root, {
+    "commit",
+    "-q",
+    "--author=x <x@example.org>",
+    "-m",
+    "of another author",
+  })
+  eq(committed, 0, "a commit of another author")
+  finish(root, "f.md")
+  -- a row another session has not committed yet
+  H.write(root .. readme, mutate.readme_add_row(H.read(root .. readme), "TASKS", "g.md", row("g")))
+
+  code, said = run(root, { "push", "--sync" })
+  eq(code, 0, "second push: " .. said)
+  eq(
+    git(root, { "log", "--format=%s", "origin/main..HEAD" }),
+    "of another author",
+    "only the commit that did not go out is left"
+  )
+  local tree = H.read(root .. readme)
+  ok(tree:find(row("g"), 1, true), "the uncommitted row stays: " .. tree)
 end
