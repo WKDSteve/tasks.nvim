@@ -12,6 +12,8 @@ the version is not tagged yet (the repository is not published).
 - `--vault=.` and the vault of a linked worktree are the working directory, also when a folder on the way is called `$NAME`.
 - A code reference, `:Tasks sheet-run` and the jobs for the agent name the repository and the vault they are about, also when a
   folder on the way is called `$NAME`.
+- `--to=file:<path>` asks before it replaces a file also when the value of a variable in the path holds another `$NAME`, and when
+  the path cannot be resolved.
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added
