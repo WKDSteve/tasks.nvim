@@ -291,4 +291,49 @@ return function(H)
   for name in vim.fs.dir(root) do
     ok(not name:find("^time%-types%.json."), "left behind: " .. name)
   end
+
+  -- ── a refusal names the field ──
+  H.write(FILE, '{ "version": 1 }\n')
+  local untouched = text()
+  local whole = { category = "work_time", label = L }
+  for _, case in ipairs({
+    { "type", "Bad Name", whole, "name" },
+    { "type", "work_time", whole, "name" },
+    { "type", "break", whole, "category" },
+    { "type", "choir", { label = L }, "category" },
+    { "type", "choir", { category = "gone", label = L }, "category" },
+    { "type", "choir", { category = "work_time" }, "label" },
+    { "type", "choir", { category = "work_time", label = { de = "Chor" } }, "label.en" },
+    { "type", "choir", { category = "work_time", label = { de = " ", en = "Choir" } }, "label.de" },
+    { "type", "choir", { category = "work_time", label = { fr = "x" } }, "label" },
+    { "type", "choir", { category = "work_time", label = L, mark = "too long" }, "mark" },
+    {
+      "type",
+      "choir",
+      { category = "work_time", label = L, counts_as_work = "x" },
+      "counts_as_work",
+    },
+    {
+      "type",
+      "choir",
+      { category = "work_time", label = L, reduces_target = 1 },
+      "reduces_target",
+    },
+    { "type", "choir", { category = "work_time", label = L, hidden = "x" }, "hidden" },
+    { "type", "choir", { category = "work_time", label = L, at = 7 }, "at" },
+    { "type", "choir", { category = "work_time", label = L, colour = 1 }, "colour" },
+    { "type", "volunteer", {}, nil },
+    { "category", "work_time", { colour = 2 }, "colour" },
+    { "category", "pto", { counts_as = "none", label = L }, "name" },
+    { "category", "music", { label = L }, "counts_as" },
+    { "category", "music", { counts_as = "none", label = L, colour = 13 }, "colour" },
+    { "category", "music", { counts_as = "none" }, "label" },
+  }) do
+    local entry = now(("time_%s_set"):format(case[1]), case[2], case[3])
+    local what = vim.inspect(case)
+    eq(entry.ok, false, what)
+    eq(entry.error.code, "invalid_argument", what)
+    eq((entry.error.details or {}).field, case[4], what .. entry.error.message)
+  end
+  eq(text(), untouched)
 end

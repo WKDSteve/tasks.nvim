@@ -364,11 +364,13 @@ local function apply(data, kind, name, patch)
           safe.one_line(tostring(k), 40),
           kind,
           table.concat(vim.list_slice(spec.keys, 2), ", ")
-        )
+        ),
+        { field = safe.one_line(tostring(k), 40) }
       )
     elseif builtin and k ~= "hidden" then
       return bad(
-        ("the %s '%s' is built in: it can only be hidden or shown (hidden)"):format(kind, name)
+        ("the %s '%s' is built in: it can only be hidden or shown (hidden)"):format(kind, name),
+        { field = k }
       )
     end
   end
@@ -381,7 +383,7 @@ local function apply(data, kind, name, patch)
     end
     if k == "hidden" then
       if v ~= nil and type(v) ~= "boolean" then
-        return bad("hidden must be true or false")
+        return bad("hidden must be true or false", { field = "hidden" })
       end
       before.hidden = vim.tbl_contains(hidden_names(data, kind), name)
     elseif k ~= "at" then
@@ -393,7 +395,7 @@ local function apply(data, kind, name, patch)
       if k == "label" and type(v) == "table" then
         for lang in pairs(v) do
           if lang ~= "de" and lang ~= "en" then
-            return bad('label must be { "de": …, "en": … }')
+            return bad('label must be { "de": …, "en": … }', { field = "label" })
           end
         end
       end
@@ -413,7 +415,7 @@ local function apply(data, kind, name, patch)
   if patch.at ~= nil and patch.at ~= vim.NIL then
     local to = patch.at
     if type(to) ~= "number" or to % 1 ~= 0 or to < 1 or to > #list then
-      return bad(("at must be a place from 1 to %d"):format(#list))
+      return bad(("at must be a place from 1 to %d"):format(#list), { field = "at" })
     end
     local from = place(list, name) --[[@as integer]]
     before.at = from
@@ -444,7 +446,8 @@ function M.change(root, kind, name, patch, opts)
       ("the name of a %s is lower-case letters, digits and _, a letter first, at most %d"):format(
         kind,
         te.MAX_TYPE
-      )
+      ),
+      { field = "name" }
     )
   end
   if opts.if_match == nil then
@@ -513,9 +516,9 @@ function M.change(root, kind, name, patch, opts)
     end
     local text = M.render(data)
     -- the version is the reader's to accept: what it would refuse or leave out never gets into the file
-    local book, notes, derr = time_types.decode(text)
+    local book, notes, derr, _, field = time_types.decode(text)
     if not book or #notes > 0 then
-      return bad(derr or notes[1])
+      return bad(derr or notes[1], field and { field = field } or nil)
     end
     if #text > time_types.MAX_FILE_BYTES then
       return nil,

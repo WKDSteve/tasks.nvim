@@ -5165,7 +5165,7 @@ export interface OperationError {
      */
     hint?: string;
     /**
-     * A word that must be kebab-case (a phase, an entry of the phases) was not: the field it was given for (`phase`).
+     * A word that must be kebab-case (a phase, an entry of the phases) was not: the field it was given for (`phase`). Of `time_type_set` and `time_category_set`: the field whose value is refused (`name` for the `id`, a key of the `patch`, `label.de`, `label.en`), absent when it is no single field.
      */
     field?: string;
     /**

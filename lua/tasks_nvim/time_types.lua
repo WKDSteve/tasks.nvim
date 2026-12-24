@@ -141,9 +141,10 @@ end
 ---@param v any
 ---@return { de: string, en: string }|nil
 ---@return string|nil err
+---@return string|nil field
 local function label_of(v)
   if not is_object(v) or foreign_key(v, { de = true, en = true }) then
-    return nil, 'label must be { "de": …, "en": … }'
+    return nil, 'label must be { "de": …, "en": … }', "label"
   end
   for _, lang in ipairs({ "de", "en" }) do
     if not is_text(v[lang], M.MAX_LABEL) then
@@ -151,7 +152,8 @@ local function label_of(v)
         ("label.%s must be a text of 1 to %d characters without control or invisible ones"):format(
           lang,
           M.MAX_LABEL
-        )
+        ),
+        "label." .. lang
     end
   end
   return { de = v.de, en = v.en }, nil
@@ -244,9 +246,10 @@ end
 ---@param max integer
 ---@param notes string[]
 ---@param twice table<string, table<integer, string>>  `keys_given_twice(...).entries`
----@param take fun(v: any): string|nil
+---@param fields table<integer, string>  per place in `notes`: the field of the entry that is wrong
+---@param take fun(v: any): string|nil, string|nil
 ---@return string|nil err  the value is no list at all
-local function each(data, key, what, max, notes, twice, take)
+local function each(data, key, what, max, notes, twice, fields, take)
   local list = data[key]
   if list == nil then
     return nil
@@ -260,17 +263,18 @@ local function each(data, key, what, max, notes, twice, take)
       break
     end
     local double = twice[key] and twice[key][i]
-    local err
+    local err, field
     if not is_object(v) then
       err = "expected an object"
     elseif double then
       err = ("the key %s is given twice"):format(shown(double))
     else
-      err = take(v)
+      err, field = take(v)
     end
     if err then
       local name = is_object(v) and v.name ~= nil and (" " .. shown(v.name)) or ""
       notes[#notes + 1] = ("%s %d%s: %s"):format(what, i, name, err)
+      fields[#notes] = field
     end
   end
   return nil
@@ -359,6 +363,7 @@ end
 ---@return string[] notes  entries left out
 ---@return string|nil err  the text is no such file at all
 ---@return table|nil data  what the text says; with `notes` also what was left out
+---@return string|nil field  what the first note is about, when it is one field of an entry (`mark`, `label.de`)
 function M.decode(text)
   -- an editor of Windows may write a byte order mark
   text = text:gsub("^\239\187\191", "")
@@ -381,6 +386,7 @@ function M.decode(text)
   local book, notes = copy_of_builtin(), {}
   local counts_as = vim.deepcopy(M.BUILTIN_COUNTS_AS)
   local own_categories, own_types = {}, {}
+  local fields = {} ---@type table<integer, string>
   local err = each(
     data,
     "categories",
@@ -388,6 +394,7 @@ function M.decode(text)
     M.MAX_CATEGORIES,
     notes,
     twice.entries,
+    fields,
     function(v)
       local unknown = foreign_key(v, CATEGORY_KEYS)
       if unknown then
@@ -395,10 +402,10 @@ function M.decode(text)
       end
       local nerr = name_error(v.name, own_categories)
       if nerr then
-        return nerr
+        return nerr, "name"
       end
       if type(v.counts_as) ~= "string" or not M.COUNTS_AS[v.counts_as] then
-        return "counts_as must be work, break, absence or none"
+        return "counts_as must be work, break, absence or none", "counts_as"
       end
       local colour = v.colour
       if
@@ -410,11 +417,11 @@ function M.decode(text)
           and colour <= M.MAX_COLOUR
         )
       then
-        return ("colour must be a number from 1 to %d"):format(M.MAX_COLOUR)
+        return ("colour must be a number from 1 to %d"):format(M.MAX_COLOUR), "colour"
       end
-      local label, lerr = label_of(v.label)
+      local label, lerr, lfield = label_of(v.label)
       if not label then
-        return lerr
+        return lerr, lfield
       end
       own_categories[v.name] = true
       counts_as[v.name] = v.counts_as
@@ -431,30 +438,30 @@ function M.decode(text)
   if err then
     return nil, {}, err
   end
-  err = each(data, "types", "type", M.MAX_TYPES, notes, twice.entries, function(v)
+  err = each(data, "types", "type", M.MAX_TYPES, notes, twice.entries, fields, function(v)
     local unknown = foreign_key(v, TYPE_KEYS)
     if unknown then
       return "unknown key " .. shown(unknown)
     end
     local nerr = name_error(v.name, own_types)
     if nerr then
-      return nerr
+      return nerr, "name"
     end
     local effect = type(v.category) == "string" and M.COUNTS_AS[counts_as[v.category] or ""]
     if not effect then
-      return ("category %s is not known"):format(shown(v.category))
+      return ("category %s is not known"):format(shown(v.category)), "category"
     end
     for _, flag in ipairs({ "counts_as_work", "reduces_target" }) do
       if v[flag] ~= nil and type(v[flag]) ~= "boolean" then
-        return flag .. " must be true or false"
+        return flag .. " must be true or false", flag
       end
     end
     if v.mark ~= nil and (not is_text(v.mark, M.MAX_MARK) or v.mark:find("%s")) then
-      return ("mark must be 1 to %d characters without a blank"):format(M.MAX_MARK)
+      return ("mark must be 1 to %d characters without a blank"):format(M.MAX_MARK), "mark"
     end
-    local label, lerr = label_of(v.label)
+    local label, lerr, lfield = label_of(v.label)
     if not label then
-      return lerr
+      return lerr, lfield
     end
     local name = v.name
     own_types[name] = true
@@ -476,7 +483,7 @@ function M.decode(text)
   if err then
     return nil, {}, err
   end
-  return book, notes, nil, data
+  return book, notes, nil, data, fields[1]
 end
 
 ---The file as it is now, not what an open read scope remembers (`load`): for a write, under the lock of the file.

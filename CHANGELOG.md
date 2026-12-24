@@ -46,7 +46,7 @@ the version is not tagged yet (the repository is not published).
 - `tasks-export/1` (additive, capabilities `time_type_list`, `time_types_edit`): the types and categories of `time-types.json` can be written.
   `tasks.time_type_list` reads them with the version of the file; `time_type_set`, `time_type_remove`, `time_category_set` and
   `time_category_remove` make, change, hide and remove one, only on that version and all or nothing. A file with a fault
-  is not written, what is used is not removed, and `affected` says which entries count otherwise afterwards. In the CLI
+  is not written, what is used is not removed, `details.field` names the field refused, and `affected` says which entries count otherwise afterwards. In the CLI
   `tasks time types`, `tasks time type|category add|set|remove`, in Neovim `:Tasks time types`. Specs
   `tasks_time_types_write_spec`, `tasks_time_types_cmd_spec`. Task
   `tasks.nvim/eigene-zeit-kategorien-und-zeit-typen-anlegen-und-aendern`.
