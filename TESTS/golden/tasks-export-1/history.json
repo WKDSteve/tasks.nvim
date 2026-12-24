@@ -1,10 +1,11 @@
 {
-  "digest": "sha256:87cf9df49a586217",
+  "digest": "sha256:fd2e779fd043199c",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
     "version": "0.1.0-test"
   },
+  "events": [],
   "first": "2025-12-30",
   "generated_at": "2026-01-01T00:00:00Z",
   "incomplete": [

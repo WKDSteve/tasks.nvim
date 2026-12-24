@@ -108,6 +108,7 @@ M.CAPABILITIES = {
   "hello",
   "history",
   "history_dimensions",
+  "history_events",
   "icon",
   "if_match",
   "intent",
@@ -3202,6 +3203,22 @@ function M.history(params, opts)
       count(created, entry.task.created)
       count(done, entry.done)
     end
+    -- the events need the whole vault (a stage is done only when no area has an open task of it)
+    local all_open, all_finished = open, finished
+    if area_set ~= nil then
+      all_open, all_finished = window_files(root, nil, {})
+    end
+    local events = require("tasks_nvim.history_events").collect({
+      root = root,
+      open = all_open,
+      finished = all_finished,
+      since = since,
+      ["until"] = until_,
+      areas = area_set,
+    })
+    for i, event in ipairs(events) do
+      events[i] = json.object(event)
+    end
     local read = history.read(root)
     local levels = history.levels(read.rows, since, until_, area_set)
     for _, p in ipairs(read.problems) do
@@ -3251,6 +3268,7 @@ function M.history(params, opts)
     doc.first = levels.first
     doc.last = levels.last
     doc.points = json.memo(points)
+    doc.events = events
     doc.incomplete = incomplete
     return seal(doc, nil), nil
   end)

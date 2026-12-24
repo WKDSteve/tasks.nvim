@@ -1,11 +1,12 @@
 {
   "area": "lib.nvim",
-  "digest": "sha256:eb957b97df829599",
+  "digest": "sha256:7005fa9b0c7b073b",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
     "version": "0.1.0-test"
   },
+  "events": [],
   "first": "2025-12-30",
   "generated_at": "2026-01-01T00:00:00Z",
   "incomplete": [

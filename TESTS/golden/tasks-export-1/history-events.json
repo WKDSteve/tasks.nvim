@@ -1,0 +1,538 @@
+{
+  "digest": "sha256:d135374c25c58d52",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "events": [
+    {
+      "area": "lib.nvim",
+      "day": "2026-03-03",
+      "id": "lib.nvim/reach",
+      "kind": "phase_done",
+      "phase": "first",
+      "project": "lib.nvim/goal"
+    },
+    {
+      "area": "lib.nvim",
+      "day": "2026-03-05",
+      "id": "lib.nvim/reach",
+      "kind": "plan_done",
+      "project": "lib.nvim/goal"
+    },
+    {
+      "area": "lib.nvim",
+      "day": "2026-03-06",
+      "id": "lib.nvim/goal",
+      "kind": "project_done"
+    }
+  ],
+  "first": "2025-12-30",
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [
+    "_Telemetry/history/2026-01.jsonl:2: no JSON object"
+  ],
+  "kind": "tasks.history",
+  "last": "2026-02-03",
+  "plugin": "tasks.nvim",
+  "points": [
+    {
+      "by_actor": {
+        "cdx": 4,
+        "me": 1,
+        "none": 2,
+        "pair": 0
+      },
+      "by_effort": {
+        "L": 0,
+        "M": 2,
+        "S": 1,
+        "XL": 0,
+        "XS": 0,
+        "days": 1,
+        "none": 3
+      },
+      "by_kind": {
+        "bug": 1,
+        "feature": 3,
+        "idea": 0,
+        "none": 2,
+        "research": 0,
+        "task": 1
+      },
+      "by_prio": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "none": 3
+      },
+      "by_severity": {
+        "critical": 0,
+        "high": 1,
+        "low": 0,
+        "medium": 0,
+        "none": 6
+      },
+      "by_state": {
+        "decision": 1,
+        "freed": 0,
+        "parked": 1,
+        "ready": 3,
+        "stuck": 1,
+        "waiting": 1
+      },
+      "by_status": {
+        "blocked": 1,
+        "decision": 1,
+        "doing": 1,
+        "open": 3,
+        "parked": 1
+      },
+      "by_value": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 0,
+        "5": 1,
+        "none": 4
+      },
+      "created": 0,
+      "day": "2026-03-01",
+      "done": 0,
+      "effort_days": 5,
+      "open": 7,
+      "recorded": false,
+      "value": 12,
+      "with_effort": 3,
+      "with_value": 4
+    },
+    {
+      "by_actor": {
+        "cdx": 4,
+        "me": 1,
+        "none": 2,
+        "pair": 0
+      },
+      "by_effort": {
+        "L": 0,
+        "M": 2,
+        "S": 1,
+        "XL": 0,
+        "XS": 0,
+        "days": 1,
+        "none": 3
+      },
+      "by_kind": {
+        "bug": 1,
+        "feature": 3,
+        "idea": 0,
+        "none": 2,
+        "research": 0,
+        "task": 1
+      },
+      "by_prio": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "none": 3
+      },
+      "by_severity": {
+        "critical": 0,
+        "high": 1,
+        "low": 0,
+        "medium": 0,
+        "none": 6
+      },
+      "by_state": {
+        "decision": 1,
+        "freed": 0,
+        "parked": 1,
+        "ready": 3,
+        "stuck": 1,
+        "waiting": 1
+      },
+      "by_status": {
+        "blocked": 1,
+        "decision": 1,
+        "doing": 1,
+        "open": 3,
+        "parked": 1
+      },
+      "by_value": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 0,
+        "5": 1,
+        "none": 4
+      },
+      "created": 0,
+      "day": "2026-03-02",
+      "done": 1,
+      "effort_days": 5,
+      "open": 7,
+      "recorded": false,
+      "value": 12,
+      "with_effort": 3,
+      "with_value": 4
+    },
+    {
+      "by_actor": {
+        "cdx": 4,
+        "me": 1,
+        "none": 2,
+        "pair": 0
+      },
+      "by_effort": {
+        "L": 0,
+        "M": 2,
+        "S": 1,
+        "XL": 0,
+        "XS": 0,
+        "days": 1,
+        "none": 3
+      },
+      "by_kind": {
+        "bug": 1,
+        "feature": 3,
+        "idea": 0,
+        "none": 2,
+        "research": 0,
+        "task": 1
+      },
+      "by_prio": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "none": 3
+      },
+      "by_severity": {
+        "critical": 0,
+        "high": 1,
+        "low": 0,
+        "medium": 0,
+        "none": 6
+      },
+      "by_state": {
+        "decision": 1,
+        "freed": 0,
+        "parked": 1,
+        "ready": 3,
+        "stuck": 1,
+        "waiting": 1
+      },
+      "by_status": {
+        "blocked": 1,
+        "decision": 1,
+        "doing": 1,
+        "open": 3,
+        "parked": 1
+      },
+      "by_value": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 0,
+        "5": 1,
+        "none": 4
+      },
+      "created": 0,
+      "day": "2026-03-03",
+      "done": 1,
+      "effort_days": 5,
+      "open": 7,
+      "recorded": false,
+      "value": 12,
+      "with_effort": 3,
+      "with_value": 4
+    },
+    {
+      "by_actor": {
+        "cdx": 4,
+        "me": 1,
+        "none": 2,
+        "pair": 0
+      },
+      "by_effort": {
+        "L": 0,
+        "M": 2,
+        "S": 1,
+        "XL": 0,
+        "XS": 0,
+        "days": 1,
+        "none": 3
+      },
+      "by_kind": {
+        "bug": 1,
+        "feature": 3,
+        "idea": 0,
+        "none": 2,
+        "research": 0,
+        "task": 1
+      },
+      "by_prio": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "none": 3
+      },
+      "by_severity": {
+        "critical": 0,
+        "high": 1,
+        "low": 0,
+        "medium": 0,
+        "none": 6
+      },
+      "by_state": {
+        "decision": 1,
+        "freed": 0,
+        "parked": 1,
+        "ready": 3,
+        "stuck": 1,
+        "waiting": 1
+      },
+      "by_status": {
+        "blocked": 1,
+        "decision": 1,
+        "doing": 1,
+        "open": 3,
+        "parked": 1
+      },
+      "by_value": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 0,
+        "5": 1,
+        "none": 4
+      },
+      "created": 0,
+      "day": "2026-03-04",
+      "done": 0,
+      "effort_days": 5,
+      "open": 7,
+      "recorded": false,
+      "value": 12,
+      "with_effort": 3,
+      "with_value": 4
+    },
+    {
+      "by_actor": {
+        "cdx": 4,
+        "me": 1,
+        "none": 2,
+        "pair": 0
+      },
+      "by_effort": {
+        "L": 0,
+        "M": 2,
+        "S": 1,
+        "XL": 0,
+        "XS": 0,
+        "days": 1,
+        "none": 3
+      },
+      "by_kind": {
+        "bug": 1,
+        "feature": 3,
+        "idea": 0,
+        "none": 2,
+        "research": 0,
+        "task": 1
+      },
+      "by_prio": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "none": 3
+      },
+      "by_severity": {
+        "critical": 0,
+        "high": 1,
+        "low": 0,
+        "medium": 0,
+        "none": 6
+      },
+      "by_state": {
+        "decision": 1,
+        "freed": 0,
+        "parked": 1,
+        "ready": 3,
+        "stuck": 1,
+        "waiting": 1
+      },
+      "by_status": {
+        "blocked": 1,
+        "decision": 1,
+        "doing": 1,
+        "open": 3,
+        "parked": 1
+      },
+      "by_value": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 0,
+        "5": 1,
+        "none": 4
+      },
+      "created": 0,
+      "day": "2026-03-05",
+      "done": 1,
+      "effort_days": 5,
+      "open": 7,
+      "recorded": false,
+      "value": 12,
+      "with_effort": 3,
+      "with_value": 4
+    },
+    {
+      "by_actor": {
+        "cdx": 4,
+        "me": 1,
+        "none": 2,
+        "pair": 0
+      },
+      "by_effort": {
+        "L": 0,
+        "M": 2,
+        "S": 1,
+        "XL": 0,
+        "XS": 0,
+        "days": 1,
+        "none": 3
+      },
+      "by_kind": {
+        "bug": 1,
+        "feature": 3,
+        "idea": 0,
+        "none": 2,
+        "research": 0,
+        "task": 1
+      },
+      "by_prio": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "none": 3
+      },
+      "by_severity": {
+        "critical": 0,
+        "high": 1,
+        "low": 0,
+        "medium": 0,
+        "none": 6
+      },
+      "by_state": {
+        "decision": 1,
+        "freed": 0,
+        "parked": 1,
+        "ready": 3,
+        "stuck": 1,
+        "waiting": 1
+      },
+      "by_status": {
+        "blocked": 1,
+        "decision": 1,
+        "doing": 1,
+        "open": 3,
+        "parked": 1
+      },
+      "by_value": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 0,
+        "5": 1,
+        "none": 4
+      },
+      "created": 0,
+      "day": "2026-03-06",
+      "done": 1,
+      "effort_days": 5,
+      "open": 7,
+      "recorded": false,
+      "value": 12,
+      "with_effort": 3,
+      "with_value": 4
+    },
+    {
+      "by_actor": {
+        "cdx": 4,
+        "me": 1,
+        "none": 2,
+        "pair": 0
+      },
+      "by_effort": {
+        "L": 0,
+        "M": 2,
+        "S": 1,
+        "XL": 0,
+        "XS": 0,
+        "days": 1,
+        "none": 3
+      },
+      "by_kind": {
+        "bug": 1,
+        "feature": 3,
+        "idea": 0,
+        "none": 2,
+        "research": 0,
+        "task": 1
+      },
+      "by_prio": {
+        "1": 1,
+        "2": 1,
+        "3": 2,
+        "none": 3
+      },
+      "by_severity": {
+        "critical": 0,
+        "high": 1,
+        "low": 0,
+        "medium": 0,
+        "none": 6
+      },
+      "by_state": {
+        "decision": 1,
+        "freed": 0,
+        "parked": 1,
+        "ready": 3,
+        "stuck": 1,
+        "waiting": 1
+      },
+      "by_status": {
+        "blocked": 1,
+        "decision": 1,
+        "doing": 1,
+        "open": 3,
+        "parked": 1
+      },
+      "by_value": {
+        "1": 0,
+        "2": 0,
+        "3": 2,
+        "4": 0,
+        "5": 1,
+        "none": 4
+      },
+      "created": 0,
+      "day": "2026-03-07",
+      "done": 0,
+      "effort_days": 5,
+      "open": 7,
+      "recorded": false,
+      "value": 12,
+      "with_effort": 3,
+      "with_value": 4
+    }
+  ],
+  "resolution": "day",
+  "schema": 1,
+  "since": "2026-03-01",
+  "until": "2026-03-07",
+  "vault": {
+    "id": "vault"
+  }
+}

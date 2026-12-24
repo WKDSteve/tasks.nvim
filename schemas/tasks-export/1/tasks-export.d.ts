@@ -970,6 +970,26 @@ export type Finished = Head & {
   incomplete: string[];
 };
 /**
+ * A plan or project that was finished, or a stage of a plan whose last open task was finished (capability `history_events`). The day comes from the date in the name of the Backlog file.
+ */
+export type HistoryEvent = {
+  day: Date;
+  kind: "plan_done" | "phase_done" | "project_done";
+  /**
+   * The plan or project; for `phase_done` the plan of the stage.
+   */
+  id: string;
+  area: string;
+  /**
+   * `phase_done` only: the stage.
+   */
+  phase?: string;
+  /**
+   * The project of the plan, when it names one.
+   */
+  project?: string;
+};
+/**
  * tasks.history (capability `history`): the figures of the overview over time, one point per day or week of the window `since`..`until` (both included), oldest first. The levels come from the series the engine writes down below `_Telemetry/history/` of the vault (a row per day and area whose figures changed; `first` and `last` are the first and last day that has a row of the areas asked for, absent without a series). The series lies outside the revision, as the finished tasks do.
  */
 export type History = Head & {
@@ -988,6 +1008,10 @@ export type History = Head & {
    * @maxItems 800
    */
   points: HistoryPoint[];
+  /**
+   * What was reached on a day of the window, oldest first (capability `history_events`).
+   */
+  events?: HistoryEvent[];
   /**
    * What was skipped: a line of the series that is no row (`<file>:<line>: <why>`, relative to the vault), a folder that could not be read.
    */
