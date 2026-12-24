@@ -58,7 +58,8 @@ function M.collect(ctx)
     if kind == "plan" or kind == "project" then
       closed[#closed + 1] = { entry = entry, kind = kind }
       if kind == "plan" then
-        project_of[item.id] = word((item.meta or {}).project)
+        -- the reader of the task resolved a wikilink; the raw frontmatter has it unresolved
+        project_of[item.id] = word(item.project)
       end
     elseif kind == "task" and word(item.plan) and word(item.phase) then
       local key = item.plan .. "\n" .. item.phase
