@@ -299,9 +299,25 @@ function M.qf_items(tasks, held)
   return items
 end
 
+---The files the file sink of lib.nvim may write for the typed `path`. It expands `~` and variables once; an older
+---lib.nvim expanded the result a second time, which is another file when the value of a variable holds a `$NAME`.
+---Which one is installed cannot be asked, so both are named.
+---@param path string
+---@return string once
+---@return string twice
+local function sink_paths(path)
+  local expanded = require("lib.nvim.cross.fs.expand_path")(path)
+  local name = expanded
+  -- `vim.fs.normalize` reads every leading "~" as the home folder; `~$doc.md` is a name
+  if name:sub(1, 1) == "~" and name ~= "~" and not name:match("^~[/\\]") then
+    name = "./" .. name
+  end
+  return vim.fs.normalize(name, { expand_env = false }), vim.fs.normalize(expanded)
+end
+
 ---Why a delivery to `target` must not happen: a `file:<path>` target that already exists is never
 ---overwritten without the user saying so (a mistyped path used to replace a task file or a note with the table,
----with no question and no checkpoint). Resolves the path like the file sink does (`~`, environment variables).
+---with no question and no checkpoint). A file that cannot be looked up counts as one that is there.
 ---@param target Tasks.Target|nil
 ---@param force? boolean
 ---@return string|nil blocked  the sentence to show, `nil` when the delivery may go ahead
@@ -309,16 +325,22 @@ function M.overwrite_guard(target, force)
   if force or not target or target.kind ~= "file" or not target.path then
     return nil
   end
-  local ok, resolved = pcall(function()
-    return vim.fs.normalize(require("lib.nvim.cross.fs.expand_path")(target.path))
-  end)
+  local ok, once, twice = pcall(sink_paths, target.path)
   if not ok then
-    return nil
+    return ("cannot tell whether %s already exists (%s)"):format(
+      tostring(target.path),
+      tostring(once)
+    )
   end
-  if (vim.uv or vim.loop).fs_stat(resolved) then
-    return ("%s already exists"):format(resolved)
+  local uv = vim.uv or vim.loop
+  local there = uv.fs_stat(once) and once or nil
+  if twice ~= once and uv.fs_stat(twice) then
+    if there then
+      return ("%s already exists, and so does %s"):format(once, twice)
+    end
+    there = twice
   end
-  return nil
+  return there and ("%s already exists"):format(there) or nil
 end
 
 ---@class Tasks.DeliverOpts : Tasks.RenderOpts
