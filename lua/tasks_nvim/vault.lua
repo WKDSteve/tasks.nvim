@@ -275,7 +275,7 @@ function M.worktree_vault(env_root, cwd)
     if gitdir ~= "" then
       gitdir = fsio.norm(gitdir)
       if not (gitdir:match("^/") or gitdir:match("^%a:/")) then
-        gitdir = fsio.norm(vim.fs.normalize(ctop .. "/" .. gitdir))
+        gitdir = fsio.norm(vim.fs.normalize(ctop .. "/" .. gitdir, { expand_env = false }))
       end
       local want = etop .. "/.git/worktrees/"
       -- Windows paths compare without case (`B:/repos` and `b:/repos` are one folder)
@@ -340,7 +340,10 @@ function M.root(opts)
   -- the redaction of the contract's documents, the vault's id and the folders outside the vault (`check`) need the
   -- real folder, not `.`.
   if not (candidate:match("^/") or candidate:match("^%a:/")) then
-    candidate = fsio.norm(vim.fs.normalize(vim.fn.fnamemodify(candidate, ":p")))
+    -- What was typed is expanded here; the working directory put in front of it is a real folder, and a folder may
+    -- really be called `$NAME`.
+    candidate = vim.fn.fnamemodify(vim.fs.normalize(candidate), ":p")
+    candidate = fsio.norm(vim.fs.normalize(candidate, { expand_env = false }))
   end
   if not fsio.is_dir(candidate) then
     return nil, "vault is not a directory: " .. candidate
