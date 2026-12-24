@@ -4,6 +4,11 @@
 
 local uv = vim.uv or vim.loop
 
+-- The repositories a spec makes do not read the global git config of the machine: its `core.hooksPath` ran a chain of
+-- shell hooks at every commit, push and cherry-pick (a spec of `tasks push` took twice as long on Windows), and a hook
+-- or a setting there could decide a test. A spec that needs hooks sets `core.hooksPath` in its own repository.
+vim.env.GIT_CONFIG_GLOBAL = "/dev/null"
+
 local H = {}
 
 --- Assert equality; tables are compared deeply. Raises on mismatch.

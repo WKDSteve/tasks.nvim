@@ -17,12 +17,18 @@ return function(H)
     local res = vim.system(vim.list_extend({ "git", "-C", dir }, args), { text = true }):wait()
     return vim.trim(res.stdout or ""), res.code
   end
-  ---@param dir string
+  ---Written into the file: four `git config` per clone were a seventh of the processes of a push spec.
+  ---@param dir string  a clone or a linked worktree (they share one config)
   function R.configure(dir)
-    R.git(dir, { "config", "core.autocrlf", "false" })
-    R.git(dir, { "config", "user.name", "t" })
-    R.git(dir, { "config", "user.email", "t@example.org" })
-    R.git(dir, { "config", "commit.gpgsign", "false" })
+    local file = dir .. "/.git/config"
+    if vim.fn.isdirectory(dir .. "/.git") == 0 then
+      file = R.git(dir, { "rev-parse", "--path-format=absolute", "--git-common-dir" }) .. "/config"
+    end
+    H.write(
+      file,
+      H.read(file)
+        .. "[core]\n\tautocrlf = false\n[user]\n\tname = t\n\temail = t@example.org\n[commit]\n\tgpgsign = false\n"
+    )
   end
   ---Add a task to `area`, render the index, commit both.
   ---@param root string
@@ -53,8 +59,7 @@ return function(H)
       "bare remote"
     )
     R.git(root, { "remote", "add", "origin", bare })
-    eq(select(2, R.git(root, { "push", "-q", "origin", "main" })), 0, "seed push")
-    R.git(root, { "branch", "--set-upstream-to=origin/main" })
+    eq(select(2, R.git(root, { "push", "-q", "-u", "origin", "main" })), 0, "seed push")
     local other = H.tmpdir() .. "/other"
     -- set for the checkout already: with autocrlf=true (a Windows runner) every file would count as changed later
     eq(
