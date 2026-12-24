@@ -100,12 +100,13 @@ function M.build(plan, index, opts)
   opts = opts or {}
   local nodes = plan.nodes
   -- what each task must follow, within the scope; a soft edge counts only where the plan accepted it (a later stage)
-  local before = {}
+  local before, hard = {}, {}
   for id, node in pairs(nodes) do
     local list = {}
+    hard[id] = {}
     for _, b in ipairs(node.open_blockers) do
       if nodes[b] then
-        list[#list + 1] = b
+        list[#list + 1], hard[id][b] = b, true
       end
     end
     local soft = vim.list_extend({}, node.task.after or {})
@@ -152,7 +153,8 @@ function M.build(plan, index, opts)
     for id in pairs(rest) do
       local free = true
       for _, b in ipairs(before[id]) do
-        if not placed[b] and (rest[b] or nodes[b].task.status ~= "parked") then
+        -- only a soft edge may pass a parked task: what is blocked by it cannot be started
+        if not placed[b] and (hard[id][b] or nodes[b].task.status ~= "parked") then
           free = false
           break
         end
