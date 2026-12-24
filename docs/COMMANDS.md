@@ -689,7 +689,8 @@ list. `tasks projects` then counts the learning paths of everything below the ov
 has a table of the sub-projects (status, learning paths, progress) beside its own paths and their sum; it renews itself
 when a path or a project below changes. The overview is not finished while a sub-project is open (a parked one does not
 hold it). `check` reports `project-includes-unknown` and `project-includes-cycle`. It says nothing about the order:
-that is `requires`. `learn next` and `path` do not read it, and the documents of the contract do not show it yet.
+that is `requires`. `learn next` and `path` do not read it, and the
+snapshot of the contract carries it (capability `project_includes`).
 
 A point of the draft marked `{promote …}` (`- [ ] Exercise {#key} {promote effort=S tags=a,b after=<id>}`; fields
 `area`, `tags`, `after`, `effort`, `actor`, `xp`, all optional, values without blanks) is made a task while the path is

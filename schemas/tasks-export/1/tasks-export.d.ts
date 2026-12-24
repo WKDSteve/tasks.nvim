@@ -308,6 +308,84 @@ export type Snapshot = Head & {
     areas: string[];
     target?: string;
     /**
+     * Capability `project_includes`: the projects this one is the overview of, in the order of its file; only when it names some.
+     *
+     * @minItems 1
+     */
+    includes?: [
+      {
+        id: string;
+        /**
+         * `unknown`: no project of that id, open or finished; then only `id` is there.
+         */
+        kind: "project" | "unknown";
+        title?: string;
+        /**
+         * `done` for a finished project, which is not in `projects`.
+         */
+        status?: "planning" | "doing" | "parked" | "done";
+        /**
+         * The learning paths of it and of every project below it, open and finished, each once; only when there are some.
+         */
+        paths_total?: number;
+        /**
+         * The finished ones; with `paths_total`.
+         */
+        paths_done?: number;
+        /**
+         * Their mean progress (a finished one counts 100 %); with `paths_total`.
+         */
+        paths_percent?: number;
+      },
+      ...{
+        id: string;
+        /**
+         * `unknown`: no project of that id, open or finished; then only `id` is there.
+         */
+        kind: "project" | "unknown";
+        title?: string;
+        /**
+         * `done` for a finished project, which is not in `projects`.
+         */
+        status?: "planning" | "doing" | "parked" | "done";
+        /**
+         * The learning paths of it and of every project below it, open and finished, each once; only when there are some.
+         */
+        paths_total?: number;
+        /**
+         * The finished ones; with `paths_total`.
+         */
+        paths_done?: number;
+        /**
+         * Their mean progress (a finished one counts 100 %); with `paths_total`.
+         */
+        paths_percent?: number;
+      }[]
+    ];
+    /**
+     * Capability `project_includes`: the learning paths of an overview project together with those of everything below it; `rollup` keeps counting its own only. Absent without `includes` or without any path.
+     */
+    with_included?: {
+      /**
+       * The learning paths of it and of every project below it, open and finished, each once; only when there are some.
+       */
+      paths_total: number;
+      /**
+       * The finished ones; with `paths_total`.
+       */
+      paths_done: number;
+      /**
+       * Their mean progress (a finished one counts 100 %); with `paths_total`.
+       */
+      paths_percent: number;
+    };
+    /**
+     * Capability `project_includes`: the projects whose `includes` names this one, sorted; only when there are some.
+     *
+     * @minItems 1
+     */
+    included_by?: [string, ...string[]];
+    /**
      * Capability `project_kind`: a project of learning paths (a curriculum); absent for a project of work.
      */
     project_kind?: "learning";

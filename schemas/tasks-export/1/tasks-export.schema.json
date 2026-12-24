@@ -4150,6 +4150,42 @@
               "status": { "enum": ["planning", "doing", "parked", "done"] },
               "areas": { "type": "array", "items": { "type": "string" } },
               "target": { "type": "string" },
+              "includes": {
+                "type": "array",
+                "minItems": 1,
+                "description": "Capability `project_includes`: the projects this one is the overview of, in the order of its file; only when it names some.",
+                "items": {
+                  "type": "object",
+                  "required": ["id", "kind"],
+                  "properties": {
+                    "id": { "type": "string" },
+                    "kind": { "enum": ["project", "unknown"], "description": "`unknown`: no project of that id, open or finished; then only `id` is there." },
+                    "title": { "type": "string" },
+                    "status": { "enum": ["planning", "doing", "parked", "done"], "description": "`done` for a finished project, which is not in `projects`." },
+                    "paths_total": { "type": "integer", "minimum": 1, "description": "The learning paths of it and of every project below it, open and finished, each once; only when there are some." },
+                    "paths_done": { "type": "integer", "minimum": 0, "description": "The finished ones; with `paths_total`." },
+                    "paths_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Their mean progress (a finished one counts 100 %); with `paths_total`." }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "with_included": {
+                "type": "object",
+                "required": ["paths_total", "paths_done", "paths_percent"],
+                "description": "Capability `project_includes`: the learning paths of an overview project together with those of everything below it; `rollup` keeps counting its own only. Absent without `includes` or without any path.",
+                "properties": {
+                  "paths_total": { "type": "integer", "minimum": 1, "description": "The learning paths of it and of every project below it, open and finished, each once; only when there are some." },
+                  "paths_done": { "type": "integer", "minimum": 0, "description": "The finished ones; with `paths_total`." },
+                  "paths_percent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "Their mean progress (a finished one counts 100 %); with `paths_total`." }
+                },
+                "additionalProperties": false
+              },
+              "included_by": {
+                "type": "array",
+                "minItems": 1,
+                "items": { "type": "string" },
+                "description": "Capability `project_includes`: the projects whose `includes` names this one, sorted; only when there are some."
+              },
               "project_kind": { "const": "learning", "description": "Capability `project_kind`: a project of learning paths (a curriculum); absent for a project of work." },
               "phase_order": { "type": "array", "items": { "type": "string" } },
               "gate": { "const": "hard" },

@@ -251,6 +251,32 @@ local function write_project_paths(root)
   )
 end
 
+---Overview projects for the golden case `snapshot-project-includes` (capability `project_includes`): one that includes the
+---two of `write_project_paths`, a finished one and an id nobody has, and has a path of its own.
+---@param root string
+local function write_project_includes(root)
+  write_project_paths(root)
+  local function put(path, text)
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  put(
+    root .. "/lib.nvim/ROADMAP/projects/technik.md",
+    "---\ntitle: Technik\nstatus: doing\nincludes: [lib.nvim/elektronik, lib.nvim/leer, lib.nvim/altes, lib.nvim/nirgends]\n"
+      .. "created: 2026-01-01\nupdated: 2026-01-01\n---\n\nAlles zusammen.\n"
+  )
+  put(
+    root .. "/lib.nvim/ROADMAP/paths/eigener.md",
+    "---\ntitle: Eigener\nstatus: planning\nproject: lib.nvim/technik\ncreated: 2026-01-02\nupdated: 2026-01-02\n---\n\n"
+      .. "## Lernpunkte\n\n- [ ] Start {#start}\n"
+  )
+  put(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-01-05_altes.md",
+    "---\ntitle: Altes\nstatus: done\nclosed_kind: project\ncreated: 2026-01-01\nupdated: 2026-01-05\n---\n\nFertig.\n"
+  )
+end
+
 ---Three milestones for the golden cases `milestones`, `milestone` and `result-milestone`: one over a plan, a task, a
 ---finished task and a task of another area with a `due` passed and a history; one of `close: manual` reached by hand;
 ---one broken (a bad status, a member that exists nowhere).
@@ -1416,6 +1442,16 @@ G.cases = {
     fresh = true,
     request = function(root)
       write_project_paths(root)
+      return '{"params":{}}'
+    end,
+  },
+  {
+    -- an overview project (capability `project_includes`): what it includes, open, finished and unknown, and the sums
+    name = "snapshot-project-includes",
+    method = "snapshot",
+    fresh = true,
+    request = function(root)
+      write_project_includes(root)
       return '{"params":{}}'
     end,
   },

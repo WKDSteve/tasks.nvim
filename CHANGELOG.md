@@ -38,6 +38,8 @@ the version is not tagged yet (the repository is not published).
   `tasks projects` counts the learning paths below it, each once, and shows the nesting; its generated table lists the sub-projects
   and renews itself; `project-close` waits for them; `check` finds a missing or circular one. `tasks_nvim.includes`, spec
   `tasks_project_includes_spec`.
+- Contract: `snapshot.projects[]` carries `includes`, `with_included` and `included_by`, and `project_set` takes `includes`
+  (capability `project_includes`).
 - `tasks learn export --to=<folder> [--area=] [--paths=] [--remove=] [--dry-run]` takes the study time, the learning paths
   with their files and the competences out of a vault, as a vault of its own. Cases are removed, links out of the export become their label, a promoted point
   gets the tree of its task back; everything left out is named. `tasks_nvim.learn_export`, spec `tasks_learn_export_spec`.

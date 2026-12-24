@@ -176,6 +176,7 @@ M.CAPABILITIES = {
   "plan_new",
   "plan_set",
   "project_close",
+  "project_includes",
   "project_kind",
   "project_new",
   "project_paths",
@@ -656,6 +657,8 @@ end
 ---@field late table<string, Tasks.LateBlocker[]> # The blockers due after a task begins, by task id (`tasks_nvim.late`).
 ---@field paths? Tasks.PlanFile[] # The open learning paths, only to be read (`view_paths`).
 ---@field requires_index? Tasks.RequiresIndex|false # What the projects build on (`view_requires_index`); false: none does.
+---@field finished_items? Tasks.Task[] # The finished items of the Backlogs (`view_finished`).
+---@field includes_index? Tasks.IncludesIndex|false # The projects with what they include (`view_includes_index`); false: none does.
 
 ---Scan the vault once and compute the plan once.
 ---@param opts? { root?: string }
@@ -970,20 +973,118 @@ local function view_project_paths(view)
   return view.project_paths
 end
 
+---The finished items of the Backlogs, read once per view.
+---@param view Tasks.ContractView
+---@return Tasks.Task[]
+local function view_finished(view)
+  if view.finished_items == nil then
+    view.finished_items = require("tasks_nvim.projects").finished_items({ root = view.root })
+  end
+  return view.finished_items
+end
+
+---Every project with what it includes (`includes.index`), read once per view, and only when an open project includes
+---others (nil otherwise).
+---@param view Tasks.ContractView
+---@return Tasks.IncludesIndex|nil
+local function view_includes_index(view)
+  if view.includes_index == nil then
+    local includes = require("tasks_nvim.includes")
+    view.includes_index = includes.any(view.projects or {})
+        and includes.index({
+          root = view.root,
+          projects = view.projects,
+          finished = view_finished(view),
+        })
+      or false
+  end
+  return view.includes_index or nil
+end
+
+---The status of a project another one includes: `done` for a finished one, else what its file says; nil when no
+---project has that id or its file has none.
+---@param it? Tasks.IncludesItem
+---@return string|nil
+local function included_status(it)
+  if not it then
+    return nil
+  end
+  return it.done and "done" or (it.file and it.file.status) or nil
+end
+
+---How a project is nested, as the documents carry it (capability `project_includes`): `includes` (`{ id, kind, title,
+---status, paths_total, paths_done, paths_percent }` in the file's order: `kind` `project` or `unknown` (no project of
+---that id: only the id), the figures those of the learning paths of it and everything below it, only when there are
+---some), `with_included` (the same figures of the project and everything below it, each path once) and `included_by`
+---(the ids of the projects whose own `includes` names it). A project that neither includes nor is included gets no
+---field, so such an entry reads as before.
+---@param view Tasks.ContractView
+---@param f Tasks.PlanFile
+---@return table
+local function includes_fields(view, f)
+  local idx = view_includes_index(view)
+  if not idx then
+    return {}
+  end
+  local includes = require("tasks_nvim.includes")
+  ---@param id string
+  ---@return table
+  local function figures(id)
+    local sum = includes.sum_of(idx, id, view_project_paths(view), view_finished(view))
+    if sum.total == 0 then
+      return {}
+    end
+    return { paths_total = sum.total, paths_done = sum.done, paths_percent = sum.percent }
+  end
+  local out = {}
+  local parents = includes.parents(idx, f.id)
+  out.included_by = #parents > 0 and json.array(parents) or nil
+  if f.includes and #f.includes > 0 then
+    out.includes = json.array(vim.tbl_map(function(id)
+      local it = idx[id]
+      local entry = it and figures(id) or {}
+      entry.id = id
+      entry.kind = it and "project" or "unknown"
+      entry.title = it and it.title or nil
+      entry.status = included_status(it)
+      return json.object(entry)
+    end, f.includes))
+    local all = figures(f.id)
+    out.with_included = next(all) and json.object(all) or nil
+  end
+  return out
+end
+
+---The lines a `rev` takes for what the projects include: `includes:<id>` and the state of each, so that an included
+---project that is no open file (finished, or missing) gives a new revision too.
+---@param view Tasks.ContractView
+---@return string[]
+local function includes_rev_lines(view)
+  local out = {}
+  local idx = view_includes_index(view)
+  for _, f in ipairs(idx and view.projects or {}) do
+    if f.includes and #f.includes > 0 then
+      local states = vim.tbl_map(function(id)
+        return id .. "=" .. (idx[id] and (included_status(idx[id]) or "-") or "unknown")
+      end, f.includes)
+      out[#out + 1] = "includes:" .. f.id .. "\t" .. table.concat(states, ",")
+    end
+  end
+  return out
+end
+
 ---`snapshot.projects`: the project files with what each adds up to (`projects.rollup`) and its plans. The finished
 ---items of the Backlogs are read once, and only when there is a project at all.
 ---@param view Tasks.ContractView
 ---@return table[]
 local function project_entries(view)
   local out = {}
-  local finished
   local idx = view_requires_index(view)
   for _, f in ipairs(view.projects or {}) do
-    finished = finished or require("tasks_nvim.projects").finished_items({ root = view.root })
     local r = require("tasks_nvim.projects").rollup(f, {
       plans = view.files,
       open = view.open,
-      finished = finished,
+      finished = view_finished(view),
       paths = view_project_paths(view),
     })
     -- its learning paths (capability `project_paths`): only for a project that has some, so the others read as before
@@ -1029,6 +1130,10 @@ local function project_entries(view)
       entry[k] = v
     end
     entry.stage = req.project_stage(f, rst, r)
+    -- capability `project_includes`: the projects it is the overview of, and the overviews it is part of
+    for k, v in pairs(includes_fields(view, f)) do
+      entry[k] = v
+    end
     out[#out + 1] = with_links_and_assets(entry, f)
   end
   return out
@@ -1069,6 +1174,8 @@ local function rev_of(view, entries)
   end
   -- what the projects build on (capability `requires`): only when one names something
   vim.list_extend(lines, requires_rev_lines(view.projects or {}, view_requires_index(view)))
+  -- what the projects include (capability `project_includes`): only when one names something
+  vim.list_extend(lines, includes_rev_lines(view))
   -- the meeting files only when there are some: a vault without meetings keeps its revision
   for _, m in ipairs(view.meetings or {}) do
     lines[#lines + 1] = "meeting:" .. m.id .. "\t" .. (m.etag or "")

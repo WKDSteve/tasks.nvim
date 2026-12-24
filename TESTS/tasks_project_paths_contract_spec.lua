@@ -49,4 +49,44 @@ return function(H)
   local s2, by_id2 = snap()
   eq(by_id2["lib.nvim/elektronik"].rollup.paths_percent, 100)
   ok(s1.rev ~= s2.rev, "a changed path of a project changes rev")
+
+  -- an overview project (capability `project_includes`)
+  ok(vim.tbl_contains(contract.CAPABILITIES, "project_includes"), "capability project_includes")
+  eq(by_id2["lib.nvim/leer"].included_by, nil, "nothing nested reads as before")
+  put(
+    "ROADMAP/projects/technik.md",
+    "---\ntitle: Technik\nstatus: doing\nincludes: [lib.nvim/elektronik, lib.nvim/altes]\n---\n\nAlles.\n"
+  )
+  local s3, by_id3 = snap()
+  local top = by_id3["lib.nvim/technik"]
+  eq(top.rollup.paths_total, nil, "the rollup keeps counting its own paths")
+  eq(top.with_included.paths_total, 2)
+  eq(top.with_included.paths_percent, 100)
+  eq(top.includes[1].title, "Elektronik")
+  eq(top.includes[1].status, "doing")
+  eq(top.includes[1].paths_done, 1)
+  eq(top.includes[2].kind, "unknown")
+  eq(top.includes[2].title, nil)
+  eq(by_id3["lib.nvim/elektronik"].included_by[1], "lib.nvim/technik")
+  -- the project it names turns up in the Backlog: no open file changed, the revision does
+  put(
+    "Backlog/FEATURES/2026-01-05_altes.md",
+    "---\ntitle: Altes\nstatus: done\nclosed_kind: project\n---\n\nFertig.\n"
+  )
+  local s4, by_id4 = snap()
+  eq(by_id4["lib.nvim/technik"].includes[2].kind, "project")
+  eq(by_id4["lib.nvim/technik"].includes[2].status, "done")
+  ok(s3.rev ~= s4.rev, "a finished sub-project changes rev")
+  -- written through the door
+  local res = require("tasks_nvim.ops").run({
+    ops = {
+      {
+        op = "project_set",
+        id = "lib.nvim/technik",
+        patch = { includes = { "lib.nvim/nirgends" } },
+      },
+    },
+  }, { root = root })
+  eq(res.results[1].ok, false)
+  eq(res.results[1].error.code, "invalid_argument")
 end
