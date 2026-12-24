@@ -18,6 +18,11 @@ the version is not tagged yet (the repository is not published).
   `list --done --machine=`, `activity --machine=`, `tasks machines` and the contract (capability `machines`: the method
   `machines`, the parameter `machine` of `finished` and `activity`) count by one rule. Spec `tasks_machines_spec`.
 
+### Changed
+
+- `check` (and so the vault gate) parses the tree of a learning path once per body instead of once for every time it asks
+  for the paths. Spec `tasks_check_path_parse_once_spec`.
+
 ### Fixed
 
 - A move in the working order (`:Tasks order`, `reorder` with `basis: "work_order"`) no longer writes tasks of other areas, and as
