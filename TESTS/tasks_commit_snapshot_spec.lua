@@ -7,6 +7,7 @@ return function(H)
   local eq = H.eq
   local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
   local vcommit = require("tasks_nvim.vault_commit")
+  local fsio = require("tasks_nvim.fsio")
 
   local root = F.vault(H)
   ---@param args string[]
@@ -29,11 +30,18 @@ return function(H)
   end
   H.write(root .. "/lib.nvim/tracked.md", "their edit\n")
 
-  local real_clock, real_sha = vcommit.clock, vim.fn.sha256
+  local real_clock, real_sha, real_builtin = vcommit.clock, fsio.sha256, vim.fn.sha256
   local reads = 0
-  vim.fn.sha256 = function(...)
+  fsio.sha256 = function(...)
     reads = reads + 1
     return real_sha(...)
+  end
+  -- Neovim 0.11 refuses a text with a NUL byte
+  vim.fn.sha256 = function(text)
+    if text:find("\0", 1, true) then
+      error("E976: Using a Blob as a String")
+    end
+    return real_builtin(text)
   end
 
   ---Changed by "a command" between two snapshots.
@@ -94,7 +102,24 @@ return function(H)
     H.write(dir .. "nested/b.md", "b\n")
     after = vcommit.snapshot({ root = root, before = before })
     eq(vcommit.changed_since(before, after), {}, "nothing of the nested repository")
+
+    -- A picture, a PDF: a NUL byte is no error, and what stands behind it counts.
+    H.write(dir .. "shot.png", "PNG\0one")
+    before = vcommit.snapshot({ root = root })
+    H.write(dir .. "shot.png", "PNG\0two")
+    after = vcommit.snapshot({ root = root, before = before })
+    eq(vcommit.changed_since(before, after), { "lib.nvim/notes/shot.png" }, "behind the NUL")
+
+    -- Two snapshots without `before`, the files young for the first one only: the wait is no change.
+    before = vcommit.snapshot({ root = root })
+    vcommit.clock = function()
+      return os.time() + 60
+    end
+    eq(vcommit.changed_since(before, vcommit.snapshot({ root = root })), {}, "only time went by")
+    command()
+    local list = vcommit.changed_since(before, vcommit.snapshot({ root = root }))
+    eq(list, want, "a real change is seen all the same")
   end)
-  vcommit.clock, vim.fn.sha256 = real_clock, real_sha
+  vcommit.clock, fsio.sha256, vim.fn.sha256 = real_clock, real_sha, real_builtin
   assert(passed, err)
 end
