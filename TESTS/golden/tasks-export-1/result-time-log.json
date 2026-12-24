@@ -1,0 +1,98 @@
+{
+  "client_op_id": "golden-time-log",
+  "digest": "sha256:1549d5d52a0d412f",
+  "dry_run": false,
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.result",
+  "ok": false,
+  "plugin": "tasks.nvim",
+  "results": [
+    {
+      "changed_ids": [
+        "lib.nvim/2026-01-02"
+      ],
+      "created": true,
+      "etag_after": "sha256:2356cefb014f094a",
+      "file": "lib.nvim/TIME/2026-01-02.md",
+      "id": "lib.nvim/2026-01-02#1",
+      "inverse": {
+        "id": "lib.nvim/2026-01-02#1",
+        "if_match": "sha256:2356cefb014f094a",
+        "op": "time_remove"
+      },
+      "logged": {
+        "open": true,
+        "start": "09:00",
+        "tags": [
+          "sap-1"
+        ],
+        "title": "Review",
+        "type": "work"
+      },
+      "n": 1,
+      "ok": true,
+      "op": "time_log",
+      "outcome": "created"
+    },
+    {
+      "changed_ids": [
+        "lib.nvim/2026-01-02"
+      ],
+      "created": true,
+      "etag_after": "sha256:f2ada9d4909035a3",
+      "etag_before": "sha256:2356cefb014f094a",
+      "file": "lib.nvim/TIME/2026-01-02.md",
+      "id": "lib.nvim/2026-01-02#2",
+      "inverse": {
+        "id": "lib.nvim/2026-01-02#2",
+        "if_match": "sha256:f2ada9d4909035a3",
+        "op": "time_remove",
+        "previous": {
+          "n": 1,
+          "patch": {
+            "open": true
+          }
+        }
+      },
+      "logged": {
+        "ended": {
+          "end": "10:00",
+          "start": "09:00",
+          "title": "Review",
+          "type": "work"
+        },
+        "open": true,
+        "start": "10:00",
+        "tags": [],
+        "title": "",
+        "type": "break"
+      },
+      "n": 2,
+      "ok": true,
+      "op": "time_log",
+      "outcome": "changed"
+    },
+    {
+      "changed_ids": [],
+      "error": {
+        "code": "conflict",
+        "details": {},
+        "message": "lib.nvim/2026-01-02 has an entry that begins at 10:00 already",
+        "retryable": false
+      },
+      "n": 3,
+      "ok": false,
+      "op": "time_log",
+      "outcome": "failed"
+    }
+  ],
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

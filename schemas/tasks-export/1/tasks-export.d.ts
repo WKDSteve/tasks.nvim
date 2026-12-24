@@ -4805,6 +4805,38 @@ export interface ResultEntry {
   };
   affected?: TimeTypesAffected;
   /**
+   * `time_log`: the entry it began, as it is written, and the running one it ended (capability `time_log_entry`). A dry run says the same with nothing written: the preview of a line.
+   */
+  logged?: {
+    /**
+     * The time after rounding to the quarter hour.
+     */
+    start: string;
+    /**
+     * Absent for an open entry (`open`).
+     */
+    end?: string;
+    /**
+     * The entry has no end yet; absent otherwise.
+     */
+    open?: true;
+    type: TimeType;
+    /**
+     * May be empty (`Pause`).
+     */
+    title: string;
+    tags: string[];
+    /**
+     * The entry that ran and ends now where the new one begins; absent when none ran.
+     */
+    ended?: {
+      start: string;
+      end: string;
+      type: TimeType;
+      title: string;
+    };
+  };
+  /**
    * `time_add`, `time_set` with `point`: the learning point the entry names now (capability `time_point`). `changed`: the point got its key by this operation (a dry run: would get it), so the path file changed too and `changed_ids` names the path.
    */
   linked?: {

@@ -172,6 +172,7 @@ return function(H)
     "time_export_calendars",
     "time_gaps",
     "time_log",
+    "time_log_entry",
     "time_open_entries",
     "time_open_start",
     "time_study",

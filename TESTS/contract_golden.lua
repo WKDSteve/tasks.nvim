@@ -3389,6 +3389,21 @@ G.cases = {
     end,
   },
   {
+    -- log lines: an open entry begun, the next line ends it and opens the next one, a time that is taken is refused
+    name = "result-time-log",
+    method = "ops",
+    fresh = true,
+    request = function()
+      local function line(text)
+        return { op = "time_log", area = "lib.nvim", date = G.today, text = text }
+      end
+      return encode({
+        client_op_id = "golden-time-log",
+        ops = { line("09:00 Review beginnen #sap-1"), line("10:07 Pause"), line("10:00 Test") },
+      })
+    end,
+  },
+  {
     -- an iCalendar text is refused (another program's calendar is an overlay, never vault data): `invalid_argument`
     -- with `details.problem` `ics_overlay_only`, and nothing is written
     name = "result-time-import-ics",

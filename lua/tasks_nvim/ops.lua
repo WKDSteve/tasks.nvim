@@ -485,6 +485,7 @@ local FIELDS = {
     date = "string",
     text = "string",
     at = "string",
+    ["end"] = "string",
     type = "string",
     title = "string",
     tags = "strings",
@@ -5174,10 +5175,10 @@ local function do_time_remove(op, ctx)
   return entry
 end
 
----`time_log` { area, date, text? | at, type?, title?, tags?, calendar?, tz?, if_match? }: begin an entry at a time of the
+---`time_log` { area, date, text? | at, end?, type?, title?, tags?, calendar?, tz?, if_match? }: begin an entry at a time of the
 ---day and end the running one there (`time_write.log`). `text` is the short form (`time_entries.parse_log`); a field of
 ---the operation goes before what the line says. Without a type it is `work`. The inverse removes the new entry and gives
----the ended one its end back.
+---the ended one its end back. `logged` says what was begun and what ended there, in a dry run too: the preview.
 ---@param op table
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
@@ -5200,6 +5201,7 @@ local function do_time_log(op, ctx)
   local tags = op.tags or read.tags
   local r, err, info = require("tasks_nvim.time_write").log(op.area, op.date, {
     at = at,
+    ["end"] = op["end"],
     type = op.type or read.type or "work",
     title = op.title or read.title,
     tags = tags and #tags > 0 and tags or nil,
@@ -5217,6 +5219,10 @@ local function do_time_log(op, ctx)
   local id = r.id .. "#" .. tostring(r.n)
   local entry = time_entry(ctx, r, id)
   entry.created = true
+  entry.logged = json.object(vim.tbl_extend("force", r.logged, {
+    tags = json.array(r.logged.tags),
+    ended = r.logged.ended and json.object(r.logged.ended) or nil,
+  }))
   if r.changed and not ctx.dry and r.etag_after then
     entry.inverse = json.object({
       op = "time_remove",

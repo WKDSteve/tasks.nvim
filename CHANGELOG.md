@@ -81,6 +81,9 @@ the version is not tagged yet (the repository is not published).
 - `tasks-ops/1` (additive, capability `time_log`): the operation `time_log` begins a calendar entry from the log short
   form (`10:30 Fall XY beginnen #sap-1`, `Pause`) and ends the running one there; its inverse is `time_remove` with
   `previous`. In the CLI `tasks time log`. Spec `tasks_time_log_spec`.
+- `tasks-ops/1` (additive, capability `time_log_entry`): the answer of `time_log` has `logged`, the entry as it is written (rounded
+  `start`, `end` or `open`, `type`, `title`, `tags`) and in `ended` the running one it ended; a dry run says the same, so a page can
+  show what a line would do. `time_log` takes `end` too. Spec `tasks_time_log_spec`.
 - `tasks rename` renames a learning path too: `point:`, `refs`, learning point arrows, `requires`/`touches`,
   `includes:`, the `path=` of calendar entries and the relative links follow. Spec `tasks_path_rename_spec`.
 - `:Tasks learn` shows the links of a learning point as their labels. A line that wraps because of its targets is hidden

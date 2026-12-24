@@ -146,6 +146,7 @@ mutate("a category that counts as an unknown thing", "time-custom-types", (d) =>
 mutate("types without the categories", "time-types", (d) => delete d.time_categories);
 mutate("an own category that counts as an unknown thing", "time-types", (d) => (d.own.categories[0].counts_as = "play"));
 mutate("a type file version that is none", "time-types", (d) => (d.etag = ""));
+mutate("a begun entry without its time", "result-time-log", (d) => delete d.results[0].logged.start);
 mutate("an effect nobody defined", "result-time-types", (d) => (d.results[1].affected.changes = ["colour"]));
 mutate("a built-in type that says custom: false", "time-custom-types", (d) => (d.time_types[0].custom = false));
 mutate("a gap to the end of the day", "time-entries", (d) => (d.gaps[0].end = "24:00"));

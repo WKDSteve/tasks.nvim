@@ -7391,6 +7391,32 @@
           "description": "`time_type_set`, `time_category_set` that change what a type counts as, a dry run too: the entries it changes (capability `time_types_edit`); absent when no effect changes.",
           "$ref": "#/$defs/TimeTypesAffected"
         },
+        "logged": {
+          "description": "`time_log`: the entry it began, as it is written, and the running one it ended (capability `time_log_entry`). A dry run says the same with nothing written: the preview of a line.",
+          "type": "object",
+          "required": ["start", "type", "title", "tags"],
+          "properties": {
+            "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$", "description": "The time after rounding to the quarter hour." },
+            "end": { "type": "string", "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$", "description": "Absent for an open entry (`open`)." },
+            "open": { "const": true, "description": "The entry has no end yet; absent otherwise." },
+            "type": { "$ref": "#/$defs/TimeType" },
+            "title": { "type": "string", "description": "May be empty (`Pause`)." },
+            "tags": { "type": "array", "items": { "type": "string" } },
+            "ended": {
+              "description": "The entry that ran and ends now where the new one begins; absent when none ran.",
+              "type": "object",
+              "required": ["start", "end", "type", "title"],
+              "properties": {
+                "start": { "type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$" },
+                "end": { "type": "string", "pattern": "^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$" },
+                "type": { "$ref": "#/$defs/TimeType" },
+                "title": { "type": "string" }
+              },
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false
+        },
         "linked": {
           "description": "`time_add`, `time_set` with `point`: the learning point the entry names now (capability `time_point`). `changed`: the point got its key by this operation (a dry run: would get it), so the path file changed too and `changed_ids` names the path.",
           "type": "object",

@@ -345,9 +345,16 @@ function M.log(area, date, fields, opts)
     return ("%02d:%02d"):format(math.floor(x / 60), x % 60)
   end
   local at = hhmm(minutes)
+  -- an end that is given: rounded like the beginning, at least a quarter hour after it
+  local given = fields["end"] ~= nil and te.minutes_of(fields["end"], true) or nil
+  if fields["end"] ~= nil and not given then
+    return nil, "end must be HH:MM (also 24:00)", { code = "invalid_argument" }
+  elseif given and given <= te.minutes_of(fields.at) then
+    return nil, "the end is not after the start", { code = "invalid_argument" }
+  end
   local today = opts.today or model.today()
   local book = book_of(opts)
-  local placed, ended
+  local placed, ended, logged
   local r, err, info = M.edit_day(area, date, function(day)
     local running, next_start
     -- an entry that began between the rounded and the real time keeps its beginning: round up instead
@@ -377,7 +384,13 @@ function M.log(area, date, fields, opts)
         end
       end
     end
-    local stop = next_start and hhmm(next_start) or nil
+    local until_ = given
+      and math.min(math.max(math.floor((given + 7) / 15) * 15, minutes + 15), 24 * 60)
+    -- a span inside a longer entry takes none of the time after it: that entry stays, as beside one added by hand
+    if until_ and running and not running.open and te.minutes_of(running["end"], true) > until_ then
+      running = nil
+    end
+    local stop = until_ and hhmm(until_) or next_start and hhmm(next_start) or nil
     if not stop and date ~= today then
       stop = hhmm(minutes + 15)
     end
@@ -420,12 +433,26 @@ function M.log(area, date, fields, opts)
         patch = running.open and { open = true } or { ["end"] = running["end"] },
       }
     end
+    logged = {
+      start = e.start,
+      ["end"] = e["end"],
+      open = e.open,
+      type = e.type,
+      title = e.title,
+      tags = e.tags,
+      ended = running and {
+        start = running.start,
+        ["end"] = at,
+        type = running.type,
+        title = running.title,
+      } or nil,
+    }
     return list
   end, vim.tbl_extend("force", opts, { today = today }))
   if not r then
     return nil, err, info
   end
-  r.n, r.ended = placed, ended
+  r.n, r.ended, r.logged = placed, ended, logged
   return r, nil
 end
 
