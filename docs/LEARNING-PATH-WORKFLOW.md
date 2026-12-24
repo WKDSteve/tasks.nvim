@@ -32,7 +32,8 @@ Worked examples (read one before you start): `tricentis-vault/Learning/ROADMAP/p
 | Several paths towards one aim | a **project** (`project-new --template=learning`) | a curriculum; `project_kind: learning` in its file marks it as one |
 | A competence you want to raise | a **competence** file, named in the path (`competence:`) | links learning to the matrix |
 
-No path without a goal: a `target` or a competence goal in the first paragraph (`LP-01`).
+No path without a goal: a `target` or a competence goal in the first paragraph (`LP-01`). The template also asks for the
+competence in the head (`competence` with `competence_target`), where the programs can read it.
 
 ## 2. Before you write: checklist
 
@@ -69,7 +70,8 @@ No path without a goal: a `target` or a competence goal in the first paragraph (
 title: "Topic: what you will be able to do"
 status: planning            # planning | doing | parked
 project: <area>/<project>   # optional
-competence: <id>            # optional
+competence: [<area>/<field>] # the field of knowledge it serves (`tasks competences` lists them)
+competence_target: {t: 3, p: 2} # the stage it aims at
 links: [https://…]
 icon: 🖥️                    # emoji, assets/icon.svg or a word of the list
 created: 2026-11-23

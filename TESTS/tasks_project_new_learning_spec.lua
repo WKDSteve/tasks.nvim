@@ -59,6 +59,11 @@ return function(H)
   end
   has(text, "<!-- GENERATED:plan scope=rust-stack overview=" .. id .. " start -->\n")
   has(text, "\n<!-- GENERATED:plan end -->\n")
+  has(
+    text,
+    "competence: und competence_target:",
+    "the aim is on the paths, a project has no such field"
+  )
   has(text, "Noch keine Pläne und keine Lernpfade.")
   lacks(text, plans.OVERVIEW_SLOT, "the slot line is never written")
   lacks(text, "phase_order", "a curriculum proposes no stages")

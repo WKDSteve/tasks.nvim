@@ -188,6 +188,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- The template of a new learning path (`--template=learning`) asks for its aim as `competence` and `competence_target` in the head,
+  with the `tasks set` calls that write them, and that of a learning project points to its paths, instead of a sentence about a matrix.
 - A repeated snapshot costs about 40 % less time in a large vault (1100 open and 6800 finished tasks, 48 learning paths,
   20 projects: 800 ms to 450 ms): the tree of a learning path whose text is the same is not read again, a path is read
   once per snapshot instead of twice, and a project looks closer only at the finished tasks that are its own. The

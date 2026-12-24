@@ -90,6 +90,11 @@ return function(H)
   }) do
     has(ltext, "\n" .. heading .. "\n", heading)
   end
+  -- the aim is data in the head, not a sentence: the hint names the two fields as `tasks set` takes them
+  has(ltext, '"competence=[<area>/<gebiet>]"')
+  has(ltext, '"competence_target={t: 3, p: 2}"')
+  has(ltext, "tasks competences")
+  lacks(ltext, "Kompetenzmatrix", "the fields of knowledge are files of the vault")
   -- the rules of a learning path (LP-07, LP-06, LP-11, LP-15, LP-18)
   has(
     ltext,
