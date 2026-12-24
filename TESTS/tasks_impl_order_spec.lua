@@ -9,7 +9,18 @@ return function(H)
 
   local function task(slug, fields)
     local lines = { "---", "title: " .. slug, "status: " .. (fields.status or "open") }
-    for _, key in ipairs({ "prio", "effort", "value", "blocked_by", "after", "plan", "due" }) do
+    for _, key in ipairs({
+      "prio",
+      "effort",
+      "value",
+      "blocked_by",
+      "after",
+      "plan",
+      "due",
+      "order",
+      "start",
+      "actor",
+    }) do
       if fields[key] then
         lines[#lines + 1] = key .. ": " .. tostring(fields[key])
       end
@@ -82,6 +93,57 @@ return function(H)
     end
   end
 
+  -- a soft edge to a decision or to what a decision blocks holds nothing back either; a chain of blockers does
+  task("soft2", { prio = 1, after = "[lib.nvim/ask, lib.nvim/behind]" })
+  task("chain", { prio = 1, blocked_by = "[lib.nvim/behind]" })
+  local free, stuck = order()
+  ok(free:find("soft2", 1, true), free)
+  ok(stuck:find("chain", 1, true), stuck)
+
+  -- a place set by hand decides among tasks of one priority, never over it, and not in `quick`
+  task("one", { prio = 2, effort = "XS", value = 5, due = "2026-01-02" })
+  task("two", { prio = 2, effort = "L", value = 1, order = 1 })
+  local function places(list, a, b)
+    return list:find(a, 1, true) < list:find(b, 1, true)
+  end
+  local by_hand, _, hand_doc = order()
+  ok(places(by_hand, "two", "one"), "placed by hand goes first: " .. by_hand)
+  ok(places(by_hand, "soft", "two"), "a better priority still goes before: " .. by_hand)
+  ok(places((order({ "--variant=quick" })), "one", "two"), "quick leaves the hand out")
+  for _, e in ipairs(hand_doc.entries) do
+    if e.id == "lib.nvim/two" then
+      eq(e.why, "prio 2, placed by hand, L, value 1")
+    end
+  end
+
+  -- a day to begin that has not come
+  task("next-year", { prio = 1, start = "2999-01-01" })
+  local _, not_yet, year_doc = order()
+  ok(not_yet:find("next-year", 1, true), not_yet)
+  for _, e in ipairs(year_doc.held) do
+    if e.id == "lib.nvim/next-year" then
+      eq(e.why, "starts 2999-01-01")
+    end
+  end
+
+  -- who it is for, and who has it: the order is reckoned over all, `--actor` shows a part
+  task("mine", { prio = 1, effort = "S", actor = "me" })
+  task("agents", { prio = 1, effort = "S", actor = "cdx", blocked_by = "[lib.nvim/mine]" })
+  eq((run({ "claim", "lib.nvim/agents", "--by=somebody" })), 0)
+  local _, _, all = order()
+  local by_id = {}
+  for i, e in ipairs(all.entries) do
+    by_id[e.id] = { at = i, entry = e }
+  end
+  eq(by_id["lib.nvim/mine"].entry.why, "prio 1, S, for me")
+  eq(by_id["lib.nvim/agents"].entry.claimed_by, "somebody")
+  ok(by_id["lib.nvim/agents"].entry.why:find("claimed by somebody", 1, true))
+  ok(by_id["lib.nvim/mine"].at < by_id["lib.nvim/agents"].at)
+  local cdx, cdx_held = order({ "--actor=cdx" })
+  eq(cdx, "agents", "a task for somebody else is a blocker of the area, not one outside it")
+  ok(not cdx_held:find("agents", 1, true), cdx_held)
+  eq((order({ "--actor=me" })), "mine")
+
   -- an empty list is a list
   local _, json = run({ "order", "cascade.nvim", "--format=json" })
   ok(json:find('"entries":[]', 1, true), json)
@@ -89,4 +151,8 @@ return function(H)
 
   eq((run({ "order" })), 2)
   eq((run({ "order", "lib.nvim", "--variant=nope" })), 2)
+  eq((run({ "order", "lib.nvim", "--actor=nobody" })), 2)
+  local bad, _, why = run({ "order", "lib.nvim", "--first-plan=lib.nvim/nowhere" })
+  eq(bad, 2)
+  ok(why:find("lib.nvim/nowhere", 1, true), why)
 end

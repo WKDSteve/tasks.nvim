@@ -1890,7 +1890,14 @@ One spec per module (`tasks_<module>_spec.lua`) plus the CLI and CI end-to-end s
 
 The open tasks of an area in the order to work through them, computed on each call and stored nowhere. Edges first:
 a task never comes before one it waits for (`blocked_by`, a hard gate) or should come after (`after`, the stage before
-of a plan). Among what can be next, `default` orders by priority (the best of its own and of what depends on it), due
-date, value per effort, effort; `--variant=quick` by value per effort, effort, priority. `--first-plan=<id>` puts the
-tasks of that plan and what they wait for first. Parked tasks, decisions, blockers outside the area, cycles and
-whatever waits on them are listed apart with the reason. `--format=json` prints `{ variant, entries, held }`.
+of a plan). Among what can be next, `default` orders by priority (the best of its own and of what depends on it), the
+place set by hand, due date, value per effort, effort; `--variant=quick` by value per effort, effort, priority.
+`--first-plan=<id>` puts the tasks of that plan and what they wait for first (exit 2 when no open task of the area has it).
+
+- **A move by hand stays.** It is the field `order` of the task, written by the operation `reorder` (a drag in the apps) or
+  `tasks set <id> order=<n>`; `default` reads it on every call, among tasks of the same priority. `quick` leaves it out.
+- **Apart, with the reason:** parked tasks, decisions, a `start` day still to come, blockers outside the area, cycles, and
+  whatever is blocked by one of those. An `after` (or a stage without a gate) to such a task holds nothing back.
+- **The reason** of a line names the figures, `for me` / `for pair`, and who has claimed the task.
+- `--actor=cdx|me|pair|none` shows the lines of that actor only; the order is reckoned over all of them.
+- `--format=json` prints `{ variant, entries: [{ id, why, actor?, claimed_by? }], held: [{ id, why }] }`.

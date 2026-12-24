@@ -4,12 +4,14 @@
 --- A task never comes before one it waits for (`blocked_by`, a hard plan gate) or should come after (`after`, the stage
 --- before of a plan). Among the tasks that can be next, the variant decides:
 ---
----  * `default`: priority (the best of its own and of what depends on it), due date, value per effort, effort;
+---  * `default`: priority (the best of its own and of what depends on it), the place set by hand (`order`, written by
+---    `reorder`), due date, value per effort, effort. So a move by hand outlives every new reckoning;
 ---  * `quick`: value per effort, effort, priority;
 ---  * with `first_plan`: the tasks of that plan and everything they wait for, before all others.
 ---
---- What cannot be started by an agent is not ordered but listed with the reason: parked, waiting for the human, waiting
---- on a task outside the scope, an unknown blocker, a cycle, and whatever waits on one of those.
+--- What cannot be started is not ordered but listed with the reason: parked, a decision, a `start` day still to come,
+--- waiting on a task outside the scope, an unknown blocker, a cycle, and whatever is blocked by one of those. A soft edge
+--- to such a task holds nothing back: "should come after" is no reason to wait without end.
 
 local model = require("tasks_nvim.model")
 
@@ -22,20 +24,27 @@ local EFFORT_UNKNOWN = math.huge
 ---@class Tasks.OrderEntry
 ---@field id string
 ---@field why string
+---@field actor? "cdx"|"me"|"pair"  # Who it is for, when the task says so.
+---@field claimed_by? string        # Somebody has claimed it.
 
 ---@class Tasks.Order
 ---@field entries Tasks.OrderEntry[]  # In working order.
 ---@field held Tasks.OrderEntry[]     # Not ordered, with the reason; by id.
 
 ---@param node Tasks.PlanNode
+---@param variant string|nil
+---@param claimed string|nil
 ---@return string
-local function why(node)
+local function why(node, variant, claimed)
   local t = node.task
   local out = {}
   local prio = node.eff_prio or t.prio
   if prio then
     out[#out + 1] = prio == t.prio and ("prio " .. prio)
       or ("prio %d (a task behind it)"):format(prio)
+  end
+  if t.order and variant ~= "quick" then
+    out[#out + 1] = "placed by hand"
   end
   if t.effort then
     out[#out + 1] = t.effort
@@ -46,7 +55,19 @@ local function why(node)
   if t.due then
     out[#out + 1] = "due " .. t.due
   end
-  return #out > 0 and table.concat(out, ", ") or "no prio, effort or value"
+  if #out == 0 then
+    out[1] = "no prio, effort or value"
+  end
+  local actor = model.actor(t)
+  if actor and actor ~= "cdx" then
+    out[#out + 1] = "for " .. actor
+  end
+  if claimed then
+    out[#out + 1] = "claimed by " .. claimed
+  elseif t.status == "doing" then
+    out[#out + 1] = "in work"
+  end
+  return table.concat(out, ", ")
 end
 
 ---@param node Tasks.PlanNode
@@ -60,7 +81,7 @@ local function key_of(node, variant)
   if variant == "quick" then
     return { roi, days, prio, due, t.id }
   end
-  return { prio, due, roi, days, t.id }
+  return { prio, t.order or math.huge, due, roi, days, t.id }
 end
 
 ---@return boolean
@@ -75,8 +96,9 @@ end
 
 ---Why a task is not ordered by itself; nil when it can be.
 ---@param node Tasks.PlanNode
+---@param today string
 ---@return string|nil
-local function own_hold(node)
+local function own_hold(node, today)
   if node.in_cycle or node.behind_cycle then
     return "in or behind a cycle"
   elseif node.state == "parked" then
@@ -89,24 +111,28 @@ local function own_hold(node)
     return "unknown blocker " .. table.concat(node.unknown_blockers, ", ")
   elseif #node.external > 0 then
     return "waits for " .. table.concat(node.external, ", ")
+  elseif model.not_started(node.task, today) then
+    return "starts " .. node.task.start
   end
 end
 
 ---@param plan Tasks.Plan       # Of the scope (`tasks_nvim.plan.build`).
 ---@param index Tasks.PlanIndex
----@param opts? { variant?: string, first_plan?: string }
+---@param opts? { variant?: string, first_plan?: string, today?: string, claimed?: table<string, string> }
+---  `claimed`: who holds a claim, by task id.
 ---@return Tasks.Order
 function M.build(plan, index, opts)
   opts = opts or {}
+  local claimed = opts.claimed or {}
+  local today = opts.today or model.today()
   local nodes = plan.nodes
   -- what each task must follow, within the scope; a soft edge counts only where the plan accepted it (a later stage)
-  local before, hard = {}, {}
+  local before = {}
   for id, node in pairs(nodes) do
     local list = {}
-    hard[id] = {}
     for _, b in ipairs(node.open_blockers) do
       if nodes[b] then
-        list[#list + 1], hard[id][b] = b, true
+        list[#list + 1] = b
       end
     end
     local soft = vim.list_extend({}, node.task.after or {})
@@ -139,7 +165,7 @@ function M.build(plan, index, opts)
 
   local held, rest = {}, {}
   for id, node in pairs(nodes) do
-    local reason = own_hold(node)
+    local reason = own_hold(node, today)
     if reason then
       held[id] = reason
     else
@@ -147,21 +173,39 @@ function M.build(plan, index, opts)
     end
   end
 
+  -- what is blocked by a held task is held too, however long the chain; the first blocker the task names is told
+  local spread = true
+  while spread do
+    spread = false
+    for id in pairs(rest) do
+      for _, b in ipairs(nodes[id].open_blockers) do
+        if held[b] then
+          held[id], rest[id], spread = "waits for " .. b, nil, true
+          break
+        end
+      end
+    end
+  end
+
+  local keys = {}
+  for id in pairs(rest) do
+    keys[id] = key_of(nodes[id], opts.variant)
+    table.insert(keys[id], 1, first[id] and 0 or 1)
+  end
   local entries, placed = {}, {}
   while next(rest) do
     local best, best_key
     for id in pairs(rest) do
       local free = true
       for _, b in ipairs(before[id]) do
-        -- only a soft edge may pass a parked task: what is blocked by it cannot be started
-        if not placed[b] and (hard[id][b] or nodes[b].task.status ~= "parked") then
+        -- a held task is no blocker here (what it blocks is held too): only a soft edge leads to it
+        if not placed[b] and not held[b] then
           free = false
           break
         end
       end
       if free then
-        local key = key_of(nodes[id], opts.variant)
-        table.insert(key, 1, first[id] and 0 or 1)
+        local key = keys[id]
         if not best or less(key, best_key) then
           best, best_key = id, key
         end
@@ -171,16 +215,16 @@ function M.build(plan, index, opts)
       break
     end
     rest[best], placed[best] = nil, true
-    entries[#entries + 1] = { id = best, why = why(nodes[best]) }
+    entries[#entries + 1] = {
+      id = best,
+      why = why(nodes[best], opts.variant, claimed[best]),
+      actor = model.actor(nodes[best].task),
+      claimed_by = claimed[best],
+    }
   end
-  -- what is left waits on a held task
+  -- never silently left out: edges that lead in a circle the plan did not call one
   for id in pairs(rest) do
-    for _, b in ipairs(before[id]) do
-      if not placed[b] then
-        held[id] = "waits for " .. b
-        break
-      end
-    end
+    held[id] = "in or behind a cycle"
   end
 
   local held_list = {}

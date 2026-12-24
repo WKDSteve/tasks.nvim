@@ -45,6 +45,9 @@ the version is not tagged yet (the repository is not published).
 - `tasks learn export --to=<folder> [--area=] [--paths=] [--remove=] [--dry-run]` takes the study time, the learning paths
   with their files and the competences out of a vault, as a vault of its own. Cases are removed, links out of the export become their label, a promoted point
   gets the tree of its task back; everything left out is named. `tasks_nvim.learn_export`, spec `tasks_learn_export_spec`.
+- `tasks order` keeps a place set by hand (`order`, a drag in the apps) among tasks of the same priority, names who a task is
+  for and who has claimed it, takes `--actor=`, and lists a task whose `start` has not come apart. An unknown `--first-plan` is
+  an error, and an `after` to a parked task or a decision no longer holds a task back.
 - `require("tasks_nvim").autocreate(ctx)`: another plugin hands over what it found (a failed test, a finding) and the form of
   `:Tasks new` opens filled in, on request drafted by a model; open tasks with the same ref or nearly the same title are named.
   Nothing is written before `<C-s>`. `ui/autocreate.lua`, spec `tasks_autocreate_spec`.
