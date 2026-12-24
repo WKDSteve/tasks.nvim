@@ -213,6 +213,7 @@ local methods = {
       since = "string",
       ["until"] = "string",
       by = "string",
+      gap = "integer",
     },
     run = function(params, opts)
       return contract.activity(params, opts)

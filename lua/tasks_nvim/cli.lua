@@ -385,7 +385,7 @@ commands:
                                           pull.rebase=true. Lines pre-rebase|post-merge<TAB><state><TAB><file> and
                                           pull.rebase<TAB>...; status exits 1 unless all three hooks are installed
                                           and a pull rebases
-  activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week] [--format=tsv|json]
+  activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|session] [--gap=60] [--format=tsv|json]
                                           tasks made and finished per day or week (a week from Monday), the balance
                                           (finished minus made), the effort of both and the lead time (median, p90,
                                           days; tasks without created counted, not guessed); default: last 90 days

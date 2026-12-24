@@ -196,6 +196,7 @@ return function(H)
     "claim_place",
     "relinked",
     "task_assets",
+    "activity_sessions",
     -- `code_places` is a method now (it also names the field `code:`): it comes with the methods
   }) do
     table.insert(expected_caps, feature)

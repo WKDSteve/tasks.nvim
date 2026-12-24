@@ -64,6 +64,7 @@ M.ENGINE_VERSION = "0.1.0-dev"
 ---@type string[]
 M.CAPABILITIES = {
   "activity",
+  "activity_sessions",
   "add_steps",
   "agent_answer",
   "answer",
@@ -3285,7 +3286,10 @@ end
 ---time of the finished ones, one row per day or week of the window, oldest first, and the sum. The window is the one
 ---of `history` (default: the 90 days up to today; at most 800 rows). A Backlog file without a day in its name is
 ---counted under `undated` and in no row. Fetched once, the rows can be played back without asking again.
----@param params? { area?: string, since?: string, until?: string, by?: string }
+---With `by = "session"` (capability `activity_sessions`, `tasks_nvim.activity_sessions`) `sessions` holds the runs of
+---commits of the vault with at most `gap` minutes of pause (30 to 240, default 60) and `rows` is empty; `total` stays
+---the sum of the window from the files. Without a readable history `unavailable` names why.
+---@param params? { area?: string, since?: string, until?: string, by?: string, gap?: integer }
 ---@param opts? { root?: string, today?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -3293,10 +3297,33 @@ function M.activity(params, opts)
   params = params or {}
   opts = opts or {}
   local by = params.by or "day"
-  if by ~= "day" and by ~= "week" then
-    return nil, { code = "invalid_argument", message = "by must be day or week", retryable = false }
+  if by ~= "day" and by ~= "week" and by ~= "session" then
+    return nil,
+      { code = "invalid_argument", message = "by must be day, week or session", retryable = false }
   end
-  local since, until_, werr = day_window(params, opts, by)
+  local sessions = require("tasks_nvim.activity_sessions")
+  local gap = params.gap
+  if
+    gap ~= nil
+    and (
+      by ~= "session"
+      or type(gap) ~= "number"
+      or gap % 1 ~= 0
+      or gap < sessions.GAP_MIN
+      or gap > sessions.GAP_MAX
+    )
+  then
+    return nil,
+      {
+        code = "invalid_argument",
+        message = ("gap is for by=session: whole minutes, %d to %d"):format(
+          sessions.GAP_MIN,
+          sessions.GAP_MAX
+        ),
+        retryable = false,
+      }
+  end
+  local since, until_, werr = day_window(params, opts, by == "week" and "week" or "day")
   if not since then
     return nil, werr
   end
@@ -3328,15 +3355,36 @@ function M.activity(params, opts)
         done[#done + 1] = { done = entry.done, created = t.created, effort = t.effort }
       end
     end
-    local result =
-      activity.rows({ since = since, ["until"] = until_, by = by, made = made, finished = done })
+    local result = activity.rows({
+      since = since,
+      ["until"] = until_,
+      by = by == "week" and "week" or "day",
+      made = made,
+      finished = done,
+    })
     local doc = M.head("tasks.activity", root)
     doc.since = since
     doc["until"] = until_
     doc.by = by
     doc.area = params.area
-    doc.rows = json.memo(vim.tbl_map(activity_row, result.rows))
+    doc.rows = json.memo(by == "session" and {} or vim.tbl_map(activity_row, result.rows))
     doc.total = activity_row(result.total)
+    if by == "session" then
+      doc.gap = gap or sessions.GAP_DEFAULT
+      local commits, info = sessions.read(root, since)
+      if commits then
+        doc.truncated = info
+        local list = sessions.group(
+          commits,
+          { gap = doc.gap, since = since, ["until"] = until_, areas = area_set }
+        )
+        doc.sessions = json.memo(vim.tbl_map(json.object, list))
+      else
+        doc.truncated = false
+        doc.unavailable = info
+        doc.sessions = json.memo({})
+      end
+    end
     doc.undated = undated
     doc.incomplete = incomplete
     return seal(doc, nil), nil
