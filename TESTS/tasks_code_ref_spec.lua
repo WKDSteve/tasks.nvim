@@ -223,15 +223,20 @@ return function(H)
   ok(not vim.json.encode(d):find(base, 1, true), "nothing of this machine in the document")
   has(tostring(d.symbol), "work", "the symbol under the range, where a parser is there")
   -- the state of this file, not of the ones its name matches as a pattern
+  -- (another file than `src`: its buffer must not find its file changed)
   vim.fn.writefile({ "one" }, repo .. "/lua/[ab].lua")
+  vim.fn.writefile({ "one" }, repo .. "/lua/b.lua")
   run({ "git", "add", "." }, repo)
   run({ "git", "commit", "-q", "-m", "brackets" }, repo)
-  vim.fn.writefile({ "changed" }, src .. ".tmp")
-  vim.uv.fs_rename(src, src .. ".kept")
-  vim.uv.fs_rename(src .. ".tmp", src)
-  vim.cmd("edit " .. vim.fn.fnameescape(repo .. "/lua/[ab].lua"))
-  eq((code_ref.capture(0, 1, 1)).dirty, false, "a changed `a.lua` does not make `[ab].lua` dirty")
-  vim.uv.fs_rename(src .. ".kept", src)
+  vim.fn.writefile({ "changed" }, repo .. "/lua/b.lua")
+  -- (not `:edit`: on Windows no escape keeps it from reading the brackets as a pattern)
+  local brackets = vim.fn.bufadd(repo .. "/lua/[ab].lua")
+  vim.fn.bufload(brackets)
+  eq(
+    (code_ref.capture(brackets, 1, 1)).dirty,
+    false,
+    "a changed `b.lua` does not make `[ab].lua` dirty"
+  )
   vim.api.nvim_set_current_buf(buf)
   -- unsaved changes: dirty
   vim.api.nvim_buf_set_lines(buf, 2, 3, false, { "  return x + 2" })
