@@ -19,6 +19,8 @@ the version is not tagged yet (the repository is not published).
 - `tasks-ops/1` (additive, capability `time_log`): the operation `time_log` begins a calendar entry from the log short
   form (`10:30 Fall XY beginnen #sap-1`, `Pause`) and ends the running one there; its inverse is `time_remove` with
   `previous`. In the CLI `tasks time log`. Spec `tasks_time_log_spec`.
+- `tasks rename` renames a learning path too: `point:`, `refs`, learning point arrows, `requires`/`touches`,
+  `includes:`, the `path=` of calendar entries and the relative links follow. Spec `tasks_path_rename_spec`.
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to
   `## Selbstcheck` of a learning path or takes some out (each the inverse of the other), and `tasks.path` names the questions
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that

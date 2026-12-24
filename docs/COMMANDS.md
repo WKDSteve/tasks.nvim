@@ -1016,6 +1016,14 @@ area does the same on every run (`--no-history` leaves it out). `history backfil
 have a commit and no row from the history of the vault's repository; the progress goes to stderr, the repository is
 not touched. Details and the reasons: [ENGINE.md](ENGINE.md#the-series-of-the-figures-_telemetryhistory).
 
+### Headless: `rename <area>/<slug> <new-slug>` of a learning path
+
+When the id is no open task but a learning path, the path (file or folder) takes the new slug within its area. `point:`
+and `refs` of the open tasks, the arrows of learning points, `requires`/`touches` of paths, projects and plans,
+`includes:` of milestones, `path=` of the calendar entries (work and study; an imported entry that was unchanged stays
+unchanged) and the relative links follow. A document that names the path by hand is only named. A taken slug is
+refused, `--dry-run` writes nothing, a failure puts every file back. Plan and project files are not renamed.
+
 ### Headless: `rename <area>/<slug> <new-slug>` (a task under another slug)
 
 Gives an open task (a plain file or a folder task) another slug of the same area. Everything that names the id follows:
