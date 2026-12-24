@@ -116,7 +116,7 @@ local function counts(commit)
   for _, f in ipairs(commit.files) do
     if f.status == "A" then
       local o, d = open_slug(f.path), done_slug(f.path)
-      if o and not left_open[o] then
+      if o and not left_open[o] and not left_done[o] then
         created = created + 1
       elseif d and not left_done[d] and not left_other[d] then
         finished = finished + 1

@@ -132,5 +132,11 @@ return function(H)
   })
   eq(code, 0, "the command line")
   has(table.concat(said, "\n"), at(0) .. "\t", "names the first session")
+  -- a reopen git does not see as a rename (the text changed): no new task
+  vim.fn.delete(root .. "/app/Backlog/TASKS/2026-03-02_a.md")
+  write("app/ROADMAP/tasks/a.md", "---\ntitle: a\n---\n\nRewritten from the start.\n")
+  commit(3000)
+  local all = call(window).sessions
+  eq(all[#all].created, 0, "a reopened task is not a made one")
   vim.fn.delete(root, "rf")
 end
