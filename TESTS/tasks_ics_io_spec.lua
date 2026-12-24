@@ -931,6 +931,17 @@ return function(H)
   eq(#same_doc.entries, 365)
   eq(#same_report.messages, ics.MAX_MESSAGES + 1)
   eq(same_report.messages[#same_report.messages], "530 more messages are not listed")
+  -- a NUL byte in a UID (a damaged file) is no error on Neovim 0.11 either, whose `vim.fn.sha256` refuses it (E976)
+  local nul_ok, nul_doc = pcall(
+    ics.to_blocks,
+    cal({ event({ "UID:a\0b", "SUMMARY:Nul", "DTSTART;VALUE=DATE:20270201" }) })
+  )
+  ok(nul_ok, tostring(nul_doc))
+  eq(#nul_doc.entries, 1)
+  ok(nul_doc.entries[1].key:match("^h%-%x+:2027%-02%-01$"), nul_doc.entries[1].key)
+  if vim.fn.has("nvim-0.12") == 1 then
+    eq(nul_doc.entries[1].key, k("a\0b", "2027-02-01"), "the key it always had")
+  end
   -- counted, not timed: the texts of an event are taken apart once, however often it repeats
   local sha, hashed = vim.fn.sha256, 0
   vim.fn.sha256 = function(...)

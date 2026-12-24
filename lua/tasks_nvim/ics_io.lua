@@ -38,6 +38,7 @@
 --- number in the file.
 
 local contacts_io = require("tasks_nvim.contacts_io")
+local fsio = require("tasks_nvim.fsio")
 local meetings = require("tasks_nvim.meetings")
 local time_entries = require("tasks_nvim.time_entries")
 
@@ -1171,6 +1172,14 @@ local function title_of(s)
   return t
 end
 
+---`vim.fn.sha256` of Neovim 0.11 refuses a NUL byte (E976); `fsio.sha256` does not, but its sum of such a text is another.
+---So only there: on 0.12 every key stays what it was.
+---@param text string
+---@return string
+local function sha256(text)
+  return vim.fn.has("nvim-0.12") == 1 and vim.fn.sha256(text) or fsio.sha256(text)
+end
+
 ---The key of an event on a day: a hash of its UID, never the UID itself (a UID may hold an address).
 ---Hashed once per event: a UID may be as long as the file, and a series asks for every day.
 ---@param uid string|nil
@@ -1181,7 +1190,7 @@ local function key_base(uid, fallback)
   if base == "" then
     base = fallback
   end
-  return "h-" .. vim.fn.sha256(base):sub(1, 24)
+  return "h-" .. sha256(base):sub(1, 24)
 end
 
 ---`url` when it is an https address that may be given out: no user part, printable ASCII, at most `M.MAX_LINK` bytes;
