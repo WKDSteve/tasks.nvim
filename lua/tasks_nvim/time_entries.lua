@@ -664,6 +664,7 @@ end
 ---@field path string
 ---@field tz? string
 ---@field entries Tasks.TimeEntry[]
+---@field meta? string[]          # Frontmatter lines that are not `date`, `tz` or `updated`, as they stand.
 ---@field prose string[]          # The lines that are no entry, in order (blank lines at both ends dropped).
 ---@field errors string[]
 ---@field error_codes string[]
@@ -682,6 +683,26 @@ local function note_goes_on(lines, i)
     end
   end
   return false
+end
+
+---The keys the engine writes into the frontmatter of a day file itself.
+local OWN_META = { date = true, tz = true, updated = true }
+
+---The frontmatter lines of a day file that are not the engine's (another key with the lines below it, a comment), as
+---they stand: a write of the day keeps them.
+---@param entries { raw: string, key?: string }[]  # of `lib.nvim.markdown.frontmatter.parse`
+---@return string[]
+function M.other_meta(entries)
+  local out, own = {}, false
+  for _, e in ipairs(entries or {}) do
+    if e.key then
+      own = OWN_META[e.key] == true
+    end
+    if not own then
+      out[#out + 1] = e.raw
+    end
+  end
+  return out
 end
 
 ---Read the text of a day file. Always gives a day; a broken file carries `errors` (`valid = false`) with the line
@@ -718,6 +739,7 @@ function M.parse(text, ctx)
   end
   local offset = 0
   if parsed.has_block then
+    day.meta = M.other_meta(parsed.entries)
     local meta = parsed.meta
     local date = model.field_text(meta.date, "date", bad)
     if date and date ~= ctx.date then
@@ -819,7 +841,7 @@ function M.less(a, b)
 end
 
 ---The text of a day file: the frontmatter, the prose, then the entries in order (`M.less`).
----@param day { date: string, tz?: string, prose?: string[], entries: table[] }
+---@param day { date: string, tz?: string, meta?: string[], prose?: string[], entries: table[] }
 ---@param today string
 ---@return string
 function M.render(day, today)
@@ -830,6 +852,7 @@ function M.render(day, today)
     out[#out + 1] = "tz: " .. day.tz
   end
   out[#out + 1] = "updated: " .. today
+  vim.list_extend(out, day.meta or {})
   out[#out + 1] = "---"
   out[#out + 1] = ""
   if day.prose and #day.prose > 0 then

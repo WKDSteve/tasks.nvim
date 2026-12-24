@@ -117,4 +117,21 @@ return function(H)
   eq(r.code, 1, "no such entry")
   has(r.err, "not_found")
   ok(H.read(path) == before, "nothing was written")
+
+  -- ── what else stands in the frontmatter (written by hand, or by another editor) stays ──
+  H.write(
+    path,
+    "---\ndate: "
+      .. DAY
+      .. "\nmood: fine\ntags:\n  - a\n  - b\n# a remark\nupdated: 2026-01-01\n---\n\n- 09:00-10:00 work: Kept\n"
+  )
+  r = set(ID .. "1", "--title=Changed")
+  eq(r.code, 0, r.err)
+  local kept = H.read(path)
+  has(kept, "mood: fine\ntags:\n  - a\n  - b\n# a remark\n")
+  has(kept, "updated: " .. TODAY)
+  ok(not kept:find("2026-01-01", 1, true), "the old date of the change is replaced")
+  r = run("remove", ID .. "1")
+  eq(r.code, 0, r.err)
+  has(H.read(path), "mood: fine", "the last entry goes, what else the file says stays")
 end
