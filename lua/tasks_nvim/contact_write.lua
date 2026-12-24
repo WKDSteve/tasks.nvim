@@ -423,7 +423,7 @@ function M.delete(id, opts)
     -- looked at under the lock `attach` copies under: an attachment that came a moment ago is seen
     if found.folder then
       local own = found.slug .. ".md"
-      for name in vim.fs.dir(vim.fs.dirname(found.path)) do
+      for name in fsio.dir(vim.fs.dirname(found.path)) do
         -- the file and its lock (`.<name>.lock`), nothing else
         if name ~= own and name ~= "." .. own .. ".lock" then
           return nil, id .. " has files attached: delete them first", { code = "conflict", id = id }

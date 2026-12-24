@@ -190,6 +190,60 @@ function M.dirname(path)
   return (M.norm(path):match("^(.*)/[^/]*$")) or "."
 end
 
+---The entries of a folder, `name, kind` each, as `vim.fs.dir` gives them: with `opts.depth` also the ones of the folders
+---below (`sub/name`), links not followed. `vim.fs.dir` itself reads a variable in the path: for a folder that is really
+---called `$NAME` it lists the folder the variable points at, and what is written or deleted after that is wrong.
+---@param path string
+---@param opts? { depth?: integer }
+---@return fun(): string|nil, string|nil
+function M.dir(path, opts)
+  local max = opts and opts.depth or 1
+  local queue = { { rel = "", level = 1 } }
+  local current, handle
+  return function()
+    while true do
+      if not handle then
+        current = table.remove(queue, 1)
+        if not current then
+          return nil
+        end
+        handle = uv.fs_scandir(current.rel == "" and path or (path .. "/" .. current.rel))
+      end
+      local name, kind
+      if handle then
+        name, kind = uv.fs_scandir_next(handle)
+      end
+      if name then
+        local rel = current.rel == "" and name or (current.rel .. "/" .. name)
+        if kind == "directory" and current.level < max then
+          queue[#queue + 1] = { rel = rel, level = current.level + 1 }
+        end
+        return rel, kind
+      end
+      handle = nil
+    end
+  end
+end
+
+---The folder of `path` (`path` itself when it is one) or the nearest one above it that holds an entry `name`. Like
+---`M.dir` it takes the path as it is.
+---@param path string  absolute
+---@param name string
+---@return string|nil
+function M.holder_above(path, name)
+  local dir = M.norm(path)
+  while true do
+    if uv.fs_stat((dir:gsub("/$", "")) .. "/" .. name) then
+      return dir
+    end
+    local parent = M.norm(vim.fs.dirname(dir))
+    if parent == dir or parent == "." or parent == "" then
+      return nil
+    end
+    dir = parent
+  end
+end
+
 ---@param path string
 ---@return boolean
 function M.is_dir(path)

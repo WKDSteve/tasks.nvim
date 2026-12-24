@@ -99,7 +99,7 @@ local function listing(dir)
   if not fsio.is_dir(dir) or fsio.is_link(dir) then
     return md, folders
   end
-  for name, kind in vim.fs.dir(dir) do
+  for name, kind in fsio.dir(dir) do
     if kind == "file" and name:match("%.md$") and not is_readme(name) then
       md[#md + 1] = name
     elseif kind == "directory" and not name:match("^%.") then
@@ -151,7 +151,7 @@ local function files_beside(root, dir, name, md, folders)
   for _, folder in ipairs(folders) do
     local own = dir .. "/" .. folder
     if owns(folder, name, names) and not fsio.is_link(own) and not vault.leaves(root, own) then
-      for rel, kind in vim.fs.dir(own, { depth = 4 }) do
+      for rel, kind in fsio.dir(own, { depth = 4 }) do
         if kind == "file" then
           out[#out + 1] = folder .. "/" .. rel:gsub("\\", "/")
         end

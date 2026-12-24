@@ -228,7 +228,7 @@ local function group_names(root)
   if not fsio.is_dir(dir) or vault.leaves(root, dir) then
     return names
   end
-  for entry, kind in vim.fs.dir(dir) do
+  for entry, kind in fsio.dir(dir) do
     local name = entry:match("^(.+)%.md$")
     local path = dir .. "/" .. entry
     if

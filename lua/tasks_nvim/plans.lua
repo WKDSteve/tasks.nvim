@@ -543,7 +543,7 @@ function M.assets(file, limit)
   local dir = fsio.dirname(file.path)
   local own = vim.fs.basename(file.path)
   local out = {}
-  for name, kind in vim.fs.dir(dir, { depth = 4 }) do
+  for name, kind in fsio.dir(dir, { depth = 4 }) do
     if kind == "file" and name ~= own then
       out[#out + 1] = (name:gsub("\\", "/"))
     end
