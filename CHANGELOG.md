@@ -36,6 +36,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Contract method `work_order` (`tasks.work_order`, capability `work_order`): what `tasks order` prints, as a document; a held task
+  carries its reason as a code (also in `tasks order --format=json`).
 - A project can be the overview of others: `includes: [<area>/<project>, ...]` in its file (`tasks set <id> "includes=[...]"`).
   `tasks projects` counts the learning paths below it, each once, and shows the nesting; its generated table lists the sub-projects
   and renews itself; `project-close` waits for them; `check` finds a missing or circular one. `tasks_nvim.includes`, spec

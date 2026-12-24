@@ -171,6 +171,7 @@
     "views",
     "waits",
     "waits_for",
+    "work_order",
     "xp"
   ],
   "engine": {

@@ -308,6 +308,9 @@ mutate("a history point with a negative count by prio", "history-dimensions", (d
 mutate("a history point with some figures by field but not all", "history-dimensions", (d) => delete d.points[3].by_severity);
 mutate("a history point with figures by field and no open", "history-dimensions", (d) => delete d.points[0].open);
 mutate("an inverse of a contact that is no operation", "result-contacts", (d) => (d.results[0].inverse.op = "contact_rename"));
+mutate("a working order without its variant", "work-order", (d) => delete d.variant);
+mutate("a working order entry without its reason", "work-order", (d) => delete d.entries[0].why);
+mutate("a held task with a code nobody knows", "work-order", (d) => (d.held[0].code = "odd"));
 mutate("a chapter without its title", "chapters", (d) => delete d.recordings[0].chapters[0].title);
 mutate("a chapter that begins at a fraction", "chapters", (d) => (d.recordings[0].chapters[0].start_ms = 0.5));
 mutate("a chapters file outside assets", "chapters", (d) => (d.recordings[0].file = "one.chapters.vtt"));

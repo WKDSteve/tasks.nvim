@@ -47,6 +47,9 @@
       "$ref": "#/$defs/Next"
     },
     {
+      "$ref": "#/$defs/WorkOrder"
+    },
+    {
       "$ref": "#/$defs/Areas"
     },
     {
@@ -5419,6 +5422,52 @@
           "description": "Present (true) when the folder holds more than the 100 `assets` listed.",
           "const": true
         }
+      },
+      "unevaluatedProperties": false
+    },
+    "WorkOrder": {
+      "description": "tasks.work_order: the open tasks of an area in the order to work through them, and apart what cannot be started. Computed, stored nowhere; a place set by hand is the `order` of a task (`reorder`). Capability `work_order`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "digest", "area", "variant", "entries", "held", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.work_order" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "area": { "type": "string", "description": "The area or area group of the request." },
+        "variant": { "enum": ["default", "quick"], "description": "`default`: priority, the place set by hand, due date, value per effort, effort. `quick`: value per effort, effort, priority." },
+        "first_plan": { "type": "string", "description": "The plan whose tasks (and what they wait for) go first, when the request named one." },
+        "actor": { "enum": ["cdx", "me", "pair", "none"], "description": "Only the entries of this actor, when the request named one; `held` stays whole." },
+        "entries": {
+          "type": "array",
+          "description": "In working order: no task before one it waits for or should come after.",
+          "items": {
+            "type": "object",
+            "required": ["id", "why"],
+            "properties": {
+              "id": { "type": "string" },
+              "why": { "type": "string", "description": "The figures that decided, who it is for and who has claimed it, in one line." },
+              "actor": { "enum": ["cdx", "me", "pair"], "description": "Who it is for; absent when the task does not say." },
+              "claimed_by": { "type": "string", "description": "Who holds a valid claim on it." }
+            },
+            "additionalProperties": false
+          }
+        },
+        "held": {
+          "type": "array",
+          "description": "What cannot be started, by id.",
+          "items": {
+            "type": "object",
+            "required": ["id", "code", "why"],
+            "properties": {
+              "id": { "type": "string" },
+              "code": { "enum": ["cycle", "parked", "decision", "unknown_status", "unknown_blocker", "external", "start", "blocked"], "description": "`external`: waits for a task outside the area; `start`: its day has not come; `blocked`: waits for another held task." },
+              "why": { "type": "string" },
+              "waits_for": { "type": "array", "items": { "type": "string" }, "description": "With `unknown_blocker`, `external` and `blocked`: the ids it waits for." }
+            },
+            "additionalProperties": false
+          }
+        },
+        "incomplete": { "type": "array", "items": { "type": "string" } }
       },
       "unevaluatedProperties": false
     },

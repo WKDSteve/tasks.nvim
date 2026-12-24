@@ -234,6 +234,7 @@ M.CAPABILITIES = {
   "views",
   "waits",
   "waits_for",
+  "work_order",
   "xp",
 }
 
@@ -1596,6 +1597,73 @@ function M.order(params, opts)
   doc.ids = json.memo(ids)
   doc.incomplete = view.errors
   return seal(doc, nil), nil
+end
+
+---`tasks.work_order`: the open tasks of an area in the order to work through them (`tasks_nvim.impl_order`), and apart
+---what cannot be started, with the reason as a code. Computed on each call and stored nowhere; a place set by hand is
+---the `order` of a task (`reorder`). Capability `work_order`.
+---@param params { area: string, variant?: string, first_plan?: string, actor?: string }
+---@param opts? { root?: string, today?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.work_order(params, opts)
+  local impl = require("tasks_nvim.impl_order")
+  local bad = impl.check(params)
+  if bad then
+    return nil, { code = "invalid_argument", message = bad, retryable = false }
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    if not vault.area_scope(root, params.area) then
+      return nil,
+        {
+          code = "not_found",
+          message = "unknown area: " .. tostring(params.area),
+          retryable = false,
+        }
+    end
+    local scope, serr = plan_scope.load({ root = root, area = params.area })
+    if not scope then
+      return nil, redact(root, tostring(serr))
+    end
+    local order, oerr = impl.of_scope(scope, root, {
+      variant = params.variant,
+      first_plan = params.first_plan,
+      actor = params.actor,
+      today = opts and opts.today,
+    })
+    if not order then
+      return nil, { code = "not_found", message = tostring(oerr), retryable = false }
+    end
+    local doc = M.head("tasks.work_order", root)
+    doc.area = params.area
+    doc.variant = params.variant or "default"
+    doc.first_plan = params.first_plan
+    doc.actor = params.actor
+    doc.entries = vim.tbl_map(function(e)
+      return json.object({
+        id = e.id,
+        why = clip(e.why, M.LIMITS.summary),
+        actor = e.actor,
+        claimed_by = e.claimed_by,
+      })
+    end, order.entries)
+    doc.held = vim.tbl_map(function(e)
+      return json.object({
+        id = e.id,
+        code = e.code,
+        why = clip(e.why, M.LIMITS.summary),
+        waits_for = e.waits_for,
+      })
+    end, order.held)
+    doc.incomplete = vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, scope.errors)
+    return seal(doc, nil), nil
+  end)
 end
 
 ---The options of a list that the document carries: the fields of `lists.FIELD_ORDER` but the description and the

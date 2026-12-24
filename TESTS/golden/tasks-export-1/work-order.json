@@ -1,0 +1,71 @@
+{
+  "area": "lib.nvim",
+  "digest": "sha256:c2366524d364adea",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "entries": [
+    {
+      "actor": "cdx",
+      "id": "lib.nvim/alpha",
+      "why": "prio 1, S, value 5"
+    },
+    {
+      "id": "lib.nvim/alpha-twin",
+      "why": "prio 1, XS"
+    },
+    {
+      "id": "lib.nvim/order-a",
+      "why": "prio 2, placed by hand, M"
+    },
+    {
+      "id": "lib.nvim/beta",
+      "why": "prio 2, 2d, in work"
+    },
+    {
+      "id": "lib.nvim/broken",
+      "why": "huge"
+    }
+  ],
+  "generated_at": "2026-01-01T00:00:00Z",
+  "held": [
+    {
+      "code": "cycle",
+      "id": "lib.nvim/cyc-a",
+      "why": "in or behind a cycle"
+    },
+    {
+      "code": "cycle",
+      "id": "lib.nvim/cyc-b",
+      "why": "in or behind a cycle"
+    },
+    {
+      "code": "parked",
+      "id": "lib.nvim/delta",
+      "why": "parked"
+    },
+    {
+      "code": "blocked",
+      "id": "lib.nvim/epsilon",
+      "waits_for": [
+        "lib.nvim/delta"
+      ],
+      "why": "waits for lib.nvim/delta"
+    },
+    {
+      "code": "decision",
+      "id": "lib.nvim/gamma",
+      "why": "waits for a decision"
+    }
+  ],
+  "incomplete": [],
+  "kind": "tasks.work_order",
+  "plugin": "tasks.nvim",
+  "schema": 1,
+  "variant": "default",
+  "vault": {
+    "id": "vault"
+  }
+}

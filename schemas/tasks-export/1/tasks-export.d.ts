@@ -18,6 +18,7 @@ export type TasksExport =
   | TaskDocument
   | AgentAnswer
   | Next
+  | WorkOrder
   | Areas
   | ReleaseState
   | Finished
@@ -981,6 +982,63 @@ export type Next = Head & {
     unlisted: number;
     unreadable: number;
   };
+  incomplete: string[];
+};
+/**
+ * tasks.work_order: the open tasks of an area in the order to work through them, and apart what cannot be started. Computed, stored nowhere; a place set by hand is the `order` of a task (`reorder`). Capability `work_order`.
+ */
+export type WorkOrder = Head & {
+  kind: "tasks.work_order";
+  digest: Digest;
+  /**
+   * The area or area group of the request.
+   */
+  area: string;
+  /**
+   * `default`: priority, the place set by hand, due date, value per effort, effort. `quick`: value per effort, effort, priority.
+   */
+  variant: "default" | "quick";
+  /**
+   * The plan whose tasks (and what they wait for) go first, when the request named one.
+   */
+  first_plan?: string;
+  /**
+   * Only the entries of this actor, when the request named one; `held` stays whole.
+   */
+  actor?: "cdx" | "me" | "pair" | "none";
+  /**
+   * In working order: no task before one it waits for or should come after.
+   */
+  entries: {
+    id: string;
+    /**
+     * The figures that decided, who it is for and who has claimed it, in one line.
+     */
+    why: string;
+    /**
+     * Who it is for; absent when the task does not say.
+     */
+    actor?: "cdx" | "me" | "pair";
+    /**
+     * Who holds a valid claim on it.
+     */
+    claimed_by?: string;
+  }[];
+  /**
+   * What cannot be started, by id.
+   */
+  held: {
+    id: string;
+    /**
+     * `external`: waits for a task outside the area; `start`: its day has not come; `blocked`: waits for another held task.
+     */
+    code: "cycle" | "parked" | "decision" | "unknown_status" | "unknown_blocker" | "external" | "start" | "blocked";
+    why: string;
+    /**
+     * With `unknown_blocker`, `external` and `blocked`: the ids it waits for.
+     */
+    waits_for?: string[];
+  }[];
   incomplete: string[];
 };
 /**

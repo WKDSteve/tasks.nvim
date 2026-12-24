@@ -1251,6 +1251,8 @@ G.cases = {
   { name = "snapshot", method = "snapshot" },
   { name = "list-page", method = "list", request = '{"params":{"limit":5,"offset":0}}' },
   { name = "order-roi", method = "order", request = '{"params":{"sort":"roi"}}' },
+  -- the order to work through an area (capability `work_order`)
+  { name = "work-order", method = "work_order", request = '{"params":{"area":"lib.nvim"}}' },
   { name = "lists-builtin", method = "lists" },
   -- a list of the configuration that leaves tasks out by tag (capability `list_not_tag`)
   {

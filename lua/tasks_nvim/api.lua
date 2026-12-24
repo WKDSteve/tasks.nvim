@@ -97,6 +97,13 @@ local methods = {
       return contract.order(params, opts)
     end,
   },
+  work_order = {
+    params = { area = "string", variant = "string", first_plan = "string", actor = "string" },
+    required = { "area" },
+    run = function(params, opts)
+      return contract.work_order(params, opts)
+    end,
+  },
   task = {
     params = { id = "string", finished = "boolean" },
     required = { "id" },

@@ -1549,15 +1549,21 @@ end
 function commands.order(ctx)
   local opt = ctx.args.opt
   local impl = require("tasks_nvim.impl_order")
-  local variant = opt.variant or "default"
   if not ctx.args.pos[1] then
     ctx.warn(
       "usage: order <area> [--variant=default|quick] [--first-plan=<area>/<plan>] [--actor=cdx|me|pair|none] [--format=json]"
     )
     return 2
   end
-  if not vim.tbl_contains(impl.VARIANTS, variant) then
-    ctx.warn("error: --variant must be " .. table.concat(impl.VARIANTS, " or "))
+  ---@type { variant: string, actor?: string, first_plan?: string }
+  local ask = {
+    variant = opt.variant or "default",
+    actor = opt.actor --[[@as string|nil]],
+    first_plan = opt["first-plan"] --[[@as string|nil]],
+  }
+  local bad = impl.check(ask)
+  if bad then
+    ctx.warn("error: --" .. bad)
     return 2
   end
   if opt.format ~= nil and opt.format ~= "text" and opt.format ~= "json" then
@@ -1565,45 +1571,19 @@ function commands.order(ctx)
     return 2
   end
   -- who it is for is asked of the finished order, not of the scope: a task for somebody else still blocks
-  local actor = opt.actor
-  if actor ~= nil and actor ~= "none" and not model.is_actor(actor) then
-    ctx.warn("error: --actor must be cdx, me, pair or none")
-    return 2
-  end
   opt.actor = nil
-  local first_plan = opt["first-plan"] --[[@as string|nil]]
   local scope, code = load_scope(ctx, "order")
   if not scope then
     return code or 1
   end
-  if first_plan then
-    local known = false
-    for _, node in pairs(scope.plan.nodes) do
-      known = known or node.task.plan == first_plan
-    end
-    if not known then
-      ctx.warn(("error: no open task of %s has the plan %s"):format(ctx.args.pos[1], first_plan))
-      return 2
-    end
-  end
-  local claimed = {}
-  local root = vault.root(ctx.eo)
-  for id, claim in pairs(root and require("tasks_nvim.claims").valid(root) or {}) do
-    claimed[id] = claim.by
-  end
-  local order = impl.build(scope.plan, scope.index, {
-    variant = variant,
-    first_plan = first_plan,
-    claimed = claimed,
-  })
-  if actor then
-    order.entries = vim.tbl_filter(function(e)
-      return (e.actor or "none") == actor
-    end, order.entries)
+  local order, oerr = impl.of_scope(scope, vault.root(ctx.eo) --[[@as string]], ask)
+  if not order then
+    ctx.warn("error: " .. tostring(oerr))
+    return 2
   end
   if opt.format == "json" then
     ctx.say(vim.json.encode({
-      variant = variant,
+      variant = ask.variant,
       entries = order.entries,
       held = order.held,
     }))

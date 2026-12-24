@@ -1901,4 +1901,5 @@ place set by hand, due date, value per effort, effort; `--variant=quick` by valu
 - **The reason** of a line names the figures, `for me` / `for pair`, and who has claimed the task.
 - `--actor=cdx|me|pair|none` shows the ordered lines of that actor only (what is listed apart stays whole); the order is
   reckoned over all of them.
-- `--format=json` prints `{ variant, entries: [{ id, why, actor?, claimed_by? }], held: [{ id, why }] }`.
+- `--format=json` prints `{ variant, entries: [{ id, why, actor?, claimed_by? }], held: [{ id, code, why, waits_for? }] }`. The machine contract
+  has the same as `tasks.work_order` ([CONTRACT.md](CONTRACT.md)).

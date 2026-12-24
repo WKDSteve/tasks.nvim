@@ -27,9 +27,15 @@ local EFFORT_UNKNOWN = math.huge
 ---@field actor? "cdx"|"me"|"pair"  # Who it is for, when the task says so.
 ---@field claimed_by? string        # Somebody has claimed it.
 
+---@class Tasks.OrderHeld
+---@field id string
+---@field why string
+---@field code "cycle"|"parked"|"decision"|"unknown_status"|"unknown_blocker"|"external"|"start"|"blocked"
+---@field waits_for? string[]  # What it waits for (`unknown_blocker`, `external`, `blocked`).
+
 ---@class Tasks.Order
 ---@field entries Tasks.OrderEntry[]  # In working order.
----@field held Tasks.OrderEntry[]     # Not ordered, with the reason; by id.
+---@field held Tasks.OrderHeld[]      # Not ordered, with the reason; by id.
 
 ---@param node Tasks.PlanNode
 ---@param variant string|nil
@@ -97,22 +103,30 @@ end
 ---Why a task is not ordered by itself; nil when it can be.
 ---@param node Tasks.PlanNode
 ---@param today string
----@return string|nil
+---@return { why: string, code: string, waits_for?: string[] }|nil
 local function own_hold(node, today)
   if node.in_cycle or node.behind_cycle then
-    return "in or behind a cycle"
+    return { code = "cycle", why = "in or behind a cycle" }
   elseif node.state == "parked" then
-    return "parked"
+    return { code = "parked", why = "parked" }
   elseif node.state == "decision" or node.task.status == "decision" then
-    return "waits for a decision"
+    return { code = "decision", why = "waits for a decision" }
   elseif node.state == "unknown" then
-    return "unknown status"
+    return { code = "unknown_status", why = "unknown status" }
   elseif #node.unknown_blockers > 0 then
-    return "unknown blocker " .. table.concat(node.unknown_blockers, ", ")
+    return {
+      code = "unknown_blocker",
+      why = "unknown blocker " .. table.concat(node.unknown_blockers, ", "),
+      waits_for = vim.list_extend({}, node.unknown_blockers),
+    }
   elseif #node.external > 0 then
-    return "waits for " .. table.concat(node.external, ", ")
+    return {
+      code = "external",
+      why = "waits for " .. table.concat(node.external, ", "),
+      waits_for = vim.list_extend({}, node.external),
+    }
   elseif model.not_started(node.task, today) then
-    return "starts " .. node.task.start
+    return { code = "start", why = "starts " .. node.task.start }
   end
 end
 
@@ -180,7 +194,7 @@ function M.build(plan, index, opts)
     for id in pairs(rest) do
       for _, b in ipairs(nodes[id].open_blockers) do
         if held[b] then
-          held[id], rest[id], spread = "waits", nil, true
+          held[id], rest[id], spread = { code = "blocked" }, nil, true
           behind[#behind + 1] = id
           break
         end
@@ -191,7 +205,7 @@ function M.build(plan, index, opts)
   for _, id in ipairs(behind) do
     for _, b in ipairs(nodes[id].open_blockers) do
       if held[b] then
-        held[id] = "waits for " .. b
+        held[id].why, held[id].waits_for = "waits for " .. b, { b }
         break
       end
     end
@@ -234,17 +248,65 @@ function M.build(plan, index, opts)
   end
   -- never silently left out: edges that lead in a circle the plan did not call one
   for id in pairs(rest) do
-    held[id] = "in or behind a cycle"
+    held[id] = { code = "cycle", why = "in or behind a cycle" }
   end
 
   local held_list = {}
   for id, reason in pairs(held) do
-    held_list[#held_list + 1] = { id = id, why = reason }
+    reason.id = id
+    held_list[#held_list + 1] = reason
   end
   table.sort(held_list, function(a, b)
     return a.id < b.id
   end)
   return { entries = entries, held = held_list }
+end
+
+---The words of a request, before the vault is read.
+---@param opts { variant?: string, actor?: string }
+---@return string|nil err
+function M.check(opts)
+  if opts.variant ~= nil and not vim.tbl_contains(M.VARIANTS, opts.variant) then
+    return "variant must be " .. table.concat(M.VARIANTS, " or ")
+  end
+  if opts.actor ~= nil and opts.actor ~= "none" and not model.is_actor(opts.actor) then
+    return "actor must be cdx, me, pair or none"
+  end
+end
+
+---The order of a loaded scope, as `tasks order` and `tasks.work_order` answer it: with the claims of the vault, and
+---with `actor` only the lines of that actor (reckoned over all tasks: one for somebody else still blocks).
+---@param scope Tasks.PlanScope
+---@param root string  # Of the vault.
+---@param opts { variant?: string, first_plan?: string, actor?: string, today?: string }  # Passed by `check`.
+---@return Tasks.Order|nil order
+---@return string|nil err  # No open task of the scope has `first_plan`.
+function M.of_scope(scope, root, opts)
+  if opts.first_plan ~= nil then
+    local known = false
+    for _, node in pairs(scope.plan.nodes) do
+      known = known or node.task.plan == opts.first_plan
+    end
+    if not known then
+      return nil, "no open task here has the plan " .. tostring(opts.first_plan)
+    end
+  end
+  local claimed = {}
+  for id, claim in pairs(require("tasks_nvim.claims").valid(root)) do
+    claimed[id] = claim.by
+  end
+  local order = M.build(scope.plan, scope.index, {
+    variant = opts.variant,
+    first_plan = opts.first_plan,
+    today = opts.today,
+    claimed = claimed,
+  })
+  if opts.actor then
+    order.entries = vim.tbl_filter(function(e)
+      return (e.actor or "none") == opts.actor
+    end, order.entries)
+  end
+  return order, nil
 end
 
 return M

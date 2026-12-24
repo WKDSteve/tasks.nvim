@@ -505,6 +505,29 @@ return function(H)
   end
   eq(call("order").sort, "default", "no word is the plan's order")
   eq(call("order").ids, plan_ids, "no word is the plan's order")
+  -- the order to work through an area (capability `work_order`): the entries of the command, the reasons as codes
+  local work = call("work_order", { area = "lib.nvim" })
+  eq({ work.kind, work.variant }, { "tasks.work_order", "default" })
+  local coded = {}
+  for _, h in ipairs(work.held) do
+    coded[h.id] = { h.code, h.waits_for }
+  end
+  eq(coded["lib.nvim/delta"], { "parked" })
+  eq(coded["lib.nvim/epsilon"], { "blocked", { "lib.nvim/delta" } })
+  eq(#call("work_order", { area = "lib.nvim", actor = "cdx" }).held, #work.held, "held stays whole")
+  for _, e in ipairs(call("work_order", { area = "lib.nvim", actor = "cdx" }).entries) do
+    eq(e.actor, "cdx", e.id)
+  end
+  eq(call("work_order", { area = "lib.nvim", variant = "quick" }).variant, "quick")
+  for param, bad in pairs({
+    invalid_argument = { area = "lib.nvim", variant = "sideways" },
+    not_found = { area = "lib.nvim", first_plan = "lib.nvim/nowhere" },
+  }) do
+    local _, _, wcode = call("work_order", bad)
+    eq(wcode, param)
+  end
+  local _, _, noarea = call("work_order", { area = "no-such-area" })
+  eq(noarea, "not_found")
   eq(call("order", { status = { "doing" } }).ids, { "lib.nvim/beta" }, "the status narrows it")
   eq(call("order", { area = "cascade.nvim" }).total, 4, "the area narrows it")
   local _, _, ncode = call("order", { sort = "sideways" })
