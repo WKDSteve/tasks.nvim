@@ -3208,7 +3208,14 @@ function M.history(params, opts)
     -- the events need the whole vault (a stage is done only when no area has an open task of it)
     local all_open, all_finished = open, finished
     if area_set ~= nil then
-      all_open, all_finished = window_files(root, nil, {})
+      -- a file of another area that cannot be read can make a stage look done: it is named too
+      local unread = {}
+      all_open, all_finished = window_files(root, nil, unread)
+      for _, e in ipairs(unread) do
+        if not vim.list_contains(incomplete, e) then
+          incomplete[#incomplete + 1] = e
+        end
+      end
     end
     local events = require("tasks_nvim.history_events").collect({
       root = root,

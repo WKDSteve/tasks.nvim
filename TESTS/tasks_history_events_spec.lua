@@ -38,7 +38,7 @@ return function(H)
   finished("app", "2026-03-02", "a", { "plan: app/build", "phase: first" })
   finished("app", "2026-03-04", "c", { "plan: app/build", "phase: second" })
   open("other", "d", { "plan: app/build", "phase: second" })
-  finished("app", "2026-03-05", "old", { "closed_kind: plan", "project: app/big" })
+  finished("app", "2026-03-05", "old", { "closed_kind: plan", 'project: "[[app/big]]"' })
   finished("app", "2026-03-06", "big", { "closed_kind: project" })
 
   local function events(params)
@@ -71,6 +71,24 @@ return function(H)
     "the window narrows the events"
   )
   eq(events({ area = "other", since = "2026-03-01" }), "", "an area narrows the events")
+  -- what cannot be read in another area is named: the stages were computed without it
+  local scan = require("tasks_nvim.scan")
+  local real = scan.area
+  scan.area = function(name, opts)
+    if name == "other" then
+      return {}, { "cannot read other/x.md" }
+    end
+    return real(name, opts)
+  end
+  local narrowed = vim.json.decode(
+    api.call(
+      "history",
+      vim.json.encode({ params = { area = "app", since = "2026-03-01" } }),
+      { root = root, today = "2026-03-10" }
+    )
+  )
+  scan.area = real
+  ok(vim.inspect(narrowed.incomplete):find("other/x.md", 1, true), vim.inspect(narrowed.incomplete))
 
   vim.fn.delete(root .. "/other/ROADMAP/tasks/d.md")
   ok(
