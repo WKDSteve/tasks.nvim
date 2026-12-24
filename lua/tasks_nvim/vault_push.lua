@@ -10,7 +10,7 @@
 ---  1. `git worktree add --detach <next to the clone's main checkout> origin/main` (a folder the pre-push gate
 ---     trusts: it refuses one in the temp folder; also when the caller is a linked worktree in a scratch folder)
 ---  2. cherry-pick the commits; a conflict in a generated file is solved, never merged by hand: `TASKS.md` is
----     rendered anew (`tasks index`), `Backlog/README.md` and the `_Telemetry/history/*.jsonl` series keep the
+---     rendered anew (`tasks index`), `Backlog/README.md` (brought in order in step 3) and the `_Telemetry/history/*.jsonl` series keep the
 ---     lines of both sides; a task file (Markdown with a frontmatter) whose sides changed different fields is merged
 ---     field by field (`merge_task`: `updated` takes the later date); any other conflict ends the push and names the
 ---     file (and, for a task file, the fields both sides changed)
@@ -458,7 +458,7 @@ local function pick(wt, prefix, sha, areas, notes)
   return false, "cherry-pick of " .. sha:sub(1, 9) .. " did not settle"
 end
 
----Render the index of the areas the commits touch; commit what changed.
+---Render the index of the areas the commits touch and bring their `Backlog/README.md` in order; commit what changed.
 ---@param wt string
 ---@param prefix string
 ---@param base string  the remote branch the commits sit on
@@ -481,6 +481,17 @@ local function refresh_index(wt, prefix, base, areas)
         return ("index of %s: %s"):format(area, tostring(err))
       end
       paths[#paths + 1] = prefix .. area .. "/ROADMAP/TASKS.md"
+      -- git's `union` keeps the lines of both sides, so also both headings of a section, and says nothing
+      local readme = vault.backlog_readme(root, area)
+      local text = fsio.is_file(readme) and fsio.read(readme)
+      local tidy = text and require("tasks_nvim.mutate").readme_tidy(text)
+      if tidy and tidy ~= text then
+        local wrote, werr = fsio.write_atomic(readme, tidy)
+        if not wrote then
+          return ("Backlog/README.md of %s: %s"):format(area, tostring(werr))
+        end
+        paths[#paths + 1] = prefix .. area .. "/Backlog/README.md"
+      end
     end
   end
   table.sort(paths)

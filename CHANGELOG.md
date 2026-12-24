@@ -14,6 +14,9 @@ the version is not tagged yet (the repository is not published).
   folder on the way is called `$NAME`.
 - `--to=file:<path>` asks before it replaces a file also when the value of a variable in the path holds another `$NAME`, and when
   the path cannot be resolved.
+- `Backlog/README.md` keeps one heading per section: git's `union` left `## TASKS (n)` several times, each with a part of the
+  rows and a wrong count. `done`, `reopen`, `tasks commit` and `tasks push` put the rows of a section under one heading, each once,
+  the newest first. `reopen` finds a row below a second heading. `mutate.readme_tidy`, spec `tasks_readme_tidy_spec`.
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.
 
 ### Added

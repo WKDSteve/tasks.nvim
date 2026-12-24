@@ -2511,7 +2511,154 @@ function M.readme_create(path, area, bucket, rel, row)
   return res, err
 end
 
----Add `row` to the `## <bucket> (N)` section of a `Backlog/README.md` text.
+---What a row of a Backlog table links to (`./TASKS/2026-10-03_x.md`), else the row itself.
+---@param line string
+---@return string
+local function row_key(line)
+  return line:match("^|%s*%[[^%]]*%]%((%./[^)]+)%)") or line
+end
+
+---Bring a `Backlog/README.md` text back to one `## <bucket> (N)` section each. Git merges the file with `union`, which
+---keeps the lines of both sides: two sides that each added a row and raised the count leave two headings, each with a
+---part of the rows, and the same row twice. The rows of all sections of a bucket go under its first heading, each file
+---once, the newest first, with the right count; other lines of the later sections stay below the table. A text whose
+---headings are there once keeps the order of its rows and everything else, only a doubled row goes and the count is
+---made right. The line ending and the trailing newline stay.
+---@param text string
+---@return string text  # the very text when there was nothing to do
+function M.readme_tidy(text)
+  local eol = fsio.eol_of(text)
+  local body = fsio.lf(text)
+  local trailing = body:sub(-1) == "\n"
+  if trailing then
+    body = body:sub(1, -2)
+  end
+
+  -- the text in front of the first `## `, then a part per heading
+  ---@type { bucket?: string, lines: string[] }[]
+  local parts = { { lines = {} } }
+  local seen = {}
+  for _, line in ipairs(vim.split(body, "\n", { plain = true })) do
+    if line:match("^##%s") then
+      local bucket = line:match("^##%s+(%u+) %(%d+%)%s*$")
+      bucket = (bucket == "FEATURES" or bucket == "TASKS") and bucket or nil
+      parts[#parts + 1] = { bucket = bucket, lines = {} }
+      if bucket then
+        seen[bucket] = (seen[bucket] or 0) + 1
+      end
+    end
+    local lines = parts[#parts].lines
+    lines[#lines + 1] = line
+  end
+
+  ---The rows of a part, the lines of its table head, and what else stands there.
+  local function take_apart(part)
+    local rows, head, other, lines = {}, nil, {}, part.lines
+    local in_table = false
+    for i = 2, #lines do
+      local line = lines[i]
+      if line:match("^|%s*%-%-%-") then
+        in_table = true
+      elseif line:match("^|") and (lines[i + 1] or ""):match("^|%s*%-%-%-") then
+        head = head or { line, lines[i + 1] }
+      elseif in_table and line:match("^|") then
+        rows[#rows + 1] = line
+      elseif trim(line) ~= "_noch leer_" then
+        other[#other + 1] = line
+      end
+    end
+    return rows, head, other
+  end
+
+  local out, done = {}, {}
+  for _, part in ipairs(parts) do
+    local bucket = part.bucket
+    if not bucket then
+      vim.list_extend(out, part.lines)
+    elseif seen[bucket] == 1 then
+      local rows, in_table, had = 0, false, {}
+      local at = #out + 1
+      for i, line in ipairs(part.lines) do
+        local next_line = part.lines[i + 1] or ""
+        local keep = true
+        if line:match("^|%s*%-%-%-") then
+          in_table = true
+        elseif in_table and line:match("^|") and not next_line:match("^|%s*%-%-%-") then
+          keep = not had[row_key(line)]
+          had[row_key(line)] = true
+          rows = rows + (keep and 1 or 0)
+        end
+        if keep then
+          out[#out + 1] = line
+        end
+      end
+      -- a section without a table (a list by hand) keeps its count
+      if in_table then
+        out[at] = ("## %s (%d)"):format(bucket, rows)
+      end
+    elseif not done[bucket] then
+      done[bucket] = true
+      local rows, head, other, had = {}, nil, {}, {}
+      for _, p in ipairs(parts) do
+        if p.bucket == bucket then
+          local r, h, o = take_apart(p)
+          head = head or h
+          for _, line in ipairs(r) do
+            if not had[row_key(line)] then
+              had[row_key(line)] = true
+              rows[#rows + 1] = {
+                line = line,
+                day = row_key(line):match("^%./%u+/(%d%d%d%d%-%d%d%-%d%d)") or "",
+                at = #rows,
+              }
+            end
+          end
+          for _, line in ipairs(o) do
+            -- blank lines only between what is kept
+            if trim(line) ~= "" or (#other > 0 and trim(other[#other]) ~= "") then
+              other[#other + 1] = line
+            end
+          end
+        end
+      end
+      table.sort(rows, function(a, b)
+        if a.day ~= b.day then
+          return a.day > b.day
+        end
+        return a.at < b.at
+      end)
+      vim.list_extend(out, { ("## %s (%d)"):format(bucket, #rows), "" })
+      if #rows > 0 then
+        vim.list_extend(out, head or { "| Datei | Inhalt |", "|---|---|" })
+        for _, r in ipairs(rows) do
+          out[#out + 1] = r.line
+        end
+      else
+        out[#out + 1] = "_noch leer_"
+      end
+      if #other > 0 then
+        out[#out + 1] = ""
+        vim.list_extend(out, other)
+      end
+      out[#out + 1] = ""
+    end
+  end
+  while #out > 0 and out[#out] == "" do
+    out[#out] = nil
+  end
+
+  local fresh = table.concat(out, "\n")
+  if fresh == (body:gsub("\n+$", "")) then
+    return text
+  end
+  fresh = fresh .. (trailing and "\n" or "")
+  if eol == "\r\n" then
+    fresh = fresh:gsub("\n", "\r\n")
+  end
+  return fresh
+end
+
+---Add `row` to the `## <bucket> (N)` section of a `Backlog/README.md` text (brought in order first, `readme_tidy`).
 ---
 ---A section holding the `_noch leer_` placeholder gets a table instead; a
 ---missing section is appended. The row goes first (newest on top), the count is
@@ -2524,6 +2671,8 @@ end
 ---@return string text
 ---@return boolean changed
 function M.readme_add_row(text, bucket, filename, row)
+  local given = text
+  text = M.readme_tidy(text)
   local eol = fsio.eol_of(text)
   local body = fsio.lf(text)
   local trailing = body:sub(-1) == "\n"
@@ -2562,7 +2711,7 @@ function M.readme_add_row(text, bucket, filename, row)
     local sep, placeholder
     for i = heading + 1, last do
       if lines[i]:find(marker, 1, true) then
-        return text, false
+        return text, text ~= given
       end
       if not sep and lines[i]:match("^|%s*%-%-%-") then
         sep = i
@@ -2615,7 +2764,8 @@ end
 
 ---Take the row of `filename` out of the `## <bucket> (N)` section of a `Backlog/README.md` text: the count is
 ---recomputed, and a section that has no row left goes back to the placeholder `_noch leer_`. The file's line ending and
----its trailing newline are kept; a README that has no such row changes nothing.
+---its trailing newline are kept; a README that has no such row changes nothing. A doubled section is made one first
+---(`readme_tidy`): the row may stand below the second heading.
 ---@param text string
 ---@param bucket Tasks.Bucket
 ---@param filename string
@@ -2623,7 +2773,7 @@ end
 ---@return boolean changed
 function M.readme_remove_row(text, bucket, filename)
   local eol = fsio.eol_of(text)
-  local body = fsio.lf(text)
+  local body = fsio.lf(M.readme_tidy(text))
   local trailing = body:sub(-1) == "\n"
   if trailing then
     body = body:sub(1, -2)
