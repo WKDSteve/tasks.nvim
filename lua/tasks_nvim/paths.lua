@@ -142,7 +142,7 @@ end
 
 ---An open path by id.
 ---@param id string
----@param opts? { root?: string, link_resolver?: Tasks.LinkResolver }
+---@param opts? { root?: string, link_resolver?: Tasks.LinkResolver, shared?: boolean }  # `shared`: only to be read (`plans.parse`).
 ---@return Tasks.PlanFile|nil path
 ---@return string|nil err
 function M.find(id, opts)
@@ -172,6 +172,7 @@ function M.find(id, opts)
     slug = slug,
     folder = folder == true,
     link_resolver = opts.link_resolver or wikilinks.resolver(root),
+    shared = opts.shared,
     root = root,
   }),
     nil

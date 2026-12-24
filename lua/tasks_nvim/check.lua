@@ -1921,7 +1921,7 @@ local function competence_findings(findings, names, scan_opts)
   end
   local known
   for _, name in ipairs(names) do
-    for _, f in ipairs(require("tasks_nvim.paths").area(name, { root = root }) or {}) do
+    for _, f in ipairs(require("tasks_nvim.paths").area(name, { root = root, shared = true }) or {}) do
       for _, id in ipairs(f.competence or {}) do
         known = known or comp.ids(root)
         if not known[id] then
@@ -1960,7 +1960,7 @@ local function requires_findings(findings, names, scan_opts)
   if #names < #vault.areas(scan_opts.root) then
     local relevant = false
     for _, n in ipairs(names) do
-      local opts = { root = scan_opts.root, link_resolver = scan_opts.link_resolver }
+      local opts = { root = scan_opts.root, link_resolver = scan_opts.link_resolver, shared = true }
       for _, list in ipairs({
         require("tasks_nvim.paths").area(n, opts) or {},
         require("tasks_nvim.projects").area(n, opts) or {},
@@ -1976,7 +1976,8 @@ local function requires_findings(findings, names, scan_opts)
       return
     end
   end
-  local idx = req.index({ root = scan_opts.root })
+  local idx =
+    req.index({ root = scan_opts.root, paths = require("tasks_nvim.paths").all(scan_opts) or {} })
   local ids = vim.tbl_keys(idx.items)
   table.sort(ids)
   local any = false
@@ -2610,8 +2611,10 @@ local function run_checks(opts)
   if not root then
     return nil, rerr
   end
-  -- one index of the vault's slugs for every bare `[[slug]]` wikilink of this run, not one per area
-  local scan_opts = { root = root, link_resolver = wikilinks.resolver(root) }
+  -- one index of the vault's slugs for every bare `[[slug]]` wikilink of this run, not one per area. `shared`: the
+  -- check changes no learning path and asks for them several times (their findings, competences, projects): the tree
+  -- of one body is parsed once (`plans.parse`)
+  local scan_opts = { root = root, link_resolver = wikilinks.resolver(root), shared = true }
   -- links into neighbour repos that are not checked out: one hint per repo at the end, not a warning per link
   local repos = absent_repos(root)
   -- every finished-id question of this run: one listing per area's Backlog, not a walk per id
