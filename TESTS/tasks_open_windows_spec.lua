@@ -69,8 +69,9 @@ return function(H)
       H.eq(app.open_web_page(), true, os_name .. ": opened")
     end)
     H.eq(#seen, 1, os_name .. ": one program")
+    -- lib.nvim names the program of Windows with its full path where it knows the folder, else by its bare name
     H.eq(
-      seen[1][1],
+      seen[1][1]:match("[^/\\]*$"):lower(),
       os_name == "linux" and "xdg-open" or "rundll32.exe",
       os_name .. ": the program"
     )
