@@ -397,9 +397,9 @@ return function(H)
     "invalid_argument"
   )
   eq(
-    code(one({ op = "board_save", id = id, name = "x", format = "external", upload = "board.svg" })),
+    code(one({ op = "board_save", id = id, name = "x", format = "external", upload = "page.html" })),
     "invalid_argument",
-    "an external board is the file of an app, not a page (svg, html, md)"
+    "an external board has one of the listed endings"
   )
   H.write(uploads .. "/notes.xopp", "xopp")
   eq(
@@ -410,6 +410,40 @@ return function(H)
     code(one({ op = "board_save", id = id, name = "x", format = "ink", upload = "../board.json" })),
     "invalid_argument"
   )
+  -- ── external boards: listed endings, and nothing that is there is written over ──
+  local function board(name, format, upload, extra)
+    return one(vim.tbl_extend("force", {
+      op = "board_save",
+      id = id,
+      name = name,
+      format = format,
+      upload = upload,
+    }, extra or {}))
+  end
+  H.write(uploads .. "/draw.svg", "<svg>board</svg>")
+  H.write(uploads .. "/draw.png", "png")
+  H.write(uploads .. "/draw.exe", "x")
+  eq(code(board("x", "external", "draw.exe")), "invalid_argument", "an ending that is not listed")
+  for _, bad in ipairs({ "..", "a..b", "a/b", "a\\b", "../x" }) do
+    eq(code(board(bad, "external", "notes.xopp")), "invalid_argument", "a name like " .. bad)
+  end
+  eq(
+    code(board("pic", "external", "draw.svg", { preview = "board.svg" })),
+    "invalid_argument",
+    "a picture board has no preview"
+  )
+  -- "skizze" is an ink board with the preview skizze.svg: the picture board may not take its place
+  local taken = board("skizze", "external", "draw.svg")
+  eq(code(taken), "conflict", vim.inspect(taken))
+  eq(taken.error.details.suggestion, "skizze-2")
+  eq(board("pic", "external", "draw.png").asset, "assets/boards/pic.png")
+  eq(code(board("pic", "ink", "board.json")), "conflict", "a drawn board may not share its name")
+  eq(
+    code(board("pic", "ink", "board.json", { preview = "board.svg" })),
+    "conflict",
+    "nor with a preview of another ending"
+  )
+  eq(board("pic-2", "ink", "board.json", { preview = "board.svg" }).outcome, "created")
   -- a board of a task: the task becomes a folder task
   eq(
     one({
