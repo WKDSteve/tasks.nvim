@@ -124,6 +124,10 @@ local function launch(url)
   if M.opener then
     return M.opener(url)
   end
+  -- On Windows and WSL the default command of `vim.ui.open` reads the address as command text.
+  if vim.fn.has("win32") == 1 or vim.fn.has("wsl") == 1 then
+    return require("lib.nvim.cross.open_default")(url)
+  end
   local obj, err = vim.ui.open(url)
   if not obj then
     return false, tostring(err)
