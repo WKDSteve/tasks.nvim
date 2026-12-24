@@ -128,6 +128,39 @@ return function(H)
   eq((sc.add(BODY, {})), nil)
   eq((sc.remove(BODY, { "nicht da?" })), nil)
 
+  -- ── only what `add` writes again as it stands is taken out: the way back loses nothing ──
+  local function hand(item)
+    return "## Selbstcheck\n\n1. Bleibt?\n" .. item .. "\n"
+  end
+  for item, text in pairs({
+    ["2. " .. ("ä"):rep(sc.MAX_LENGTH + 1)] = ("ä"):rep(sc.MAX_LENGTH + 1),
+    ["2. # Was heißt das?"] = "# Was heißt das?",
+    ["2. > Was heißt das?"] = "> Was heißt das?",
+    ["2. <b>Was</b> heißt das?"] = "<b>Was</b> heißt das?",
+    ["2. Was macht <!-- hier?"] = "Was macht <!-- hier?",
+    ["2. Wann `merge`,\n   wann `rebase`?"] = "Wann `merge`, wann `rebase`?",
+    ["2. Mit Unterpunkt?\n   - so"] = "Mit Unterpunkt?",
+    ["2. Zwei  Leerzeichen?"] = "Zwei Leerzeichen?",
+    ["- [x] Abgehakt?"] = "Abgehakt?",
+    ["2. BLEIBT?"] = "BLEIBT?",
+  }) do
+    local body = hand(item)
+    eq(sc.texts(body)[2], text, "it is a question: " .. item)
+    local gone, why = sc.remove(body, { text })
+    eq(gone, nil, item)
+    has(why, "would not come back", item)
+  end
+  for item, text in pairs({
+    ["2. Was ist HEAD?"] = "Was ist HEAD?",
+    ["2. " .. ("ä"):rep(sc.MAX_LENGTH)] = ("ä"):rep(sc.MAX_LENGTH),
+    ["2. Am Ende ein Leerzeichen? "] = "Am Ende ein Leerzeichen?",
+    ["2. Was heißt <\\!-- hier?"] = "Was heißt <\\!-- hier?",
+  }) do
+    local rest = assert(sc.remove(hand(item), { text }))
+    eq(rest, "## Selbstcheck\n\n1. Bleibt?\n")
+    eq(sc.texts((assert(sc.add(rest, { text }))))[2], text, "and it comes back")
+  end
+
   -- ── the operation `path_questions` ──
   local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
   local ops = require("tasks_nvim.ops")
@@ -169,6 +202,13 @@ return function(H)
   eq((H.read(file):gsub("updated: [%d-]+", "")), (TEXT:gsub("updated: [%d-]+", "")))
   eq(one(back.inverse).outcome, "changed")
   has(H.read(file), "\n3. Was ist HEAD?\n")
+
+  -- one written by hand that would not come back stays, and says why; nothing is written
+  local before_hand = H.read(file)
+  local kept = one({ remove = { "Was ist HEAD?", "Wann `merge`, wann `rebase`?" } })
+  eq({ kept.ok, kept.error.code, kept.inverse }, { false, "invalid_argument", nil })
+  has(kept.error.message, "would not come back")
+  eq(H.read(file), before_hand)
 
   -- refusals
   eq(one({ add = { "a?" }, if_match = "old" }).error.code, "conflict")

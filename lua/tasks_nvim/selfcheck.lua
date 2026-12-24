@@ -18,6 +18,9 @@ M.MAX = 12
 M.MAX_ADD = 20
 M.MAX_LENGTH = 300
 
+---Why a question stays: taking it out could not be undone.
+local NOT_BACK = "a question written by hand would not come back as it is: take it out in the file"
+
 local HEADING = { de = "## Selbstcheck", en = "## Self check" }
 
 ---@param line string
@@ -261,7 +264,9 @@ function M.add(body, texts, opts)
 end
 
 ---The body without the questions `texts` (the way back of `add`): each is looked for from the end, as written. A
----section with nothing left in it goes with its heading.
+---section with nothing left in it goes with its heading. A question `add` would not write again as it stands is refused
+---and nothing goes: one written by hand may be longer, ticked, run over several lines, start with a sign `clean` takes
+---away, or stand there twice. So whatever is taken out can come back.
 ---@param body string
 ---@param texts string[]
 ---@return string|nil body
@@ -282,6 +287,10 @@ function M.remove(body, texts)
     end
     if not hit then
       return nil, "a question to remove is not in the section"
+    end
+    local q = sec.questions[hit]
+    if q.first ~= q.last or lines[q.first]:gsub("%s+$", "") ~= q.marker .. q.text then
+      return nil, NOT_BACK
     end
     gone[hit] = true
   end
@@ -314,7 +323,12 @@ function M.remove(body, texts)
       out[#out + 1] = line
     end
   end
-  return table.concat(out, "\n")
+  local rest = table.concat(out, "\n")
+  local again, back = M.add(rest, texts)
+  if not again or not vim.deep_equal(back, vim.tbl_map(squeeze, texts)) then
+    return nil, NOT_BACK
+  end
+  return rest
 end
 
 return M

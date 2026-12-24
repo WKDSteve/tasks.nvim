@@ -1279,7 +1279,8 @@ the XP (or percent) missing, `open_rewards` the rewards reached but not granted.
 to it; what stands in a comment or a code block is none. `tasks_nvim.selfcheck` reads them, adds some below the last one
 and takes some out again; `paths.set_questions(id, { add = … })` or `{ remove = … }` writes under the lock of the file (the
 op `path_questions`). A question to add may be foreign text, an answer of a model: `selfcheck.clean` makes one line of it
-that opens no section, list, code block or comment.
+that opens no section, list, code block or comment. A question that would not come back as it stands (longer, ticked, over
+several lines, written by hand with a sign `clean` takes away) is not taken out: the call is refused and says so.
 
 #### Hours and the schedule
 

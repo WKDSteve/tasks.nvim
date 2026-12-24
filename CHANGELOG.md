@@ -29,7 +29,8 @@ the version is not tagged yet (the repository is not published).
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to
   `## Selbstcheck` of a learning path or takes some out (each the inverse of the other), and `tasks.path` names the questions
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that
-  opens no section, list, code block or comment. `tasks_nvim.selfcheck`, `paths.set_questions`. Spec
+  opens no section, list, code block or comment; one written by hand that would not come back as it is is not taken out.
+  `tasks_nvim.selfcheck`, `paths.set_questions`. Spec
   `tasks_selfcheck_spec`. Task `tasks-desktop/ki-vorschlaege-selbstcheck-fragen`.
 - A contact takes attachments: `attach`, `folderize` and `board_save` accept a contact id, `CONTACTS/<slug>.md` becomes
   `CONTACTS/<slug>/<slug>.md` with `assets/` beside it. No document changes (`assets` was in the entry already). The
