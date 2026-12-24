@@ -588,11 +588,11 @@ return function(H)
       )
       -- tasks.show opens the task, no form
       opened = nil
-      local made =
+      local fresh =
         require("tasks_nvim.mutate").new("lib.nvim", { root = vroot, title = "Shown one" })
-      local shown = golden("tasks.show")
-      shown.target.id = fresh.id
-      H.write(intent_file, vim.json.encode(shown))
+      local asked_show = golden("tasks.show")
+      asked_show.target.id = fresh.id
+      H.write(intent_file, vim.json.encode(asked_show))
       take(intent_file)
       eq(opened, nil)
       ok(vim.api.nvim_buf_get_name(0):find("shown-one.md", 1, true), vim.api.nvim_buf_get_name(0))
