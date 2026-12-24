@@ -591,7 +591,7 @@ end
 ---under its lock. Called after every write that can finish or open a member (`done_flow`, `ops`).
 ---@param opts? { root?: string, today?: string, dry_run?: boolean }
 ---@return Tasks.MilestoneSettle
-function M.settle(opts)
+local function settle(opts)
   opts = opts or {}
   local out = { reached = {}, reopened = {}, notes = {} }
   local root = vault.root(opts)
@@ -655,6 +655,16 @@ function M.settle(opts)
     end
   end
   return out
+end
+
+---`settle` in one read scope: the members of all milestones look into the same Backlogs, which are listed once instead of
+---once per member. A milestone that is written empties the scope.
+---@param opts? { root?: string, today?: string, dry_run?: boolean }
+---@return Tasks.MilestoneSettle
+function M.settle(opts)
+  return fsio.read_scope(function()
+    return settle(opts)
+  end)
 end
 
 ---Judge a list of member ids for writing: each must be an id of this vault that names a task, plan, project, path or

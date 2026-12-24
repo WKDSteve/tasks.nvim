@@ -23,6 +23,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `done` and every write that can finish a member of a milestone list a Backlog folder once instead of once per member
+  (`milestones.settle` runs in one read scope). Spec `tasks_milestones_settle_cost_spec`.
 - `done`, `reopen`, `move`, `rename` and `folderize` no longer read every file of the vault to find the links to the moved one: an
   index of the link targets lies in the git folder of the checkout, and a file is read only when its times, size or file number
   changed. `tasks_nvim.link_index`, spec `tasks_link_index_spec`. Task
