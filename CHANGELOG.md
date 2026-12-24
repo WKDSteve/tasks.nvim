@@ -82,6 +82,8 @@ the version is not tagged yet (the repository is not published).
   added to an existing round there. Spec `tasks_merge_spec`.
 - `tasks merge` wrote a second `## Notizen` section with LF endings into a plan file with CRLF endings. Spec
   `tasks_merge_spec`.
+- `tasks merge` added its note to a plan file without the lock every writer of a plan takes, so a change made at the same
+  time could be lost. Spec `tasks_merge_spec`.
 - `tasks done --unblock` (and the same question in Neovim) takes the finished tasks out of `blocked_by` of the tasks it
   opens: `check` reported them (`blocked-by-done`), and the strict gate refused the push.
 - `tasks.check` called warnings about calendar entries (`time-unknown-type`, `time-unknown-attr`, `time-path-dangling`,

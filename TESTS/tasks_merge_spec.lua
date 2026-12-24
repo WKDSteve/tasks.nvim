@@ -494,6 +494,24 @@ return function(H)
     merge.insert_note("# P\r\n\r\n## Notizen\r\n\r\nold\r\n\r\n## Rest\r\n\r\nx\r\n", "- note\n")
   eq(noted, "# P\r\n\r\n## Notizen\r\n\r\nold\r\n- note\r\n\r\n## Rest\r\n\r\nx\r\n")
 
+  -- ── the note of a plan waits for who writes that plan ──
+  local lock_plan = assert(plans.new(AREA, vim.tbl_extend("force", o, { title = "Locked plan" })))
+  local lock_file = root .. "/" .. AREA .. "/ROADMAP/plans/" .. lock_plan.slug .. ".md"
+  local l1 = acceptance("lock-one", { { "plan", lock_plan.id } })
+  local l2 = acceptance("lock-two", nil)
+  acceptance("lock-stays", { { "plan", lock_plan.id } })
+  local plan_before = H.read(lock_file)
+  require("tasks_nvim.fsio").with_lock(lock_file, function()
+    r = run({ "merge", "--new=" .. AREA, "Locked note", l1, l2 })
+    return true
+  end)
+  eq(r.code, 1, r.out)
+  has(r.err, "written by another process")
+  eq(H.read(lock_file), plan_before, "nothing is written past the lock")
+  r = run({ "merge", "--new=" .. AREA, "Locked note", l1, l2 })
+  eq(r.code, 0, r.err)
+  has(H.read(lock_file), "`" .. l1 .. "`")
+
   -- ── what the command takes ──
   eq(run({ "merge" }).code, 2, "no arguments")
   eq(run({ "merge", "--new=" .. AREA, "Only one", good1 }).code, 2, "a new round needs two")

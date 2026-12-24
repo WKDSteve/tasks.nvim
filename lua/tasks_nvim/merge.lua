@@ -1148,17 +1148,24 @@ function M.apply(plan)
 
   -- 4. one note per touched plan (no task twice: a call that stopped after it finds the note there)
   for _, pn in ipairs(plan.plan_notes) do
-    local text = fsio.read(pn.path)
-    if text then
-      local missing = not_noted(text, target_id, pn.ids)
-      if #missing > 0 then
-        local note = M.plan_note(plan.today, { [target_id] = missing }, { target_id })
-        local ok_w = fsio.write_atomic(pn.path, M.insert_note(text, note))
-        if not ok_w then
-          return fail("note in plan " .. pn.plan, "cannot write " .. pn.path)
-        end
-        say("noted\t" .. pn.plan)
+    -- under the lock every writer of a plan takes: the note is added to the text as it is now
+    local wrote, werr = fsio.with_lock(pn.path, function()
+      local text = fsio.read(pn.path)
+      local missing = text and not_noted(text, target_id, pn.ids) or {}
+      if #missing == 0 then
+        return "nothing"
       end
+      local note = M.plan_note(plan.today, { [target_id] = missing }, { target_id })
+      if not fsio.write_atomic(pn.path, M.insert_note(text, note)) then
+        return nil, "cannot write " .. pn.path
+      end
+      return "noted"
+    end)
+    if not wrote then
+      return fail("note in plan " .. pn.plan, tostring(werr))
+    end
+    if wrote == "noted" then
+      say("noted\t" .. pn.plan)
     end
   end
   return log
