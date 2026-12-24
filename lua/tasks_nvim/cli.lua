@@ -459,7 +459,8 @@ commands:
                                           (as `tasks commit`, own staging area); without it a line `commit-paths`
                                           lists the paths for `tasks commit`
                                           finish: move to Backlog/; prints the tasks it freed and what to start
-                                          next; --unblock sets the freed tasks that still say blocked to open;
+                                          next; --unblock sets the freed tasks that still say blocked to open
+                                          and takes the finished ones out of their blocked_by;
                                           a routine (`repeat: 8w`) starts its next round (--last: it ends for good)
   rename <area>/<slug> <new-slug> [--dry-run] [--no-index] [--by=<name>] [--force --note=<why>] [--commit]
                                           give an open task another slug of its area: the file (or folder) and every
@@ -5208,12 +5209,9 @@ local function done_command(ctx)
   end
   if args.opt.unblock and flow.next and #flow.next.freed_blocked > 0 then
     -- Never without being asked: only the tasks that waited on exactly this one and still read `blocked`.
-    local steps = {}
-    for _, task_id in ipairs(flow.next.freed_blocked) do
-      steps[#steps + 1] = { id = task_id, patch = { status = "open" } }
-    end
-    local unblocked = require("tasks_nvim.batch").set_many(
-      steps,
+    local unblocked = require("tasks_nvim.batch").unblock(
+      flow.next.freed_blocked,
+      res.id,
       { root = eo.root, today = eo.today, index = not args.opt["no-index"] }
     )
     for _, changed in ipairs(unblocked.changed) do

@@ -66,6 +66,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `tasks done --unblock` (and the same question in Neovim) takes the finished tasks out of `blocked_by` of the tasks it
+  opens: `check` reported them (`blocked-by-done`), and the strict gate refused the push.
 - `tasks.check` called warnings about calendar entries (`time-unknown-type`, `time-unknown-attr`, `time-path-dangling`,
   `time-open-past`, `time-open-tz`) and findings of severity info errors; they are `warn` there and carry their mark in
   the text output.

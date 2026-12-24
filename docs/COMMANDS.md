@@ -408,7 +408,7 @@ you gave it, and any other id in the form `setup({ links })` asks for -- `plain`
 `"[[2026-09-01_a]]"`, which Obsidian finds in `Backlog/`) and `"[[lib.nvim/ROADMAP/tasks/a|lib.nvim/a]]"` (the
 path, which Obsidian resolves, with the id as alias) when it is not. The same rule holds for `:Tasks new` (`after=`,
 `plan=`), the dashboard's assign (`P`), a move to another area (a bare `[[slug]]` still fits and is kept, an
-`[[old-area/slug]]` is rewritten) and `done --unblock` (it only sets the status: no reference is rewritten). The
+`[[old-area/slug]]` is rewritten) and `done --unblock` (it sets the status and takes finished tasks out of `blocked_by`: no other reference is rewritten). The
 headless CLI has no `setup`: `TASKS_LINKS=wikilink` switches it there. Neovim reads it too as long as `setup()` names
 no `links`; a `links` given to `setup()` (also `"plain"`) wins.
 

@@ -14,6 +14,7 @@
 --- caller decides how to tell the user.
 
 local done_flow = require("tasks_nvim.done_flow")
+local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
 local model = require("tasks_nvim.model")
 local mutate = require("tasks_nvim.mutate")
@@ -60,6 +61,7 @@ end
 ---@field id string
 ---@field patch table<string, any>                          # As for `mutate.set`.
 ---@field expect? { key: string, value: any }               # The task must still have this value, else the step fails.
+---@field if_match? string                                 # The task file must still be this version (its etag).
 
 ---A step planned by `plan_cycle`: the batch step plus what it does, for a summary.
 ---@class Tasks.CycleStep : Tasks.BatchSetStep
@@ -470,6 +472,7 @@ function M.set_many(steps, opts)
       index = false,
       today = opts.today,
       expect = step.expect,
+      if_match = step.if_match,
     })
     if not r then
       res.failed[#res.failed + 1] = { id = step.id, err = tostring(err), code = info and info.code }
@@ -485,6 +488,34 @@ function M.set_many(steps, opts)
     res.index_errors = reindex(res.areas, opts.root)
   end
   return res
+end
+
+---Open the tasks that waited only on the finished `done_id` and still say `blocked`: `status: open`, and the finished
+---ones leave their `blocked_by` (a task that names one is reported by `check`, `blocked-by-done`, which stops a push of
+---the vault). A task that changed since it was read here is refused (`failed`).
+---@param ids string[]
+---@param done_id string
+---@param opts { root?: string, today?: string, index?: boolean }
+---@return Tasks.BatchSetResult
+function M.unblock(ids, done_id, opts)
+  local steps = {}
+  for _, id in ipairs(ids) do
+    local seen = scan.find(id, { root = opts.root })
+    local etag = seen and fsio.etag(fsio.read(seen.path) or "")
+    -- read again: what is decided on is not older than the version the write expects
+    local task = seen and scan.find(id, { root = opts.root })
+    local patch = { status = "open" }
+    if task then
+      local left = vim.tbl_filter(function(b)
+        return b ~= done_id and scan.find_done(b, { root = opts.root }) == nil
+      end, task.blocked_by or {})
+      if #left < #(task.blocked_by or {}) then
+        patch.blocked_by = #left > 0 and left or mutate.REMOVE
+      end
+    end
+    steps[#steps + 1] = { id = id, patch = patch, if_match = etag }
+  end
+  return M.set_many(steps, opts)
 end
 
 ---@class Tasks.ReleaseResult

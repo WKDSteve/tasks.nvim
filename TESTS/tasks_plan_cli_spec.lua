@@ -202,7 +202,24 @@ return function(H)
   local unblock = run({ "done", gate2, "--unblock" })
   eq(unblock.code, 0, unblock.err)
   has(unblock.out, "unblocked\t" .. held2)
-  eq(require("tasks_nvim.scan").find(held2, { root = root }).status, "open")
+  local opened = require("tasks_nvim.scan").find(held2, { root = root })
+  eq({ opened.status, opened.blocked_by }, { "open", {} })
+  -- one that was finished earlier goes with it
+  local gate3 = new("lib.nvim", "Gate three", {})
+  local held3 = new("lib.nvim", "Held three", {})
+  assert(
+    mutate.set(
+      held3,
+      { status = "blocked", blocked_by = ("[%s, %s]"):format(gate2, gate3) },
+      vim.tbl_extend("force", o, { allow_unknown = true })
+    )
+  )
+  eq(run({ "done", gate3, "--unblock" }).code, 0)
+  eq(require("tasks_nvim.scan").find(held3, { root = root }).blocked_by, {})
+  for _, f in ipairs(assert(require("tasks_nvim.check").run({ root = root })).findings) do
+    ok(f.code ~= "blocked-by-done" or f.id ~= held3, "no finding is left behind")
+  end
+  run({ "done", held3, "--no-next" })
   run({ "done", held, "--no-next" })
   run({ "done", held2, "--no-next" })
 

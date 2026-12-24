@@ -2840,11 +2840,7 @@ function M.after_finish(flow, id)
       "set to open",
       function(yes)
         if yes then
-          local steps = {}
-          for _, task_id in ipairs(nxt.freed_blocked) do
-            steps[#steps + 1] = { id = task_id, patch = { status = "open" } }
-          end
-          local res = require("tasks_nvim.batch").set_many(steps, {})
+          local res = require("tasks_nvim.batch").unblock(nxt.freed_blocked, id, {})
           local level, text = require("tasks_nvim.ui.dash_core").describe_set("status", res)
           notify[level](text)
         end

@@ -619,7 +619,7 @@ return function(H)
   has(done.out, "unblocked\tlib.nvim/waiter", "the waiter is freed through its wikilink")
   text = H.read(waiter)
   has(text, "status: open\n", "and set to open")
-  has(text, 'blocked_by: "[[dep-b]]"\n', "its wikilink is not rewritten")
+  lacks(text, "blocked_by", "the finished one is out of it, found through its wikilink")
   lacks(text, "cascade.nvim/dep-b", "no id was written")
 
   -- ── plan files: `target` as a wikilink, read, written and moved like `plan` of a task ─
