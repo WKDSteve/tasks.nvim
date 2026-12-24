@@ -345,13 +345,13 @@ return function(H)
     local elsewhere = H.tmpdir()
     vim.fn.mkdir(elsewhere .. "/deep/er", "p")
     ---The verb typed on line 2 of a file outside the vault, then a window with another file entered.
-    local function ask_and_leave(verb, flags)
+    local function ask_and_leave(verb, flags, lines)
       vim.cmd("silent! only")
       local asked_buf = vim.fn.bufadd(elsewhere .. "/deep/er/asked.md")
       vim.fn.bufload(asked_buf)
-      vim.api.nvim_buf_set_lines(asked_buf, 0, -1, false, { "one", "see: ", "three" })
+      vim.api.nvim_buf_set_lines(asked_buf, 0, -1, false, lines or { "one", "see: ", "three" })
       vim.api.nvim_win_set_buf(0, asked_buf)
-      vim.api.nvim_win_set_cursor(0, { 2, 4 })
+      vim.api.nvim_win_set_cursor(0, { 2, lines and 0 or 4 })
       local asked_win = vim.api.nvim_get_current_win()
       answer = nil
       quiet(function()
@@ -431,6 +431,41 @@ return function(H)
       eq(copied, want.text, verb .. ": the text is in the register instead")
       has(notes[1].msg, "has changed or is gone")
       undisturbed(verb .. ", line changed")
+
+      -- the file was changed on disk and read again: line 2 is another one, with the same text
+      buf, win, undisturbed = ask_and_leave(verb, want.flags)
+      local file = vim.api.nvim_buf_get_name(buf)
+      vim.fn.writefile({ "zero", "see: ", "one", "see: ", "three" }, file)
+      vim.api.nvim_win_call(win, function()
+        vim.cmd("silent edit!")
+      end)
+      choose_lib()
+      eq(
+        text_of(buf),
+        "zero|see: |one|see: |three",
+        verb .. " writes nothing into a buffer read again"
+      )
+      eq(copied, want.text, verb .. ": read again, the text is in the register")
+      undisturbed(verb .. ", read again")
+      vim.api.nvim_buf_delete(buf, { force = true })
+      vim.fn.delete(file)
+
+      -- one empty line replaced by the next
+      buf, _, undisturbed = ask_and_leave(verb, want.flags, { "one", "", "", "three" })
+      vim.api.nvim_buf_set_lines(buf, 1, 2, false, {})
+      choose_lib()
+      eq(text_of(buf), "one||three", verb .. " does not take the next empty line for a deleted one")
+      undisturbed(verb .. ", empty line deleted")
+
+      buf, _, undisturbed = ask_and_leave(verb, want.flags)
+      vim.api.nvim_buf_set_text(buf, 1, 0, 1, 0, { "please " })
+      choose_lib()
+      eq(
+        text_of(buf),
+        "one|please see: " .. want.text .. "|three",
+        verb .. " follows typing in the line"
+      )
+      undisturbed(verb .. ", typed in")
 
       buf, _, undisturbed = ask_and_leave(verb, want.flags)
       vim.api.nvim_buf_delete(buf, { force = true })
