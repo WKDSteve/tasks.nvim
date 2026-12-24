@@ -28,6 +28,8 @@ the version is not tagged yet (the repository is not published).
 - `tasks push` fetches and tries again also when a pre-push hook notices the moved remote before git does ("is not an ancestor of
   HEAD"), and when a fetch finds `origin/main` locked or moved by another session; both within `--attempts`. Spec
   `tasks_vault_push_overtaken_spec`.
+- A link or an image in an inline code span of a learning point (`` `![](…)` ``) is text: it is no picture or link of the point, and
+  `check` no longer says `path-image-outside`.
 - `attach.screenshot_dirs` and `--latest=<folder>` expand `~` and variables themselves, once, also with a lib.nvim that takes a folder
   as it is named; `:checkhealth` names the same folders.
 - `done_preview` takes `by`: a task the caller claimed itself can be previewed, and so finished.

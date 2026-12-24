@@ -52,6 +52,7 @@
 --- (`check`); the path file itself (`tasks_nvim.paths`); levels and rewards (`tasks_nvim.lernlevel`).
 
 local exercise = require("tasks_nvim.exercise")
+local mdlinks = require("tasks_nvim.mdlinks")
 
 local M = {}
 
@@ -561,11 +562,12 @@ local function target_at(text, open)
 end
 
 ---The links of a text in order, each `{ from, to, target, image }` (`from` the `[` or the `!` of an image, `to` its
----closing `)`).
+---closing `)`). One that stands in an inline code span is text, as Markdown shows it.
 ---@param text string
 ---@return { from: integer, to: integer, target: string, image: boolean }[]
 local function scan_links(text)
   local out, init = {}, 1
+  local spans
   while true do
     -- the text of a link holds no `[` or `]` (the `[` of a linked image belongs to the link around it); a link needs
     -- one, an image may have an empty one
@@ -575,7 +577,14 @@ local function scan_links(text)
     end
     local image = s > 1 and text:sub(s - 1, s - 1) == "!"
     local target, close = target_at(text, e)
-    if target and (image or label ~= "") then
+    spans = spans or mdlinks.code_spans(text)
+    local shut
+    for _, span in ipairs(spans) do
+      shut = shut or (s >= span[1] and s <= span[2] and span[2]) or nil
+    end
+    if shut then
+      init = shut + 1
+    elseif target and (image or label ~= "") then
       out[#out + 1] = { from = image and s - 1 or s, to = close, target = target, image = image }
       init = close + 1
     else

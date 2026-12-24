@@ -211,6 +211,26 @@ return function(H)
     "path-reason-missing@3",
   })
 
+  -- a link or an image in an inline code span is text: no image outside assets/, no link of the point
+  local quoted = lb.parse(table.concat({
+    "## Lernpunkte",
+    "- [ ] Bilder mit `![](…)` einbinden",
+    "- [ ] Links wie `[a](b.md)` schreiben, siehe [Doku](https://x.org) {#l}",
+    "- [ ] ``[`c`](d)`` und ![e](assets/e.png)",
+    "- [ ] Code im Text: [`f`](https://y.org)",
+    "- [ ] offenes ` Zeichen [g](https://z.org)",
+    "- [ ] Notiz",
+    "  > so: `![h](../h.svg)`",
+  }, "\n"))
+  eq(quoted.problems, {})
+  eq(quoted.nodes[1].image, nil)
+  eq(quoted.nodes[2].link, "https://x.org")
+  eq(quoted.nodes[3].link, nil)
+  eq(quoted.nodes[3].image, "assets/e.png")
+  eq(quoted.nodes[4].link, "https://y.org")
+  eq(quoted.nodes[5].link, "https://z.org")
+  eq(quoted.nodes[6].image, nil)
+
   -- a checkbox in a code block is text; a body without the section has no tree
   local fenced =
     lb.parse("## Lernpunkte\n\n```markdown\n- [ ] Beispiel\n## Lernpunkte\n```\n- [ ] echt\n")

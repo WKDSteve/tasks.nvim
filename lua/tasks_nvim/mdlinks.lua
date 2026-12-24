@@ -29,7 +29,7 @@ local M = {}
 ---unmatched run is literal text.
 ---@param line string
 ---@return integer[][]
-local function code_spans(line)
+function M.code_spans(line)
   local spans = {}
   local i = 1
   while true do
@@ -76,7 +76,7 @@ end
 ---@param lnum integer
 ---@param out Tasks.MdLink[]
 local function line_links(line, lnum, out)
-  local spans = code_spans(line)
+  local spans = M.code_spans(line)
   -- a reference definition: `[id]: target`
   local pre, def = line:match("^(%s*%[[^%]]+%]:%s*)(%S+)")
   if pre and not def:match("^<") and not in_spans(spans, #pre + 1) then
@@ -157,7 +157,7 @@ function M.inline(line)
     return out
   end
   -- which `[` each `]` closes, in one pass (looking back from every link is quadratic on a long line)
-  local spans = code_spans(line)
+  local spans = M.code_spans(line)
   local open_of, stack, span = {}, {}, 1
   local pos = line:find("[%[%]]")
   while pos do
