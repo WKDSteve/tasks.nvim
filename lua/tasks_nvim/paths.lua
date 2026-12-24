@@ -478,7 +478,7 @@ end
 ---@param ref string|integer
 ---@param state? string
 ---@param reason? string
----@param opts? { root?: string, today?: string, if_match?: string, dry_run?: boolean, note?: string, result?: string, xp?: integer|string, ack?: boolean }
+---@param opts? { root?: string, today?: string, if_match?: string, dry_run?: boolean, note?: string, result?: string, xp?: integer|string, h?: string, done_h?: string, ack?: boolean }
 ---`opts.result` writes the `**Ergebnis:**` of an exercise block before the state is set (`lernbaum.set_result`).
 ---A changed state starts the routines that waited for a point of the path (`routines_started`, `notes`).
 ---@return { id: string, path: string, etag_before: string, etag_after: string, changed: boolean, node: { line: integer, key?: string, state: string, xp?: integer }, progress: Tasks.LernProgress, routines_started?: table[], notes?: string[] }|nil result
@@ -490,9 +490,16 @@ function M.point(id, ref, state, reason, opts)
   local edit_opts = vim.tbl_extend("force", opts, { task_ok = true })
   local res, err, info = edit_body(id, edit_opts, function(body, result)
     local tree = lernbaum.parse(body)
-    if state == nil and opts.note == nil and opts.xp == nil and opts.result == nil then
+    if
+      state == nil
+      and opts.note == nil
+      and opts.xp == nil
+      and opts.result == nil
+      and opts.h == nil
+      and opts.done_h == nil
+    then
       return nil,
-        "nothing to change: give a state, a note, a result or xp",
+        "nothing to change: give a state, a note, a result, xp or hours",
         { code = "invalid_argument" }
     end
     -- a point on or under `{safety}` is closed only by someone who says they read the warning
@@ -521,6 +528,12 @@ function M.point(id, ref, state, reason, opts)
         return nil, serr, { code = "invalid_argument" }
       end
     end
+    if opts.h ~= nil or opts.done_h ~= nil then
+      node, serr = lernbaum.set_hours(tree, ref, opts.h, opts.done_h)
+      if not node then
+        return nil, serr, { code = "invalid_argument" }
+      end
+    end
     if opts.note ~= nil then
       node, serr = lernbaum.set_note(tree, ref, opts.note)
       if not node then
@@ -529,7 +542,8 @@ function M.point(id, ref, state, reason, opts)
     end
     result.node = { line = node.line, key = node.key, state = node.state, xp = node.xp_own }
     result.progress = tree.progress
-    return lernbaum.render(tree)
+    -- a generated `## Zeitplan` follows the point it was made from
+    return require("tasks_nvim.path_schedule").refresh(lernbaum.render(tree))
   end)
   -- a point (or the stage above it) may be what a routine waits for (`repeat_after: <path>#<key>`)
   if res and res.changed and state ~= nil and not opts.dry_run then

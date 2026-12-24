@@ -6274,6 +6274,9 @@ local function node_entries(tree, lernbaum)
       optional_progress = (n.counted and n.counted ~= n.progress) and progress_entry(
         n.opt_progress
       ) or nil,
+      -- capability `path_hours`: the planned and taken hours of the point's line
+      h = n.h_min and json.object({ min = n.h_min, max = n.h_max }) or nil,
+      done_h = n.done_h,
       -- capability `optional_points`: the point is `{optional}`, or below one
       optional = n.in_optional or nil,
       -- capability `path_marks`: the machines the point is for (its own or its parent's), and `{safety}` on it or

@@ -418,6 +418,8 @@ local FIELDS = {
     result = "string",
     xp = "integer",
     xp_clear = "boolean",
+    h = "string",
+    done_h = "string",
     ack = "boolean",
     if_match = "string",
   },
@@ -2563,14 +2565,21 @@ end
 local function do_node_set(op, ctx)
   local ref = point_ref(op.point)
   local touches_xp = op.xp ~= nil or op.xp_clear == true
+  local touches_hours = op.h ~= nil or op.done_h ~= nil
   if
     op.id == nil
     or ref == nil
-    or (op.state == nil and op.note == nil and op.result == nil and not touches_xp)
+    or (
+      op.state == nil
+      and op.note == nil
+      and op.result == nil
+      and not touches_xp
+      and not touches_hours
+    )
   then
     return refuse(
       "invalid_argument",
-      "node_set needs id, point and a state, a note, a result or xp"
+      "node_set needs id, point and a state, a note, a result, xp or hours"
     )
   end
   if op.note ~= nil and op.result ~= nil then
@@ -2597,7 +2606,16 @@ local function do_node_set(op, ctx)
   local old
   if before_tree then
     local n = require("tasks_nvim.lernbaum").node(before_tree, ref)
-    old = n and { state = n.state, reason = n.reason, note = n.note, xp = n.xp_own } or nil
+    old = n
+        and {
+          state = n.state,
+          reason = n.reason,
+          note = n.note,
+          xp = n.xp_own,
+          h = n.h_raw or "",
+          done_h = n.done_h_raw or "",
+        }
+      or nil
     if old then
       old.safety = n.safety_eff ~= nil
     end
@@ -2617,6 +2635,8 @@ local function do_node_set(op, ctx)
     note = op.note,
     result = op.result,
     xp = xp,
+    h = op.h,
+    done_h = op.done_h,
     ack = op.ack == true,
   })
   if not r then
@@ -2654,6 +2674,8 @@ local function do_node_set(op, ctx)
       note = (op.note ~= nil or op.result ~= nil) and (old.note or "") or nil,
       xp = touches_xp and old.xp or nil,
       xp_clear = (touches_xp and old.xp == nil) or nil,
+      h = op.h ~= nil and old.h or nil,
+      done_h = op.done_h ~= nil and old.done_h or nil,
       -- the point was closed under `{safety}` before: giving that back was read once already
       ack = (op.state ~= nil and old.safety and (old.state == "learned" or old.state == "seen"))
         or nil,

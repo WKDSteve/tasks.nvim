@@ -26,6 +26,9 @@ the version is not tagged yet (the repository is not published).
   written, so a target can be followed with `gx`. The buffer and the file stay as they are. New `mdlinks.inline`,
   module `ui.learn_links`, spec `tasks_learn_links_spec`. Task
   `tasks.nvim/lernbaum-in-neovim-links-eines-punkts-als-labels-zeigen`.
+- A generated `## Zeitplan` is made anew when a point changes (`node_set`, `done` of a promoted task); `node_set`
+  takes `h` and `done_h` (with inverse, `tasks point --h= --done-h=`); the nodes of `tasks.path` carry `h` and
+  `done_h` (capability `path_hours`).
 - `tasks-ops/1` and `tasks-export/1` (additive, capability `path_questions`): the operation `path_questions` adds questions to
   `## Selbstcheck` of a learning path or takes some out (each the inverse of the other), and `tasks.path` names the questions
   there are and how many there should be (`self_check`). A question may come from a model: it is written as one line that

@@ -1112,6 +1112,44 @@ function M.set_xp(tree, ref, xp)
   return node, nil
 end
 
+---The hours of a point: `h` planned (`8` or a span `8-10`), `done_h` taken. nil leaves one as it is, `""` removes it.
+---@param tree Tasks.LernTree
+---@param ref string|integer
+---@param h? string
+---@param done_h? string
+---@return Tasks.LernNode|nil node
+---@return string|nil err
+function M.set_hours(tree, ref, h, done_h)
+  local node = M.node(tree, ref)
+  if not node then
+    return nil, "no such learning point: " .. tostring(ref)
+  end
+  if h ~= nil then
+    local text, lo, hi = vim.trim(h), nil, nil
+    if text ~= "" then
+      lo, hi = M.to_hours_span(text)
+      if not lo then
+        return nil,
+          ("h must be hours (8, 1.5 or a span 8-10, up to %d), got %s"):format(M.MAX_HOURS, h)
+      end
+    end
+    node.h_raw, node.h_min, node.h_max = text ~= "" and text or nil, lo, hi
+  end
+  if done_h ~= nil then
+    local text, n = vim.trim(done_h), nil
+    if text ~= "" then
+      n = M.to_hours(text)
+      if not n then
+        return nil,
+          ("done_h must be hours (8 or 1.5, up to %d), got %s"):format(M.MAX_HOURS, done_h)
+      end
+    end
+    node.done_h_raw, node.done_h = text ~= "" and text or nil, n
+  end
+  node.dirty = true
+  return node, nil
+end
+
 ---The body text of a tree: the lines as they were, the changed nodes written anew.
 ---@param tree Tasks.LernTree
 ---@return string

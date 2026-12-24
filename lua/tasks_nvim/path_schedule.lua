@@ -257,4 +257,17 @@ function M.place(body, lines)
   return table.concat(out, "\n")
 end
 
+---The body with its generated schedule made anew from its own tree: only when both markers are there, else (and when
+---no point carries hours) the body as it is.
+---@param body string
+---@return string
+function M.refresh(body)
+  local first = body:find(M.START, 1, true)
+  if not first or not body:find(M.END, first, true) then
+    return body
+  end
+  local lines = M.render(M.rows(require("tasks_nvim.lernbaum").parse(body)))
+  return lines and M.place(body, lines) or body
+end
+
 return M
