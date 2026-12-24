@@ -10,6 +10,7 @@ local fm = require("lib.nvim.markdown.frontmatter")
 local done_flow = require("tasks_nvim.done_flow")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
+local learn_history = require("tasks_nvim.learn_history")
 local milestones = require("tasks_nvim.milestones")
 local model = require("tasks_nvim.model")
 local moves = require("tasks_nvim.moves")
@@ -21,6 +22,7 @@ local scan = require("tasks_nvim.scan")
 local te = require("tasks_nvim.time_entries")
 local time_write = require("tasks_nvim.time_write")
 local vault = require("tasks_nvim.vault")
+local wikilinks = require("tasks_nvim.wikilinks")
 
 local M = {}
 
@@ -67,6 +69,35 @@ local function replaced(list, old, new)
       v, hit = "[[" .. new .. "]]", true
     end
     out[#out + 1] = v
+  end
+  return hit and out or nil
+end
+
+---The list `key` as the file writes it, with every entry that names `old` naming `new`; nil when none does. It is read
+---from the file: the parsed file leaves out what it could not resolve, and that must not be written away.
+---@param path string
+---@param key string
+---@param old string
+---@param new string
+---@return string[]|nil
+local function renamed_list(path, key, old, new)
+  local text = fsio.read(path)
+  local parsed = text and fm.parse(text)
+  local value = parsed and parsed.meta and parsed.meta[key]
+  if value == nil then
+    return nil
+  end
+  local out, hit = {}, false
+  for _, entry in ipairs(model.field_list(value, key, function() end)) do
+    local trimmed = vim.trim(entry)
+    local _, named = wikilinks.read(trimmed)
+    if named == old then
+      hit = true
+      local a, b = trimmed:find(old, 1, true)
+      -- the alias and the brackets stay; another spelling of the target becomes the plain id
+      entry = a and (trimmed:sub(1, a - 1) .. new .. trimmed:sub(b + 1)) or ("[[" .. new .. "]]")
+    end
+    out[#out + 1] = entry
   end
   return hit and out or nil
 end
@@ -195,6 +226,11 @@ function M.preview(id, slug, opts)
         patch.point = new_id .. t.point:sub(#id + 1)
         reference("point", t.id)
       end
+      local after = t.repeat_after
+      if after == id or (after and after:sub(1, #id + 1) == id .. "#") then
+        patch.repeat_after = new_id .. after:sub(#id + 1)
+        reference("repeat_after", t.id)
+      end
       local refs = replaced(t.refs, id, new_id)
       refs = replaced(refs or t.refs, file_rel, to_rel) or refs
       if refs then
@@ -216,8 +252,8 @@ function M.preview(id, slug, opts)
   vim.list_extend(plan_like, projects.all({ root = root }) or {})
   for _, p in ipairs(plan_like) do
     local patch = {}
-    patch.requires = replaced(p.requires_raw, id, new_id)
-    patch.touches = replaced(p.touches_raw, id, new_id)
+    patch.requires = renamed_list(p.path, "requires", id, new_id)
+    patch.touches = renamed_list(p.path, "touches", id, new_id)
     if next(patch) then
       work.lists[#work.lists + 1] = { id = p.id, path = p.path, patch = patch }
       reference("requires", p.id)
@@ -243,6 +279,22 @@ function M.preview(id, slug, opts)
     if vim.tbl_contains(ms.includes, id) then
       work.milestones[#work.milestones + 1] = ms
       reference("milestone", ms.id)
+    end
+  end
+
+  -- the figures of the path over time are kept by its id: without them every learned point would be new again
+  work.history = {}
+  local history_dir = learn_history.dir(root)
+  if fsio.is_dir(history_dir) and not vault.leaves(root, history_dir) then
+    for name, kind in vim.fs.dir(history_dir) do
+      local file_path = history_dir .. "/" .. name
+      local text = kind == "file"
+        and name:match("^learn%-%d%d%d%d%-%d%d%.jsonl$")
+        and fsio.read(file_path)
+      if text and text:find('"path":"' .. id .. '"', 1, true) then
+        work.history[#work.history + 1] = { path = file_path }
+        reference("history", nil, file_path)
+      end
     end
   end
 
@@ -334,7 +386,14 @@ function M.rename(id, slug, opts)
   new_text = relink.rewrite(new_text, fsio.dirname(file.path), fsio.dirname(to), link_moves)
 
   local tracked = { vault.index_path(root, file.area) }
-  for _, list in ipairs({ work.tasks, work.arrows, work.lists, work.milestones, work.days }) do
+  for _, list in ipairs({
+    work.tasks,
+    work.arrows,
+    work.lists,
+    work.milestones,
+    work.days,
+    work.history,
+  }) do
     for _, item in ipairs(list) do
       if item.path ~= file.path then
         tracked[#tracked + 1] = item.path
@@ -443,6 +502,21 @@ function M.rename(id, slug, opts)
         return nil, "cannot rewrite " .. d.path .. ": " .. tostring(uerr)
       end
       note("time", d.area .. "/" .. d.date)
+    end
+    for _, h in ipairs(work.history) do
+      local ok, uerr = fsio.with_lock(h.path, function()
+        local text = fsio.read(h.path)
+        if not text then
+          return nil, "cannot read it"
+        end
+        -- an id holds no `%`: it can be the replacement as it is
+        local new = text:gsub(vim.pesc('"path":"' .. id .. '"'), '"path":"' .. new_id .. '"')
+        return fsio.write_atomic(h.path, new)
+      end)
+      if not ok then
+        return nil, "cannot rewrite " .. h.path .. ": " .. tostring(uerr)
+      end
+      note("history", vim.fs.basename(h.path))
     end
     if opts.index ~= false then
       local res, ierr = index.write_area(file.area, { root = root })
