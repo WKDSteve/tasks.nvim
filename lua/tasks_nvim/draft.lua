@@ -182,7 +182,7 @@ function M.payload(text, root, choices)
     task_id = M.TASK_ID,
     title = first ~= "" and vim.fn.strcharpart(first, 0, 80) or "Neue Task",
     markdown = text,
-    vault = vim.fs.normalize(root),
+    vault = vim.fs.normalize(root, { expand_env = false }),
     area = "",
     mode = "run",
     kind = M.KIND,

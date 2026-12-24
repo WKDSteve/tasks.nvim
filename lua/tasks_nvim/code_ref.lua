@@ -542,7 +542,7 @@ end
 ---@return string|nil root
 function M.relative(path)
   local abs = fsio.norm(vim.fn.fnamemodify(path, ":p"))
-  local root = vim.fs.root(abs, ".git")
+  local root = fsio.holder_above(abs, ".git")
   local where
   if root then
     root = fsio.norm(root):gsub("/+$", "")

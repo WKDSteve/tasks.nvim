@@ -33,7 +33,7 @@ M.EXIT = { green = 0, red = 1, refused = 2, engine = 3 }
 function M.locate(opts)
   if opts.cli then
     if vim.fn.filereadable(opts.cli) == 1 then
-      return vim.fs.normalize(opts.cli)
+      return vim.fs.normalize(opts.cli, { expand_env = false })
     end
     return nil, "testing.nvim: " .. opts.cli .. " is not readable"
   end
@@ -44,13 +44,14 @@ function M.locate(opts)
       dirs[#dirs + 1] = dir
     end
   end
-  add(getenv("TESTING_NVIM_DIR"))
+  local own = getenv("TESTING_NVIM_DIR")
+  add(own and own ~= "" and vim.fs.normalize(own) or nil)
   local repos = getenv("REPOS_DIR")
-  add(repos and repos ~= "" and (repos .. "/testing.nvim") or nil)
+  add(repos and repos ~= "" and vim.fs.normalize(repos .. "/testing.nvim") or nil)
   add(vim.fs.dirname(opts.vault) .. "/testing.nvim")
   add((opts.data_dir or vim.fn.stdpath("data")) .. "/lazy/testing.nvim")
   for _, dir in ipairs(dirs) do
-    local cli = vim.fs.normalize(dir .. "/scripts/testing.lua")
+    local cli = vim.fs.normalize(dir .. "/scripts/testing.lua", { expand_env = false })
     tried[#tried + 1] = cli
     if vim.fn.filereadable(cli) == 1 then
       return cli
@@ -68,7 +69,7 @@ end
 function M.own_cli()
   local src = debug.getinfo(1, "S").source:sub(2)
   local root = vim.fs.dirname(vim.fs.dirname(vim.fs.dirname(vim.fn.fnamemodify(src, ":p"))))
-  local cli = vim.fs.normalize(root .. "/scripts/tasks.lua")
+  local cli = vim.fs.normalize(root .. "/scripts/tasks.lua", { expand_env = false })
   return vim.fn.filereadable(cli) == 1 and cli or nil
 end
 

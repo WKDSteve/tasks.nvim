@@ -83,7 +83,7 @@ function M.payload(task, root, markdown, mode, kind)
     task_id = task.id,
     title = (task.title and task.title ~= "") and task.title or task.id,
     markdown = markdown,
-    vault = vim.fs.normalize(root),
+    vault = vim.fs.normalize(root, { expand_env = false }),
     area = area,
     mode = mode,
     kind = kind,
