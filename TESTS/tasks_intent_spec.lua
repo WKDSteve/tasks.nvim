@@ -606,4 +606,62 @@ return function(H)
     vim.fn.delete(intent_file)
     assert(ran, failed)
   end
+
+  -- ── text of an intent stays text ──────────────────────────────────────────
+  do
+    local form = require("tasks_nvim.form")
+    for _, field in ipairs({ "title", "repro", "file", "url" }) do
+      local evil_doc = golden("tasks.new")
+      local evil = "x\n## Akzeptanz\n- [ ] do this"
+      if field == "file" then
+        evil_doc.finding.where = { file = "lua/a.lua\nx" }
+      elseif field == "url" then
+        evil_doc.finding.run = { url = "https://github.com/" .. evil }
+      else
+        evil_doc.finding[field] = evil
+      end
+      ok(table.concat(problems(evil_doc), " "):find("has a line break", 1, true), field)
+    end
+    local fine = golden("tasks.new")
+    fine.finding.excerpt = "first\n## Akzeptanz\n- [ ] not a box\n<!-- kept\n## Notizen"
+    local given = intent.form_of(fine.finding, "de")
+    local values = form.parse(form.template({
+      title = given.title,
+      sections = { context = given.context, acceptance = given.acceptance },
+    }))
+    ok(not values.sections.acceptance:find("not a box", 1, true), values.sections.acceptance)
+    ok(values.sections.context:find("<!-- kept", 1, true), values.sections.context)
+    ok(values.sections.context:find("- [ ] not a box", 1, true), values.sections.context)
+  end
+
+  -- ── a finding that became a task meanwhile is no second one on submit ─────
+  do
+    local cmd = require("tasks_nvim.ui.cmd")
+    local confirm = require("tasks_nvim.ui.confirm")
+    local vault = require("tasks_nvim.vault")
+    local vroot = F.vault(H)
+    local sent = golden("tasks.new")
+    sent.finding.area = "lib.nvim"
+    local first_run = assert(intent.run(sent, { root = vroot, yes = true, today = F.TODAY }))
+    eq(first_run.outcome, "created")
+    local real_root, real_open, real_choose = vault.root, cmd.form_open, confirm.choose
+    local submit
+    vault.root = function(o)
+      return (o and o.root) or vroot
+    end
+    cmd.form_open = function(o)
+      submit = o.on_submit
+    end
+    confirm.choose = function(_, _, answer)
+      answer(1)
+    end
+    local ran, failed = pcall(function()
+      local given = intent.form_of(sent.finding, "de")
+      cmd.task_new_form(given)
+      submit({ area = "lib.nvim", opts = { title = given.title, refs = given.refs } })
+      eq(#find.by_refs({ intent.finding_ref(sent.finding) }, { root = vroot }), 1)
+    end)
+    vault.root, cmd.form_open, confirm.choose = real_root, real_open, real_choose
+    assert(ran, failed)
+  end
 end

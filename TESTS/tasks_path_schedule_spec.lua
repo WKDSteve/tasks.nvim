@@ -198,4 +198,27 @@ return function(H)
   end
   eq(codes["path-bad-hours"], nil)
   eq(codes["path-schedule"], nil)
+
+  -- markers that are only mentioned (in a sentence, in a code block) are no table of ours
+  local schedule = require("tasks_nvim.path_schedule")
+  local tail = "\n\n| Hand | made |\n|---|---|\n| 1 | 2 |\n\n## Lernpunkte\n\n- [ ] A {h=2} {#a}\n"
+  local mentioned = "## Zeitplan\n\nThe table stands between `"
+    .. schedule.START
+    .. "` and `"
+    .. schedule.END
+    .. "`."
+    .. tail
+  eq(schedule.refresh(mentioned), mentioned)
+  local fenced = "## Zeitplan\n\n```md\n"
+    .. schedule.START
+    .. "\nexample\n"
+    .. schedule.END
+    .. "\n```"
+    .. tail
+  eq(schedule.refresh(fenced), fenced)
+
+  local lernbaum = require("tasks_nvim.lernbaum")
+  local tree = lernbaum.parse("## Lernpunkte\n\n- [ ] A {#a}\n")
+  eq((lernbaum.set_hours(tree, "a", "8 -\n10")), nil)
+  eq((lernbaum.set_hours(tree, "a", nil, "2\n")), nil)
 end

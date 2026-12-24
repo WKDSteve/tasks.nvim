@@ -1124,6 +1124,10 @@ function M.set_hours(tree, ref, h, done_h)
   if not node then
     return nil, "no such learning point: " .. tostring(ref)
   end
+  -- one line each: the number patterns take `%s`, and a line break would tear the point's line apart
+  if (h or ""):find("[\r\n]") or (done_h or ""):find("[\r\n]") then
+    return nil, "h and done_h are one line"
+  end
   if h ~= nil then
     local text, lo, hi = vim.trim(h), nil, nil
     if text ~= "" then

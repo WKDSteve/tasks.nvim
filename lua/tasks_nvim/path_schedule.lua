@@ -166,6 +166,48 @@ local function heading(line)
   return name, hashes and #hashes or nil
 end
 
+---Which lines are text of the body: false inside a fenced code block and for the fence lines themselves. A marker, a
+---heading or a table row that only stands in an example is not one.
+---@param all string[]
+---@return boolean[]
+local function outside_fences(all)
+  local out, fence = {}, nil
+  for i, l in ipairs(all) do
+    local mark = l:match("^ ? ? ?(```+)") or l:match("^ ? ? ?(~~~+)")
+    if fence then
+      out[i] = false
+      if mark and mark:sub(1, 1) == fence:sub(1, 1) and #mark >= #fence then
+        fence = nil
+      end
+    elseif mark then
+      out[i], fence = false, mark
+    else
+      out[i] = true
+    end
+  end
+  return out
+end
+
+---The lines of the two markers (each a whole line, outside code); nil for one that is not there.
+---@param all string[]
+---@param text boolean[]
+---@return integer|nil s, integer|nil e
+local function marker_lines(all, text)
+  local s, e
+  for i, l in ipairs(all) do
+    local t = text[i] and vim.trim(l)
+    if t == M.START and not s then
+      s = i
+    elseif t == M.END and s and not e then
+      e = i
+    end
+    if t == M.END and not s then
+      e = e or i
+    end
+  end
+  return s, e
+end
+
 ---Put the table into a body: between the markers, else in place of the first table of `## Zeitplan`, else below its
 ---heading. The line ends of the body are kept (CRLF when its first line ends so).
 ---@param body string
@@ -192,16 +234,9 @@ function M.place(body, lines)
     return table.concat(out, "\n")
   end
   -- the markers, when the table was made before
-  local s, e
-  for i, l in ipairs(all) do
-    local t = vim.trim(l)
-    if t == M.START and not s then
-      s = i
-    elseif t == M.END and s and not e then
-      e = i
-    end
-  end
-  if s and e then
+  local text = outside_fences(all)
+  local s, e = marker_lines(all, text)
+  if s and e and s < e then
     return splice(s, e)
   elseif s or e then
     return nil, "the schedule's markers are not a pair: " .. M.START .. " … " .. M.END
@@ -209,7 +244,7 @@ function M.place(body, lines)
   -- the section
   local at
   for i, l in ipairs(all) do
-    local name, level = heading(l)
+    local name, level = heading(text[i] and l or "")
     if level == 2 then
       for _, h in ipairs(M.HEADINGS) do
         if name:lower() == h:lower() then
@@ -226,11 +261,11 @@ function M.place(body, lines)
   end
   local first, last
   for i = at + 1, #all do
-    local _, level = heading(all[i])
+    local _, level = heading(text[i] and all[i] or "")
     if level and level <= 2 then
       break
     end
-    if all[i]:match("^%s*|") then
+    if text[i] and all[i]:match("^%s*|") then
       first = first or i
       last = i
     elseif first then
@@ -262,8 +297,9 @@ end
 ---@param body string
 ---@return string
 function M.refresh(body)
-  local first = body:find(M.START, 1, true)
-  if not first or not body:find(M.END, first, true) then
+  local all = vim.split(body, "\n", { plain = true })
+  local s, e = marker_lines(all, outside_fences(all))
+  if not (s and e and s < e) then
     return body
   end
   local lines = M.render(M.rows(require("tasks_nvim.lernbaum").parse(body)))

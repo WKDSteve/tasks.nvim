@@ -216,6 +216,18 @@ local function check_finding(finding, out)
   then
     out[#out + 1] = "finding.run.url does not start with " .. RUN_URL
   end
+  -- these go into a line of their own (title, refs, the body beside the code block): a line break would start a
+  -- heading or a checkbox there. Stricter than the reference, which allows one.
+  for name, text in pairs({
+    title = finding.title,
+    repro = repro,
+    ["where.file"] = type(where) == "table" and where.file or nil,
+    ["run.url"] = url,
+  }) do
+    if type(text) == "string" and text:find("[\r\n]") then
+      out[#out + 1] = ("finding.%s has a line break"):format(name)
+    end
+  end
 end
 
 ---Every reason to refuse an intent; empty when tasks may take it. Never throws on any input.
@@ -376,12 +388,29 @@ end
 function M.form_of(finding, lang)
   local body = M.body_of(finding, lang)
   local en = lang == "en"
-  local function section(name, next_name)
-    local from = body:find("\n## " .. name .. "\n", 1, true)
-    local to = body:find("\n## " .. next_name .. "\n", 1, true)
-    return from and to and vim.trim(body:sub(from + #name + 5, to - 1)) or nil
+  -- cut at the headings this module writes itself: the first `## Kontext`, and the LAST of the two after it, so a
+  -- heading inside the excerpt (it stands in the code block) cuts nothing
+  local function heading_at(name, last)
+    local found, from = nil, 1
+    repeat
+      local at = body:find("\n## " .. name .. "\n", from, true)
+      if at then
+        found, from = at, at + 1
+      end
+    until not at or not last
+    return found
   end
-  local context, acceptance = en and "Context" or "Kontext", en and "Acceptance" or "Akzeptanz"
+  local context = heading_at(en and "Context" or "Kontext")
+  local acceptance = heading_at(en and "Acceptance" or "Akzeptanz", true)
+  local notes = heading_at(en and "Notes" or "Notizen", true)
+  ---A line of a section of the form that begins with `##` is a heading and one with `<!--` a hint: text gets a space.
+  ---@param from integer
+  ---@param to integer
+  ---@return string
+  local function section(from, to)
+    local text = vim.trim(body:sub(body:find("\n", from + 1, true) + 1, to - 1))
+    return (("\n" .. text):gsub("\n(##)", "\n %1"):gsub("\n(<!%-%-)", "\n %1"):sub(2))
+  end
   local refs = M.refs_of(finding)
   return {
     area = finding.area,
@@ -392,7 +421,7 @@ function M.form_of(finding, lang)
     refs = table.concat(refs, " "),
     ref_list = refs,
     context = section(context, acceptance),
-    acceptance = section(acceptance, en and "Notes" or "Notizen"),
+    acceptance = section(acceptance, notes),
   }
 end
 
