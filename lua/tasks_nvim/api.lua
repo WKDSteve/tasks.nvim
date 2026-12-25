@@ -221,6 +221,7 @@ local methods = {
       ["until"] = "string",
       by = "string",
       gap = "integer",
+      commits = "boolean",
     },
     run = function(params, opts)
       return contract.activity(params, opts)

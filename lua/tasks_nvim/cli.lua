@@ -400,10 +400,11 @@ commands:
                                           pull.rebase=true. Lines pre-rebase|post-merge<TAB><state><TAB><file> and
                                           pull.rebase<TAB>...; status exits 1 unless all three hooks are installed
                                           and a pull rebases
-  activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|session] [--gap=60] [--format=tsv|json]
+  activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|session] [--gap=60] [--commits] [--format=tsv|json]
                                           tasks made and finished per day or week (a week from Monday), the balance
                                           (finished minus made), the effort of both and the lead time (median, p90,
-                                          days; tasks without created counted, not guessed); default: last 90 days
+                                          days; tasks without created counted, not guessed); default: last 90 days;
+                                          --commits: also the commits of the vault per row (reads the git history)
   history [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--resolution=day|week] [--format=tsv|json]
                                           the overview figures over time (open, ready, with value, ...; default: the
                                           last 90 days); '-' is a day before the first row, '*' a day with a row

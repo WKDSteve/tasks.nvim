@@ -855,6 +855,7 @@ local function run_activity(ctx)
     since = opt.since,
     ["until"] = opt["until"],
     by = opt.by,
+    commits = opt.commits,
   }, { root = ctx.eo.root, today = ctx.eo.today })
   if format == "json" then
     return emit(ctx, doc, err)
@@ -881,6 +882,7 @@ local function run_activity(ctx)
     "# start	end	"
       .. table.concat(ACTIVITY_COLUMNS, "	")
       .. "	lead_median	lead_p90	lead_count	lead_missing"
+      .. (opt.commits and "	commits" or "")
   )
   local function line(r, label)
     local cells = { label or r.start, r["end"] }
@@ -893,12 +895,20 @@ local function run_activity(ctx)
     cells[#cells + 1] = lead.p90 == nil and "-" or tostring(lead.p90)
     cells[#cells + 1] = tostring(lead.count)
     cells[#cells + 1] = tostring(lead.missing)
+    if opt.commits then
+      cells[#cells + 1] = r.commits == nil and "-" or tostring(r.commits)
+    end
     ctx.say(table.concat(cells, "	"))
   end
   for _, r in ipairs(doc.rows) do
     line(r)
   end
   line(doc.total, "total")
+  if doc.unavailable then
+    ctx.warn("warn: no commits: " .. doc.unavailable)
+  elseif doc.truncated then
+    ctx.warn("warn: only the newest commits were read")
+  end
   if doc.undated > 0 then
     ctx.warn(
       ("warn: %d finished task(s) without a day in the file name, in no row"):format(doc.undated)
@@ -963,7 +973,7 @@ function M.register(commands, specs, helpers)
   commands.call = run_call
   specs.history = { value = { "since", "until", "resolution", "format" }, flag = { "dry-run" } }
   commands.history = run_history
-  specs.activity = { value = { "since", "until", "by", "gap", "format" }, flag = {} }
+  specs.activity = { value = { "since", "until", "by", "gap", "format" }, flag = { "commits" } }
   commands.activity = run_activity
   specs.show = { value = { "format" }, flag = {} }
   commands.show = run_show

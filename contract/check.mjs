@@ -347,6 +347,10 @@ mutate("an activity row without its balance", "activity", (d) => delete d.rows[0
 mutate("an activity row with a field nobody defined", "activity", (d) => (d.rows[0].surprise = 1));
 mutate("an activity row that counts below zero", "activity", (d) => (d.rows[0].finished = -1));
 mutate("an activity lead time with a median but no p90", "activity-weeks", (d) => delete d.rows[1].lead_days.p90);
+mutate("an activity whose commits count below zero", "activity-commits", (d) => (d.rows[0].commits = -1));
+mutate("a session without its commits", "activity-sessions", (d) => delete d.sessions[0].commits);
+mutate("a session that names a task twice", "activity-sessions", (d) => d.sessions[0].created_ids.push(d.sessions[0].created_ids[0]));
+mutate("a session that says its ids were not cut", "activity-sessions", (d) => (d.sessions[0].ids_truncated = false));
 mutate("an activity by a step nobody defined", "activity-weeks", (d) => (d.by = "month"));
 mutate("rows of the series as text", "result-dry-run", (d) => (d.results.at(-1).rows = "one"));
 mutate("a finding with a severity nobody defined", "check", (d) => (d.findings[0].severity = "fatal"));

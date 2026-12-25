@@ -1,0 +1,93 @@
+{
+  "by": "day",
+  "digest": "sha256:693b1912a2115499",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.activity",
+  "plugin": "tasks.nvim",
+  "rows": [
+    {
+      "balance": -2,
+      "commits": 2,
+      "created": 3,
+      "done_without_effort": 1,
+      "effort_days_done": 0,
+      "effort_days_new": 0,
+      "end": "2026-01-10",
+      "finished": 1,
+      "lead_days": {
+        "count": 1,
+        "median": 0,
+        "missing": 0,
+        "p90": 0
+      },
+      "new_without_effort": 3,
+      "ratio": 0.33,
+      "start": "2026-01-10"
+    },
+    {
+      "balance": 0,
+      "commits": 1,
+      "created": 0,
+      "done_without_effort": 0,
+      "effort_days_done": 0,
+      "effort_days_new": 0,
+      "end": "2026-01-11",
+      "finished": 0,
+      "lead_days": {
+        "count": 0,
+        "missing": 0
+      },
+      "new_without_effort": 0,
+      "start": "2026-01-11"
+    },
+    {
+      "balance": 0,
+      "commits": 0,
+      "created": 0,
+      "done_without_effort": 0,
+      "effort_days_done": 0,
+      "effort_days_new": 0,
+      "end": "2026-01-12",
+      "finished": 0,
+      "lead_days": {
+        "count": 0,
+        "missing": 0
+      },
+      "new_without_effort": 0,
+      "start": "2026-01-12"
+    }
+  ],
+  "schema": 1,
+  "since": "2026-01-10",
+  "total": {
+    "balance": -2,
+    "commits": 3,
+    "created": 3,
+    "done_without_effort": 1,
+    "effort_days_done": 0,
+    "effort_days_new": 0,
+    "end": "2026-01-12",
+    "finished": 1,
+    "lead_days": {
+      "count": 1,
+      "median": 0,
+      "missing": 0,
+      "p90": 0
+    },
+    "new_without_effort": 3,
+    "ratio": 0.33,
+    "start": "2026-01-10"
+  },
+  "truncated": false,
+  "undated": 1,
+  "until": "2026-01-12",
+  "vault": {
+    "id": "vault"
+  }
+}

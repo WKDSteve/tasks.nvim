@@ -1,0 +1,67 @@
+{
+  "by": "session",
+  "digest": "sha256:ae4fef935e7cea02",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "gap": 60,
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.activity",
+  "plugin": "tasks.nvim",
+  "rows": [],
+  "schema": 1,
+  "sessions": [
+    {
+      "commits": 2,
+      "created": 2,
+      "created_ids": [
+        "lib.nvim/session-one",
+        "lib.nvim/session-two"
+      ],
+      "end": "2026-01-10T09:40",
+      "finished": 1,
+      "finished_ids": [
+        "lib.nvim/session-old"
+      ],
+      "start": "2026-01-10T09:00"
+    },
+    {
+      "commits": 1,
+      "created": 0,
+      "created_ids": [],
+      "end": "2026-01-11T14:05",
+      "finished": 0,
+      "finished_ids": [],
+      "start": "2026-01-11T14:05"
+    }
+  ],
+  "since": "2026-01-10",
+  "total": {
+    "balance": -2,
+    "commits": 3,
+    "created": 3,
+    "done_without_effort": 1,
+    "effort_days_done": 0,
+    "effort_days_new": 0,
+    "end": "2026-01-12",
+    "finished": 1,
+    "lead_days": {
+      "count": 1,
+      "median": 0,
+      "missing": 0,
+      "p90": 0
+    },
+    "new_without_effort": 3,
+    "ratio": 0.33,
+    "start": "2026-01-10"
+  },
+  "truncated": false,
+  "undated": 1,
+  "until": "2026-01-12",
+  "vault": {
+    "id": "vault"
+  }
+}

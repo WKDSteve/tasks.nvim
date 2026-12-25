@@ -1156,11 +1156,11 @@ export type Activity = Head & {
    */
   sessions?: ActivitySession[];
   /**
-   * `by: session` only: the history was longer than what is read; the oldest sessions are missing.
+   * `by: session` or `commits: true` only: the history was longer than what is read; the oldest commits are missing.
    */
   truncated?: boolean;
   /**
-   * `by: session` only: why there is no history to read.
+   * `by: session` or `commits: true` only: why there is no history to read.
    */
   unavailable?: "no_git" | "no_repository" | "git_failed";
   /**
@@ -3291,6 +3291,22 @@ export interface ActivitySession {
   commits: number;
   created: number;
   finished: number;
+  /**
+   * The tasks made in the session (capability `activity_session_ids`), as `<area>/<slug>` where the commit put the file: a task moved or renamed since then has another id now. Each once, so there may be fewer than `created` counts; a file whose name is no slug is counted and not named.
+   *
+   * @maxItems 200
+   */
+  created_ids?: string[];
+  /**
+   * The same for the tasks finished in the session.
+   *
+   * @maxItems 200
+   */
+  finished_ids?: string[];
+  /**
+   * One of the two lists was cut at 200; the counts were not.
+   */
+  ids_truncated?: true;
 }
 /**
  * One day, or one week from Monday to Sunday cut to the window, of `tasks.activity` (or the sum of the window, `total`). `created` counts the tasks, open or finished, whose `created` is a day of the row; `finished` the tasks whose Backlog file names a day of the row.
@@ -3318,6 +3334,10 @@ export interface ActivityRow {
    */
   effort_days_new: number;
   new_without_effort: number;
+  /**
+   * The commits of the vault in the row, by the day of each commit on the clock of the machine of the engine (capability `activity_commits`): in every row and `total` with `commits: true`, in `total` with `by: session`; absent otherwise and when there is no history to read.
+   */
+  commits?: number;
   /**
    * The lead time of the finished tasks, whole days from `created` to the day in the name of the Backlog file. `missing` counts the finished tasks without a `created` day or with one after that day (never estimated); `median` and `p90` (nearest rank) are absent when `count` is 0.
    */

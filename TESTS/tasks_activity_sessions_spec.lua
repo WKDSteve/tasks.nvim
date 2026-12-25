@@ -76,6 +76,9 @@ return function(H)
   eq(doc.unavailable, "no_repository", "a vault without git says so")
   eq(#doc.sessions, 0, "and has no sessions")
   eq(#call({ since = "2026-03-01" }).rows, 10, "day still answers")
+  doc = call({ since = "2026-03-01", commits = true })
+  eq(doc.unavailable, "no_repository", "commits per day need a history")
+  eq(doc.total.commits, nil, "and are not said to be none")
 
   git({ "init", "-q" })
   commit(0) -- a is made
@@ -102,6 +105,14 @@ return function(H)
     "runs, what they made and finished; a move is neither"
   )
   eq(#doc.rows, 0, "no day rows")
+  local function ids(s)
+    return table.concat(s.created_ids, ",") .. " | " .. table.concat(s.finished_ids, ",")
+  end
+  eq(ids(doc.sessions[1]), "app/a,app/b | app/a", "a session names what it made and finished")
+  eq(ids(doc.sessions[2]), " | ", "a move names nothing")
+  eq(ids(doc.sessions[3]), "other/c | ", "the folder form, and not its notes")
+  eq(doc.sessions[1].ids_truncated, nil)
+  eq(doc.total.commits, 5, "the commits of the window")
   eq(#call(vim.tbl_extend("force", window, { gap = 61 })).sessions, 2, "a longer pause joins them")
   eq(
     rows(call(vim.tbl_extend("force", window, { area = "other" }))),
@@ -111,6 +122,28 @@ return function(H)
     }, "\n"),
     "an area: only the commits that touch it"
   )
+  -- commits per day: by the day of the commit, also where a session runs over midnight
+  local days = { since = "2026-03-01", ["until"] = "2026-03-04", commits = true }
+  local function per_row(params)
+    local d = call(params)
+    return table.concat(
+      vim.tbl_map(function(r)
+        return r.commits
+      end, d.rows),
+      " "
+    ) .. " = " .. tostring(d.total.commits)
+  end
+  eq(per_row(days), "0 4 1 0 = 5", "commits per day and their sum")
+  eq(per_row(vim.tbl_extend("force", days, { area = "other" })), "0 1 1 0 = 2", "of an area")
+  eq(per_row(vim.tbl_extend("force", days, { by = "week" })), "0 5 = 5", "commits per week")
+  eq(
+    call({ since = "2026-03-01", ["until"] = "2026-03-02", commits = true }).total.commits,
+    4,
+    "what lies behind the window is not counted"
+  )
+  local plain = call({ since = "2026-03-01" })
+  eq(plain.total.commits, nil, "only when asked for")
+  eq(plain.truncated, nil)
   local _, text = call(vim.tbl_extend("force", window, { gap = 10 }))
   has(text, "invalid_argument", "a pause below 30 is refused")
   _, text = call({ by = "day", gap = 60 })
@@ -132,11 +165,60 @@ return function(H)
   })
   eq(code, 0, "the command line")
   has(table.concat(said, "\n"), at(0) .. "\t", "names the first session")
+  said = {}
+  code = cli.run({
+    "activity",
+    "--commits",
+    "--since=2026-03-02",
+    "--until=2026-03-02",
+    "--vault=" .. root,
+  }, {
+    out = function(line)
+      said[#said + 1] = line
+    end,
+    err = function() end,
+  })
+  eq(code, 0)
+  has(said[1], "\tcommits", "the column of the commits")
+  has(said[#said], "\t4", "and their sum")
   -- a reopen git does not see as a rename (the text changed): no new task
   vim.fn.delete(root .. "/app/Backlog/TASKS/2026-03-02_a.md")
   write("app/ROADMAP/tasks/a.md", "---\ntitle: a\n---\n\nRewritten from the start.\n")
   commit(3000)
   local all = call(window).sessions
+  eq(#all[#all].created_ids, 0, "and is not named as one")
   eq(all[#all].created, 0, "a reopened task is not a made one")
+  -- what a session names is bounded and each id once; its counts are neither
+  local sessions = require("tasks_nvim.activity_sessions")
+  local files = {}
+  for i = 1, sessions.MAX_IDS + 5 do
+    files[i] = { status = "A", path = ("app/ROADMAP/tasks/t%d.md"):format(i) }
+  end
+  local twice = { { status = "A", path = "app/ROADMAP/tasks/x.md" } }
+  local odd = { { status = "A", path = "app/ROADMAP/tasks/No Slug.md" } }
+  local span = { gap = 60, since = "2026-03-01", ["until"] = "2026-03-09" }
+  local one = sessions.group({ { at = base, files = files } }, span)[1]
+  eq(one.created, sessions.MAX_IDS + 5, "every task is counted")
+  eq(#one.created_ids, sessions.MAX_IDS, "the list is cut")
+  eq(one.ids_truncated, true, "and says so")
+  one = sessions.group({
+    { at = base, files = twice },
+    { at = base + 60, files = twice },
+    { at = base + 120, files = odd },
+  }, span)[1]
+  eq(one.created, 3)
+  eq(table.concat(one.created_ids, ","), "app/x", "once, and no name that is no slug")
+  eq(one.ids_truncated, nil)
+
+  -- over midnight: one session of the first day, a commit on each of the two days
+  local late = os.time({ year = 2026, month = 3, day = 4, hour = 23, min = 50 })
+  local both = { { at = late, files = twice }, { at = late + 1200, files = odd } }
+  eq(#sessions.group(both, span), 1)
+  local two = {
+    { start = "2026-03-04", ["end"] = "2026-03-04" },
+    { start = "2026-03-05", ["end"] = "2026-03-05" },
+  }
+  sessions.by_rows(both, two)
+  eq(two[1].commits .. " " .. two[2].commits, "1 1", "each commit on its own day")
   vim.fn.delete(root, "rf")
 end

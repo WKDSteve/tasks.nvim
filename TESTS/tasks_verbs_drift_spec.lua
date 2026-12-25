@@ -128,7 +128,8 @@ return function(H)
     },
     -- the float takes its period as words (`week`, `month`, a first and a last day) and the area as an option, and shows
     -- the days and the sessions together
-    ["activity"] = { composer = { "area" }, cli = { "by", "format", "since", "until" } },
+    -- `--commits` is asked for, as it costs a `git log`; the float lists the runs of commits with their numbers anyway
+    ["activity"] = { composer = { "area" }, cli = { "by", "commits", "format", "since", "until" } },
     -- the editor shows the order in a float; `--format=json` is for a script
     ["order"] = { composer = {}, cli = { "format" } },
     ["answer"] = { composer = {}, cli = { "no-index" } },

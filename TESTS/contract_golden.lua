@@ -110,6 +110,47 @@ local function write_task_with_tree(root)
 end
 
 ---Write the task of the golden cases `chapters` and `result-chapters`: a folder task with three recordings.
+---A history of three commits for the vault: two in one session, one on the next day. The times are those of a wall clock
+---(`os.time`), so the document is the same in every zone.
+---@param root string
+local function history_of(root)
+  local function git(args, at)
+    local day = at and ("%d +0000"):format(at) or nil
+    local cmd = { "git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid" }
+    vim.list_extend(cmd, { "-c", "commit.gpgsign=false", "-c", "core.hooksPath=none" })
+    vim.list_extend(cmd, { "-c", "core.autocrlf=false", "-c", "core.safecrlf=false" })
+    local res = vim
+      .system(vim.list_extend(cmd, args), {
+        text = true,
+        env = day and { GIT_AUTHOR_DATE = day, GIT_COMMITTER_DATE = day } or nil,
+      })
+      :wait()
+    assert(res.code == 0, table.concat(args, " ") .. ": " .. (res.stderr or ""))
+  end
+  local function commit(day, hour, min, files)
+    for path, text in pairs(files) do
+      vim.fn.mkdir(vim.fs.dirname(root .. "/" .. path), "p")
+      local f = assert(io.open(root .. "/" .. path, "wb"))
+      f:write(text)
+      f:close()
+      git({ "add", "--", path })
+    end
+    git(
+      { "commit", "-q", "-m", "c" },
+      os.time({ year = 2026, month = 1, day = day, hour = hour, min = min })
+    )
+  end
+  git({ "init", "-q" })
+  commit(10, 9, 0, {
+    ["lib.nvim/ROADMAP/tasks/session-one.md"] = "---\ntitle: Session one\nstatus: open\ncreated: 2026-01-10\n---\n",
+  })
+  commit(10, 9, 40, {
+    ["lib.nvim/ROADMAP/tasks/session-two.md"] = "---\ntitle: Session two\nstatus: open\ncreated: 2026-01-10\n---\n",
+    ["lib.nvim/Backlog/TASKS/2026-01-10_session-old.md"] = "---\ntitle: Session old\nstatus: done\ncreated: 2026-01-10\n---\n",
+  })
+  commit(11, 14, 5, { ["lib.nvim/NOTES/session.md"] = "A note.\n" })
+end
+
 ---@param root string
 local function write_recordings(root)
   local dir = root .. "/lib.nvim/ROADMAP/tasks/lesson"
@@ -2600,6 +2641,25 @@ G.cases = {
     name = "activity-weeks",
     method = "activity",
     request = '{"params":{"since":"2025-12-24","until":"2026-01-06","by":"week"}}',
+  },
+  -- with a history (`history_of`): what a session made and finished by id, and the commits per day
+  {
+    name = "activity-sessions",
+    method = "activity",
+    fresh = true,
+    request = function(root)
+      history_of(root)
+      return '{"params":{"since":"2026-01-10","until":"2026-01-12","by":"session"}}'
+    end,
+  },
+  {
+    name = "activity-commits",
+    method = "activity",
+    fresh = true,
+    request = function(root)
+      history_of(root)
+      return '{"params":{"since":"2026-01-10","until":"2026-01-12","commits":true}}'
+    end,
   },
   { name = "error-unsupported-schema", method = "list", request = '{"schema":2}' },
   { name = "error-unknown-parameter", method = "list", request = '{"params":{"colour":"red"}}' },

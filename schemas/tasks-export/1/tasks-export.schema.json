@@ -6375,6 +6375,11 @@
           "type": "integer",
           "minimum": 0
         },
+        "commits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The commits of the vault in the row, by the day of each commit on the clock of the machine of the engine (capability `activity_commits`): in every row and `total` with `commits: true`, in `total` with `by: session`; absent otherwise and when there is no history to read."
+        },
         "lead_days": {
           "description": "The lead time of the finished tasks, whole days from `created` to the day in the name of the Backlog file. `missing` counts the finished tasks without a `created` day or with one after that day (never estimated); `median` and `p90` (nearest rank) are absent when `count` is 0.",
           "type": "object",
@@ -6471,7 +6476,7 @@
         },
         "truncated": {
           "type": "boolean",
-          "description": "`by: session` only: the history was longer than what is read; the oldest sessions are missing."
+          "description": "`by: session` or `commits: true` only: the history was longer than what is read; the oldest commits are missing."
         },
         "unavailable": {
           "enum": [
@@ -6479,7 +6484,7 @@
             "no_repository",
             "git_failed"
           ],
-          "description": "`by: session` only: why there is no history to read."
+          "description": "`by: session` or `commits: true` only: why there is no history to read."
         },
         "rows": {
           "type": "array",
@@ -6528,6 +6533,24 @@
         "finished": {
           "type": "integer",
           "minimum": 0
+        },
+        "created_ids": {
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": { "type": "string" },
+          "description": "The tasks made in the session (capability `activity_session_ids`), as `<area>/<slug>` where the commit put the file: a task moved or renamed since then has another id now. Each once, so there may be fewer than `created` counts; a file whose name is no slug is counted and not named."
+        },
+        "finished_ids": {
+          "type": "array",
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": { "type": "string" },
+          "description": "The same for the tasks finished in the session."
+        },
+        "ids_truncated": {
+          "const": true,
+          "description": "One of the two lists was cut at 200; the counts were not."
         }
       },
       "additionalProperties": false

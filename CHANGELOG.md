@@ -55,6 +55,9 @@ the version is not tagged yet (the repository is not published).
   to number get their numbers in the order `tasks.work_order` lists them, as `:Tasks order` does it, so a first drag in
   that list moves one task and leaves the others where they were shown; the `inverse` of the move carries it. Without it
   nothing changes.
+- `tasks.activity` by session names the tasks a session made and finished (`created_ids`, `finished_ids`, at most 200 each,
+  capability `activity_session_ids`). With `commits: true` (`tasks activity --commits`) the rows and the sum have the commits of
+  the vault, counted by the day of each commit; the sum by session has them without asking (capability `activity_commits`).
 - `:Tasks order <area>|all` shows the open tasks in the order to work through them in a float (what `tasks order` prints):
   `<CR>` opens a task, `J` / `K` move it (the field `order`), `v` takes the other variant.
 - Contract method `work_order` (`tasks.work_order`, capability `work_order`): what `tasks order` prints, as a document; a held task

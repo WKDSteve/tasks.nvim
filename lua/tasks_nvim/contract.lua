@@ -64,6 +64,8 @@ M.ENGINE_VERSION = "0.1.0-dev"
 ---@type string[]
 M.CAPABILITIES = {
   "activity",
+  "activity_commits",
+  "activity_session_ids",
   "activity_sessions",
   "add_steps",
   "agent_answer",
@@ -3480,6 +3482,7 @@ local function activity_row(r)
     done_without_effort = r.done_without_effort,
     effort_days_new = r.effort_days_new,
     new_without_effort = r.new_without_effort,
+    commits = r.commits,
     lead_days = json.object({
       count = r.lead_days.count,
       missing = r.lead_days.missing,
@@ -3496,8 +3499,11 @@ end
 ---counted under `undated` and in no row. Fetched once, the rows can be played back without asking again.
 ---With `by = "session"` (capability `activity_sessions`, `tasks_nvim.activity_sessions`) `sessions` holds the runs of
 ---commits of the vault with at most `gap` minutes of pause (30 to 240, default 60) and `rows` is empty; `total` stays
----the sum of the window from the files. Without a readable history `unavailable` names why.
----@param params? { area?: string, since?: string, until?: string, by?: string, gap?: integer }
+---the sum of the window from the files. Without a readable history `unavailable` names why. A session names the tasks it
+---made and finished (`created_ids`, `finished_ids`, capability `activity_session_ids`).
+---`commits` (capability `activity_commits`): the commits of the vault per row and in `total`, by the day of each commit.
+---With `by = "session"` `total` has them anyway; for days and weeks they are asked for, as they cost a `git log`.
+---@param params? { area?: string, since?: string, until?: string, by?: string, gap?: integer, commits?: boolean }
 ---@param opts? { root?: string, today?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -3575,24 +3581,30 @@ function M.activity(params, opts)
     doc["until"] = until_
     doc.by = by
     doc.area = params.area
-    doc.rows = json.memo(by == "session" and {} or vim.tbl_map(activity_row, result.rows))
-    doc.total = activity_row(result.total)
-    if by == "session" then
-      doc.gap = gap or sessions.GAP_DEFAULT
-      local commits, info = sessions.read(root, since)
+    local rows = by == "session" and {} or result.rows
+    if by == "session" or params.commits then
+      -- which files a commit touched is needed for the sessions and for an area, not to count
+      local commits, info =
+        sessions.read(root, since, { times_only = by ~= "session" and area_set == nil })
+      doc.truncated = commits ~= nil and info
       if commits then
-        doc.truncated = info
-        local list = sessions.group(
-          commits,
-          { gap = doc.gap, since = since, ["until"] = until_, areas = area_set }
-        )
-        doc.sessions = json.memo(vim.tbl_map(json.object, list))
+        sessions.by_rows(commits, vim.list_extend({ result.total }, rows), area_set)
       else
-        doc.truncated = false
         doc.unavailable = info
-        doc.sessions = json.memo({})
+      end
+      if by == "session" then
+        doc.gap = gap or sessions.GAP_DEFAULT
+        local list = commits
+            and sessions.group(
+              commits,
+              { gap = doc.gap, since = since, ["until"] = until_, areas = area_set }
+            )
+          or {}
+        doc.sessions = json.memo(vim.tbl_map(json.object, list))
       end
     end
+    doc.rows = json.memo(vim.tbl_map(activity_row, rows))
+    doc.total = activity_row(result.total)
     doc.undated = undated
     doc.incomplete = incomplete
     return seal(doc, nil), nil

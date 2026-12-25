@@ -48,6 +48,7 @@ local M = {}
 ---@field effort_days_new number
 ---@field new_without_effort integer
 ---@field lead_days Tasks.ActivityLead
+---@field commits? integer  # Of the vault, from its history (`activity_sessions.by_rows`), only when asked for.
 
 ---To the hundredth.
 ---@param n number

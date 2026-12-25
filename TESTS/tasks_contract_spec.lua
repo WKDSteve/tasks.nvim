@@ -202,6 +202,8 @@ return function(H)
     "move_versions",
     "relinked",
     "task_assets",
+    "activity_commits",
+    "activity_session_ids",
     "activity_sessions",
     "board_external",
     "reorder_basis",

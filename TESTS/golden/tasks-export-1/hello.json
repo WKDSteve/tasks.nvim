@@ -1,6 +1,8 @@
 {
   "capabilities": [
     "activity",
+    "activity_commits",
+    "activity_session_ids",
     "activity_sessions",
     "add_steps",
     "agent_answer",
