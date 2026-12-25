@@ -169,7 +169,7 @@ each visit adds 1, the old count halves every 14 days (a task opened three times
 outranks one opened five times last month, one left alone fades out after a couple of
 months). The file is `stdpath("state")/tasks/frecency.json` (`$TASKS_FRECENCY_FILE`
 overrides it; at most 500 entries, the lowest scores go first; a corrupt file starts empty and
-is kept as `frecency.json.bad`). `o` -> `frecency` (or `:Tasks list --sort=frecency`,
+is kept as `frecency.json.corrupt`, `.corrupt.2`, ...). `o` -> `frecency` (or `:Tasks list --sort=frecency`,
 `tasks list --sort=frecency` in the CLI) lists the tasks with a score first, highest first,
 and the rest in the default order. It is opt-in because it ignores the status/prio order the
 default list is for: a `parked` task you keep opening is above an untouched `doing` one.

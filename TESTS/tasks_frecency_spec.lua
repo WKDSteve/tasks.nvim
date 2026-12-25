@@ -191,7 +191,24 @@ return function(H)
   entries, status = fr.load({ path = bad })
   eq(status, "ok", "the next record replaced the corrupt file")
   ok(entries["a/new"] ~= nil)
-  eq(H.read(bad .. ".bad"), "{ this is not json", "the corrupt bytes were kept")
+  eq(H.read(bad .. ".corrupt"), "{ this is not json", "the corrupt bytes were kept")
+  H.write(bad, "{ broken again")
+  eq({ fr.record("a/new", { path = bad, now = opts().now }) }, { true })
+  eq(H.read(bad .. ".corrupt"), "{ this is not json", "the first version is still there")
+  eq(H.read(bad .. ".corrupt.2"), "{ broken again", "and the second one")
+  do
+    local name = "lib.nvim.fs.quarantine"
+    local loaded, preload = package.loaded[name], package.preload[name]
+    package.loaded[name] = nil
+    package.preload[name] = function()
+      error("not there")
+    end
+    H.write(bad, "{ broken once more")
+    local kept_ok = fr.record("a/new", { path = bad, now = opts().now })
+    package.loaded[name], package.preload[name] = loaded, preload
+    eq(kept_ok, false, "without a copy nothing is recorded")
+    eq(H.read(bad), "{ broken once more", "and the file stays as it is")
+  end
   -- a file full of valid JSON of the wrong shape is corrupt too
   H.write(bad, "[1,2,3]")
   eq(select(2, fr.load({ path = bad })), "corrupt")
@@ -208,7 +225,7 @@ return function(H)
   eq(fr.load_scores({ path = huge }), {}, "and scores nothing")
   eq({ fr.record("a/new", { path = huge, now = opts().now }) }, { true })
   eq(select(2, fr.load({ path = huge })), "ok", "the next record starts a fresh file")
-  ok(vim.uv.fs_stat(huge .. ".bad").size > fr.MAX_FILE_BYTES, "the old bytes were kept aside")
+  ok(vim.uv.fs_stat(huge .. ".corrupt").size > fr.MAX_FILE_BYTES, "the old bytes were kept aside")
 
   -- an unreadable path (a folder where the file should be) is never overwritten
   local blocked = H.tmpdir() .. "/blocked.json"
