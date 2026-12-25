@@ -2,7 +2,7 @@
 -- real editor, so the command line, the routes, the real `vim.ui.input` prompt (typed into), the buffer-local keys and
 -- the write door are checked together. The spec checks the handlers alone (tasks_checklist_view_spec). A fixture vault
 -- in a temp folder (never a real vault). The picker of the lists and of the areas is recorded and answers with its
--- first item; how the real picker looks is left to a person (`manual`).
+-- first item; the real picker is in checklist-picker.sheet.lua.
 return {
   id = "tasks.checklist-commands",
   title = "tasks.nvim: :Tasks checklist new, add, the list buffer (add, tick, state, filter, open as a file) and the picker",
@@ -72,8 +72,8 @@ return {
 
     { keys = "x" },
     {
-      expect = [[_G.line(4):sub(1, 3) == "[x]" and _G.line(1):find("1 open of 2", 1, true) ~= nil]],
-      note = "x ticks the entry under the cursor; the title line counts it",
+      expect = [[_G.line(4):sub(1, 3) == "[x]" and _G.line(1):find("1 open of 2", 1, true) ~= nil and vim.fn.line(".") == 4]],
+      note = "x ticks the entry under the cursor, which stays there; the title line counts it",
     },
 
     { keys = "s" },
@@ -123,10 +123,5 @@ return {
     },
   },
   judge = {},
-  manual = {
-    ":Tasks checklist shows the real picker (snacks or the built-in select): one line per list with title, open of all and id",
-    "in a list buffer: a ticked entry is dimmed, days and tags have their own colour, the cursor stays on the entry after x",
-    "T in a list buffer: the real area picker, then the entry is gone and the message names the new task",
-    "D asks in the themed dialog of lib.nvim (No first), then the entry is gone",
-  },
+  manual = {},
 }

@@ -1,7 +1,7 @@
 -- Live check of `:Tasks meeting new|open|list|close` (task tasks.nvim/meetings-ops): typed in a real editor, so the
 -- command line, the routes, the quick capture and the write door are checked together. The specs check the handlers
 -- alone (tasks_meeting_cmd_spec). A fixture vault in a temp folder (never a real vault). The picker (`vim.ui.select`)
--- is recorded and answers with its first item; how the real picker looks is left to a person (`manual`).
+-- is recorded and answers with its first item; the real picker is in meeting-picker.sheet.lua.
 return {
   id = "tasks.meeting-commands",
   title = "tasks.nvim: :Tasks meeting new, open (at a section), list (the coming first) and close",
@@ -97,8 +97,5 @@ return {
     },
   },
   judge = {},
-  manual = {
-    ":Tasks meeting list shows the real picker (snacks or the built-in select) with one line per meeting: day, time, status, title, place and id",
-    "<Tab> after :Tasks meeting offers list, open, new and close, and after open/close the meeting ids are typed by hand",
-  },
+  manual = {},
 }
