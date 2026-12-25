@@ -119,13 +119,11 @@ local function default_opener(path)
   return true, nil
 end
 
-local same_path = fsio.same_path
-
 ---@param path string
 ---@return integer|nil buf
 local function find_buf(path)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if same_path(vim.api.nvim_buf_get_name(buf), path) then
+    if fsio.same_file(vim.api.nvim_buf_get_name(buf), path) then
       return buf
     end
   end

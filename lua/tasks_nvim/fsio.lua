@@ -263,6 +263,42 @@ function M.same_path(a, b)
   return a == b
 end
 
+---`path` with its folder where it really is: links on the way are resolved, the last name is taken as it stands (an
+---entry that is a link stays that entry). A folder that is gone counts by the nearest one above it that is there. This is
+---how Neovim names a buffer. A path that is not absolute, and any path on a host without `fs_realpath`, comes back
+---normalised only.
+---@param path string
+---@return string
+function M.real_folder(path)
+  local p = M.norm(path)
+  local dir, name = p:match("^(.+)/([^/]+)$")
+  if not dir or not (dir:match("^/") or dir:match("^%a:")) or not (uv and uv.fs_realpath) then
+    return p
+  end
+  if dir:match("^%a:$") then
+    dir = dir .. "/"
+  end
+  local real = M.norm(require("lib.nvim.fs.normkey")(dir))
+  return (real:gsub("/$", "")) .. "/" .. name
+end
+
+---Whether two paths name the same entry, also when one of them goes over a linked folder: a buffer's name has its folder
+---resolved, a path of the engine is spelled as the vault was given. The disk is asked only when the last names agree and
+---the texts do not.
+---@param a string
+---@param b string
+---@return boolean
+function M.same_file(a, b)
+  if M.same_path(a, b) then
+    return true
+  end
+  local name_a, name_b = M.norm(a):match("[^/]+$"), M.norm(b):match("[^/]+$")
+  if not (name_a and name_b and M.same_path(name_a, name_b)) then
+    return false
+  end
+  return M.same_path(M.real_folder(a), M.real_folder(b))
+end
+
 ---Whether `path` is itself a symbolic link or a junction (not what it points to).
 ---@param path string
 ---@return boolean
