@@ -109,6 +109,11 @@ return {
           ref = "1ce198dd26a6351084e5d4cab369e7edc48512ba",
           why = "The sheet form-icon picks the icon of a task with the real picker; only that sheet loads it.",
         },
+        {
+          repo = "WKDSteve/ui.nvim",
+          ref = "456f3b7e485916c323acfc6073d44350e775cba7",
+          why = "The sheet ui-menu clicks through the real right-click menu; only that sheet loads it.",
+        },
       },
       env = { TASKS_REQUIRE_SNACKS = "1" },
       -- `testing ci land`: a check branch ci/** runs the hosted legs, main moves only once it is green there (CI-05)

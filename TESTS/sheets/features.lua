@@ -32,6 +32,12 @@ return {
     docs = "docs/COMMANDS.md",
   },
   {
+    id = "tasks.ui-menu",
+    title = "the right-click menu of ui.nvim: a task from the line or the selection, open the task under the pointer",
+    surface = { "integration:ui.menu" },
+    docs = "README.md",
+  },
+  {
     id = "tasks.attach-clipboard",
     title = ":Tasks attach <id> from=clipboard saves the image on the system clipboard into the task's assets",
     surface = { "command:Tasks attach from=clipboard" },
