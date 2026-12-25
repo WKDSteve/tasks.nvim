@@ -714,6 +714,13 @@ path is written as a folder (`paths/<slug>/<slug>.md`) and each file is copied i
 or a linked file is never copied. A relative link of such a draft is judged from the folder, one level deeper than a
 plain path file (`../../tasks/x.md`, not `../tasks/x.md`).
 
+Headless `badge-new <area>/<slug>` puts four standard badges into `assets/badges/` of a learning path: `bronze.svg`,
+`silber.svg`, `gold.svg` and `siegel.svg`, medals with one, two and three stars and a seal with a check mark, drawn for
+light and dark pages. A plain path becomes its folder form, as with `attach`. It prints `added\t<id>\t<file>` per file
+(`kept` for one that was there already: nothing is replaced) and four `level\t…` lines, the rows to copy into `## Level`
+(25 %, 50 %, 75 %, path finished); the section itself is not touched. A picture of your own goes there with
+`attach <id> <file> --kind=badge`.
+
 Headless `path <area>/<slug> [--format=text|json]` is the XP overview of a path while it is planned (`path_stats`):
 
 ```

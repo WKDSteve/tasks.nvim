@@ -55,7 +55,7 @@ competence in the head (`competence` with `competence_target`), where the progra
    line and a code; warnings refuse as well. Fix until it says `would-create`.
 3. **Create:** the same command without `--dry-run`.
 4. **Images and badges:** `tasks attach <area>/<slug> <file> --by=<chat>` turns the path into a folder
-   (`<slug>/<slug>.md`) and puts the file in `assets/`. Badges belong in `assets/badges/`: move them there. Relative links
+   (`<slug>/<slug>.md`) and puts the file in `assets/`; a badge goes to `assets/badges/` with `--kind=badge`. Relative links
    in the text need one more `../` after the folder form (traps, section 9).
 5. **Link it:** `project:` in the frontmatter (or `path-new … --project=<id>`), `plan:` with `phase:` when it prepares the work of a plan (or `--plan=<id> --phase=<stage>`; both links may stand together), `competence:` if there is a matrix row, `requires:` for paths it builds on.
 6. **Create the follow-up task** the text promises, e.g. the repeat task (`LP-14`) and one task per result artefact; mention them by id, never as a list (`TASKS-03`).
@@ -154,6 +154,8 @@ XP are never computed from a scheme; each point states its own (`LP-18`). A path
 
 - [ ] Thresholds in XP or percent, increasing; the last level is "Pfad fertig".
 - [ ] A badge for each level as SVG in `assets/badges/`, referenced as `Badge assets/badges/<name>.svg`.
+      `tasks badge-new <area>/<slug>` puts a standard set there (bronze, silber, gold, siegel) and prints the rows for
+      `## Level`.
 - [ ] A reward text after `Belohnung:`; suggestions only, the user changes them.
 - [ ] Total XP is higher than the highest XP threshold (`tasks path` shows it).
 - [ ] An AI proposes XP and rewards only on request, with reasons; accepting is by hand.
@@ -173,7 +175,7 @@ XP are never computed from a scheme; each point states its own (`LP-18`). A path
 ## 9. Traps seen so far
 
 - `path-new --from` takes badges and images: put them beside the draft (`<folder of the draft>/assets/badges/…`, `assets/…`); the path is written as a folder and the files are copied (an `assets/` folder beside the draft is enough to get the folder form; a plain link into `assets/`, a PDF say, is copied too, other links are not recalculated). A badge that is not there is still refused (`level-badge-missing`).
-- `attach` puts files in `assets/`, not `assets/badges/`: move them.
+- `attach` puts files in `assets/`; a badge needs `--kind=badge` to lie in `assets/badges/`.
 - Folder form (after `attach`) breaks relative links by one level (`tasks.nvim/folderize-bricht-relative-links`): add one `../`.
 - `attach` on your own claimed task needs `--by=<name>`.
 - A `→` in a label makes it an "arrow to a promoted task" (`path-bad-arrow`).

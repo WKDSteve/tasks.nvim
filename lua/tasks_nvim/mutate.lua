@@ -4389,7 +4389,7 @@ M.asset_name = asset_name
 ---@param id string
 ---@param src string                 # The file to attach.
 ---@param opts? { root?: string, today?: string, name?: string, kind?: string, index?: boolean }
----@return { id: string, path: string, asset: string, rel: string, link: string, folderized: boolean, updated_err?: string, index?: Tasks.IndexResult, index_err?: string }|nil result
+---@return { id: string, path: string, asset: string, rel: string, link: string, folderized: boolean, relinked?: table, updated_err?: string, index?: Tasks.IndexResult, index_err?: string }|nil result
 ---@return string|nil err
 function M.attach(id, src, opts)
   opts = opts or {}

@@ -67,6 +67,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks badge-new <area>/<slug>` puts four standard badges (bronze, silber, gold, siegel; SVG) into `assets/badges/` of a
+  learning path and prints the rows for `## Level`; a badge that is there already is kept. Spec `tasks_badge_new_spec`.
 - `tasks-export/1`: method `claims_refresh` (capability `claims_refresh`) asks `origin` for the claims of other machines, so an app
   that stays open sees them. It only fetches, at most once a minute for all processes of a clone, and answers with the age of what is
   known when `origin` cannot be reached. Spec `tasks_claims_refresh_spec`.

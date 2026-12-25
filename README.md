@@ -71,7 +71,8 @@ sessions that run without an editor. Nothing is stored anywhere but in the files
 - **Learning paths and curricula**: a learning path (`ROADMAP/paths/<slug>.md`) is a tree of learning points with
   progress, XP and levels; several paths make a curriculum, a project they name with `project:`. Headless:
   `project-new <area> "<title>" --template=learning` (goal, the generated table of its paths, rhythm, definition of
-  done), `path-new … --project=<id>`, `paths [--project=<id>]` (progress per path), `set <path> key=value` and
+  done), `path-new … --project=<id>`, `paths [--project=<id>]` (progress per path), `badge-new <path>` (a standard set
+  of badges for its levels), `set <path> key=value` and
   `projects` (with `paths 1/4 40 %`) ([docs/COMMANDS.md](docs/COMMANDS.md)).
 - **Rank and filter**: status, priority, effort, value (and a derived return on effort), who can do it (`cdx` / `me` / `pair`), kind, category, severity, tags, blockers, staleness
   (`--stale=60`, or `--stale=refs`: files a task names that changed since it was last updated).

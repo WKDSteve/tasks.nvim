@@ -166,6 +166,9 @@ commands:
                                           written); --dry-run says what would be made and writes nothing;
                                           images and badges (assets/...) beside the draft are copied along
                                           (the path becomes a folder)
+  badge-new <area>/<slug>                 put the standard badges bronze, silber, gold and siegel (SVG) into
+                                          assets/badges/ of a learning path (it becomes a folder); one that is
+                                          there already is kept; prints lines to copy into ## Level
   path <area>/<slug> [--machine=private|workstation|wsl|env|all] [--format=text|json]  the XP overview of a learning path: points (all, open, without XP), XP in
                                           all and per stage (a root of ## Lernpunkte), and for each level the point
                                           at which it is reached when the points are learned in their order; the
@@ -1014,6 +1017,7 @@ local SPECS = {
     value = { "name", "kind", "latest", "by", "note" },
     flag = { "no-index", "clipboard", "latest", "force" },
   },
+  ["badge-new"] = { value = {}, flag = { "no-index" } },
   folderize = { value = { "by", "note" }, flag = { "no-index", "force" } },
   ["sheet-run"] = { value = { "testing-cli" }, flag = { "dry-run" } },
   ["sheet-ai"] = { value = { "testing-cli", "from" }, flag = { "yes" } },
@@ -6088,6 +6092,42 @@ function commands.unclaim(ctx)
     return 0
   end
   ctx.say(("unclaimed\t%s\t%s"):format(id, res.status or "-"))
+  return 0
+end
+
+---`badge-new <area>/<slug>`: the standard badges of a learning path (`tasks_nvim.badges`), and the lines of `## Level`
+---that name them. The section itself is the author's: the thresholds are theirs, so nothing is written into it.
+commands["badge-new"] = function(ctx)
+  local args, eo = ctx.args, ctx.eo
+  local id = args.pos[1]
+  if not id or #args.pos > 1 then
+    ctx.warn("error: usage: badge-new <area>/<slug>")
+    return 2
+  end
+  local badges = require("tasks_nvim.badges")
+  local res, err =
+    badges.add(id, { root = eo.root, today = eo.today, index = not args.opt["no-index"] })
+  if not res then
+    ctx.warn("error: " .. tostring(err))
+    return 1
+  end
+  for _, rel in ipairs(res.added) do
+    ctx.say(("added\t%s\t%s"):format(res.id, rel))
+  end
+  for _, rel in ipairs(res.kept) do
+    ctx.say(("kept\t%s\t%s"):format(res.id, rel))
+  end
+  if res.updated_err then
+    ctx.warn("warning: the badges are there, but `updated` was not changed: " .. res.updated_err)
+  end
+  if res.folderized then
+    ctx.say(("folderized\t%s\t%s"):format(res.id, res.path))
+  end
+  say_relinked(ctx, res.relinked)
+  report_index(ctx, res)
+  for _, b in ipairs(badges.LIST) do
+    ctx.say(("level\t- [ ] %s · Badge assets/badges/%s.svg"):format(b.level, b.name))
+  end
   return 0
 end
 
