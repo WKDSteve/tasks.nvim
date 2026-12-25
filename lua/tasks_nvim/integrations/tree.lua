@@ -19,6 +19,7 @@
 --- of an area are read when its node is opened, the index heads when a tree starts to show badges.
 
 local counts = require("tasks_nvim.integrations.tree_counts")
+local fsio = require("tasks_nvim.fsio")
 local soft = require("tasks_nvim.soft")
 local vault = require("tasks_nvim.vault")
 
@@ -37,7 +38,7 @@ local removers = {}
 
 ---The id of the task a node stands for, or nil: a node of the `tasks` view, or a file
 ---`<vault>/<area>/ROADMAP/tasks/<slug>.md` (a folder task: `<slug>/<slug>.md`) in any view. A text
----test, no file access.
+---test; the disk is asked only for a task-like file that is not below the vault as it is spelled (a linked vault).
 ---@param node table|nil
 ---@return string|nil id
 function M.task_id(node)
@@ -56,11 +57,12 @@ function M.task_id(node)
   if not root then
     return nil
   end
-  local path, prefix = counts.norm(node.path), counts.norm(root) .. "/"
-  if path:sub(1, #prefix) ~= prefix then
+  local path = counts.norm(node.path)
+  if not path:find("/ROADMAP/tasks/", 1, true) then
     return nil
   end
-  local area, rest = path:sub(#prefix + 1):match("^([^/]+)/ROADMAP/tasks/(.+)%.md$")
+  local rel = fsio.rel_below(counts.norm(root), path)
+  local area, rest = (rel or ""):match("^([^/]+)/ROADMAP/tasks/(.+)%.md$")
   if not area then
     return nil
   end

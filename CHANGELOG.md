@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- With `$TASKS_VAULT` or `setup({ vault })` on a symbolic link the question after the last ticked step, the actions of a tree view and
+  the area of the current buffer or working directory (`:TasksVault`) know the task and the area again. Spec `tasks_linked_ids_spec`.
 - In a vault reached over a symbolic link (or a junction) a window follows its task when the file moves, an open buffer is read
   again after a change, `sheet-run`, `touches` and `agent` take the task or the plan of the current buffer, an attachment's link
   goes to the cursor and not to the clipboard, and a preview file is deleted with its buffer. Spec `tasks_linked_buffers_spec`.

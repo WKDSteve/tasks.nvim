@@ -32,13 +32,12 @@ function M.task_id(buf)
   end
   local fsio = require("tasks_nvim.fsio")
   local name = fsio.norm(vim.api.nvim_buf_get_name(buf))
-  -- The vault prefix is compared the way every path is (case-insensitively on Windows: `c:/` is `C:/`); the id is
-  -- sliced from the name as it is, so it keeps the casing on disk.
-  local n = #root
-  if #name <= n or name:sub(n + 1, n + 1) ~= "/" or not fsio.same_path(name:sub(1, n), root) then
+  -- by the text first: this runs on every change of any buffer, and only a task-like name is worth a look at the disk
+  if not name:find("/ROADMAP/tasks/", 1, true) then
     return nil
   end
-  local area, rest = name:sub(n + 2):match("^([^/]+)/ROADMAP/tasks/(.+)%.md$")
+  local rel = fsio.rel_below(root, name)
+  local area, rest = (rel or ""):match("^([^/]+)/ROADMAP/tasks/(.+)%.md$")
   if not area or not rest then
     return nil
   end
