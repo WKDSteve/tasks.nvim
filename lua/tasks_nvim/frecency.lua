@@ -260,9 +260,12 @@ end
 ---@return string|nil err
 function M.load(opts)
   local path = (opts and opts.path) or M.path()
-  local st = uv.fs_stat(path)
+  local st, serr, code = uv.fs_stat(path)
   if not st then
-    return {}, "missing", nil
+    if code == "ENOENT" then
+      return {}, "missing", nil
+    end
+    return {}, "unreadable", tostring(serr)
   end
   if st.type == "file" and st.size > M.MAX_FILE_BYTES then
     return {}, "corrupt", ("file is %d bytes, more than %d"):format(st.size, M.MAX_FILE_BYTES)
@@ -307,6 +310,10 @@ local function keep_aside(path)
   fh:close()
   if not raw then
     return false, tostring(read_err)
+  end
+  -- an empty file has nothing to keep
+  if raw == "" then
+    return true
   end
   local _, ok, err = quarantine(path, raw)
   return ok, err
