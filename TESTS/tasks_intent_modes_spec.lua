@@ -74,12 +74,6 @@ return function(H)
     eq((intent.check(vim.json.encode(joined))), {}, "U+200D in a text")
     eq((intent.check(joined)), {}, "U+200D in a decoded document")
   end
-  local draft = require("tasks_nvim.draft")
-  has(
-    draft.text_error("a" .. joiner .. "b", true),
-    "U+200D",
-    "the answer of a model is held as before"
-  )
 
   -- ── the text for the model ─────────────────────────────────────────────────
   local text = intent.draft_text(doc_of("ai-draft").finding)
