@@ -615,11 +615,12 @@ end
 ---@param root string
 ---@param report Tasks.Report
 ---@param text string
+---@param look? Tasks.ReportLook  only what may lead to one document (`M.naming`): no commit, no rule
 ---@return table[] refs
 ---@return boolean truncated
-function M.refs(root, report, text)
+function M.refs(root, report, text, look)
   local out, seen, cut = {}, {}, false
-  local finished = scan.finished_lookup({ root = root })
+  local finished = look and look.finished or scan.finished_lookup({ root = root })
   local areas = {}
   local function is_area(name)
     if areas[name] == nil then
@@ -643,6 +644,9 @@ function M.refs(root, report, text)
   local nroot, dirs = fsio.norm(root), {}
   local function by_path(raw, abs)
     if not abs or not fsio.is_inside(nroot, fsio.norm(abs)) then
+      return
+    end
+    if look and fsio.norm(abs):match("[^/]*$"):lower() ~= look.file then
       return
     end
     if not fsio.is_file(abs) or vault.leaves(root, fsio.dirname(abs)) or fsio.is_link(abs) then
@@ -721,6 +725,9 @@ function M.refs(root, report, text)
   -- the name with its dots (a report `v1.2`) but not the one that ends a sentence; else the part before the first dot
   -- (`lib.nvim/alpha.md` names the task `alpha`)
   local function named(area, prefix, word)
+    if look and (area .. "/" .. prefix .. word):sub(1, #look.id) ~= look.id then
+      return nil
+    end
     local name = word:gsub("%.+$", "")
     local ref = id_ref(area, prefix .. name)
     local short = name:match("^([^%.]+)%.")
@@ -745,6 +752,10 @@ function M.refs(root, report, text)
         add(ref)
       end
     end
+  end
+
+  if look then
+    return out, cut
   end
 
   -- commits: `repo@sha`, seven to forty hex digits, with the address of the commit when the vault names its repository
@@ -824,6 +835,147 @@ function M.refs(root, report, text)
     end
   end
   return out, cut
+end
+
+-- ── who names a document ──
+
+---@class Tasks.ReportLook
+---@field id string    the document looked for
+---@field file string  its file name in small letters
+---@field finished fun(id: string): boolean  one lookup of the finished tasks for all texts
+
+---Whether a text may name `low` (small letters): as it stands, or with the escapes of a link address taken away. It
+---only sorts out the texts not worth a look; `M.refs` decides.
+---@param text string
+---@param low string
+---@return boolean
+local function may_name(text, low)
+  text = text:lower()
+  if text:find(low, 1, true) then
+    return true
+  end
+  local plain = text
+  if plain:find("\\", 1, true) then
+    plain = plain:gsub("\\(%p)", "%1")
+  end
+  if plain:find("%%%x%x") then
+    plain = unescape(plain):lower()
+  end
+  return plain ~= text and plain:find(low, 1, true) ~= nil
+end
+
+---A file this young may change again without a new time: its text is not kept.
+local RACY_SECONDS = 2
+---The clock (seconds); a seam for specs.
+---@type fun(): number
+M.clock = os.time
+---The texts `naming` read, by path, with the stamp of the file: opening a file costs many times what its stamp does,
+---and a page asks for one document after the other. Only the texts of the last call stay.
+---@type table<string, { stamp: string, text: string }>
+local texts = {}
+---How many files `naming` opened, for the specs.
+M.counts = { reads = 0 }
+
+---The text (LF) of a file through `texts`; `kept` takes what the next call may use.
+---@param path string
+---@param kept table<string, { stamp: string, text: string }>
+---@return string|nil
+local function text_of(path, kept)
+  local st = (vim.uv or vim.loop).fs_stat(path)
+  if not st then
+    return nil
+  end
+  local stamp = ("%d:%d.%d:%d.%d"):format(
+    st.size,
+    st.mtime.sec,
+    st.mtime.nsec,
+    st.ctime.sec,
+    st.ctime.nsec
+  )
+  local had = texts[path]
+  if had and had.stamp == stamp then
+    kept[path] = had
+    return had.text
+  end
+  local text = fsio.read(path, st)
+  M.counts.reads = M.counts.reads + 1
+  if not text then
+    return nil
+  end
+  text = fsio.lf(text)
+  if M.clock() - math.max(st.mtime.sec, st.ctime.sec) > RACY_SECONDS then
+    kept[path] = { stamp = stamp, text = text }
+  end
+  return text
+end
+
+---The documents and the open tasks whose text names the document `target`, by its id or by a link to its file: the other
+---direction of `refs`, by the same rules. The document itself is none of them. The finished tasks are not read: they are
+---many times as many files as everything else together.
+---@param root string
+---@param target Tasks.Report
+---@return Tasks.Report[] documents  newest first, then by id (one without a day last)
+---@return Tasks.Task[] tasks        by id
+---@return string[] errors           folders that could not be read
+function M.naming(root, target)
+  local low = target.name:lower()
+  local look =
+    { id = target.id, file = low .. ".md", finished = scan.finished_lookup({ root = root }) }
+  local function names(dir, text)
+    if not may_name(text, low) then
+      return false
+    end
+    for _, ref in ipairs((M.refs(root, { dir = dir }, text, look))) do
+      if ref.kind == "report" and ref.target == target.id then
+        return true
+      end
+    end
+    return false
+  end
+
+  local documents, tasks, errors, kept = {}, {}, {}, {}
+  for _, a in ipairs(vault.areas(root)) do
+    for _, folder in ipairs(M.FOLDERS) do
+      local dir = root .. "/" .. a.name .. "/ROADMAP/" .. folder.dir
+      local escape = fsio.is_dir(dir) and vault.leaves(root, dir)
+      if escape then
+        errors[#errors + 1] = escape
+      else
+        for _, file in ipairs((listing(dir))) do
+          local text = text_of(dir .. "/" .. file, kept)
+          if
+            text
+            and M.id_of(a.name, folder.kind, file:sub(1, -4)) ~= target.id
+            and names(dir, text)
+          then
+            documents[#documents + 1] = from_file(root, a.name, folder, file, {}, {})
+          end
+        end
+      end
+    end
+  end
+  table.sort(documents, function(x, y)
+    if (x.date or "") ~= (y.date or "") then
+      return (x.date or "") > (y.date or "")
+    end
+    return x.id < y.id
+  end)
+
+  local open, _, failed = scan.open_tasks({ root = root })
+  for _, e in ipairs(failed or {}) do
+    errors[#errors + 1] = e
+  end
+  for _, t in ipairs(open or {}) do
+    local text = text_of(t.path, kept)
+    if text and names(fsio.dirname(t.path), text) then
+      tasks[#tasks + 1] = t
+    end
+  end
+  texts = kept
+  table.sort(tasks, function(x, y)
+    return x.id < y.id
+  end)
+  return documents, tasks, errors
 end
 
 return M

@@ -45,6 +45,7 @@ export type TasksExport =
   | TimeTypes
   | Reports
   | ReportDocument
+  | ReportNamedByDocument
   | RuleDocument
   | CodePlacesDocument
   | Checklists
@@ -2789,6 +2790,27 @@ export type ReportDocument = Head & {
   refs_truncated?: true;
 };
 /**
+ * tasks.report_named_by: the reports, reference works and open tasks whose text names one document (`id`), by its id or by a link to its file: the documents newest first, then the tasks by id. Finished tasks are not in it. Capability `report_named_by`.
+ */
+export type ReportNamedByDocument = Head & {
+  kind: "tasks.report_named_by";
+  rev: Rev;
+  digest: Digest;
+  id: string;
+  /**
+   * @maxItems 500
+   */
+  items: ReportNamedByItem[];
+  /**
+   * How many there are, also those beyond the 500 listed.
+   */
+  total: number;
+  /**
+   * Folders that could not be read.
+   */
+  incomplete: string[];
+};
+/**
  * tasks.rule: one rule of the rules-vault (setting `reports.rules_vault`, else `$RULES_VAULT`) by its id, with its text. An id that is not there, that two rulesets have, or no rules-vault at all is `not_found`. Capability `rule`.
  */
 export type RuleDocument = Head & {
@@ -5151,6 +5173,25 @@ export interface ReportRef {
    * rule: the ruleset of the rules-vault that has it (only one does).
    */
   ruleset?: string;
+}
+/**
+ * A document or an open task whose text names a report. Titles are untrusted text.
+ */
+export interface ReportNamedByItem {
+  kind: "report" | "reference" | "task";
+  /**
+   * `<area>/<name>`, `<area>/ref/<name>` or `<area>/<slug>`.
+   */
+  id: string;
+  title: string;
+  /**
+   * The day of a document.
+   */
+  date?: string;
+  /**
+   * The status of a task.
+   */
+  status?: string;
 }
 /**
  * A rule of the rules-vault: its id, the ruleset that has it, its family (the part before the number), its title (its first heading without the id) and its severity when the file names one.

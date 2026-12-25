@@ -2455,6 +2455,16 @@ G.cases = {
     end,
   },
   {
+    -- who names a report (capability `report_named_by`): the newer report by its id
+    name = "report-named-by",
+    method = "report_named_by",
+    fresh = true,
+    request = function(root)
+      G.write_reports(root)
+      return '{"params":{"id":"lib.nvim/2026-01-05_older"}}'
+    end,
+  },
+  {
     -- a report that names rules, with a rules-vault (capability `rule`): the rule found once is a reference with its
     -- ruleset; a typo and an id of two rulesets are text
     name = "report-rules",

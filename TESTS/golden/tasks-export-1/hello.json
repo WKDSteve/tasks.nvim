@@ -140,6 +140,7 @@
     "repeat",
     "repeat_steps",
     "report",
+    "report_named_by",
     "reports",
     "requires",
     "rounds",

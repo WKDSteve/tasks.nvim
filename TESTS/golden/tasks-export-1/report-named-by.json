@@ -1,0 +1,27 @@
+{
+  "digest": "sha256:b6cccf1f62c43601",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "id": "lib.nvim/2026-01-05_older",
+  "incomplete": [],
+  "items": [
+    {
+      "date": "2026-01-10",
+      "id": "lib.nvim/2026-01-10_golden-report",
+      "kind": "report",
+      "title": "Golden report"
+    }
+  ],
+  "kind": "tasks.report_named_by",
+  "plugin": "tasks.nvim",
+  "rev": "rev:419919",
+  "schema": 1,
+  "total": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

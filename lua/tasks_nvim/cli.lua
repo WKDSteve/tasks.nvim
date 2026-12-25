@@ -309,6 +309,9 @@ commands:
                                           by area, newest first: id, day, kind, title (tasks.reports)
   report <area>/<name> [--format=json]    the text of a report and the references in it that lead somewhere: tasks
                                           (open or finished), reports, files of the vault, commits, rules (tasks.report)
+  report-named-by <area>/<name> [--format=json]
+                                          the documents and open tasks whose text names a report: kind, id, day or
+                                          status, title (tasks.report_named_by)
   rule <ID> [--format=json]               a rule of the rules-vault (setting reports.rules_vault or $RULES_VAULT) by
                                           its id: id, ruleset, title, then its text (tasks.rule)
   plan-close <area>/<slug> [--commit] [--commit-message=text]
@@ -953,6 +956,7 @@ local SPECS = {
   },
   reports = { value = { "kind", "format" }, flag = {} },
   report = { value = { "format" }, flag = {} },
+  ["report-named-by"] = { value = { "format" }, flag = {} },
   rule = { value = { "format" }, flag = {} },
   index = { value = {}, flag = { "check", "all", "staged", "no-history" } },
   hook = { value = {}, flag = {} },
@@ -4430,6 +4434,32 @@ commands.report = function(ctx)
     local target = ref.kind == "commit" and (ref.repo .. "@" .. ref.sha) or ref.target
     local extra = ref.done and "\tdone" or (ref.url and ("\t" .. ref.url) or "")
     ctx.say(("ref\t%s\t%s%s"):format(ref.kind, target, extra))
+  end
+  return 0
+end
+
+---`tasks report-named-by <area>/<name> [--format=json]`: who names a report (`tasks.report_named_by`).
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands["report-named-by"] = function(ctx)
+  local id = ctx.args.pos[1]
+  if not id or #ctx.args.pos > 1 then
+    ctx.warn("error: usage: report-named-by <area>/<name> [--format=json]")
+    return 2
+  end
+  local doc, err = contract.report_named_by(id, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if ctx.args.opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  for _, item in ipairs(doc.items) do
+    ctx.say(
+      ("%s\t%s\t%s\t%s"):format(item.kind, item.id, item.date or item.status or "", item.title)
+    )
   end
   return 0
 end

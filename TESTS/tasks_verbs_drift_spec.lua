@@ -80,6 +80,7 @@ return function(H)
     -- `reports` and `report` list and read the reports and reference works for a shell or a hub; the editor opens the
     -- files themselves (tasks-desktop has the tab Documents)
     "report",
+    "report-named-by",
     "reports",
     -- `rule` shows a rule of the rules-vault the reports name, for a shell or a hub
     "rule",

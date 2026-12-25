@@ -438,6 +438,13 @@ local methods = {
       return contract.report(params.id, opts)
     end,
   },
+  report_named_by = {
+    params = { id = "string" },
+    required = { "id" },
+    run = function(params, opts)
+      return contract.report_named_by(params.id, opts)
+    end,
+  },
   rule = {
     params = { id = "string" },
     required = { "id" },

@@ -204,6 +204,7 @@ M.CAPABILITIES = {
   "repeat",
   "repeat_steps",
   "report",
+  "report_named_by",
   "reports",
   "requires",
   "rounds",
@@ -6506,6 +6507,57 @@ function M.report(id, opts)
         .. (ref.ruleset and ("\t" .. ref.ruleset) or "")
         .. (ref.url and ("\t" .. ref.url) or "")
     end
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
+end
+
+---At most this many documents and tasks of `tasks.report_named_by`.
+local MAX_NAMED_BY = 500
+
+---`tasks.report_named_by`: the reports, reference works and open tasks whose text names one document, by its id or by a
+---link to its file (the other direction of `refs` of `tasks.report`): the documents newest first, then the tasks by id.
+---A call of its own, so that a text never waits for it. Finished tasks are not in it. Capability `report_named_by`.
+---@param id string
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.report_named_by(id, opts)
+  if type(id) ~= "string" or not id:find("/", 1, true) then
+    return nil, bad_argument("expected <area>/<name>")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local reports = require("tasks_nvim.reports")
+    local target, missing = reports.find(root, id)
+    if not target then
+      return nil,
+        { code = "not_found", message = redact(root, tostring(missing)), retryable = false }
+    end
+    local documents, tasks, errors = reports.naming(root, target)
+    local items, lines = {}, { target.id }
+    local function add(item)
+      if #items < MAX_NAMED_BY then
+        items[#items + 1] = item
+      end
+      lines[#lines + 1] =
+        table.concat({ item.kind, item.id, item.title, item.date or "", item.status or "" }, "\t")
+    end
+    for _, r in ipairs(documents) do
+      add({ kind = r.kind, id = r.id, title = clip(r.title, M.LIMITS.title), date = r.date })
+    end
+    for _, t in ipairs(tasks) do
+      add({ kind = "task", id = t.id, title = clip(t.title, M.LIMITS.title), status = t.status })
+    end
+    local doc = M.head("tasks.report_named_by", root)
+    doc.id = target.id
+    doc.items = json.array(items)
+    doc.total = #documents + #tasks
+    doc.incomplete = json.array(vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, errors))
     return seal(doc, builder.rev_of(lines)), nil
   end)
 end
