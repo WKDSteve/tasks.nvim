@@ -532,7 +532,10 @@ of ai-desktop is said with its message (`ai-desktop refused the task (403): jobs
 `Backlog/` (and only a review takes one), `mode` is `run` unless said. ai-desktop reads the diffs of the task's
 `commits` itself and lets its agent only read (ai-desktop `docs/JOBS.md`, "Reviews"). The editor watches the job
 (`GET /jobs/<id>`, every 3 s, at most an hour) and, when it is done, shows the review block of the answer in
-`tasks://review/<id>`: `## Prüfung`, one line per criterion (met, open, not checkable, with evidence). Only after a yes
+`tasks://review/<id>`: `## Prüfung`, one line per criterion (met, open, not checkable, with evidence). The question
+whether to add it comes at once only when you are still where you asked for it; when you have gone on (another window,
+another buffer, typing), a message names the buffer instead, and `:w` in it asks. `:w` also asks again after a no. What
+is added is the answer as it was checked, not your changes to the buffer. Only after a yes
 is it written into the task file as that section (a review of the same heading replaces the last one; `updated`
 changes), through the engine's operation `set_section`, which also takes a finished file in `Backlog/`. When the review proposes a follow-up
 task (`### Folgetask (Vorschlag)` with `- title:` and `- summary:`), a second question creates it in the same area.
@@ -540,11 +543,11 @@ Without a block, or when the job failed, a message says so and nothing is writte
 does not stand in, since it cannot read the commits. While the AI functions are on, `:Tasks done` ends with the line
 `check it against its acceptance: :Tasks agent <id> kind=review-done` (a hint; nothing runs).
 
-**The summary of a hand-over** (`kind=handoff mode=run`): the editor watches the job like a review's. When it ended well, ai-desktop's `summary` (`handoff-summary/1`, `docs/JOBS.md` of ai-desktop, "Summary of a hand-over") is checked here (`review.handoff_summary`): the schema, `job_id` is this job, the date is `YYYY-MM-DD`, at most 4096 bytes, no control character but line break and tab, and `## Getan`, `## Commits`, `## Prüfungen`, `## Offen` each alone on its line, in that order. It is shown as text in `tasks://summary/<id>`, and only after a yes it is written as the section `## Agent-Verlauf (Job <id>, <date>)` (an earlier one of the same job and date is replaced) with the four headings one level down (`### Getan` ...; the engine takes no `## ` inside a section), through `set_section`. A summary that breaks a rule is named with its reason and nothing is written; a run without one says `summary_error`; a failed or cancelled run only says how it ended. `mode=prefill` runs nothing and watches nothing. The summary is an agent's text: it is shown, never executed, and its size is checked before it is written. On the workstation ai-desktop does not run; ai.nvim's answer has no summary.
+**The summary of a hand-over** (`kind=handoff mode=run`): the editor watches the job like a review's. When it ended well, ai-desktop's `summary` (`handoff-summary/1`, `docs/JOBS.md` of ai-desktop, "Summary of a hand-over") is checked here (`review.handoff_summary`): the schema, `job_id` is this job, the date is `YYYY-MM-DD`, at most 4096 bytes, no control character but line break and tab, and `## Getan`, `## Commits`, `## Prüfungen`, `## Offen` each alone on its line, in that order. It is shown as text in `tasks://summary/<id>` and offered as a review is (at once when you are still there, else with `:w` in that buffer), and only after a yes it is written as the section `## Agent-Verlauf (Job <id>, <date>)` (an earlier one of the same job and date is replaced) with the four headings one level down (`### Getan` ...; the engine takes no `## ` inside a section), through `set_section`. A summary that breaks a rule is named with its reason and nothing is written; a run without one says `summary_error`; a failed or cancelled run only says how it ended. `mode=prefill` runs nothing and watches nothing. The summary is an agent's text: it is shown, never executed, and its size is checked before it is written. On the workstation ai-desktop does not run; ai.nvim's answer has no summary.
 
 **A prepared decision** (`kind=prepare-decision`) is for a task that waits for the person (`status: decision`; any
 other status is refused). ai-desktop's agent reads the task, the commits and files its `refs` name and the
-repository of the area, and decides nothing. Its answer comes back as for a review, in `tasks://decision/<id>`: a
+repository of the area, and decides nothing. Its answer comes back as for a review (`:w` in the buffer asks later), in `tasks://decision/<id>`: a
 section `## Vorschlag` (2 to 4 options with consequences, the recommendation with its reason, open assumptions) and
 `## Offene Fragen` in the format of the questions (`### ...? [q1]`, unticked options, one `(empfohlen)`). Both go into
 the task only after a yes, through the engine (`set_section`): the proposal replaces an earlier one, the
