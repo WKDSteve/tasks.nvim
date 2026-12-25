@@ -23,6 +23,21 @@ keymaps and no autocommands at load time (the browser preview adds a short-lived
 | `template` | `[--to=]` | the task file template |
 | `open` | `[<id>] [--desktop\|--web]` | open the file of a task; `--desktop` / `--web` show the task alone in tasks-desktop or tasks-web (no id: the task of the buffer, else the one created last) |
 | `preview` | `<id>` | browser preview through mdview.nvim |
+| `reopen` | `<id> [status=] [--yes]` | bring a finished task back |
+| `claim` / `unclaim` | `<id> [for= by= note=] [--renew] [--force]` | reserve a task while you work on it, give it back |
+| `waits` / `release` | `[<area>]` / `<key> [--dry-run] [--yes]` | what parked tasks wait for; set those of a key to open |
+| `answer` | `<id> [question= option=]` | answer a question of `## Offene Fragen` |
+| `agent` | `[<id>] [mode=] [kind=]` | hand a task to an agent (only while the AI functions are on) |
+| `sheet-run` / `sheet-ai` | `[<id>] [--dry-run]` / `draft\|explain\|ask\|accept\|bug [<id>]` | the test sheets of a live-check task |
+| `plan` / `planfile` | `[<area>] [filters]` / `<area> <title...>` | the plan of an area; create a plan file |
+| `next` / `estimate` / `quickwins` | `[<area>] [filters]` | the best ready task; effort and value sums; the quick wins |
+| `lists` | (none) | pick a named list and open it |
+| `milestones` | `[<area>]` | the milestones in a float |
+| `plan-close` / `project-close` | `<id> [--yes]` | finish a plan or project by hand |
+| `path-new` | `<area> <title...> [options]` | create a learning path |
+| `xp` / `reward` | `[<n>\|clear]` / `<level>\|done [--undo]` | XP of a learning point; mark a level reward granted |
+| `meeting` | `list\|open\|new\|close` | the meetings |
+| `intent` | `[<file>]` | take a `wkd-intent/1` from a file or the clipboard |
 | `web` | (none) | open `tasks.html` of the tasks-web checkout (`open.web_dir`, else `$REPOS_DIR/tasks-web`) in the system browser |
 | `folder` | `<area> [tasks\|roadmap\|backlog\|handover\|notes\|all] [--action=] [--list] [--to=]` | picker over an area folder |
 | `learn` | `[toggle\|on\|off\|image\|follow]` | the learning tree view in this buffer: progress, folds, image placeholders, links as their labels (the line of the cursor as written, `gx` on a target there); the image or the promoted task of the point under the cursor |

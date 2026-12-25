@@ -165,9 +165,11 @@ require("tasks_nvim").setup({
   vaults = {},               -- named vaults, e.g. { main = "~/vault", work = "~/work-vault" }; :TasksVault switch <name>
   vault_rules = {},          -- vault by cwd at setup, e.g. { { match = "~/work", vault = "work" } }
   extra_areas = { "ALL" },   -- folders that are areas although they hold neither ROADMAP/ nor Backlog/
+  links = "plain",           -- how references are written: "plain" or "wikilink" (Obsidian)
   dashboard = { watch = true, debounce_ms = 250, backend = "auto" },            -- live refresh; backend: auto | snacks | kit | select
   staleness = { git_timeout_ms = 20000, budget_ms = 30000, repo_bases = {} },   -- --stale=refs
-  ci = { lint_timeout_ms = 120000 },                                            -- md_lint in the CI gate
+  ci = { lint_timeout_ms = 120000, trust_vault_lint = false },                  -- md_lint in the CI gate (run only when trusted)
+  check = { ui_words_off = {} },                                                -- vaults without the UI-word hint of `check`
   next = { popup = true, cdx_hint = true },                                     -- the dialog after done
   chain = { marker_docs = {} },                                                 -- documents with generated plan blocks
   steps = { ask_finish = false },                                               -- ask to finish when the last step is ticked
@@ -178,6 +180,9 @@ require("tasks_nvim").setup({
   quick_wins = { min_value = 4, max_effort = "S" },                              -- what counts as a quick win (both written on the task)
   tree = true,                                                                  -- the vault in a tree view: true, false or { keys = { done = "<key>", claim = "<key>" } }
   integrations = { ui_menu = true },                                            -- ui.nvim's context menu: "task from the selection", "open task <id>" (false: left out)
+  sheet_run = { testing_cli = nil },                                            -- testing.nvim's scripts/testing.lua for :Tasks sheet-run
+  attach = { screenshot_dirs = {}, max_age_s = 300 },                           -- attach from=latest: folders searched, newest file age
+  form = { mode = "float" },                                                    -- the new-task form: float, split, vsplit or current
   new = { open_after = "ask", private_areas = {}, private_vaults = { "tricentis-vault" } }, -- after :'<,'>Tasks new: ask / always / never "open in tasks-desktop?"; the task gets a code-ref/1 block, in a private area its excerpt only after a yes
   open = { web_dir = nil },                                                     -- a tasks-web checkout (the folder with tasks.html) for :Tasks open --web
   reports = { rules_vault = nil },                                              -- the rules-vault whose rule ids a report links (else $RULES_VAULT)
