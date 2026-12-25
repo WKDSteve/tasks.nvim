@@ -45,8 +45,10 @@ local HEAD_BYTES = 2048
 ---@field paths? string[]   # The badge keys that changed; nil: all of them.
 
 ---`real` is where the vault really is when `root` goes over a link (else nil): resolved once per `refresh()`.
----@type { root: string|nil, real: string|nil, counts: table<string, integer>, badges: table<string, table> }
-local state = { root = nil, counts = {}, badges = {} }
+---`others` are the names of the vault a tree has asked by and that lead to it over another link; `asked` is what each
+---folder that was looked at for that leads to.
+---@type { root: string|nil, real: string|nil, others: string[], asked: table<string, string>, counts: table<string, integer>, badges: table<string, table> }
+local state = { root = nil, others = {}, asked = {}, counts = {}, badges = {} }
 
 ---@type table<integer, fun(event: Tasks.TreeCounts.Event)>
 local listeners = {}
@@ -90,13 +92,19 @@ end
 
 ---The paths that carry the badge of an area: the area folder, `ROADMAP` and `ROADMAP/tasks`. For the vault of the last
 ---`refresh()` behind a link each of them twice, as the vault is spelled and where it really is: which of the two a tree
----has for its nodes depends on how it was opened (the working directory comes resolved).
+---has for its nodes depends on how it was opened (the working directory comes resolved, except on Windows). And once
+---more for every other name a tree has asked by, see `M.badge`.
 ---@param root string
 ---@param area string
 ---@return string[]
 function M.badge_paths(root, area)
   local out = {}
-  for _, base in ipairs({ M.norm(root), root == state.root and state.real or nil }) do
+  local bases = { M.norm(root) }
+  if root == state.root then
+    bases[#bases + 1] = state.real
+    vim.list_extend(bases, state.others)
+  end
+  for _, base in ipairs(bases) do
     local dir = base .. "/" .. area
     vim.list_extend(out, { dir, dir .. "/ROADMAP", dir .. "/ROADMAP/tasks" })
   end
@@ -127,10 +135,31 @@ function M.root()
   return state.root
 end
 
----The badge of a path, or nil. A table lookup: this is what a decorator's `get` calls.
+---The badge of a path, or nil. This is what a decorator's `get` calls while a tree draws: a table lookup.
+---
+---Except for a path that ends like that of an area with open tasks and is not in the table: the tree may have been
+---opened through a link of its own (Windows keeps it in the working directory). Where such a folder leads is looked up
+---once until the next change of the vault; when it is the vault, the table has that name of it, too, from then on.
 ---@param path string
 ---@return table|nil
 function M.badge(path)
+  local badge = state.badges[path]
+  if badge or not state.root or path:sub(1, 2) == "//" then
+    return badge
+  end
+  local base, area = path:gsub("/ROADMAP/tasks$", ""):gsub("/ROADMAP$", ""):match("^(.+)/([^/]+)$")
+  if not base or not state.counts[area] then
+    return nil
+  end
+  if not state.asked[base] then
+    state.asked[base] = M.norm(fsio.real_dir(base))
+    if fsio.same_path(state.asked[base], state.real or M.norm(state.root)) then
+      state.others[#state.others + 1] = base
+      for name, count in pairs(state.counts) do
+        set_count(state.root, name, count)
+      end
+    end
+  end
   return state.badges[path]
 end
 
@@ -209,7 +238,7 @@ function M.refresh(silent)
   if same then
     return false
   end
-  state = { root = root, real = real, counts = {}, badges = {} }
+  state = { root = root, real = real, others = {}, asked = {}, counts = {}, badges = {} }
   if root then
     for area, count in pairs(counts) do
       set_count(root, area, count)
