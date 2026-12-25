@@ -33,9 +33,7 @@ end
 ---Open the task and count the visit, like the dashboard does.
 ---@param task Tasks.Task
 local function jump(task)
-  pcall(function()
-    require("tasks_nvim.frecency").record({ task.id })
-  end)
+  require("tasks_nvim.frecency").visit({ task.id }, notify.warn)
   require("tasks_nvim.ui.cmd").open_file(task.path)
 end
 

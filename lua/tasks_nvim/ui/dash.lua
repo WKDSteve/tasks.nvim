@@ -320,8 +320,8 @@ local function reload(state)
 end
 
 ---Count a visit for each task (opened, or changed from the dashboard): what
----`--sort=frecency` ranks by. Never raises; a file that cannot be written is
----not worth interrupting the user for.
+---`--sort=frecency` ranks by. Never raises; a visit that was not counted is
+---warned about once per reason.
 ---@param tasks Tasks.Task[]|{ id: string }[]
 ---@return boolean recorded
 local function touch(tasks)
@@ -332,10 +332,7 @@ local function touch(tasks)
   if #ids == 0 then
     return false
   end
-  local ok, res = pcall(function()
-    return require("tasks_nvim.frecency").record(ids)
-  end)
-  return ok and res == true
+  return require("tasks_nvim.frecency").visit(ids, notify.warn)
 end
 
 ---@param state Tasks.DashState
