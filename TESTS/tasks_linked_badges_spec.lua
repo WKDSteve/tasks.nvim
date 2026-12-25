@@ -49,8 +49,10 @@ return function(H)
 
     -- the folder as a tree gets it: the working directory after a `:cd` over the link
     vim.cmd.cd(vim.fn.fnameescape(link))
-    local opened = counts.norm(vim.fn.getcwd())
-    eq(opened, counts.norm(real), "Neovim resolves the working directory")
+    local opened = counts.norm(real)
+    if vim.fn.has("win32") == 0 then -- Windows keeps the name of the link
+      eq(counts.norm(vim.fn.getcwd()), opened, "Neovim resolves the working directory")
+    end
 
     local function badges(root)
       return vim.tbl_map(function(sub)

@@ -30,7 +30,9 @@ return function(H)
     -- ── the question about the last step: the task of a buffer ─────────────────
     vim.cmd("silent edit " .. vim.fn.fnameescape(link .. TASK))
     local buf = vim.api.nvim_get_current_buf()
-    eq(fsio.norm(vim.api.nvim_buf_get_name(buf)), real .. TASK, "Neovim resolves the folder")
+    if vim.fn.has("win32") == 0 then -- Windows keeps the name of the link
+      eq(fsio.norm(vim.api.nvim_buf_get_name(buf)), real .. TASK, "Neovim resolves the folder")
+    end
     eq(watch.task_id(buf), "lib.nvim/alpha", "steps_watch: the task of the buffer")
 
     -- ── a node of a tree ───────────────────────────────────────────────────────

@@ -24,6 +24,8 @@ return function(H)
     return
   end
   vault.set_root(link)
+  -- where a buffer opened through the link says it is: Windows keeps the name of the link
+  local named = vim.fn.has("win32") == 1 and link or real
 
   local told = {}
   local orig_notify = vim.notify
@@ -59,7 +61,7 @@ return function(H)
     local t = new("Premise")
     edit(t.path)
     ok(t.path:find(link, 1, true) == 1, "the engine spells the vault as it was given")
-    ok(shown():find(real, 1, true) == 1, "Neovim resolves the folder: " .. shown())
+    ok(shown():find(named, 1, true) == 1, "the name of the buffer: " .. shown())
   end)
 
   part("retarget_buffers", function()
@@ -67,7 +69,7 @@ return function(H)
     local old = edit(t.path)
     local res = assert(mutate.folderize(t.id, { root = link, today = F.TODAY }))
     cmd.retarget_buffers(t.path, res.path)
-    eq(shown(), fsio.norm(vim.uv.fs_realpath(res.path)), "the window shows the moved file")
+    eq(shown(), named .. fsio.norm(res.path):sub(#link + 1), "the window shows the moved file")
     ok(not vim.api.nvim_buf_is_loaded(old), "the buffer of the old path is gone")
   end)
 
@@ -81,7 +83,7 @@ return function(H)
       link .. dir .. "/whole-folder.md",
       link .. "/lib.nvim/Backlog/TASKS/whole-folder.md"
     )
-    eq(shown(), real .. "/lib.nvim/Backlog/TASKS/whole-folder.md")
+    eq(shown(), named .. "/lib.nvim/Backlog/TASKS/whole-folder.md")
   end)
 
   part("refresh_buffers", function()
@@ -198,7 +200,7 @@ return function(H)
     H.write(b, "b")
     edit(b)
     cmd.retarget_buffers(a, link .. "/lib.nvim/ROADMAP/tasks/else.md")
-    eq(shown(), real .. "/cascade.nvim/ROADMAP/tasks/twin.md", "the window stays")
+    eq(shown(), named .. "/cascade.nvim/ROADMAP/tasks/twin.md", "the window stays")
     -- a link to a file is a file of its own: only the folder is resolved, never the entry
     local entry = link .. "/lib.nvim/ROADMAP/tasks/alias.md"
     if vim.uv.fs_symlink(a, entry) then
