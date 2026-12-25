@@ -1506,7 +1506,7 @@ end
 ---(`tasks.form`), then the question "attach assets?", then `mutate.new` -- the
 ---one write path the CLI uses too. A failure shows in the form, which stays
 ---open with everything typed; cancelling creates nothing.
----@param given table<string, string>  kv values from the command line, pre-ticked
+---@param given table  kv values from the command line, pre-ticked; `on_created(ids)` is called once the task is there
 function M.task_new_form(given)
   local root = vault_root()
   if not root then
@@ -1718,6 +1718,9 @@ function M.task_new_form(given)
                   ("task created, but %s could not be created: %s"):format(assets, tostring(merr))
                 )
               end
+            end
+            if given.on_created then
+              given.on_created(ids)
             end
           end)
         end
@@ -3660,9 +3663,16 @@ M.select_task = nil
 
 ---`:Tasks intent [file]` -- take an intent `wkd-intent/1` from a file, else from the clipboard. It is checked as
 ---untrusted input (`tasks_nvim.intent`); nothing is written by this command: `tasks.new` opens the filled form,
----`tasks.show` (and a finding that has a task already) opens the task.
+---`tasks.show` (and a finding that has a task already, whatever the mode: no model is asked then) opens the task.
+---
+---The mode of a `tasks.new` says what comes with the form. `ai-draft`: a model drafts the words and the estimates first,
+---after a question; without a draft the form opens as in mode `form`. `agent`: the task, once the person created it, is
+---handed to `:Tasks agent` with `mode=prefill`: prepared there, nothing runs. In several areas it is the first one, the
+---task that opens.
 ---@param ctx table
-function M.intent(ctx)
+---@param deps? table  Stand-ins for the specs: those of `task_new_draft` and `task_agent`.
+function M.intent(ctx, deps)
+  deps = deps or {}
   if not no_stray_words(ctx) then
     return
   end
@@ -3688,14 +3698,56 @@ function M.intent(ctx)
       return
     end
   end
-  local result, err = intent.run(input, {})
+  local result, err = intent.run(input, { modes = intent.MODES })
   if not result then
     notify.error(tostring(err))
     return
   end
   if result.outcome == "would_create" then
-    local _, doc = intent.check(input)
-    M.task_new_form(intent.form_of(doc.finding, "de"))
+    local _, doc = intent.check(input, intent.MODES)
+    ---@cast doc table
+    local base = intent.form_of(doc.finding, "de")
+    if doc.mode == "ai-draft" then
+      local root = deps.root or vault_root()
+      if not root then
+        return
+      end
+      local function plain()
+        M.task_new_form(base)
+      end
+      local offered, why = require("tasks_nvim.ui.autocreate").offer_draft({
+        from = doc.source.app,
+        text = intent.draft_text(doc.finding),
+        root = root,
+        plain = plain,
+        drafted = function(proposed)
+          M.task_new_form(intent.with_draft(base, proposed))
+        end,
+      }, deps)
+      if not offered then
+        notify.warn(("intent: no draft (%s); the form holds the finding as it is"):format(why))
+        plain()
+      end
+      return
+    end
+    if doc.mode == "agent" then
+      if (deps.state or require("tasks_nvim.ai").state()).on then
+        notify.info(
+          "intent: once you create the task it is prepared for an agent (:Tasks agent mode=prefill); nothing runs"
+        )
+        base.on_created = function(ids)
+          M.task_agent(
+            { args = { id = ids[1] }, kv = { mode = "prefill" }, flags = {}, rest = {} },
+            deps
+          )
+        end
+      else
+        notify.warn(
+          "intent: no agent gets this task (the AI functions are off or not installed); only the form opens"
+        )
+      end
+    end
+    M.task_new_form(base)
   elseif result.outcome == "not_found" then
     notify.warn("intent: no such task: " .. tostring(result.id))
   else

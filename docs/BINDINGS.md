@@ -40,7 +40,7 @@ works on the folders of the vault: [COMMANDS.md](COMMANDS.md).
 | `path-new` | `<area> <title...> [options]` | create a learning path |
 | `xp` / `reward` | `[<n>\|clear]` / `<level>\|done [--undo]` | XP of a learning point; mark a level reward granted |
 | `meeting` | `list\|open\|new\|close` | the meetings |
-| `intent` | `[<file>]` | take a `wkd-intent/1` from a file or the clipboard |
+| `intent` | `[<file>]` | take a `wkd-intent/1` from a file or the clipboard (modes `form`, `ai-draft`, `agent`) |
 | `web` | (none) | open `tasks.html` of the tasks-web checkout (`open.web_dir`, else `$REPOS_DIR/tasks-web`) in the system browser |
 | `folder` | `<area> [tasks\|roadmap\|backlog\|handover\|notes\|all] [--action=] [--list] [--to=]` | picker over an area folder |
 | `learn` | `[toggle\|on\|off\|image\|follow]` | the learning tree view in this buffer: progress, folds, image placeholders, links as their labels (the line of the cursor as written, `gx` on a target there); the image or the promoted task of the point under the cursor |

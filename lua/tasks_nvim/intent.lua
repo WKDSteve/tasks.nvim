@@ -28,7 +28,8 @@ M.MAX_BYTES = 64 * 1024
 ---Every action of the schema, and the ones tasks takes.
 M.ACTIONS = { "tasks.new", "tasks.show", "rules.show", "rules.new", "ai.handoff" }
 M.OFFERED = { "tasks.new", "tasks.show" }
----Every mode of the schema, and the ones tasks takes (a headless engine has no `ai-draft` or `agent` of its own).
+---Every mode of the schema, and the ones the engine takes (it has no `ai-draft` or `agent` of its own). The editor takes
+---all of them (`ui.cmd.intent` hands `MODES` to `run`); the handshake speaks for the engine and names `form` alone.
 M.MODES = { "form", "ai-draft", "agent" }
 M.OFFERED_MODES = { "form" }
 
@@ -232,9 +233,11 @@ end
 
 ---Every reason to refuse an intent; empty when tasks may take it. Never throws on any input.
 ---@param input string|table  the JSON text (the size is measured before it is parsed) or a decoded document
+---@param modes? string[]  the modes this caller takes (default: `OFFERED_MODES`)
 ---@return string[] problems
 ---@return table|nil doc  the decoded document when it is one
-function M.check(input)
+function M.check(input, modes)
+  modes = modes or M.OFFERED_MODES
   local doc = input
   if type(input) == "string" then
     if #input > M.MAX_BYTES then
@@ -272,10 +275,10 @@ function M.check(input)
     out[#out + 1] = "unknown mode"
   elseif SHOW[action] and mode ~= "form" then
     out[#out + 1] = ("%s only knows mode form"):format(action)
-  elseif not in_list(mode, M.OFFERED_MODES) then
+  elseif not in_list(mode, modes) then
     out[#out + 1] = ("this target does not take mode %s (it takes %s)"):format(
       mode,
-      table.concat(M.OFFERED_MODES, ", ")
+      table.concat(modes, ", ")
     )
   end
   local source = doc.source
@@ -350,23 +353,26 @@ local function first_line(text, max)
   return line
 end
 
+---The place of a finding in its repository: `file:line`, `file`, or nil when it names none.
+---@param finding table
+---@return string|nil
+local function place_of(finding)
+  local where = type(finding.where) == "table" and finding.where or nil
+  if not where or type(where.file) ~= "string" or where.file == "" then
+    return nil
+  end
+  if type(where.line) == "number" and where.line >= 1 and where.line == math.floor(where.line) then
+    return where.file .. ":" .. tostring(where.line)
+  end
+  return where.file
+end
+
 ---The refs of the task a finding becomes: the dedupe key, the place in the repo (`file:line`) and `repo@sha`.
 ---@param finding table
 ---@return string[]
 function M.refs_of(finding)
-  local refs = { M.finding_ref(finding) }
-  local where = type(finding.where) == "table" and finding.where or nil
-  if where and type(where.file) == "string" and where.file ~= "" then
-    local ref = where.file
-    if
-      type(where.line) == "number"
-      and where.line >= 1
-      and where.line == math.floor(where.line)
-    then
-      ref = ref .. ":" .. tostring(where.line)
-    end
-    refs[#refs + 1] = ref
-  end
+  -- a finding without a place leaves nil here, which appends nothing
+  local refs = { M.finding_ref(finding), place_of(finding) }
   if
     type(finding.repo) == "string"
     and finding.repo:match("^[%w._-]+$")
@@ -425,6 +431,40 @@ function M.form_of(finding, lang)
   }
 end
 
+---What a model reads of a finding in mode `ai-draft`: title, excerpt, place and the command that shows it again.
+---Never empty, whatever the finding holds.
+---@param finding table
+---@return string
+function M.draft_text(finding)
+  local lines = { finding.title, "", "A finding of testing.nvim:", "", finding.excerpt or "" }
+  local place = place_of(finding)
+  if place then
+    vim.list_extend(lines, { "", "Place: " .. place })
+  end
+  if type(finding.repro) == "string" and finding.repro ~= "" then
+    vim.list_extend(lines, { "", "Reproduce: " .. finding.repro })
+  end
+  return table.concat(lines, "\n")
+end
+
+---What a draft may say about the task of a finding: its words and its estimates. Area, kind, tags, refs and context are
+---the finding's, and a priority, a category or a plan is the person's to choose.
+local DRAFTED = { "title", "summary", "acceptance", "effort", "value" }
+
+---The values of the form for a finding (`form_of`) with the words of a draft in them.
+---@param base table  of `form_of`
+---@param proposed table  of `draft.given`
+---@return table given
+function M.with_draft(base, proposed)
+  local given = vim.tbl_extend("force", {}, base)
+  for _, key in ipairs(DRAFTED) do
+    if proposed[key] ~= nil and proposed[key] ~= "" then
+      given[key] = proposed[key]
+    end
+  end
+  return given
+end
+
 ---The body of the task a finding becomes (German headings, as a new task without `--lang`).
 ---@param finding table
 ---@param lang "de"|"en"
@@ -480,12 +520,12 @@ end
 
 ---Take an intent: check it, then answer what it would do or (with `opts.yes`) do it.
 ---@param input string|table
----@param opts? { root?: string, today?: string, yes?: boolean, lang?: "de"|"en" }
+---@param opts? { root?: string, today?: string, yes?: boolean, lang?: "de"|"en", modes?: string[] }  `modes`: see `check`
 ---@return Tasks.IntentResult|nil result
 ---@return string|nil err  # every problem, one line
 function M.run(input, opts)
   opts = opts or {}
-  local problems, doc = M.check(input)
+  local problems, doc = M.check(input, opts.modes)
   if #problems > 0 then
     return nil, "intent refused: " .. table.concat(problems, "; ")
   end

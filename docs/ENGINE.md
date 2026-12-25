@@ -293,7 +293,8 @@ stale. The template (`tasks template`) and the `:Tasks new` form do not carry th
 An intent is what another app (testing.nvim, the hub) hands to tasks: "make a task of this finding", "show this task"
 (`appkit/schemas/wkd-intent/1`: document, schema, one golden per action; `TESTS/intent/` holds copies). tasks takes two
 actions, `tasks.new` and `tasks.show`, in mode `form`, and says so in the handshake (`hello.intents`); a sender offers only
-that. The engine never writes by itself: the headless answer is what it WOULD do, `--yes` does it.
+that. The engine never writes by itself: the headless answer is what it WOULD do, `--yes` does it. The editor takes the
+modes `ai-draft` and `agent` too (below).
 
 `tasks intent <file|-> [--yes] [--lang=de|en]` (and the API method `intent` with `{ intent, yes? }`):
 
@@ -318,8 +319,18 @@ at most 50 refs).
 In the editor `:Tasks intent [file]` (without a file: the clipboard) opens the form of `:Tasks new` filled from a
 `tasks.new`, and the task itself for `tasks.show` or a finding that has one; the command writes nothing by itself.
 
-Not built: the other modes (`ai-draft`, `agent`), the other actions
-(rules, ai), `rules_import.existing` through `find` (it matches rule ids, not refs).
+The mode of a `tasks.new` says what comes with that form. The modes need a person in front of them, so only the editor
+takes all three (`intent.run` with `modes = intent.MODES`); the command line, the API and the handshake stay at `form`.
+
+| Mode | What the editor does |
+|---|---|
+| `form` | opens the form filled from the finding |
+| `ai-draft` | asks whether a model may read title, excerpt, place and repro command (the way of `:Tasks new --draft`). Title, summary, acceptance, `effort` and `value` of the form come from the draft; area, kind, tags, refs and context stay the finding's, and a proposed priority, category or plan is not taken. Without a draft (AI off, no model there, a no, an error) the form opens as in mode `form`. |
+| `agent` | opens the form as in mode `form`; once the person created the task it goes to `:Tasks agent <id> mode=prefill`: prepared in ai-desktop (or as a prompt buffer for ai.nvim), nothing runs. Cancelled, or with the AI functions off, no agent gets anything. |
+
+A finding that has a task opens that task in every mode, before any model is asked.
+
+Not built: the other actions (rules, ai), `rules_import.existing` through `find` (it matches rule ids, not refs).
 
 ### Claims
 
