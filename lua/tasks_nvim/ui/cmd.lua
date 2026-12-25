@@ -32,6 +32,7 @@ local scan = require("tasks_nvim.scan")
 local staleness = require("tasks_nvim.staleness")
 local vault = require("tasks_nvim.vault")
 
+local asked_in = require("tasks_nvim.ui.asked")
 local confirm = require("tasks_nvim.ui.confirm")
 local done_flow = require("tasks_nvim.done_flow")
 local soft = require("tasks_nvim.soft")
@@ -296,11 +297,17 @@ function M.retarget_buffers(from, to)
 end
 
 ---@param path string
-local function open_file(path)
+---@param asked? Tasks.Asked  # For a late answer (a picker, a question): the window the file belongs in, and no other.
+---@return boolean opened
+local function open_file(path, asked)
+  if asked and not asked_in.back(asked, path) then
+    return false
+  end
   local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
   if not ok then
     notify.error(("cannot open %s: %s"):format(path, tostring(err)))
   end
+  return ok
 end
 M.open_file = open_file
 
@@ -1463,7 +1470,8 @@ M.explorer_open = nil
 ---Open `dir` in a file explorer: filetree.nvim when its command exists, else
 ---Neovim's own directory browser.
 ---@param dir string
-local function open_explorer(dir)
+---@param asked? Tasks.Asked  # As for `open_file`; filetree.nvim has a window of its own and needs none.
+local function open_explorer(dir, asked)
   if M.explorer_open then
     M.explorer_open(dir)
     return
@@ -1474,6 +1482,9 @@ local function open_explorer(dir)
     if ok then
       return
     end
+  end
+  if asked and not asked_in.back(asked, dir) then
+    return
   end
   pcall(vim.cmd, "edit " .. vim.fn.fnameescape(dir))
 end
@@ -1690,9 +1701,11 @@ function M.task_new_form(given)
               items[#items + 1] = { area = names[i], id = m.id, path = m.path }
             end
           end
+          -- The form is closed: this is the window below it. (`write_code_refs` may ask first.)
+          local asked = asked_in.here()
           M.write_code_refs(given.code_ref, items, function()
             notify.info(("created %s"):format(table.concat(ids, ", ")))
-            open_file(res.path)
+            local opened = open_file(res.path, asked)
             -- A task made from a selection (it carries the ref): show it in tasks-desktop or tasks-web as
             -- `new.open_after` says.
             if given.refs then
@@ -1711,9 +1724,9 @@ function M.task_new_form(given)
             elseif with_assets then
               local assets = vim.fs.dirname(res.path) .. "/" .. mutate.ASSETS_DIR
               local made, merr = fsio.mkdirp(assets)
-              if made then
+              if made and opened then
                 open_explorer(assets)
-              else
+              elseif not made then
                 notify.warn(
                   ("task created, but %s could not be created: %s"):format(assets, tostring(merr))
                 )
@@ -2184,6 +2197,9 @@ function M.task_new(ctx)
     end
   end
 
+  -- The fields may be asked for first, and a private area asks about the excerpt.
+  local asked = asked_in.here()
+
   ---@param values table<string, string>
   local function create(values)
     -- the plans it plays into are judged before anything is written (`touches-unknown`, `touches-own-plan`)
@@ -2243,7 +2259,7 @@ function M.task_new(ctx)
       or {}
     M.write_code_refs(source and source.code_ref, items, function()
       notify.info(("created %s"):format(res.id))
-      open_file(res.path)
+      open_file(res.path, asked)
       -- A task made from a selection: show it in tasks-desktop or tasks-web as `new.open_after` says.
       if source then
         require("tasks_nvim.open_app").after_new(res.id, function(msg, level)
@@ -2454,32 +2470,10 @@ end
 ---@param step string
 ---@param id string
 ---@param doc string
-local function show_handover(step, id, doc)
+---@param asked Tasks.Asked
+local function show_handover(step, id, doc, asked)
   local name = ("tasks://sheet-ai/%s/%s"):format(step, id)
-  -- a second hand-over of the same step and task takes the buffer of the first (a name is unique)
-  local buf = -1
-  for _, b in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(b) == name then
-      buf = b
-    end
-  end
-  if buf > 0 and vim.api.nvim_buf_is_valid(buf) then
-    local win = vim.fn.bufwinid(buf)
-    if win ~= -1 then
-      vim.api.nvim_set_current_win(win)
-    else
-      vim.cmd("botright sbuffer " .. buf)
-    end
-  else
-    vim.cmd("botright new")
-    buf = vim.api.nvim_get_current_buf()
-    vim.bo[buf].buftype = "nofile"
-    -- hidden, not wiped: a pasted answer survives leaving the window
-    vim.bo[buf].bufhidden = "hide"
-    vim.bo[buf].swapfile = false
-    vim.bo[buf].filetype = "markdown"
-    vim.api.nvim_buf_set_name(buf, name)
-  end
+  local buf = asked_in.scratch(name, asked)
   local lines = vim.split(doc:gsub("\n$", ""), "\n", { plain = true })
   vim.list_extend(lines, {
     "",
@@ -2619,13 +2613,14 @@ function M.task_sheet_ai(ctx, system, confirm_fn)
     notify.info(
       id .. (step == "draft" and ": building the hand-over ..." or ": running its sheets ...")
     )
+    local asked = asked_in.here()
     sr.ai(step, id, { vault = root, cli = cfg.testing_cli }, function(res)
       if res.code ~= 0 then
         notify.error(id .. ": " .. res.summary)
       elseif (res.stdout or "") == "" then
         notify.info(id .. ": " .. (res.lines[1] or "nothing to hand over"))
       else
-        show_handover(step, id, res.stdout)
+        show_handover(step, id, res.stdout, asked)
         notify.info(
           id .. ": hand-over in the buffer and on the clipboard; paste the answer below it"
         )
@@ -3738,10 +3733,11 @@ function M.task_open(ctx)
   local match = require("tasks_nvim.match")
   local found, near = match.match(query)
   local one = match.unique(found)
+  local asked = asked_in.here()
   local function open_id(id)
     local t = scan.find(id) or scan.find_done(id)
     if t then
-      open_file(t.path)
+      open_file(t.path, asked)
     else
       notify.error("no such task: " .. id)
     end
@@ -3982,45 +3978,25 @@ function M.open_area(ctx)
     notify.info(("no Markdown file in %s"):format(rel(dir, root)))
     return
   end
+  local asked = asked_in.here()
   harvest.sink.select(files, {
     prompt = ("%s/%s"):format(area, folder),
     format = function(p)
       return p:sub(#dir + 2)
     end,
   }, function(path)
-    open_file(path)
+    open_file(path, asked)
   end)
 end
 
 ---The scratch buffer `tasks://<what>/<id>` with `lines` (a second call for the same task takes the same buffer).
 ---@param id string
 ---@param lines string[]
+---@param asked Tasks.Asked
 ---@param what? string `agent` (default) or `review`
 ---@return integer buf
-local function agent_buffer(id, lines, what)
-  local name = ("tasks://%s/%s"):format(what or "agent", id)
-  local buf = -1
-  for _, b in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_get_name(b) == name then
-      buf = b
-    end
-  end
-  if buf > 0 and vim.api.nvim_buf_is_valid(buf) then
-    local win = vim.fn.bufwinid(buf)
-    if win ~= -1 then
-      vim.api.nvim_set_current_win(win)
-    else
-      vim.cmd("botright sbuffer " .. buf)
-    end
-  else
-    vim.cmd("botright new")
-    buf = vim.api.nvim_get_current_buf()
-    vim.bo[buf].buftype = "nofile"
-    vim.bo[buf].bufhidden = "hide"
-    vim.bo[buf].swapfile = false
-    vim.bo[buf].filetype = "markdown"
-    vim.api.nvim_buf_set_name(buf, name)
-  end
+local function agent_buffer(id, lines, asked, what)
+  local buf = asked_in.scratch(("tasks://%s/%s"):format(what or "agent", id), asked)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   return buf
 end
@@ -4032,7 +4008,8 @@ end
 ---@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
 local function agent_ai_nvim(ai_nvim, payload, confirm_fn)
   local prompt = require("tasks_nvim.agent").prompt(payload)
-  local buf = agent_buffer(payload.task_id, vim.split(prompt, "\n", { plain = true }))
+  local buf =
+    agent_buffer(payload.task_id, vim.split(prompt, "\n", { plain = true }), asked_in.here())
   if payload.mode ~= "run" then
     notify.info(
       ("agent: the prompt for %s is in this buffer; :Tasks agent %s mode=run sends it to ai.nvim"):format(
@@ -4079,8 +4056,9 @@ end
 ---@param task table The task as `scan.find` / `scan.find_done` gave it.
 ---@param job table The job of ai-desktop (`GET /jobs/<id>`).
 ---@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
+---@param asked Tasks.Asked
 ---@param create? fun(area: string, opts: table): table|nil, string|nil A stand-in for `mutate.new` (specs).
-local function review_came_back(task, job, confirm_fn, create)
+local function review_came_back(task, job, confirm_fn, asked, create)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4103,14 +4081,14 @@ local function review_came_back(task, job, confirm_fn, create)
     )
     return
   end
-  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), "review")
+  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "review")
   local heading = block:match("^[^\n]*")
   confirm_fn(
     ("Add this review to %s as its section %s?"):format(task.id, heading),
     "add",
     function(yes)
       if not yes then
-        notify.info("agent: the review was not added; it stays in this buffer")
+        notify.info("agent: the review was not added; it stays in its buffer")
         return
       end
       write_door_prewarm()
@@ -4157,7 +4135,8 @@ end
 ---@param task table
 ---@param job table The job of ai-desktop (`GET /jobs/<id>`).
 ---@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
-local function handoff_came_back(task, job, confirm_fn)
+---@param asked Tasks.Asked
+local function handoff_came_back(task, job, confirm_fn, asked)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4180,14 +4159,14 @@ local function handoff_came_back(task, job, confirm_fn)
     )
     return
   end
-  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), "summary")
+  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "summary")
   local heading = block:match("^[^\n]*")
   confirm_fn(
     ("Add this summary to %s as its section %s?"):format(task.id, heading),
     "add",
     function(yes)
       if not yes then
-        notify.info("agent: the summary was not added; it stays in this buffer")
+        notify.info("agent: the summary was not added; it stays in its buffer")
         return
       end
       write_door_prewarm()
@@ -4208,7 +4187,8 @@ end
 ---@param task table The open task as `scan.find` gave it.
 ---@param job table The job of ai-desktop.
 ---@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
-local function decision_came_back(task, job, confirm_fn)
+---@param asked Tasks.Asked
+local function decision_came_back(task, job, confirm_fn, asked)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4231,7 +4211,7 @@ local function decision_came_back(task, job, confirm_fn)
     )
     return
   end
-  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), "decision")
+  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "decision")
   confirm_fn(
     ("Add this proposal to %s%s? The task stays a decision; you decide."):format(
       task.id,
@@ -4240,7 +4220,7 @@ local function decision_came_back(task, job, confirm_fn)
     "add",
     function(yes)
       if not yes then
-        notify.info("agent: the proposal was not added; it stays in this buffer")
+        notify.info("agent: the proposal was not added; it stays in its buffer")
         return
       end
       local blocks, added = review.decision_blocks(fsio.read(task.path) or "", parts)
@@ -4581,8 +4561,9 @@ end
 ---@param plan table The plan file.
 ---@param job table The job of ai-desktop.
 ---@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
+---@param asked Tasks.Asked
 ---@param deps table
-local function split_came_back(plan, job, confirm_fn, deps)
+local function split_came_back(plan, job, confirm_fn, asked, deps)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4605,7 +4586,7 @@ local function split_came_back(plan, job, confirm_fn, deps)
     )
     return
   end
-  local buf = agent_buffer(plan.id, split_lines(plan.id, job.id, parsed), "split")
+  local buf = agent_buffer(plan.id, split_lines(plan.id, job.id, parsed), asked, "split")
   vim.bo[buf].buftype = "acwrite"
   vim.bo[buf].modified = false
   local text = fsio.read(plan.path) or ""
@@ -4752,6 +4733,7 @@ function M.task_agent(ctx, deps)
   local desktop = deps.ai_desktop or ai.ai_desktop()
   if desktop.running then
     notify.info("agent: handing " .. id .. " to ai-desktop ...")
+    local asked = asked_in.here()
     local hand_over = deps.hand_over or agent.hand_over
     hand_over(payload, function(herr, res)
       if herr or not res then
@@ -4785,16 +4767,18 @@ function M.task_agent(ctx, deps)
         end
         local confirm_fn = deps.confirm
           or function(msg, label, cb)
-            require("tasks_nvim.ui.confirm").yesno(msg, label, cb)
+            -- The job ends when it ends: a question then waits behind an open dialog and ignores typed-ahead keys.
+            -- What a split creates is asked at its `:w`.
+            confirm.yesno(msg, label, cb, not is_split and { unprompted = true } or nil)
           end
         if is_split then
-          split_came_back(task, job, confirm_fn, deps)
+          split_came_back(task, job, confirm_fn, asked, deps)
         elseif is_decision then
-          decision_came_back(task, job, confirm_fn)
+          decision_came_back(task, job, confirm_fn, asked)
         elseif is_run then
-          handoff_came_back(task, job, confirm_fn)
+          handoff_came_back(task, job, confirm_fn, asked)
         else
-          review_came_back(task, job, confirm_fn, deps.create)
+          review_came_back(task, job, confirm_fn, asked, deps.create)
         end
       end)
     end)

@@ -128,9 +128,7 @@ end
 
 ---Where a verb was typed. The area picker stays open while another window is visited, so what a verb writes, and
 ---what `--rel` is relative to, is this place and not the window that is current when the answer comes.
----@class Tasks.VaultCmd.Asked
----@field win integer
----@field buf integer
+---@class Tasks.VaultCmd.Asked : Tasks.Asked
 ---@field name string               the file of the buffer, "" for none
 ---@field cursor integer[]|nil      (1,0)-based; nil: the line was replaced or deleted since, or the buffer is gone or was read again
 
@@ -289,14 +287,6 @@ local function shown(path, ctx, asked)
   return fsio.norm(path)
 end
 
----@param path string
-local function open_file(path)
-  local ok, err = pcall(vim.cmd, "edit " .. vim.fn.fnameescape(path))
-  if not ok then
-    notify.error(("cannot open %s: %s"):format(path, tostring(err)))
-  end
-end
-
 ---Put `text` at the cursor of the place the verb was typed in, without taking the focus there. A buffer that cannot
 ---take it, or whose line is not the same any more, gets the clipboard instead.
 ---@param text string
@@ -345,16 +335,17 @@ function M.open(ctx)
   if not root then
     return
   end
-  with_target(ctx, root, function(area, part, dir)
+  with_target(ctx, root, function(area, part, dir, asked)
     local entry = ops.part_entry(root, area, part)
     if entry then
-      return open_file(entry)
+      require("tasks_nvim.ui.cmd").open_file(entry, asked)
+      return
     end
     if not fsio.is_dir(dir) then
       notify.warn(("%s has no %s folder yet (%s)"):format(area, part, dir))
       return
     end
-    require("tasks_nvim.ui.cmd").open_explorer(dir)
+    require("tasks_nvim.ui.cmd").open_explorer(dir, asked)
   end)
 end
 
@@ -421,7 +412,7 @@ local function pick(ctx, action)
   if not root then
     return
   end
-  with_target(ctx, root, function(area, part, dir)
+  with_target(ctx, root, function(area, part, dir, asked)
     if not fsio.is_dir(dir) then
       notify.warn(("%s has no %s folder yet (%s)"):format(area, part, dir))
       return
@@ -429,7 +420,7 @@ local function pick(ctx, action)
     local command, engine = require("tasks_nvim.ui.cmd").pickers_backend()
     if not command then
       notify.warn("pickers.nvim is not available: opening the folder in the explorer instead")
-      require("tasks_nvim.ui.cmd").open_explorer(dir)
+      require("tasks_nvim.ui.cmd").open_explorer(dir, asked)
       return
     end
     command.dispatch(action, {
@@ -458,12 +449,12 @@ function M.tree(ctx)
   if not root then
     return
   end
-  with_target(ctx, root, function(area, part, dir)
+  with_target(ctx, root, function(area, part, dir, asked)
     if not fsio.is_dir(dir) then
       notify.warn(("%s has no %s folder yet (%s)"):format(area, part, dir))
       return
     end
-    require("tasks_nvim.ui.cmd").open_explorer(dir)
+    require("tasks_nvim.ui.cmd").open_explorer(dir, asked)
   end)
 end
 
@@ -517,6 +508,7 @@ function M.new(ctx)
     return
   end
   local given = ctx.flags and ctx.flags.area
+  local asked = asked_here()
   local function make(area)
     local res, err = ops.new_note(root, area, ctx.args.kind, title)
     if not res then
@@ -524,7 +516,7 @@ function M.new(ctx)
       return
     end
     notify.info(("Created %s/Backlog/%s/%s"):format(area, res.bucket, res.file))
-    open_file(res.path)
+    require("tasks_nvim.ui.cmd").open_file(res.path, asked)
   end
   if given then
     local match, many = ops.match_area(vault.area_names(root), given)
