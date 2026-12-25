@@ -1407,6 +1407,10 @@ export type Next = Head & {
    */
   left_out?: number;
   /**
+   * Ready tasks left out because they recommend another model than the `model` of the request (capability `task_model`); absent when none.
+   */
+  left_out_model?: number;
+  /**
    * Present when there is no task to start: which kind of nothing it is. `all_done` is only said when nothing is open at all.
    */
   empty?: {
@@ -3640,6 +3644,10 @@ export interface TaskEntry {
    * Why it ended so (required by the engine for `seen` and `not-applicable`). Capability `outcome`.
    */
   outcome_reason?: string;
+  /**
+   * `model:` of the file, absent when it has none. Capability `task_model`.
+   */
+  model?: string;
   worked_on?: MachineNames;
   /**
    * A machine by name (the host name or a chosen one), never an address. Two names that differ in case only are one machine. Capability `machines`.
@@ -4067,6 +4075,10 @@ export interface FinishedItem {
    * Why it ended so (required by the engine for `seen` and `not-applicable`). Capability `outcome`.
    */
   outcome_reason?: string;
+  /**
+   * `model:` of the file, absent when it has none. Capability `task_model`.
+   */
+  model?: string;
   worked_on?: MachineNames2;
   /**
    * A machine by name (the host name or a chosen one), never an address. Two names that differ in case only are one machine. Capability `machines`.

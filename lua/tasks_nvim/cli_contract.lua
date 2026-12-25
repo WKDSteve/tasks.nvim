@@ -244,6 +244,7 @@ local function run_show(ctx)
   field("value", t.value)
   field("xp", t.xp)
   field("actor", t.actor)
+  field("model", t.model)
   field("plan", t.plan)
   field("phase", t.phase)
   field("touches", t.touches)
@@ -589,11 +590,14 @@ end
 ---@param not_category string[]|nil
 ---@param not_tag string[]|nil  # `--no-tag`: not a parameter of the contract, an option of the call
 ---@return integer
-function M.next_json(ctx, area, count, actor, not_category, not_tag)
-  local doc, err = contract.next(
-    { area = area, actor = actor, n = count - 1, not_category = not_category },
-    { root = ctx.eo.root, not_tag = not_tag }
-  )
+function M.next_json(ctx, area, count, actor, not_category, not_tag, want_model)
+  local doc, err = contract.next({
+    area = area,
+    actor = actor,
+    n = count - 1,
+    not_category = not_category,
+    model = want_model,
+  }, { root = ctx.eo.root, not_tag = not_tag })
   return emit(ctx, doc, err)
 end
 

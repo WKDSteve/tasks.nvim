@@ -39,6 +39,7 @@ member areas, and a comma list of areas and groups for all of them (`:Tasks list
 | `--ci=a,b` | the CI state of the task's commits (`ci:`): any of `pending green red`, `none` for a task without one. Mostly with `--done`: `tasks list --done --ci=pending,red` lists the finished tasks whose CI has no verdict yet or is red; `done --ci=pending` writes it with the finish, `set <id> ci=green` the verdict later, on the finished task too ([ENGINE.md](ENGINE.md#the-ci-state-of-the-commits-ci)) |
 | `--waits-for=a,b` | the **parked** tasks that wait for one of these keys (`waits_for:`, see [`:Tasks waits`](#tasks-waits-areaall-and-tasks-release-key---dry-run---yes)); `none` finds the parked tasks without a reason. Only a parked task matches, also where a default would hide parked tasks (`quickwins`) |
 | `--value=4,5` / `--value=>=4` | the written `value` (1-5, the expected benefit), or "this or more"; a task without a value never matches |
+| `--model=a,b` | headless `list` only: the tasks that recommend exactly one of these model families (`model:`, see [which model suits](ENGINE.md#model)), `none` the ones without; case-insensitive |
 | `--actor=a,b` | any of `cdx me pair none`: who can do it. `me` also finds `status: decision` and the tag `needs-user` (derived, nothing to migrate); `none` finds the tasks nobody classified |
 | `--tag=a,b` | any of these tags |
 | `--no-tag=a,b` | none of these tags: a task carrying one of them is left out (`--no-tag=needs-live-test` hides the acceptance lists; nothing is left out by default). With `--tag` both apply. Headless `list`, `next`, `plan`, `estimate`, `quickwins` (a `plan --write` block records it), `:Tasks list` / `plan` / `estimate` / `quickwins`, and the entry `no-tag` of the dashboard's `f` menu (the chip `[without tag: …]`). A named list keeps it as the key `not_tag` (`setup({ lists = { quiet = { not_tag = "needs-live-test" } } })`, `lists save`, saving from the dashboard; `lists show` writes it as `--no-tag=`) |
@@ -381,7 +382,7 @@ test is the one of the `check` hint `title-near-duplicate` (`docs/ENGINE.md`); f
 
 Changes frontmatter of an *open* task and sets `updated` -- but only when something really
 changed (an identical value rewrites nothing). Settable: `title status waits_for kind prio effort tags
-category scope severity value actor summary blocked_by after order plan phase refs rules done_in commits created remind due start repeat repeat_from repeat_after repeat_step`. A value may contain spaces
+category scope severity value actor model summary blocked_by after order plan phase refs rules done_in commits created remind due start repeat repeat_from repeat_after repeat_step`. A value may contain spaces
 (`title=Fix the thing status=doing`: a word that does not start with a known `key=`
 continues the value before it); an empty value removes the key (`kind=`). `status=done` is
 refused: finishing moves the file, see `task done`. A *finished* task takes `remind=` only (a date, or `+7d` / `+2w` from today;
@@ -845,6 +846,9 @@ categories out, from the pick, the alternatives and the `cdx` queue, and says ho
 `tasks next --no-tag=needs-live-test` does the same for the ready tasks carrying one of those tags (the text answer:
 `left_out: N ready task(s) with an excluded tag (--no-tag)`); with `--format=json` they are left out too, but the
 document does not count them (`left_out` stays the count of `not_category`: `--no-tag` is no parameter of the contract).
+`tasks next --model=sonnet` (and `model` of the contract) offers only the ready tasks recommended for that family **or**
+without a recommendation (`model:`); `--model=none` only those without. This differs from `list --model`, which is exact.
+The text answer says how many it left out (`left_out: N ready task(s) recommended for another model (--model)`).
 When there is nothing, the answer says which kind of nothing: **never** "all done" while work is only waiting
 ("Nothing can be started. Still open: 4 for you, 6 blocked, 3 parked."). Parked tasks that name what they wait for are
 broken down: "30 parked (25 waiting for mac, 3 for licence)".

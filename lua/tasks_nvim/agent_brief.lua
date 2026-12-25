@@ -386,6 +386,9 @@ function M.markdown(opts)
     "- `value`: " .. words(model.VALUES) .. " (expected benefit)",
     "- `actor`: " .. words(model.ACTORS) .. " (who can do it; `me` = only the user)",
     "- `severity`: " .. words(model.SEVERITIES) .. " (bugs and security tasks)",
+    "- `model`: "
+      .. words(model.MODELS)
+      .. " (optional hint which model suits the work; `tasks next --model=<yours>` offers those and the ones without)",
     "- `category`: " .. words(model.CATEGORIES),
     "- `scope`: " .. words(model.SCOPES),
     "- `plan`, `phase`, `after`, `blocked_by`, `refs`, `tags`, `due`, `start`: see `tasks set` and `tasks new` below",

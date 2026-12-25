@@ -740,6 +740,11 @@ function M.next_lines(pick)
       pick.left_out
     )
   end
+  if (pick.left_out_model or 0) > 0 then
+    out[#out + 1] = ("left_out: %d ready task(s) recommended for another model (--model)"):format(
+      pick.left_out_model
+    )
+  end
   if (pick.left_out_tag or 0) > 0 then
     out[#out + 1] = ("left_out: %d ready task(s) with an excluded tag (--no-tag)"):format(
       pick.left_out_tag

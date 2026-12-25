@@ -14,7 +14,7 @@
 ---    cannot both win; a change of the relations (`blocked_by`, `after`, `plan`, `phase`) is judged first
 ---    (`tasks_nvim.edges`)
 ---  - `new` { area, title, fields?, body? }: create a task; `body` (text, at most 20000 characters) replaces the template
----    sections of the file; `fields` are the keys (kind, prio, effort, tags, category, severity, value, actor, due, start, repeat, repeat_from, repeat_after, summary,
+---    sections of the file; `fields` are the keys (kind, prio, effort, tags, category, severity, value, actor, model, due, start, repeat, repeat_from, repeat_after, summary,
 ---    refs, links, code, status, slug, after, plan, phase); `after`, `plan` and `phase` are judged as `set` judges them
 ---    (`tasks_nvim.edges`: a target that exists nowhere, a plan that is no plan file, a phase not in its `phase_order`)
 ---  - `reorder` { id, after?, before?, group?, basis?, area?, if_match? }: move a task inside its group (`batch.reorder`);
@@ -631,6 +631,7 @@ local NEW_FIELDS = {
   value = true,
   xp = true,
   actor = true,
+  model = true,
   summary = true,
   refs = true,
   links = true,

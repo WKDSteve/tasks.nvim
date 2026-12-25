@@ -151,6 +151,7 @@
     "task_assets",
     "task_delete",
     "task_finished",
+    "task_model",
     "task_tree",
     "tick_step",
     "time_by_path",

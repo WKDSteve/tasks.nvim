@@ -45,6 +45,7 @@ local M = {}
 ---@field actor? string                         # `cdx`, `me`, `pair` or `none`: that queue instead of the human's.
 ---@field not_category? string[]                # Ready tasks of one of these categories are left out (`model.categories`).
 ---@field not_tag? string[]                     # Ready tasks carrying one of these tags are left out (`--no-tag`).
+---@field model? string                         # A model family or `none`: offer only the tasks recommended for it or without a recommendation (`none`: only without).
 ---@field n? integer                            # Runners-up to return (default 2).
 ---@field cdx? integer                          # Tasks for an AI session to list apart (default 3).
 ---@field unlisted? integer                     # Tasks of a status nobody knows (see `NextEmpty.unlisted`).
@@ -63,6 +64,7 @@ local M = {}
 ---@field incomplete? string[]                  # Folders that could not be read: the answer may be incomplete.
 ---@field left_out? integer                     # Ready tasks left out by `not_category`.
 ---@field left_out_tag? integer                 # Ready tasks left out by `not_tag`.
+---@field left_out_model? integer               # Ready tasks left out because they recommend another model (`model`).
 ---@field later? integer                      # Ready tasks left out because their `start` day has not come.
 ---@field claimed? integer                    # Ready tasks left out because somebody else has claimed them (`foreign` of the options).
 ---@field held? table<string, Tasks.Claim>     # The valid claims of the vault (`pick_from_vault` only): the lines of `next` name them.
@@ -136,6 +138,14 @@ function M.pick(opts)
     return false
   end
 
+  -- a recommendation for another model; a task without one suits every model. With `none` every recommendation is
+  -- "another" (this differs from the `model` filter of `list`, which is exact)
+  ---@param task Tasks.Task
+  ---@return boolean
+  local function other_model(task)
+    return opts.model ~= nil and task.model ~= nil and task.model ~= opts.model
+  end
+
   local result = {
     alternatives = {},
     cdx = {},
@@ -202,6 +212,8 @@ function M.pick(opts)
     elseif tag_left_out(node.task) then
       -- carries a tag the caller does not want now (`not_tag`, e.g. needs-live-test): not offered, counted
       result.left_out_tag = (result.left_out_tag or 0) + 1
+    elseif other_model(node.task) then
+      result.left_out_model = (result.left_out_model or 0) + 1
     elseif wanted(node.task, opts.actor) then
       candidates[#candidates + 1] = node.task
       result.ready.vault = result.ready.vault + 1
@@ -348,7 +360,7 @@ function M.due_reminders(open, finished, today)
 end
 
 ---The same over the vault on disk: every open task, the finished ids looked up in the Backlogs when needed.
----@param opts { root?: string, by?: string, done?: { id: string, area: string }, area?: string, actor?: string, not_category?: string[], not_tag?: string[], n?: integer, cdx?: integer, today?: string, reminders?: boolean }
+---@param opts { root?: string, by?: string, done?: { id: string, area: string }, area?: string, actor?: string, not_category?: string[], not_tag?: string[], model?: string, n?: integer, cdx?: integer, today?: string, reminders?: boolean }
 ---@return Tasks.NextPick|nil result
 ---@return string|nil err
 function M.pick_from_vault(opts)
@@ -401,6 +413,7 @@ function M.pick_from_vault(opts)
     actor = opts.actor,
     not_category = opts.not_category,
     not_tag = opts.not_tag,
+    model = opts.model,
     n = opts.n,
     cdx = opts.cdx,
   })

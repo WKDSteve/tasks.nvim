@@ -1582,7 +1582,7 @@ function M.task_new_form(given)
           local with_assets = picked == 2 or with_screenshot
           -- order= is no field of the form: it goes on as it was typed on the command line (after, plan, phase, due
           -- and start are in the form, typed there or put in by the command line)
-          local carried = { order = given.order }
+          local carried = { order = given.order, model = given.model }
           local opts = vim.tbl_extend("force", carried, values.opts, { folder = with_assets })
           -- The range ref is typed into the form as text, and a text field cannot hold a comma (`a,b.lua:5`): when the
           -- user left the line alone, the ref goes on as the list it is.
@@ -2121,8 +2121,9 @@ function M.task_new(ctx)
       "phase",
       "due",
       "start",
-      -- not a field of the form: carried through to `mutate.new` as it was typed
+      -- not fields of the form: carried through to `mutate.new` as they were typed
       "order",
+      "model",
     }) do
       if ctx.kv[key] ~= nil and ctx.kv[key] ~= "" then
         given[key] = ctx.kv[key]
@@ -2202,6 +2203,7 @@ function M.task_new(ctx)
       severity = values.severity,
       value = values.value,
       actor = values.actor,
+      model = ctx.kv.model ~= "" and ctx.kv.model or nil,
       after = values.after,
       order = values.order,
       plan = values.plan,

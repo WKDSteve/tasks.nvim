@@ -746,6 +746,7 @@ local FIELD_DESC = {
   value = "Expected benefit from 1 (little) to 5 (a lot)",
   xp = "XP of a learning task (a whole number), counted after its outcome",
   actor = "Who can take the task on: an AI session, you or both",
+  model = "Which model family suits the work (only a hint), e.g. opus or sonnet",
   after = "Tasks it should come after, without waiting (ids)",
   order = "Tie-breaker within a stage; 2.5 sorts between 2 and 3",
   plan = "Plan file this task belongs to (area/slug)",
@@ -775,6 +776,7 @@ local function set_kv()
     effort = model.EFFORTS,
     value = { "1", "2", "3", "4", "5" },
     actor = model.ACTORS,
+    model = model.MODELS,
   }
   local descs = vim.tbl_extend("force", FIELD_DESC, {
     title = "New title (the file name stays)",
@@ -923,6 +925,7 @@ local function nested_routes()
           desc = FIELD_DESC.actor,
           enum_desc = ACTOR_VALUES,
         },
+        { key = "model", type = "STRING", values = model.MODELS, desc = FIELD_DESC.model },
         { key = "after", type = "TASK_IDS", desc = FIELD_DESC.after },
         { key = "order", type = "STRING", desc = FIELD_DESC.order },
         { key = "plan", type = "TASK_PLAN", desc = FIELD_DESC.plan },

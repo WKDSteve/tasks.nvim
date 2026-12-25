@@ -2808,6 +2808,48 @@ G.cases = {
       return '{"params":{"since":"2026-01-09","until":"2026-01-10","machine":["alpha-pc"]}}'
     end,
   },
+  -- the recommended model family (capability `task_model`): an open task that names one, listed by the filter, and a
+  -- finished one
+  {
+    name = "list-model",
+    method = "list",
+    fresh = true,
+    request = function(root)
+      local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/tasks/modelled.md", "wb"))
+      fh:write(
+        "---\ntitle: Modelled\nstatus: open\nmodel: Opus\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nText.\n"
+      )
+      fh:close()
+      return '{"params":{"model":["opus"]}}'
+    end,
+  },
+  -- a ready task for another model is left out and counted
+  {
+    name = "next-model",
+    method = "next",
+    fresh = true,
+    request = function(root)
+      local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/tasks/modelled.md", "wb"))
+      fh:write(
+        "---\ntitle: Modelled\nstatus: open\nmodel: Opus\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nText.\n"
+      )
+      fh:close()
+      return '{"params":{"n":1,"model":"sonnet"}}'
+    end,
+  },
+  {
+    name = "finished-model",
+    method = "finished",
+    fresh = true,
+    request = function(root)
+      local dir = root .. "/lib.nvim/Backlog/TASKS"
+      vim.fn.mkdir(dir, "p")
+      local fh = assert(io.open(dir .. "/2026-01-10_modelled.md", "wb"))
+      fh:write("---\ntitle: Modelled\nstatus: done\nmodel: sonnet\ncreated: 2026-01-08\n---\n")
+      fh:close()
+      return '{"params":{"since":"2026-01-10","until":"2026-01-10"}}'
+    end,
+  },
   { name = "error-unsupported-schema", method = "list", request = '{"schema":2}' },
   { name = "error-unknown-parameter", method = "list", request = '{"params":{"colour":"red"}}' },
   { name = "donepreview", method = "done_preview", request = '{"params":{"id":"lib.nvim/delta"}}' },

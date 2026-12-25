@@ -408,7 +408,7 @@ local function check_lang(lang)
 end
 
 ---Frontmatter keys in the order concept section 3 shows them.
----@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, remind?: string, remind_at?: string, refs?: string[], links?: string[], code?: string[], created: string, updated: string }
+---@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, model?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, remind?: string, remind_at?: string, refs?: string[], links?: string[], code?: string[], created: string, updated: string }
 ---@return table[] pairs
 local function meta_pairs(meta)
   local pairs_ = {
@@ -436,6 +436,9 @@ local function meta_pairs(meta)
   end
   if meta.actor then
     pairs_[#pairs_ + 1] = { "actor", meta.actor }
+  end
+  if meta.model then
+    pairs_[#pairs_ + 1] = { "model", meta.model }
   end
   if meta.after then
     pairs_[#pairs_ + 1] = { "after", meta.after }
@@ -835,6 +838,7 @@ local SETTABLE = {
   "value",
   "xp",
   "actor",
+  "model",
   "summary",
   "blocked_by",
   "after",
@@ -1054,6 +1058,13 @@ local FIELD_NORMALIZERS = {
     return tostring(v)
   end,
   actor = one_of("actor", model.is_actor, model.ACTORS),
+  model = function(value)
+    local word = model.model_word(value)
+    if not word then
+      return nil, model.model_error(value)
+    end
+    return word
+  end,
   created = date_field,
   due = date_field,
   start = date_field,
@@ -1562,6 +1573,13 @@ function M.new(area, opts)
     end
     scope = #list > 0 and list or nil
   end
+  local recommended
+  if opts.model ~= nil then
+    recommended = model.model_word(opts.model)
+    if not recommended then
+      return nil, model.model_error(opts.model), { code = "invalid_argument" }
+    end
+  end
   if opts.severity ~= nil and not model.is_severity(opts.severity) then
     return nil,
       ("unknown severity '%s' (expected %s)"):format(
@@ -1757,6 +1775,7 @@ function M.new(area, opts)
       value = value,
       xp = xp,
       actor = opts.actor,
+      model = recommended,
       after = after,
       order = order,
       plan = plan,

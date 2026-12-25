@@ -209,6 +209,8 @@ return function(H)
         "limit",
         -- goes with `--done`, which only the CLI lists
         "machine",
+        -- which model suits a task is asked by an agent or a script, not in the editor
+        "model",
         "offset",
         -- goes with `--done`, which only the CLI lists
         "outcome",
@@ -272,6 +274,8 @@ return function(H)
         "kind",
         "lang",
         "links",
+        -- `model=` in the editor, as `actor=`
+        "model",
         "no-index",
         "notes",
         "order",
@@ -343,7 +347,8 @@ return function(H)
     },
     -- `--not-category` serves a client (the app hides learning tasks), `--no-tag` a script that hides the acceptance
     -- lists; the editor's `:Tasks next` is the human's own ask (the dashboard's `f` menu has `no-tag`)
-    ["next"] = { composer = {}, cli = { "by", "format", "no-tag", "not-category" } },
+    -- `--model` is an agent's ask for the tasks that suit it
+    ["next"] = { composer = {}, cli = { "by", "format", "model", "no-tag", "not-category" } },
     ["plan"] = { composer = { "force", "list", "to" }, cli = { "stale-refs" } },
     ["quickwins"] = {
       composer = { "force", "phase", "to" },

@@ -168,6 +168,7 @@ return function(H)
     "set_section",
     "task_delete",
     "task_finished",
+    "task_model",
     "tick_step",
     "time_custom_types",
     "time_export_calendars",

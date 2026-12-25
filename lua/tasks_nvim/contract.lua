@@ -215,6 +215,7 @@ M.CAPABILITIES = {
   "task_assets",
   "task_delete",
   "task_finished",
+  "task_model",
   "task_tree",
   "tick_step",
   "time_by_path",
@@ -514,6 +515,8 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
     roi = roi and round2(roi) or nil,
     actor = model.actor(task),
     actor_written = task.actor ~= nil and model.is_actor(task.actor) or nil,
+    -- the recommended model family (capability `task_model`); only when the file names a word
+    model = task.model,
     severity = model.is_severity(task.severity) and task.severity or nil,
     -- only a task that names a valid key, so a document without one reads as before (a value that is no key is the
     -- `invalid-waits-for` problem of the task)
@@ -1548,6 +1551,23 @@ local function matching_tasks(params, opts)
   if extra then
     matching = (model.filter(matching, extra))
   end
+  if params.model ~= nil and #params.model > 0 then
+    -- the tasks that recommend one of the families, `none` the ones without (an empty list narrows nothing)
+    local words = {}
+    for _, value in ipairs(params.model) do
+      local word = model.model_filter_word(value)
+      if not word then
+        return nil,
+          {
+            code = "invalid_argument",
+            message = ("model: '%s' is no model word"):format(tostring(value)),
+            retryable = false,
+          }
+      end
+      words[#words + 1] = word
+    end
+    matching = (model.filter(matching, { model = words }))
+  end
   if params.waits_for ~= nil and #params.waits_for > 0 then
     -- the parked tasks that wait for one of the keys (`none`: parked without a reason)
     matching = (model.filter(matching, { waits_for = params.waits_for }))
@@ -1574,7 +1594,8 @@ end
 ---offer (`opts.filter`: every filter of `list`; `opts.readiness`: `ready` or `waiting`).
 ---`area` may be a comma list of areas and groups; `effort` and `missing` are the words of `list --effort`/`--missing`;
 ---`group_by` `area` adds `groups`, the sums by area of every matching task.
----@param params? { area?: string, status?: string[], waits_for?: string[], project?: string[], limit?: integer, offset?: integer, effort?: string, missing?: string[], group_by?: string }
+---`model` (a list of families and `none`, capability `task_model`) keeps the tasks that recommend one of them exactly.
+---@param params? { area?: string, status?: string[], model?: string[], waits_for?: string[], project?: string[], limit?: integer, offset?: integer, effort?: string, missing?: string[], group_by?: string }
 ---@param opts? { root?: string, view?: Tasks.ContractView, filter?: Tasks.Filter, readiness?: "ready"|"waiting" }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -2805,7 +2826,9 @@ end
 ---What to start next. `not_category` leaves the ready tasks of those categories out (capability `next_not_category`).
 ---`opts.not_tag` (no parameter of the contract: the CLI's `next --format=json --no-tag=`) leaves the ready tasks carrying
 ---one of those tags out; the document does not count them.
----@param params? { n?: integer, actor?: string, area?: string, not_category?: string[] }
+---`model` (one family or `none`, capability `task_model`) offers only the tasks recommended for it or without a
+---recommendation (`none`: only without), unlike `list`.
+---@param params? { n?: integer, actor?: string, area?: string, not_category?: string[], model?: string }
 ---@param opts? { root?: string, not_tag?: string[] }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -2847,6 +2870,14 @@ function M.next(params, opts)
         }
     end
   end
+  local want_model = nil
+  if params.model ~= nil then
+    want_model = model.model_filter_word(params.model)
+    if not want_model then
+      return nil,
+        { code = "invalid_argument", message = "model must be one word or none", retryable = false }
+    end
+  end
   local root, rerr = vault.root(opts)
   if not root then
     return nil, rerr
@@ -2860,6 +2891,7 @@ function M.next(params, opts)
     area = params.area,
     actor = params.actor,
     not_category = params.not_category,
+    model = want_model,
     not_tag = opts and opts.not_tag,
     n = params.n,
   })
@@ -2883,6 +2915,8 @@ function M.next(params, opts)
   doc.later = (pick.later or 0) > 0 and pick.later or nil
   -- ready tasks left out by `not_category` (capability `next_not_category`)
   doc.left_out = (pick.left_out or 0) > 0 and pick.left_out or nil
+  -- ready tasks left out by `model` (capability `task_model`): "nothing ready" is another answer than "for other models"
+  doc.left_out_model = (pick.left_out_model or 0) > 0 and pick.left_out_model or nil
   if pick.empty then
     doc.empty = json.object({
       kind = pick.empty.kind,
@@ -3311,6 +3345,8 @@ function M.finished(params, opts)
       prio = t.prio,
       effort = d and t.effort or nil,
       effort_days = d,
+      -- the recommended model family (capability `task_model`); only when the file names a word
+      model = t.model,
       value = t.value,
       tags = vim.list_slice(t.tags or {}, 1),
       plan = t.plan,

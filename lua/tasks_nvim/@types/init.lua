@@ -62,6 +62,8 @@
 ---@field sheets? Tasks.SheetsSummary  # The test-sheet block of testing.nvim (`tasks_nvim.sheets`); nil without the block.
 ---@field done_in? string
 ---@field commits string[]            # Every commit made for the task, `repo@sha` each (empty without the key).
+---@field model? string               # The recommended model family (`model.MODELS`, or another word), lower case. Only a hint.
+---@field model_problem? string       # Why a written `model:` is no word (then `model` is nil); a hint of `check`.
 ---@field ci? string                  # The CI state of those commits (`model.CI_STATES`); nil: none written, or an unknown word (see `errors`).
 ---@field summary string             # Frontmatter `summary`, else the first body paragraph; "" when neither.
 ---@field icon? Tasks.Icon           # Frontmatter `icon`: an emoji, a file below `assets/` or a word (`model.icon_of`).
@@ -90,6 +92,7 @@
 ---@field missing? string[]            # `prio`, `effort`, `value`: matches a task that lacks any of them.
 ---@field severity? string|string[]    # Matches the written severity (a task without severity never matches).
 ---@field outcome? string|string[]     # How a finished task ended (`model.OUTCOMES`); `none`: no outcome written.
+---@field model? string|string[]       # The recommended model (`model`), exact words; `none`: tasks without one.
 ---@field ci? string|string[]          # The CI state of the task's commits (`model.CI_STATES`); `none`: no `ci` written.
 ---@field waits_for? string|string[]   # Parked tasks that wait for one of these keys; `none`: parked without a reason.
 ---@field value? integer|integer[]     # Matches the written value (a task without value never matches).

@@ -394,6 +394,56 @@ function M.is_ci(s)
   return type(s) == "string" and vim.tbl_contains(M.CI_STATES, s)
 end
 
+---The model families a task may recommend (`model:`), strongest of each vendor first. A family, never a version. Any
+---other word is kept too (`check` gives a hint), so a new family needs no new engine.
+---@type string[]
+M.MODELS = { "fable", "opus", "sonnet", "haiku", "gpt", "gemini", "local" }
+
+---The longest word `model:` takes.
+M.MAX_MODEL_WORD = 64
+
+---The word of a `model:` value as it is stored (trimmed, lower case), or nil when `s` is not one word of letters,
+---digits, `.`, `_`, `:` and `-`, or is `none` (which the filters mean "no recommendation").
+---@param s any
+---@return string|nil word
+function M.model_word(s)
+  if type(s) ~= "string" then
+    return nil
+  end
+  local word = fsio.trim(s):lower()
+  if word == "none" or #word > M.MAX_MODEL_WORD or not word:match("^[a-z0-9._:%-]+$") then
+    return nil
+  end
+  return word
+end
+
+---A word of a `model` filter: a model word, or `none` (the tasks without a recommendation).
+---@param s any
+---@return string|nil word
+function M.model_filter_word(s)
+  if type(s) == "string" and fsio.trim(s):lower() == "none" then
+    return "none"
+  end
+  return M.model_word(s)
+end
+
+---@param s any
+---@return boolean
+function M.is_known_model(s)
+  return type(s) == "string" and vim.tbl_contains(M.MODELS, s)
+end
+
+---Why `model_word` refused a value.
+---@param value any
+---@return string
+function M.model_error(value)
+  return ("model '%s' is not one word of letters, digits, . _ : - (at most %d; 'none' is reserved for the filter), like %s"):format(
+    tostring(value),
+    M.MAX_MODEL_WORD,
+    table.concat(M.MODELS, ", ")
+  )
+end
+
 ---A `point` reference: `<area>/<slug>#<key>`, the learning point (of a path, or of a task's `## Lernpunkte`) a task
 ---was promoted from. Answers the container id and the key, or nil.
 ---@param s any
@@ -1612,6 +1662,18 @@ function M.parse_text(text, ctx)
       end
     end
 
+    -- which model suits the work: only a recommendation, so a value that is no word leaves the task readable (no
+    -- error): `check` says it as a hint (`bad-model`) and the task counts as one without a recommendation
+    if meta.model ~= nil then
+      task.model = M.model_word(meta.model)
+      if not task.model then
+        task.model_problem = M.model_error(
+          type(meta.model) == "table" and vim.inspect(meta.model, { newline = " ", indent = "" })
+            or meta.model
+        )
+      end
+    end
+
     local effort = as_text(meta.effort, "effort", bad)
     if effort then
       task.effort = effort
@@ -2512,6 +2574,7 @@ function M.filter(tasks, f)
   local category = to_set(f.category)
   local effort, severity = to_set(f.effort), to_set(f.severity)
   local outcome = to_set(f.outcome)
+  local models = to_set(f.model)
   local ci = to_set(f.ci)
   local value, actor = to_set(f.value), to_set(f.actor)
   local waits_for = to_set(f.waits_for)
@@ -2612,6 +2675,9 @@ function M.filter(tasks, f)
       keep = false
     end
     if keep and ci and not ci[t.ci or "none"] then
+      keep = false
+    end
+    if keep and models and not models[t.model or "none"] then
       keep = false
     end
     if keep and value and not (t.value and value[t.value]) then

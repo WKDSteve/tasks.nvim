@@ -114,7 +114,7 @@ commands:
        [--stale=<days>|refs] [--stale-refs] [--blocked] [--reminders] [--ready|--waiting] [--unestimated] [--quick-win]
        [--missing=prio,effort,value] [--overdue] [--due-before=YYYY-MM-DD] [--starts-after=YYYY-MM-DD]
        [--sheet=red,stale,never,inbox,manual,green,unknown|any|none]
-       [--claimed=own,foreign,none]
+       [--claimed=own,foreign,none] [--model=opus,sonnet,none]
        [--sort=default|prio-effort|severity|frecency|roi|due|created-desc|created-asc|updated-desc|updated-asc|remind|title]
        [--group-by=area] [--format=tsv|ids|json] [--done]   open tasks, sorted; one line each
        (--format=json: the tasks.list document in plan order or that of --sort, with [--limit=1..100] [--offset=N]; --done: the finished tasks,
@@ -140,7 +140,8 @@ commands:
         `start:` date is after it; a task without the date never matches; --sort=due: earliest due first, undated last;
         --sheet: the state of the test-sheet block testing.nvim wrote into the task, its worst sheet (inbox:
         green and waiting for your judgement), any: a task with the block, none: a task without it; nothing is run;
-        --claimed: own: a valid claim of this name (`claim`), foreign: of somebody else, none: free or expired)
+        --claimed: own: a valid claim of this name (`claim`), foreign: of somebody else, none: free or expired;
+        --model: the tasks that recommend exactly one of these families (`model:`), none = without a recommendation)
   plan-new <area> <title> [--slug=s] [--areas=a,b] [--target=<id>] [--phases=a,b,c] [--gate=hard] [--summary=text] [--links=url,url] [--icon=<emoji|assets/x.svg|word>] [--cover=assets/x.png] [--release=<repo>@<target>,...] [--template=learning]
                                           create ROADMAP/plans/<slug>.md; tasks join it with plan=<id> phase=<word>;
                                           without --slug the slug is the title, cut at a word boundary
@@ -321,7 +322,9 @@ commands:
        [--write=<file> [--scope=<name>] [--check] ]   replace only the generated block of a document
                                           stages, ready tasks, decisions by leverage, critical path
                                           (--for: the task and everything that has to be finished before it)
-  next [<area>] [--n=3] [--actor=cdx|me|pair|none] [--not-category=a,b] [--no-tag=a,b] [--format=text|json]   the best ready tasks, with the reason
+  next [<area>] [--n=3] [--actor=cdx|me|pair|none] [--not-category=a,b] [--no-tag=a,b] [--model=m|none] [--format=text|json]   the best ready tasks, with the reason
+                                          (--model: only the tasks recommended for this family OR without a
+                                          recommendation; none: only without; unlike `list --model`, which is exact)
                                           (--not-category: leave the ready tasks of these categories out, e.g. learning;
                                           --no-tag: leave the ready tasks carrying one of these tags out, e.g. needs-live-test)
   call <method> [--params=<json>|-] [--pretty]   the machine contract (tasks-export/1): hello, snapshot, list, task, next,
@@ -423,7 +426,7 @@ commands:
                                           of the vault's repository (rows marked src: git; the repository is not touched)
   migrate-actor [<area>] [--write]        propose actor=me for tasks that wait for you (status decision, tag
                                           needs-user) and leave every other task EMPTY; dry run unless --write
-  new <area>[,<area>...] <title> [--kind=k] [--prio=1..3] [--effort=XS..XL|0.5d] [--value=1..5] [--xp=N] [--actor=cdx|me|pair] [--after=id,id] [--order=2.5] [--plan=id|--project=id] [--phase=word] [--touches=plan,plan] [--created=YYYY-MM-DD] [--tags=a,b]
+  new <area>[,<area>...] <title> [--kind=k] [--prio=1..3] [--effort=XS..XL|0.5d] [--value=1..5] [--xp=N] [--actor=cdx|me|pair] [--model=fable|opus|sonnet|haiku|gpt|gemini|local] [--after=id,id] [--order=2.5] [--plan=id|--project=id] [--phase=word] [--touches=plan,plan] [--created=YYYY-MM-DD] [--tags=a,b]
        [--category=c,d] [--scope=a,b] [--severity=low|medium|high|critical] [--due=YYYY-MM-DD] [--start=YYYY-MM-DD] [--repeat=8w|1w,4w,12w] [--repeat-from=done|due] [--repeat-after=<id>|<path id>#<key>] [--refs=path,repo@sha] [--links=https://...,...]
        [--code=[repo:]path[#name],...]
        [--summary=text] [--slug=slug] [--status=s] [--waits-for=key] [--outcome=learned|seen|not-applicable] [--reason=text]
@@ -652,6 +655,7 @@ local SPECS = {
       "waits-for",
       "outcome",
       "ci",
+      "model",
       "value",
       "actor",
       "stale",
@@ -779,7 +783,7 @@ local SPECS = {
     },
     flag = { "blocked", "stale-refs", "unestimated", "by-actor", "paths" },
   },
-  next = { value = { "n", "actor", "format", "by", "not-category", "no-tag" }, flag = {} },
+  next = { value = { "n", "actor", "format", "by", "not-category", "no-tag", "model" }, flag = {} },
   ["plan-new"] = {
     value = {
       "areas",
@@ -953,6 +957,7 @@ local SPECS = {
       "value",
       "xp",
       "actor",
+      "model",
       "after",
       "order",
       "plan",
@@ -1164,6 +1169,7 @@ local function filter_option_map(opt)
     waits_for = opt["waits-for"] --[[@as string|nil]],
     outcome = opt.outcome --[[@as string|nil]],
     ci = opt.ci --[[@as string|nil]],
+    model = opt.model --[[@as string|nil]],
     value = opt.value --[[@as string|nil]],
     actor = opt.actor --[[@as string|nil]],
     stale = opt.stale --[[@as string|nil]],
@@ -4603,6 +4609,14 @@ commands["next"] = function(ctx)
     ctx.warn("error: --today must be YYYY-MM-DD, got '" .. tostring(ctx.eo.today) .. "'")
     return 2
   end
+  local want_model = nil
+  if ctx.args.opt.model ~= nil then
+    want_model = model.model_filter_word(ctx.args.opt.model)
+    if not want_model then
+      ctx.warn("error: --model takes one model word or none")
+      return 2
+    end
+  end
   local not_category = nil
   if ctx.args.opt["not-category"] then
     not_category = {}
@@ -4624,7 +4638,7 @@ commands["next"] = function(ctx)
     end
   end
   if format == "json" then
-    return contract_cli.next_json(ctx, area, count, actor, not_category, not_tag)
+    return contract_cli.next_json(ctx, area, count, actor, not_category, not_tag, want_model)
   end
   local pick, err = next_pick.pick_from_vault({
     root = ctx.eo.root,
@@ -4634,6 +4648,7 @@ commands["next"] = function(ctx)
     actor = actor,
     not_category = not_category,
     not_tag = not_tag,
+    model = want_model,
     n = count - 1,
     by = ctx.args.opt.by --[[@as string|nil]],
   })
@@ -4874,6 +4889,7 @@ function commands.new(ctx)
     value = opt.value --[[@as string|nil]],
     xp = opt.xp --[[@as string|nil]],
     actor = opt.actor --[[@as string|nil]],
+    model = opt.model --[[@as string|nil]],
     after = opt.after --[[@as string|nil]],
     order = opt.order --[[@as string|nil]],
     plan = opt.plan --[[@as string|nil]],

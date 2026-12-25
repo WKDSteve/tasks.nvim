@@ -1,0 +1,52 @@
+{
+  "alternatives": [
+    {
+      "effort": "S",
+      "id": "cascade.nvim/zeta",
+      "prio": 2,
+      "status": "open",
+      "title": "Zeta builds"
+    }
+  ],
+  "cdx": [
+    {
+      "effort": "S",
+      "id": "lib.nvim/alpha",
+      "prio": 1,
+      "status": "open",
+      "title": "Alpha \u003cscript>alert(1)\u003c/script> & \"quotes\" \\ slash"
+    }
+  ],
+  "digest": "sha256:52deb5817932f680",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "freed": [],
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.next",
+  "left_out_model": 1,
+  "open": {
+    "area": 0,
+    "vault": 15
+  },
+  "plugin": "tasks.nvim",
+  "ready": {
+    "area": 0,
+    "vault": 6
+  },
+  "schema": 1,
+  "task": {
+    "effort": "XS",
+    "id": "lib.nvim/alpha-twin",
+    "prio": 1,
+    "reason": "vault",
+    "status": "open",
+    "title": "Twin of alpha (same file)"
+  },
+  "vault": {
+    "id": "vault"
+  }
+}

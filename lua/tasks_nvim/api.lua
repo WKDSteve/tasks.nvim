@@ -61,6 +61,7 @@ local methods = {
       sort = "string",
       effort = "string",
       missing = "string_list",
+      model = "string_list",
       group_by = "string",
     },
     run = function(params, opts)
@@ -164,7 +165,13 @@ local methods = {
     end,
   },
   next = {
-    params = { n = "integer", actor = "string", area = "string", not_category = "string_list" },
+    params = {
+      n = "integer",
+      actor = "string",
+      area = "string",
+      not_category = "string_list",
+      model = "string",
+    },
     run = function(params, opts)
       return contract.next(params, opts)
     end,

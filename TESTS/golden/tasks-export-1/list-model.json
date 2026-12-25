@@ -1,0 +1,51 @@
+{
+  "digest": "sha256:66d9e3013fcd621a",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "after": [],
+      "area": "lib.nvim",
+      "blocked_by": [],
+      "category": [],
+      "created": "2026-01-01",
+      "etag": "sha256:9f73b5ead67621b2",
+      "file": "lib.nvim/ROADMAP/tasks/modelled.md",
+      "folder": false,
+      "group": "open|-",
+      "id": "lib.nvim/modelled",
+      "model": "opus",
+      "problems": [],
+      "readiness": {
+        "leverage": 0,
+        "open_blockers": [],
+        "rank": 7,
+        "stage": 0,
+        "state": "ready"
+      },
+      "refs": [],
+      "slug": "modelled",
+      "status": "open",
+      "summary": "Text.",
+      "tags": [],
+      "title": "Modelled",
+      "updated": "2026-01-01",
+      "valid": true
+    }
+  ],
+  "kind": "tasks.list",
+  "limit": 100,
+  "offset": 0,
+  "plugin": "tasks.nvim",
+  "rev": "rev:51239d",
+  "schema": 1,
+  "total": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -3283,6 +3283,7 @@
         "ci": { "$ref": "#/$defs/Ci" },
         "outcome": { "$ref": "#/$defs/Outcome" },
         "outcome_reason": { "type": "string", "description": "Why it ended so (required by the engine for `seen` and `not-applicable`). Capability `outcome`." },
+        "model": { "$ref": "#/$defs/ModelWord", "description": "`model:` of the file, absent when it has none. Capability `task_model`." },
         "worked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines the task was worked on, oldest first. Absent when nobody wrote it. Capability `machines`." },
         "finished_on": { "$ref": "#/$defs/MachineName", "description": "The machine `done` ran on, which need not be one of `worked_on`. Capability `machines`." },
         "checked_on": { "$ref": "#/$defs/MachineNames", "description": "Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it." },
@@ -5605,6 +5606,11 @@
           "minimum": 1,
           "description": "Ready tasks left out because they are of a category the request named in `not_category` (capability `next_not_category`); absent when none."
         },
+        "left_out_model": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Ready tasks left out because they recommend another model than the `model` of the request (capability `task_model`); absent when none."
+        },
         "empty": {
           "description": "Present when there is no task to start: which kind of nothing it is. `all_done` is only said when nothing is open at all.",
           "type": "object",
@@ -5881,6 +5887,7 @@
         "ci": { "$ref": "#/$defs/Ci" },
         "outcome": { "$ref": "#/$defs/Outcome" },
         "outcome_reason": { "type": "string", "description": "Why it ended so (required by the engine for `seen` and `not-applicable`). Capability `outcome`." },
+        "model": { "$ref": "#/$defs/ModelWord", "description": "`model:` of the file, absent when it has none. Capability `task_model`." },
         "worked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines the task was worked on, oldest first. Absent when nobody wrote it. Capability `machines`." },
         "finished_on": { "$ref": "#/$defs/MachineName", "description": "The machine `done` ran on, which need not be one of `worked_on`. Capability `machines`." },
         "checked_on": { "$ref": "#/$defs/MachineNames", "description": "Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it." },
@@ -6362,6 +6369,14 @@
         }
       },
       "additionalProperties": false
+    },
+    "ModelWord": {
+      "description": "The model family a task recommends (`fable`, `opus`, `sonnet`, `haiku`, `gpt`, `gemini`, `local`, or another word), lower case. Only a hint. Capability `task_model`.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z0-9._:-]+$",
+      "not": { "pattern": "^none$" }
     },
     "MachineName": {
       "description": "A machine by name (the host name or a chosen one), never an address. Two names that differ in case only are one machine. Capability `machines`.",

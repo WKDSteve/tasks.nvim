@@ -7,6 +7,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Optional field `model` on a task: the recommended model family (`fable`, `opus`, `sonnet`, `haiku`, `gpt`, `gemini`, `local`;
+  another single word is kept and `check` hints `unknown-model`). `new --model=`, `set <id> model=`, `show`, the write door.
+  `list --model=a,none` matches exactly, `next --model=m` offers the tasks recommended for `m` or without a recommendation.
+  Contract capability `task_model` (`model` of the task entries and finished items, parameter `model` of `list` and `next`).
+  Only a hint: nothing else depends on it. Spec `tasks_model_field_spec`.
 - `done` writes on which machine a task was worked on (`worked_on`, a list, from its claims: `on`, else `host`; nothing without a claim) and on which it was
   finished (`finished_on`); `--worked-on=`, `--finished-on=` and `set` say it by hand, also on a finished task, `unclaim --worked`
   writes it when a task goes on elsewhere. A machine is a name (`$TASKS_MACHINE`, else the host name), never an address.

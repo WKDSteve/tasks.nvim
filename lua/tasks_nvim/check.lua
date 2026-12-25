@@ -19,6 +19,8 @@
 ---    (warning)
 ---  - `ui-tag-without-ux` (warning): an open task with a tag of `M.UI_TAGS` (`ui`, `webui`, ...) and no category
 ---    `ux` (vault rule R19: the category is the one source for "touches the surface", a tag only says which part)
+---  - `unknown-model`, `bad-model` (hints, severity `info`): `model:` of an open task is a word that is no known family
+---    (`model.MODELS`; kept as written), or no word at all (the task counts as one without a recommendation)
 ---  - `outcome-without-reason`, `outcome-on-open-task` (hints, severity `info`): an outcome `seen` / `not-applicable`
 ---    without `outcome_reason` (open or finished); an outcome on an open task (allowed: a note made in advance)
 ---  - `code-place-stale` (a hint, severity `info`): a place of `code:` of an open task that the docmap map of its repo
@@ -585,6 +587,27 @@ function M.ui_word(title)
     end
   end
   return nil
+end
+
+---The hints about `model:` of one open task: never a warning, the field is only a recommendation.
+---@param hints Tasks.Finding[]
+---@param t Tasks.Task
+local function model_findings(hints, t)
+  local function hint(code, message)
+    hints[#hints + 1] =
+      { code = code, severity = "info", area = t.area, path = t.path, id = t.id, message = message }
+  end
+  if t.model_problem then
+    hint("bad-model", t.model_problem)
+  elseif t.model and not model.is_known_model(t.model) then
+    hint(
+      "unknown-model",
+      ("model '%s' is none of the known families (%s); it is kept as written"):format(
+        t.model,
+        table.concat(model.MODELS, ", ")
+      )
+    )
+  end
 end
 
 ---The outcome hints of one task (open or finished): never a warning, an outcome is a note, not a defect.
@@ -2742,6 +2765,7 @@ local function run_checks(opts)
     end
     for _, t in ipairs(open) do
       outcome_findings(hints, t, true)
+      model_findings(hints, t)
     end
     task_count = task_count + #open + #finished
 

@@ -489,7 +489,7 @@ return function(H)
     end
     cmd.task_new({
       args = { area = nil },
-      kv = { plan = "lib.nvim/rel", phase = "build", order = "3" },
+      kv = { plan = "lib.nvim/rel", phase = "build", order = "3", model = "Opus" },
       flags = {},
       rest = {},
       range = { range = 0, line1 = 1, line2 = 1 },
@@ -507,6 +507,7 @@ return function(H)
     eq(made.plan, "lib.nvim/rel", "plan= reached the task")
     eq(made.phase, "build", "phase= too")
     eq(made.order, 3, "and order=")
+    eq(made.model, "opus", "and model=")
 
     local dir = H.tmpdir()
     local comma_file = dir .. "/a,b.lua"
@@ -514,7 +515,7 @@ return function(H)
     vim.cmd("edit " .. vim.fn.fnameescape(comma_file))
     local ctx = {
       args = { area = "lib.nvim" },
-      kv = {},
+      kv = { model = "sonnet" },
       flags = {},
       rest = {},
       range = { range = 1, line1 = 1, line2 = 1 },
@@ -523,6 +524,7 @@ return function(H)
     cmd.task_new(ctx)
     local ranged = assert(scan.find("lib.nvim/first-line", { root = root }))
     eq(ranged.refs, { src.ref }, "a file name with a comma stays ONE ref")
+    eq(ranged.model, "sonnet", "model= without the form")
     vim.cmd("enew")
     confirm.choose, vim.notify = orig_choose, orig_notify
     vault.set_root(nil)

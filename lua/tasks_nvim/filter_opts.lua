@@ -52,7 +52,7 @@ end
 ---words the same way. Unknown words are an error, never silently ignored.
 ---`stale` may be a number, a digit string or `refs` (same as `stale_refs`: a
 ---file named in `refs` changed since `updated`); `today` is passed through.
----@param opt { plan?: string, project?: string, phase?: string, status?: string, prio?: string|integer, effort?: string, kind?: string, tag?: string, not_tag?: string, category?: string, severity?: string, outcome?: string, ci?: string, waits_for?: string, value?: string|integer, actor?: string, stale?: string|integer, stale_refs?: boolean, blocked?: boolean, reminders?: boolean, overdue?: boolean, due_before?: string, starts_after?: string, unestimated?: boolean, quick_win?: boolean, missing?: string, sheet?: string, claimed?: string, today?: string }
+---@param opt { plan?: string, project?: string, phase?: string, status?: string, prio?: string|integer, effort?: string, kind?: string, tag?: string, not_tag?: string, category?: string, severity?: string, outcome?: string, ci?: string, model?: string, waits_for?: string, value?: string|integer, actor?: string, stale?: string|integer, stale_refs?: boolean, blocked?: boolean, reminders?: boolean, overdue?: boolean, due_before?: string, starts_after?: string, unestimated?: boolean, quick_win?: boolean, missing?: string, sheet?: string, claimed?: string, today?: string }
 ---@return Tasks.Filter|nil filter
 ---@return string|nil err
 function M.parse(opt)
@@ -202,6 +202,21 @@ function M.parse(opt)
       if v ~= "none" and not model.is_outcome(v) then
         return nil, "unknown outcome in --outcome: " .. v
       end
+    end
+  end
+  if opt.model ~= nil then
+    -- the recommended model, exact words; `none`: no `model` written
+    local list, lerr = listed(opt.model, "model")
+    if not list then
+      return nil, lerr
+    end
+    f.model = {}
+    for _, v in ipairs(list) do
+      local word = model.model_filter_word(v)
+      if not word then
+        return nil, "invalid word in --model: " .. v
+      end
+      f.model[#f.model + 1] = word
     end
   end
   if opt.ci then
