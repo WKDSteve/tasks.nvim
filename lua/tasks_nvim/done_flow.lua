@@ -161,6 +161,30 @@ function M.refresh_marker_docs(opts)
   return refreshed, notes
 end
 
+---The learning paths a finished plan leaves open (`tasks_nvim.path_plan`: they do not hold it); nil without any.
+---@param plan_id string
+---@param root? string
+---@return string[]|nil ids
+function M.open_paths(plan_id, root)
+  local files = require("tasks_nvim.paths").all({ root = root, shared = true }) or {}
+  local ids = vim.tbl_map(function(f)
+    return f.id
+  end, require("tasks_nvim.path_plan").of_plan(plan_id, files))
+  return #ids > 0 and ids or nil
+end
+
+---The learning paths the plans of `summaries` leave open, all together; nil without any.
+---@param summaries table<string, Tasks.PlanSummary>
+---@return string[]|nil ids
+function M.paths_left(summaries)
+  local ids = {}
+  for _, s in pairs(summaries) do
+    vim.list_extend(ids, s.paths_open or {})
+  end
+  table.sort(ids)
+  return #ids > 0 and ids or nil
+end
+
 ---@class Tasks.ClosedPlans
 ---@field closed string[]                        # Ids of the plan files that were finished.
 ---@field projects table<string, string>         # Closed plan id -> the project it belonged to (to judge the project next).
@@ -236,6 +260,7 @@ function M.close_plans(plan_ids, opts)
     end
     if open == 0 then
       local summary = plans.summary(file, { root = opts.root, date = opts.date or opts.today })
+      summary.paths_open = M.open_paths(file.id, opts.root)
       local closed, cerr
       if opts.dry_run then
         closed = { id = file.id }
@@ -673,6 +698,7 @@ end
 
 ---@class Tasks.DoneFlowPreview : Tasks.DonePreview
 ---@field closes_plan? string   # The plan file this finish closes: the task is its last open member.
+---@field paths_open? string[]  # The learning paths of that plan: they stay open (`tasks_nvim.path_plan`).
 ---@field closes_project? string # The project file this finish closes after that: no other plan (a parked one does not count) and no task of its own is open.
 ---@field freed string[]        # Open tasks that wait on nothing but this one.
 ---@field next_round? { due: string }  # The due date of the next round, when the task is a routine.
@@ -734,6 +760,7 @@ function M.preview(id, opts)
         end
         if others == 0 then
           pv.closes_plan = file.id
+          pv.paths_open = M.open_paths(file.id, opts.root)
         end
       end
     end

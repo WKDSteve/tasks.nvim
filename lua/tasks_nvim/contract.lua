@@ -166,6 +166,7 @@ M.CAPABILITIES = {
   "path_marks",
   "path_needs_result",
   "path_new",
+  "path_plan",
   "path_questions",
   "path_reward",
   "path_set",
@@ -1160,6 +1161,38 @@ local function touched_by_of(view)
   return out
 end
 
+---The learning paths a revision of the snapshot covers: those of a project and those of a plan, each once.
+---@param view Tasks.ContractView
+---@return Tasks.PlanFile[]
+local function view_named_paths(view)
+  local out = vim.list_slice(view_project_paths(view), 1)
+  if #view.files > 0 then
+    for _, f in ipairs(view_paths(view)) do
+      if f.plan and not (f.project and #(view.projects or {}) > 0) then
+        out[#out + 1] = f
+      end
+    end
+  end
+  return out
+end
+
+---`plans[].learning_paths` (capability `path_plan`): what the learning paths of a plan amount to, apart from its tasks;
+---only for a plan some path names, open or finished.
+---@param view Tasks.ContractView
+---@return table<string, table>
+local function learning_paths_of(view)
+  local out = {}
+  if #view.files == 0 then
+    return out
+  end
+  local ctx = { paths = view_paths(view), finished = view_finished(view), open = view.open }
+  for _, f in ipairs(view.files) do
+    local r = require("tasks_nvim.path_plan").rollup(f, ctx)
+    out[f.id] = r and json.object(r) or nil
+  end
+  return out
+end
+
 ---`rev`: what the vault looked like, from every task and plan file by id and version tag.
 ---@param view Tasks.ContractView
 ---@param entries table[]
@@ -1176,8 +1209,9 @@ local function rev_of(view, entries)
   for _, f in ipairs(view.projects or {}) do
     lines[#lines + 1] = "project:" .. f.id .. "\t" .. (file_etag(view, f.path) or "")
   end
-  -- the learning paths of the projects (capability `project_paths`): a changed one changes the figures of its project
-  for _, f in ipairs(view_project_paths(view)) do
+  -- the learning paths of the projects and plans (capabilities `project_paths`, `path_plan`): a changed one changes the
+  -- figures of its project or plan
+  for _, f in ipairs(view_named_paths(view)) do
     lines[#lines + 1] = "path:" .. f.id .. "\t" .. (file_etag(view, f.path) or "")
   end
   -- what the projects build on (capability `requires`): only when one names something
@@ -1333,7 +1367,7 @@ function M.build_snapshot(opts)
   local reminders, reminder_errors = done_reminders(view.root)
   doc.reminders = reminders
   doc.plan = json.object(plan_head(view))
-  local touched = touched_by_of(view)
+  local touched, learning = touched_by_of(view), learning_paths_of(view)
   doc.plans = vim.tbl_map(function(f)
     return with_links_and_assets({
       id = f.id,
@@ -1348,6 +1382,8 @@ function M.build_snapshot(opts)
       -- the other plans it plays into, and who plays into it (capability `touches`); each only when there is some
       touches = (f.touches and #f.touches > 0) and vim.list_slice(f.touches, 1) or nil,
       touched_by = touched[f.id],
+      -- capability `path_plan`: only a plan that learning paths name
+      learning_paths = learning[f.id],
       release = release_of(f),
       etag = file_etag(view, f.path),
       valid = f.valid,
@@ -3128,7 +3164,11 @@ function M.finished(params, opts)
       if day == nil then
         undated = undated + 1
       end
-      local inside = (params.plan == nil or t.plan == params.plan)
+      -- a finished learning path of the plan is no finished task of it (`path_plan`)
+      local inside = (
+        params.plan == nil
+        or (t.plan == params.plan and require("tasks_nvim.projects").finished_kind(t) ~= "path")
+      )
         and (ci_set == nil or ci_set[model.is_ci(t.ci) and t.ci or "none"] == true)
         and (day ~= nil or not windowed)
         and (params.since == nil or (day ~= nil and day >= params.since))
@@ -3877,6 +3917,8 @@ function M.done_preview(id, opts)
   doc.plan = pv.plan_id
   doc.closes_plan = pv.closes_plan
   doc.closes_project = pv.closes_project
+  -- capability `path_plan`: the learning paths that plan leaves open
+  doc.paths_open = pv.paths_open
   doc.next_round = pv.next_round and json.object({ due = pv.next_round.due }) or nil
   -- capability `repeat_steps`: the last round of a ladder starts none
   doc.ends_routine = pv.ends_routine == true or nil
@@ -6086,6 +6128,9 @@ local function path_entry(root, f, text, idx, finished, levels)
     areas = vim.list_slice(f.areas or {}, 1),
     target = f.target,
     project = f.project,
+    -- capability `path_plan`: the plan it is part of and its stage there (or in its project)
+    plan = f.plan,
+    phase = f.phase,
     -- capability `path_tags`: the `tags:` of the file, only when it has some
     tags = f.tags and #f.tags > 0 and vim.list_slice(f.tags, 1) or nil,
     created = model.is_date(f.created) and f.created or nil,

@@ -57,7 +57,7 @@ competence in the head (`competence` with `competence_target`), where the progra
 4. **Images and badges:** `tasks attach <area>/<slug> <file> --by=<chat>` turns the path into a folder
    (`<slug>/<slug>.md`) and puts the file in `assets/`. Badges belong in `assets/badges/`: move them there. Relative links
    in the text need one more `../` after the folder form (traps, section 9).
-5. **Link it:** `project:` in the frontmatter (or `path-new … --project=<id>`), `competence:` if there is a matrix row, `requires:` for paths it builds on.
+5. **Link it:** `project:` in the frontmatter (or `path-new … --project=<id>`), `plan:` with `phase:` when it prepares the work of a plan (or `--plan=<id> --phase=<stage>`; both links may stand together), `competence:` if there is a matrix row, `requires:` for paths it builds on.
 6. **Create the follow-up task** the text promises, e.g. the repeat task (`LP-14`) and one task per result artefact; mention them by id, never as a list (`TASKS-03`).
 7. **Check:** `tasks check <area> --vault=…` (own findings to zero), `tasks path <area>/<slug>` (XP per stage, no point without XP unless intended).
 8. **Commit** with `tasks commit <paths…> --message=…` (own index, generated files included); pull and push per the repo rules.
@@ -69,7 +69,9 @@ competence in the head (`competence` with `competence_target`), where the progra
 ---
 title: "Topic: what you will be able to do"
 status: planning            # planning | doing | parked
-project: <area>/<project>   # optional
+project: <area>/<project>   # optional: the curriculum it belongs to
+plan: <area>/<plan>         # optional: the plan whose work it prepares; it does not hold the plan open
+phase: grundlagen           # optional: its stage in that plan (without plan: in the project)
 competence: [<area>/<field>] # the field of knowledge it serves (`tasks competences` lists them)
 competence_target: {t: 3, p: 2} # the stage it aims at
 links: [https://…]

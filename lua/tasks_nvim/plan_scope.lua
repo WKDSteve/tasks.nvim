@@ -38,6 +38,7 @@ local M = {}
 ---@field done? Tasks.Task[]          # Finished tasks of the area (only for an unfiltered area scope): the progress figure.
 ---@field plan_file? Tasks.PlanFile   # The plan file of a `plan_id` scope.
 ---@field touched_by? { plans: string[], tasks: string[], open: integer }  # `plan_id` scope: who plays into the plan.
+---@field learning_paths? Tasks.PlanPaths  # `plan_id` scope: the learning paths that name the plan (`tasks_nvim.path_plan`).
 ---@field contributions? Tasks.Task[]  # `plan_id` scope: open tasks of other plans whose `touches` name it.
 ---@field errors string[]             # Folders that could not be read: the plan may be incomplete.
 ---@field title string
@@ -51,6 +52,8 @@ local M = {}
 ---@field errors string[]             # Folders that could not be read.
 ---@field files Tasks.PlanFile[]      # Every open plan file.
 ---@field projects Tasks.PlanFile[]   # Every open project file.
+---@field paths? Tasks.PlanFile[]     # Every open learning path (filled by a `plan_id` scope).
+---@field finished_items? Tasks.Task[]  # Every finished item of the Backlogs (the same).
 ---@field finished? table<string, boolean>  # Slugs of every Backlog file (filled when a block name is looked up).
 
 ---Every open task of the vault and a finished-id lookup: what `plan.ready` and `plan.classify` need, whatever the
@@ -773,6 +776,17 @@ function M.load(opts, shared)
   if opts.plan_id and plan_file then
     local mine = require("tasks_nvim.touches").touched_by(shared.files, open)[plan_file.id]
     scope.touched_by = mine
+    -- read once per pass, however many plans of a document ask
+    shared.paths = shared.paths
+      or require("tasks_nvim.paths").all({ root = opts.root, shared = true })
+      or {}
+    shared.finished_items = shared.finished_items
+      or require("tasks_nvim.projects").finished_items({ root = opts.root })
+    scope.learning_paths = require("tasks_nvim.path_plan").rollup(plan_file, {
+      paths = shared.paths,
+      finished = shared.finished_items,
+      open = open,
+    })
     if mine then
       scope.contributions = {}
       local named = {}

@@ -138,6 +138,7 @@ return function(H)
     "path_marks",
     "path_needs_result",
     "path_new",
+    "path_plan",
     "path_questions",
     "path_reward",
     "path_set",

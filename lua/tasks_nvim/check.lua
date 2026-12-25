@@ -148,7 +148,9 @@
 ---    (warning): an open entry of today in a day file with a `tz`: it counts up to now on this machine's clock, the
 ---    zone of the file is not applied.
 ---  - learning paths (`<area>/ROADMAP/paths/`, `tasks_nvim.paths`): a broken path file with the codes of a plan file
----    as `path-...` (and `path-no-stages`); `path-id-taken` (error); `path-reason-missing`, `path-duplicate-key`,
+---    as `path-...` (and `path-no-stages`); its plan and stage (`tasks_nvim.path_plan`): `path-bad-plan`,
+---    `path-plan-unknown`, `path-phase-unknown`, `path-phase-without-plan` (errors), `path-plan-done` (a hint: the plan was
+---    finished before the path); `path-id-taken` (error); `path-reason-missing`, `path-duplicate-key`,
 ---    `path-bad-key`, `path-bad-mark`, `path-image-outside`, `path-arrow-dangling`, `path-image-missing`, `path-cycle`,
 ---    `path-bad-xp`, `path-bad-hours`, `path-bad-for`, `path-stray-line` (warnings, the last also for a task's own tree): the tree of
 ---    `## Lernpunkte` (`path-stray-line`: a line that is no point, no note and not empty); `path-bad-arrow` (a hint): an arrow before a word that
@@ -1652,6 +1654,22 @@ function M.path_file_findings(findings, hints, p, c)
       p,
       "a task (open or finished), plan, project or meeting of the area has the same id: " .. p.id
     )
+  end
+  if p.plan or p.phase then
+    local path_plan = require("tasks_nvim.path_plan")
+    local problem = path_plan.problem(p, path_plan.lookup(scan_opts.root))
+    if problem and problem.code == "path-plan-done" then
+      hints[#hints + 1] = {
+        code = problem.code,
+        severity = "info",
+        area = p.area,
+        path = p.path,
+        id = p.id,
+        message = problem.message,
+      }
+    elseif problem then
+      add(findings, "error", problem.code, p, problem.message)
+    end
   end
   local tree = p.tree or lernbaum.parse("")
   stray_findings(findings, p, tree, off)

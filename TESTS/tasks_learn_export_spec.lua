@@ -64,6 +64,8 @@ return function(H)
       "title: Netz lernen",
       "status: doing",
       "project: Learning/curriculum",
+      "plan: Work/umbau",
+      "phase: grundlagen",
       "requires: [Learning/basis, Work/firma]",
       "links: [https://example.org/a, ../../../../Work/notes.md]",
       "tags: [netz, sap-1571772]",
@@ -268,6 +270,8 @@ return function(H)
     "target_12: {t: 4, p: 4.5}\n---\n\nAus (removed)."
   )
   ok(not netz:find("\nproject:", 1, true), "the project stays behind")
+  ok(not netz:find("\nplan:", 1, true), "the plan stays behind")
+  ok(not netz:find("\nphase:", 1, true), "and with it the stage, which means nothing alone")
   has(netz, "Anlass: Fall (removed). Siehe das Buch, [Basis](../basis.md),")
   has(netz, "[Seite](https://example.org/a) und ![Bild](assets/a.svg), ![Logo](assets/a.svg).")
   has(netz, "Test: `[[ -f x ]]`, dazu die Firma.")

@@ -1211,9 +1211,15 @@ know which is meant. `tasks.rule` reads one rule (title, severity, text); the en
 
 A learning path organises knowledge where a plan organises work: `<area>/ROADMAP/paths/<slug>.md` (the folder form
 `paths/<slug>/<slug>.md` once something was attached) with the frontmatter of a plan file without stages (`title`,
-`status`, `areas`, `target`, `links`, `project`; `phase_order`, `gate` and `phase` are `path-no-stages`) and a tree of
+`status`, `areas`, `target`, `links`, `project`, `plan`, `phase`; `phase_order` and `gate` are `path-no-stages`) and a tree of
 learning points in `## Lernpunkte` (or `## Learning points`). `tasks_nvim.plans` reads and writes it (`kind = "path"`),
 `tasks_nvim.paths` lists, makes, changes and finishes them; the id shares the namespace of the area.
+
+A path may be part of a plan (`tasks_nvim.path_plan`): `plan: <area>/<plan>` names it, `phase:` the stage there (without a
+plan: the stage in its project). `plan:` and `project:` may stand together. The path is no task of the plan: `plan --plan=<id>`
+shows it on a line of its own ("Learning: 2 paths, 40 %"), names an open path of an earlier stage than the work as a hint,
+and closing the plan names the paths that stay open. Nothing waits for them. `check`: `path-plan-unknown`,
+`path-phase-unknown`, `path-phase-without-plan` (errors), `path-plan-done` (a hint).
 
 ```markdown
 ## Lernpunkte
@@ -1786,7 +1792,7 @@ nvim --headless -u NONE -l scripts/tasks.lua check
 | `plan [area] [--for=id] [filters] [--ready] [--format=md\|tsv\|ids]` | the plan: ready now, decisions by leverage, stages, critical path |
 | `next [area] [--n=3] [--actor=cdx\|me\|pair\|none] [--format=json]` | `next: <id> <title> <reason>`, `then: ...`, `freed:`, `cdx:`, `empty:` and `remind:` lines; `remind: <id>\t<title>\t<date>` lists the open tasks whose reminder is due (oldest first, judged by `--today`, which must be a date), a last `remind: N finished task(s) with a reminder due (`list --done --reminders`)` counts the finished ones; `--format=json` is the `tasks.next` document (no `remind:` there) |
 | `estimate [area] [--for=id] [filters]` | the estimate line, `quick wins:`, `unestimated:` |
-| `path-new <area> <title> [--slug --areas --target --project --requires --requires-gate --tags --status --summary --links --icon --cover --template=learning] [--no-index]` | create a learning path under `ROADMAP/paths/` through `paths.new` (no stages: `--phases` is no option); the editor's `:Tasks path-new` makes it and opens it. `--no-index` is accepted for scripts and changes nothing: a new path is in no index |
+| `path-new <area> <title> [--slug --areas --target --project --plan --phase --requires --requires-gate --tags --status --summary --links --icon --cover --template=learning] [--no-index]` | create a learning path under `ROADMAP/paths/` through `paths.new` (no stages of its own: `--phases` is no option); the editor's `:Tasks path-new` makes it and opens it. `--no-index` is accepted for scripts and changes nothing: a new path is in no index |
 | `path-new <area> --from=<draft.md> [--slug=s] [--dry-run]` | a whole learning path from one draft file (`tasks_nvim.path_draft`); a point marked `{promote …}` (`area`, `tags`, `after`, `effort`, `actor`, `xp`) is made a task through `tasks_nvim.promote` (`created-task`/`would-create-task` and `indexed`/`would-index` lines; a bad mark is `promote-bad-field` or `promote-refused` and refuses the draft; the tasks are made last point first, so of two points with one title the later takes the plain slug): the slug as `path-new` gives the draft's title, `status`/`created`/`updated` added when missing, then `check.path_file_findings` on the text as if it were in place. Any error or warning refuses it before anything is written: one stderr line per finding with the draft's line and the code, `refused`, exit 1; a hint does not refuse. `--dry-run` prints `would-create` and writes nothing. Images and badges (`assets/...`) beside the draft count as there: the path is written as a folder and they are copied (`assets_dir`, `result.assets`; `copied` / `would-copy` lines); an `assets/` folder beside the draft makes the folder form even with no image, and a plain link into `assets/` (a PDF) is copied along, other links are not recalculated |
 | `path <area>/<slug> [--format=text\|json]` | the XP overview of an open learning path (`path_stats`): points (all, open, learned, seen, dropped, without XP), XP (in all, earned, open), the optional points apart, one line per stage (a root of `## Lernpunkte`), one per level with the point at which it is reached when the points are learned in order, and the points without XP |
 | `path <area>/<slug> --schedule [--write]` | the table of `## Zeitplan` made from the points with `{h=…}` (`path_schedule`); `--write` puts it between `<!-- GENERATED:schedule start/end -->` |

@@ -151,12 +151,13 @@ commands:
                                           curriculum: goal and competence target, ## Lernpfade with the generated
                                           table of its paths (refreshed by projects --of=<id> --write=<file>), ## Takt,
                                           definition of done (no stages are proposed)
-  path-new <area> <title> [--slug=s] [--areas=a,b] [--target=<id>] [--project=<id>] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--status=planning|doing|parked] [--summary=text] [--links=url,url] [--icon=...] [--cover=assets/x.png] [--template=learning] [--no-index] [--dry-run] [--commit] [--commit-message=text]
+  path-new <area> <title> [--slug=s] [--areas=a,b] [--target=<id>] [--project=<id>] [--plan=<id>] [--phase=<stage>] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--status=planning|doing|parked] [--summary=text] [--links=url,url] [--icon=...] [--cover=assets/x.png] [--template=learning] [--no-index] [--dry-run] [--commit] [--commit-message=text]
                                           create the learning path ROADMAP/paths/<slug>.md (no stages; its tree goes
                                           into ## Lernpunkte); --template=learning writes the sections of a learning path;
                                           --tags=not-on-workstation (or on-workstation) goes to every task promoted
                                           from the path; --requires as project-new; --no-index is accepted (a new
-                                          path changes no index)
+                                          path changes no index); --plan names the plan it prepares, --phase the
+                                          stage there (without --plan: the stage in its project)
   path-new <area> --from=<draft.md> [--slug=s] [--dry-run]
        (a point `{promote effort=S tags=a,b after=id}` becomes a task with the path)
                                           the whole path from a draft file: checked as check checks a path (keys,
@@ -437,7 +438,7 @@ commands:
                                           (status: tasks reopen); an id
                                           of a learning path, plan or project (no open task of that id) changes its
                                           file: title status areas target project links icon cover tags (a path),
-                                          phase_order gate phase (a plan), project_kind=learning (a project of
+                                          phase_order gate (a plan), phase (a plan, a path), plan (a path), project_kind=learning (a project of
                                           learning paths), release (a plan or project:
                                           <repo>@<major|minor|patch|vX.Y.Z>,..), as path_set / plan_set / project_set
   waits [<area>] [--format=tsv|json]      what the parked tasks wait for: per `waits_for` key the number of tasks
@@ -815,6 +816,8 @@ local SPECS = {
       "icon",
       "cover",
       "project",
+      "plan",
+      "phase",
       "template",
       "tags",
       "from",
@@ -1547,6 +1550,7 @@ function commands.plan(ctx)
       with_steps = ctx.args.opt["with-steps"] == true,
       plan_file = scope.plan_file,
       touched_by = scope.touched_by,
+      learning_paths = scope.learning_paths,
       contributions = scope.contributions,
     }))
   end
@@ -1919,7 +1923,7 @@ end
 local NEW_FILE_USAGE = {
   plan = 'plan-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--phases=a,b,c] [--gate=hard] [--release=<repo>@<target>,...] [--template=learning]',
   project = 'project-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--phases=a,b,c] [--gate=hard] [--requires=id,id] [--requires-gate=soft|hard] [--release=<repo>@<target>,...] [--template=learning]',
-  path = 'path-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--project=id] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--template=learning] [--no-index] [--dry-run]',
+  path = 'path-new <area> "<title>" [--slug=s] [--areas=a,b] [--target=id] [--project=id] [--plan=id] [--phase=stage] [--requires=id,id] [--requires-gate=soft|hard] [--tags=a,b] [--template=learning] [--no-index] [--dry-run]',
 }
 
 ---After a writing command (`done`, `reopen`, `new`, `path-new`, `plan-close`, `project-close`): the paths it wrote in
@@ -2019,6 +2023,8 @@ local function new_file_command(ctx, kind)
     icon = args.opt.icon --[[@as string|nil]],
     cover = args.opt.cover --[[@as string|nil]],
     project = args.opt.project --[[@as string|nil]],
+    plan = args.opt.plan --[[@as string|nil]],
+    phase = args.opt.phase --[[@as string|nil]],
     template = args.opt.template --[[@as "learning"|nil]],
     tags = args.opt.tags --[[@as string|nil]],
     requires = args.opt.requires --[[@as string|nil]],
@@ -2077,6 +2083,8 @@ local function path_from_draft(ctx)
     "icon",
     "cover",
     "project",
+    "plan",
+    "phase",
     "template",
     "tags",
   }) do

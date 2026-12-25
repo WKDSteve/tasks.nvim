@@ -660,7 +660,7 @@ all see it), `--target` the task that means "done". When the last member task is
 or project takes assets like a task: `attach <plan id> <file>` (or `folderize`) turns it into its folder form
 `plans/<slug>/<slug>.md` with `assets/` beside the file, and finishing it moves the folder to the Backlog.
 
-### `:Tasks path-new <area> <title...> [--areas=a,b] [--target=<id>] [--project=<id>] [--requires=<id,id>] [--requires-gate=soft|hard] [--tags=a,b] [--status=] [--template=learning]`
+### `:Tasks path-new <area> <title...> [--areas=a,b] [--target=<id>] [--project=<id>] [--plan=<id>] [--phase=<stage>] [--requires=<id,id>] [--requires-gate=soft|hard] [--tags=a,b] [--status=] [--template=learning]`
 
 Creates the learning path `<area>/ROADMAP/paths/<slug>.md` and opens it: the frontmatter of a plan without stages and
 the sections `## Warum`, `## Lernpunkte` (the tree, [ENGINE.md](ENGINE.md), "Learning paths") and `## Notizen`;
@@ -669,7 +669,8 @@ sources with the column `Geprüft`, `## Lernpunkte` with the stages and the lite
 `## Level` with a commented example, self-check, open questions, repetition, `## Ergebnis schreiben`; the rules
 `LP-06`, `LP-07`, `LP-11`, `LP-15`, `LP-18` of the rules vault). `--tags=not-on-workstation` (or `on-workstation`) goes to
 every task promoted from the path. `--summary`, `--slug`, `--links`, `--icon` and `--cover` as for a plan; `--title=` names it when no words follow the area. A taken slug gets `-2`. Headless: `path-new` with the same
-options. Then `:Tasks learn` shows the tree, and `:Tasks point` and `:Tasks promote` work on its points.
+options. `--plan` names the plan the path prepares and `--phase` its stage there (without `--plan`: the stage in its
+project); later with `set <path> plan=<id> phase=<stage>`. Then `:Tasks learn` shows the tree, and `:Tasks point` and `:Tasks promote` work on its points.
 
 **Paths and projects that build on each other.** `--requires=<id,id>` names the learning paths and projects the new
 path builds on (`requires:` in its file; known ids only), `--requires-gate=hard` makes them a condition for finishing

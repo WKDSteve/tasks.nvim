@@ -1460,6 +1460,12 @@ local function nested_routes()
           desc = "The task that means the path is done (area/slug)",
         },
         { name = "project", type = "STRING", desc = "The project the path belongs to (area/slug)" },
+        { name = "plan", type = "STRING", desc = "The plan the path prepares (area/slug)" },
+        {
+          name = "phase",
+          type = "STRING",
+          desc = "Its stage in the plan, or without a plan in the project",
+        },
         {
           name = "requires",
           type = "STRING",

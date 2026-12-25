@@ -2,14 +2,14 @@
 -- @scans-data: the folders it lists and the paths it names are task vaults, never the files of this plugin
 ---@brief Learning paths: one Markdown file per path under `<area>/ROADMAP/paths/`, a tree of learning points.
 ---@description
---- A learning path organises knowledge, where a plan organises work: it has no stages and no member tasks, but a tree
+--- A learning path organises knowledge, where a plan organises work: it has no stages of its own and no member tasks, but a tree
 --- of learning points in `## Lernpunkte` (`tasks_nvim.lernbaum`) and a progress over its leaves. Its file is
 --- `<area>/ROADMAP/paths/<slug>.md`, or `paths/<slug>/<slug>.md` once something was attached to it (R14); the id
 --- `<area>/<slug>` shares the namespace of the area with tasks, plans, projects and meetings.
 ---
 --- Frontmatter (flat): `title`, `status` (`planning`, `doing`, `parked`, `done`), `areas`, `target`, `links`,
---- `project` (a path may hang in a project; no `phase`), `created`, `updated`. `phase_order`, `gate` and `phase` are a
---- fault (`path-no-stages`). The file is read and written by `tasks_nvim.plans` (`kind = "path"`); a path is finished
+--- `project` (a path may hang in a project), `plan` and `phase` (it may be part of a plan, at one of its stages:
+--- `tasks_nvim.path_plan`), `created`, `updated`. `phase_order` and `gate` are a fault (`path-no-stages`). The file is read and written by `tasks_nvim.plans` (`kind = "path"`); a path is finished
 --- by hand with `close` like a plan (moved to `Backlog/FEATURES/` with `closed_kind: path`).
 ---
 --- Not its job: promoting a point to a task, the contract documents, the views.
@@ -177,7 +177,8 @@ function M.find(id, opts)
     nil
 end
 
----Make a path file (`plans.new` with `kind = "path"`): `opts` as there, without `phases`, `gate` and `phase`.
+---Make a path file (`plans.new` with `kind = "path"`): `opts` as there, without `phases` and `gate`, with `plan`
+---(`tasks_nvim.path_plan`).
 ---@param area string
 ---@param opts Tasks.NewPlanOpts
 ---@return { id: string, path: string, slug: string, renamed: boolean }|nil result

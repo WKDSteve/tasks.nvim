@@ -52,6 +52,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A learning path can be part of a plan: `plan:` and `phase:` in its frontmatter (`path-new --plan= --phase=`, `set <path> plan=…`,
+  `path_new` / `path_set`; additive, capability `path_plan`). `plan:` and `project:` may stand together. The plan shows its
+  learning paths with their progress apart from its tasks (`plan --plan=<id>`, `plans[].learning_paths` of the snapshot); an open
+  path of an earlier stage is a hint. A plan closes with open paths and names them (`paths_open`). `check` finds an unknown plan,
+  a stage the plan or project does not list and a stage without either. `phase:` in a path is no `path-no-stages` any more.
 - `reorder` of `tasks-ops/1` takes `basis` (additive, capability `reorder_basis`): with `work_order` the tasks a move has
   to number get their numbers in the order `tasks.work_order` lists them, as `:Tasks order` does it, so a first drag in
   that list moves one task and leaves the others where they were shown; the `inverse` of the move carries it. Without it

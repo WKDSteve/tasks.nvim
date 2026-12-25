@@ -1,0 +1,103 @@
+{
+  "digest": "sha256:74ea1ffde1e90a58",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "area": "lib.nvim",
+      "areas": [],
+      "created": "2026-01-01",
+      "etag": "sha256:7b040e59cbf2613f",
+      "file": "lib.nvim/ROADMAP/paths/speicher.md",
+      "has_tree": true,
+      "id": "lib.nvim/speicher",
+      "phase": "grundlagen",
+      "plan": "lib.nvim/kernel",
+      "points": 2,
+      "problems": [],
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 1,
+        "open": 1,
+        "seen": 0,
+        "total": 2
+      },
+      "slug": "speicher",
+      "stage": "doing",
+      "status": "doing",
+      "summary": "",
+      "title": "Speicher",
+      "updated": "2026-01-02",
+      "valid": true
+    },
+    {
+      "area": "lib.nvim",
+      "areas": [],
+      "created": "2026-01-01",
+      "etag": "sha256:dd7eca4edb9d92ce",
+      "file": "lib.nvim/ROADMAP/paths/treiber.md",
+      "has_tree": true,
+      "id": "lib.nvim/treiber",
+      "phase": "bau",
+      "plan": "lib.nvim/kernel",
+      "points": 1,
+      "problems": [],
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 1,
+        "seen": 0,
+        "total": 1
+      },
+      "slug": "treiber",
+      "stage": "idle",
+      "status": "planning",
+      "summary": "",
+      "title": "Treiber",
+      "updated": "2026-01-02",
+      "valid": true
+    },
+    {
+      "area": "lib.nvim",
+      "areas": [],
+      "created": "2026-01-01",
+      "etag": "sha256:21d36acecd1eb07b",
+      "file": "lib.nvim/Backlog/FEATURES/2026-01-04_boot.md",
+      "has_tree": false,
+      "id": "lib.nvim/boot",
+      "phase": "grundlagen",
+      "plan": "lib.nvim/kernel",
+      "points": 0,
+      "problems": [],
+      "progress": {
+        "blocked": 0,
+        "dropped": 0,
+        "learned": 0,
+        "open": 0,
+        "seen": 0,
+        "total": 0
+      },
+      "slug": "boot",
+      "stage": "done",
+      "status": "done",
+      "summary": "Fertig.",
+      "title": "Boot",
+      "updated": "2026-01-02",
+      "valid": true
+    }
+  ],
+  "kind": "tasks.paths",
+  "plugin": "tasks.nvim",
+  "rev": "rev:f0a48c",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -1163,6 +1163,8 @@
         "areas": { "type": "array", "items": { "type": "string" } },
         "target": { "type": "string" },
         "project": { "type": "string" },
+        "plan": { "type": "string", "description": "The plan the path is part of (`plan:`). Capability `path_plan`." },
+        "phase": { "type": "string", "description": "Its stage in the `phase_order` of that plan, or without a plan in that of its project. Capability `path_plan`." },
         "created": { "$ref": "#/$defs/Date" },
         "updated": { "$ref": "#/$defs/Date" },
         "summary": { "type": "string" },
@@ -4169,6 +4171,19 @@
                 "minItems": 1
               },
               "release": { "$ref": "#/$defs/Release" },
+              "learning_paths": {
+                "description": "The learning paths that name this plan (`plan:`; capability `path_plan`, derived, never written), apart from its tasks: `total` with the finished ones, `done` the finished ones, `percent` their mean progress (a finished one counts 100), `open` the ids of the open ones, `earlier` those of them (not parked) whose stage lies before the first stage with an open task: a hint, nothing waits for them. Only when a path names the plan.",
+                "type": "object",
+                "required": ["total", "done", "percent", "open", "earlier"],
+                "properties": {
+                  "total": { "type": "integer", "minimum": 1 },
+                  "done": { "type": "integer", "minimum": 0 },
+                  "percent": { "type": "integer", "minimum": 0, "maximum": 100 },
+                  "open": { "type": "array", "items": { "type": "string" } },
+                  "earlier": { "type": "array", "items": { "type": "string" } }
+                },
+                "additionalProperties": false
+              },
               "touched_by": {
                 "description": "Who plays into this plan (capability `touches`, derived, never written): `plans` the open plans and `tasks` the open tasks whose `touches` name it (sorted), `open` the open tasks that play into it, each once (the tasks that name it and the open members of the plans that name it). Only when somebody names it.",
                 "type": "object",
@@ -7617,6 +7632,12 @@
           },
           "description": "`done` with `keep_plan`: the plans this finish would have closed and left open (only when there are some)."
         },
+        "paths_open": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "The learning paths the closed plans leave open (capability `path_plan`; only when there are some)."
+        },
         "projects_closed": {
           "type": "array",
           "items": {
@@ -7817,6 +7838,12 @@
         "closes_plan": {
           "description": "The plan this finish closes: the task is its last open member.",
           "type": "string"
+        },
+        "paths_open": {
+          "description": "The learning paths of the plan this finish closes: they stay open (capability `path_plan`; only when there are some).",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
         },
         "closes_project": {
           "description": "The project this finish closes after that: no other plan (a parked one does not count) and no task of its own is open (capability `projects`).",

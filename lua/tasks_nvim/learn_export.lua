@@ -421,6 +421,23 @@ local function clean_front(ctx, rel, dir, parsed)
       return not v:find("/", 1, true) and not v:match("^%[%[") or ctx.ids[v] == true
     end, "reference")
   end
+  -- a stage belongs to the plan (or project) named beside it: alone it would be a fault of the exported path
+  local kept = {}
+  for _, p in ipairs(patch) do
+    kept[p[1]] = p[2] ~= fm.REMOVE
+  end
+  local function stays(key)
+    return parsed.meta[key] ~= nil and kept[key] ~= false
+  end
+  if
+    parsed.meta.phase ~= nil
+    and (
+      (parsed.meta.plan ~= nil and not stays("plan"))
+      or (parsed.meta.plan == nil and not stays("project"))
+    )
+  then
+    patch[#patch + 1] = { "phase", fm.REMOVE }
+  end
   filter("links", function(v)
     return target_stays(ctx, dir, v)
   end, "link")

@@ -328,6 +328,50 @@ local function write_project_paths(root)
   )
 end
 
+---A plan with learning paths for the golden case `snapshot-path-plan` (capability `path_plan`): the work stands in the
+---second stage, one path of the first is half way, one of the second not begun, one finished into the Backlog.
+---@param root string
+local function write_path_plan(root)
+  local function put(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  local dates = "created: 2026-01-01\nupdated: 2026-01-02\n---\n\n"
+  local road = root .. "/lib.nvim/ROADMAP/"
+  put(
+    road .. "plans/kernel.md",
+    "---\ntitle: Kernel\nstatus: doing\nphase_order: [grundlagen, bau]\n"
+      .. dates
+      .. "Ein Kernel.\n"
+  )
+  put(
+    road .. "tasks/bootloader.md",
+    "---\ntitle: Bootloader\nstatus: open\nplan: lib.nvim/kernel\nphase: bau\n"
+      .. dates
+      .. "Text.\n"
+  )
+  put(
+    road .. "paths/speicher.md",
+    "---\ntitle: Speicher\nstatus: doing\nplan: lib.nvim/kernel\nphase: grundlagen\n"
+      .. dates
+      .. "## Lernpunkte\n\n- [x] Seiten {#seiten}\n- [ ] Tabellen {#tabellen}\n"
+  )
+  put(
+    road .. "paths/treiber.md",
+    "---\ntitle: Treiber\nstatus: planning\nplan: lib.nvim/kernel\nphase: bau\n"
+      .. dates
+      .. "## Lernpunkte\n\n- [ ] Ports {#ports}\n"
+  )
+  put(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-01-04_boot.md",
+    "---\ntitle: Boot\nstatus: done\nclosed_kind: path\nplan: lib.nvim/kernel\nphase: grundlagen\n"
+      .. dates
+      .. "Fertig.\n"
+  )
+end
+
 ---Overview projects for the golden case `snapshot-project-includes` (capability `project_includes`): one that includes the
 ---two of `write_project_paths`, a finished one and an id nobody has, and has a path of its own.
 ---@param root string
@@ -1522,6 +1566,26 @@ G.cases = {
     request = function(root)
       write_project_paths(root)
       return '{"params":{}}'
+    end,
+  },
+  {
+    -- the learning paths of a plan, apart from its tasks (capability `path_plan`)
+    name = "snapshot-path-plan",
+    method = "snapshot",
+    fresh = true,
+    request = function(root)
+      write_path_plan(root)
+      return '{"params":{}}'
+    end,
+  },
+  {
+    -- the plan and the stage a learning path names (capability `path_plan`)
+    name = "paths-path-plan",
+    method = "paths",
+    fresh = true,
+    request = function(root)
+      write_path_plan(root)
+      return '{"params":{"include_done":true}}'
     end,
   },
   {

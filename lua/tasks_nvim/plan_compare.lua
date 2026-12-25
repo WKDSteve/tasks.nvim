@@ -75,7 +75,12 @@ function M.rows(files, ctx)
     end
   end
   for _, item in ipairs(ctx.finished) do
-    if item.plan and not ctx.is_finished_plan(item) then
+    -- a finished learning path of the plan is no finished task of it
+    if
+      item.plan
+      and not ctx.is_finished_plan(item)
+      and require("tasks_nvim.projects").finished_kind(item) ~= "path"
+    then
       done_of[item.plan] = done_of[item.plan] or {}
       table.insert(done_of[item.plan], item)
     end

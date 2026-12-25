@@ -57,9 +57,11 @@ M.PROJECT_KINDS = { "learning" }
 ---@field levels? Tasks.Levels        # A learning path only: the section `## Level` (`tasks_nvim.lernlevel`).
 ---@field body_offset? integer        # The lines before the body (the frontmatter block): a line of `tree` or `levels` plus this is the line of the file.
 ---@field level_state? Tasks.LevelState  # A learning path only: the levels against the tree (`paths` sets it).
----@field project? string             # A plan only: the project it belongs to (an id; a wikilink in the file is read as its id).
+---@field project? string             # A plan or a path: the project it belongs to (an id; a wikilink in the file is read as its id).
 ---@field project_raw? string         # `project` as the file writes it (an id or a wikilink).
----@field phase? string               # A plan only: its stage in the project's `phase_order`.
+---@field plan? string                # A path only: the plan it belongs to (an id; `tasks_nvim.path_plan`).
+---@field plan_raw? string            # `plan` as the file writes it (an id or a wikilink).
+---@field phase? string               # A plan: its stage in the project's `phase_order`. A path: its stage in the plan's, or without a plan in the project's.
 ---@field project_kind? "learning"    # A project only: a curriculum of learning paths (absent: a project of work).
 ---@field phase_order string[]
 ---@field links string[]              # Web addresses (`links:`, http/https); an entry that is none is `bad-link`.
@@ -265,13 +267,11 @@ function M.parse(text, ctx)
         bad("plan-bad-gate", "gate must be `hard` or absent, got '" .. fsio.clean(gate) .. "'")
       end
     end
-    if
-      file_kind == "path" and (meta.phase_order ~= nil or meta.gate ~= nil or meta.phase ~= nil)
-    then
-      -- a path organises knowledge, not work: its order is the tree, not stages
+    if file_kind == "path" and (meta.phase_order ~= nil or meta.gate ~= nil) then
+      -- a path organises knowledge, not work: its order is the tree, not stages (it may name one of its plan's)
       bad(
         "path-no-stages",
-        "a learning path has no phase_order, gate or phase: its order is the tree"
+        "a learning path has no phase_order or gate of its own: its order is the tree"
       )
     end
     local project = model.field_text(meta.project, "project", bad)
@@ -330,6 +330,9 @@ function M.parse(text, ctx)
         else
           plan.phase = phase
         end
+      end
+      if file_kind == "path" then
+        require("tasks_nvim.path_plan").read(meta, plan, bad, ctx.link_resolver)
       end
     end
     -- what a path or project builds on (`tasks_nvim.requires`); a plan has neither field
@@ -581,6 +584,7 @@ end
 ---@field days number
 ---@field n_without_effort integer
 ---@field days_taken? integer
+---@field paths_open? string[]  # The learning paths of the plan that stay open (`tasks_nvim.path_plan`).
 
 ---What a finished plan amounted to, for the message: its finished member tasks (across the areas it lists, else every
 ---area), their effort on the scale and the days from `created` to `date`.
@@ -598,12 +602,14 @@ function M.summary(file, opts)
       areas[#areas + 1] = a.name
     end
   end
+  local projects = require("tasks_nvim.projects")
   local seen, out = {}, { tasks = 0, days = 0, n_without_effort = 0 }
   for _, area in ipairs(areas) do
     if not seen[area] then
       seen[area] = true
       for _, t in ipairs(scan.backlog(area, { root = root }) or {}) do
-        if t.plan == file.id then
+        -- a finished learning path of the plan is no finished task of it
+        if t.plan == file.id and projects.finished_kind(t) == "task" then
           out.tasks = out.tasks + 1
           local days = model.effort_days(t.effort)
           if days then
@@ -780,6 +786,9 @@ end
 ---@field cover? string           # `cover:`: a picture below `assets/`.
 ---@field today? string
 ---@field dry_run? boolean  # Name the plan the call would make and write nothing.
+---@field project? string        # A plan or a path: the project it belongs to (an id or a wikilink).
+---@field plan? string           # A path only: the plan it is part of (`tasks_nvim.path_plan`).
+---@field phase? string          # A plan: its stage in the project. A path: its stage in its plan, or without one in its project.
 ---@field template? "learning"  # The body (and, for a plan without `phases`, the stages) of a learning plan or path.
 
 ---Create `<area>/ROADMAP/plans/<slug>.md` (never overwrites; a taken slug gets `-2`, `-3`, ...). Plans, open tasks and
@@ -882,15 +891,64 @@ local function new_impl(area, opts)
     return nil, "gate must be `hard` or absent"
   end
   -- a project file is made the same way (`opts.kind = "project"`), a learning path too (`"path"`); a plan may name
-  -- its project and its stage there, a path its project only
+  -- its project and its stage there, a path its project, its plan and a stage
   local file_kind = (opts.kind == "project" or opts.kind == "path") and opts.kind or "plan"
-  if file_kind == "path" and (#phases > 0 or opts.gate ~= nil or opts.phase ~= nil) then
+  if file_kind == "path" and (#phases > 0 or opts.gate ~= nil) then
     return nil,
-      "a learning path has no stages: no phases, gate or phase (its order is the tree)",
+      "a learning path has no stages of its own: no phases or gate (its order is the tree)",
       { code = "invalid_argument" }
   end
-  local project_text, phase_text
-  if opts.project ~= nil or opts.phase ~= nil then
+  if file_kind ~= "path" and opts.plan ~= nil then
+    return nil, "only a learning path names the plan it is part of", { code = "invalid_argument" }
+  end
+  local project_text, phase_text, plan_text
+  if file_kind == "path" and (opts.plan ~= nil or opts.phase ~= nil) then
+    -- the plan a path prepares and the stage there, or the stage in its project (`tasks_nvim.path_plan`)
+    link_resolver = link_resolver or wikilinks.resolver(root)
+    local rel = {}
+    for _, key in ipairs({ "plan", "project" }) do
+      if opts[key] ~= nil then
+        local raw = vim.trim(tostring(opts[key]))
+        if raw:find("[\r\n]") then
+          return nil, key .. " must be one line", { code = "invalid_argument" }
+        end
+        local id, id_err = wikilinks.typed_id(raw, key, link_resolver)
+        if not id then
+          return nil, id_err, { code = "invalid_argument" }
+        end
+        rel[key] = id
+        if key == "plan" then
+          plan_text = wikilinks.is_wikilink(raw) and raw
+            or wikilinks.render(id, wikilinks.mode(opts), link_resolver)
+        end
+      end
+    end
+    if opts.phase ~= nil then
+      local phase = vim.trim(tostring(opts.phase))
+      local serr, details = vault.slug_error("phase", phase)
+      if serr then
+        return nil, serr, { code = "invalid_argument", details = details }
+      end
+      rel.phase, phase_text = phase, phase
+    end
+    local path_plan = require("tasks_nvim.path_plan")
+    local look = path_plan.lookup(root)
+    -- a dry run: a plan or project an earlier operation of the same request would create
+    local function or_pending(kind)
+      local on_disk = look[kind]
+      look[kind] = function(id)
+        local pending = opts.pending_files and opts.pending_files[id]
+        return on_disk(id) or (pending and pending.kind == kind and pending or nil)
+      end
+    end
+    or_pending("plan")
+    or_pending("project")
+    local problem = path_plan.problem(rel, look)
+    if problem then
+      return nil, problem.message, { code = "invalid_argument", problems = { problem } }
+    end
+  end
+  if opts.project ~= nil or (opts.phase ~= nil and file_kind ~= "path") then
     if file_kind == "project" then
       return nil,
         "a project is not part of another project: no project or phase",
@@ -919,7 +977,7 @@ local function new_impl(area, opts)
     if not project_file then
       return nil, "no such open project: " .. pid, { code = "invalid_argument" }
     end
-    if opts.phase ~= nil then
+    if opts.phase ~= nil and file_kind ~= "path" then
       local phase = vim.trim(tostring(opts.phase))
       local serr, details = vault.slug_error("phase", phase)
       if serr then
@@ -1063,6 +1121,9 @@ local function new_impl(area, opts)
   end
   if project_text then
     pairs_[#pairs_ + 1] = { "project", project_text }
+  end
+  if plan_text then
+    pairs_[#pairs_ + 1] = { "plan", plan_text }
   end
   if phase_text then
     pairs_[#pairs_ + 1] = { "phase", phase_text }
@@ -1236,6 +1297,8 @@ M.SET_KEYS = {
     "areas",
     "target",
     "project",
+    "plan",
+    "phase",
     "links",
     "icon",
     "cover",
@@ -1458,8 +1521,8 @@ local function set_impl(id, patch, opts)
           "a plan or project is finished with close, not with status done",
           { code = "invalid_argument" }
       end
-      if key == "project" then
-        local pid, perr = wikilinks.typed_id(text, "project", resolver)
+      if key == "project" or key == "plan" then
+        local pid, perr = wikilinks.typed_id(text, key, resolver)
         if not pid then
           return nil, perr, { code = "invalid_argument" }
         end
@@ -1476,14 +1539,45 @@ local function set_impl(id, patch, opts)
     end
   end
 
+  -- the plan of a path and its stage there (or in its project), as they would be afterwards
+  if file_kind == "path" and (patch.plan ~= nil or patch.phase ~= nil or patch.project ~= nil) then
+    local rel = {
+      plan = file.plan,
+      plan_raw = file.plan_raw,
+      project = file.project,
+      project_raw = file.project_raw,
+      phase = file.phase,
+    }
+    for _, kv in ipairs(pairs_) do
+      local key, gone = kv[1], kv[2] == mutate.REMOVE
+      if key == "phase" then
+        rel.phase = not gone and kv[2] or nil
+      elseif key == "plan" or key == "project" then
+        rel[key] = not gone and wikilinks.typed_id(kv[2], key, resolver) or nil
+        rel[key .. "_raw"] = not gone and kv[2] or nil
+      end
+    end
+    local path_plan = require("tasks_nvim.path_plan")
+    local look = path_plan.lookup(root)
+    local problem = path_plan.problem(rel, look)
+    -- a fault the file had already (its plan was finished before it, or is gone) is not the change's
+    local old = problem and path_plan.problem(file, look)
+    if problem and not (old and old.code == problem.code and old.target == problem.target) then
+      return nil, problem.message, { code = "invalid_argument", problems = { problem } }
+    end
+  end
+
   -- the relation of a plan (or a path) to its project, as it would be afterwards
-  if file_kind ~= "project" and (patch.project ~= nil or patch.phase ~= nil) then
-    local project_id, phase = file.project, file.phase
+  if
+    (file_kind == "plan" and (patch.project ~= nil or patch.phase ~= nil))
+    or (file_kind == "path" and patch.project ~= nil)
+  then
+    local project_id, phase = file.project, file_kind == "plan" and file.phase or nil
     for _, kv in ipairs(pairs_) do
       if kv[1] == "project" then
         project_id = kv[2] ~= mutate.REMOVE and wikilinks.typed_id(kv[2], "project", resolver)
           or nil
-      elseif kv[1] == "phase" then
+      elseif kv[1] == "phase" and file_kind == "plan" then
         phase = kv[2] ~= mutate.REMOVE and kv[2] or nil
       end
     end

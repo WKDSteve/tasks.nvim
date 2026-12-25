@@ -281,6 +281,16 @@ export type Snapshot = Head & {
     touches?: [string, ...string[]];
     release?: Release;
     /**
+     * The learning paths that name this plan (`plan:`; capability `path_plan`, derived, never written), apart from its tasks: `total` with the finished ones, `done` the finished ones, `percent` their mean progress (a finished one counts 100), `open` the ids of the open ones, `earlier` those of them (not parked) whose stage lies before the first stage with an open task: a hint, nothing waits for them. Only when a path names the plan.
+     */
+    learning_paths?: {
+      total: number;
+      done: number;
+      percent: number;
+      open: string[];
+      earlier: string[];
+    };
+    /**
      * Who plays into this plan (capability `touches`, derived, never written): `plans` the open plans and `tasks` the open tasks whose `touches` name it (sorted), `open` the open tasks that play into it, each once (the tasks that name it and the open members of the plans that name it). Only when somebody names it.
      */
     touched_by?: {
@@ -2423,6 +2433,12 @@ export type DonePreview = Head & {
    */
   closes_plan?: string;
   /**
+   * The learning paths of the plan this finish closes: they stay open (capability `path_plan`; only when there are some).
+   *
+   * @minItems 1
+   */
+  paths_open?: [string, ...string[]];
+  /**
    * The project this finish closes after that: no other plan (a parked one does not count) and no task of its own is open (capability `projects`).
    */
   closes_project?: string;
@@ -4129,6 +4145,14 @@ export interface PathEntry {
   areas: string[];
   target?: string;
   project?: string;
+  /**
+   * The plan the path is part of (`plan:`). Capability `path_plan`.
+   */
+  plan?: string;
+  /**
+   * Its stage in the `phase_order` of that plan, or without a plan in that of its project. Capability `path_plan`.
+   */
+  phase?: string;
   created?: Date;
   updated?: Date;
   summary: string;
@@ -4977,6 +5001,12 @@ export interface ResultEntry {
    * `done` with `keep_plan`: the plans this finish would have closed and left open (only when there are some).
    */
   plans_kept?: string[];
+  /**
+   * The learning paths the closed plans leave open (capability `path_plan`; only when there are some).
+   *
+   * @minItems 1
+   */
+  paths_open?: [string, ...string[]];
   /**
    * The projects this finish closed after the plan (capability `projects`).
    */

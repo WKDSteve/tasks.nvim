@@ -26,6 +26,7 @@ local M = {}
 ---@field block? boolean       # For a marker block in another document: no generated-comment, headings one level deeper.
 ---@field plan_file? Tasks.PlanFile  # The plan file of a `--plan=` scope: its goal and status head the text.
 ---@field touched_by? { plans: string[], tasks: string[], open: integer }  # Who plays into the plan (`touches.touched_by`).
+---@field learning_paths? Tasks.PlanPaths  # The learning paths of the plan (`path_plan.rollup`).
 ---@field contributions? Tasks.Task[]  # Open tasks of other plans whose `touches` name the plan: a list of their own.
 
 ---@param plan Tasks.Plan
@@ -129,6 +130,32 @@ function M.touches_lines(file, touched_by)
   return lines
 end
 
+---The learning paths of a plan, apart from its tasks: a line with their progress, and as a hint the open ones of an
+---earlier stage than the work. Empty for a plan without any.
+---@param paths? Tasks.PlanPaths
+---@return string[]
+function M.paths_lines(paths)
+  if not paths then
+    return {}
+  end
+  local lines = {
+    ("Learning: %d path%s, %d %%"):format(
+      paths.total,
+      paths.total == 1 and "" or "s",
+      paths.percent
+    ),
+  }
+  if #paths.earlier > 0 then
+    local ids = {}
+    for _, id in ipairs(paths.earlier) do
+      ids[#ids + 1] = "`" .. fsio.clean(id) .. "`"
+    end
+    lines[#lines + 1] = "Still open from an earlier stage (a hint, nothing waits for it): "
+      .. table.concat(ids, ", ")
+  end
+  return lines
+end
+
 ---The plan as Markdown.
 ---@param plan Tasks.Plan
 ---@param opts? Tasks.PlanViewOpts
@@ -169,6 +196,9 @@ function M.markdown(plan, opts)
   end
   -- not in a marker block: a generated block of another document must not change by itself
   local cross = opts.block and {} or M.touches_lines(file, opts.touched_by)
+  if not opts.block then
+    vim.list_extend(cross, M.paths_lines(opts.learning_paths))
+  end
   if #cross > 0 then
     vim.list_extend(lines, cross)
     lines[#lines + 1] = ""
@@ -791,6 +821,14 @@ function M.plan_closed_text(id, summary)
       )
     end
     text = text .. ": " .. table.concat(facts, ", ")
+    if summary.paths_open and #summary.paths_open > 0 then
+      local ids = vim.tbl_map(fsio.clean, summary.paths_open)
+      text = text
+        .. ("; learning path%s still open: %s"):format(
+          #ids == 1 and "" or "s",
+          table.concat(ids, ", ")
+        )
+    end
   end
   return text
 end

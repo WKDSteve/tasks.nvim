@@ -51,7 +51,7 @@
 ---    key; the change is judged as the file would read afterwards, a fault it brings refuses it with `problems`; the answer
 ---    has an `inverse`. A plan is finished with `plan_close`, not by `status: done`
 ---  - `path_set` { id, patch, if_match? }: the same for a learning path (`title`, `status`, `areas`, `target`, `project`,
----    `links`, `icon`, `cover`, `tags`)
+---    `plan`, `phase`, `links`, `icon`, `cover`, `tags`)
 ---  - `path_xp` { id, points?, rewards?, if_match? }: the XP of several points and the rewards of the levels of a path in one
 ---    write, all or nothing (`points`: key or `#index` to XP, `rewards`: level number or `done` to text; `""` takes away)
 ---  - `path_from_draft` { area, text, slug? }: a whole learning path from the text of a draft (`tasks_nvim.path_draft`, what
@@ -406,6 +406,8 @@ local FIELDS = {
     summary = "string",
     slug = "string",
     project = "string",
+    plan = "string",
+    phase = "string",
     links = "strings",
     icon = "string",
     cover = "string",
@@ -2005,6 +2007,8 @@ local function do_done(op, ctx)
     -- `keep_plan`: the plans this finish would have closed and left open (only then)
     plans_kept = #flow.plans_kept > 0 and flow.plans_kept or nil,
     projects_closed = flow.projects_closed,
+    -- capability `path_plan`: the learning paths the closed plans leave open (only when there are some)
+    paths_open = done_flow.paths_left(flow.plan_summaries),
     -- the links of other files that followed the task into the Backlog (only when there were some)
     relinked = relinked_entry(done.relinked),
     versions = follow_relinked(ctx, done.relinked),
@@ -2149,6 +2153,7 @@ local function new_file(op, ctx, kind)
     "areas",
     "phases",
     "project",
+    "plan",
     "phase",
     "icon",
     "cover",
@@ -2188,6 +2193,7 @@ local function new_file(op, ctx, kind)
     summary = op.summary,
     slug = op.slug,
     project = op.project,
+    plan = op.plan,
     phase = op.phase,
     web_links = op.links,
     icon = op.icon,
@@ -2345,6 +2351,7 @@ local function close_file(op, ctx, kind)
   end
   local opts = { root = ctx.root, today = ctx.today, date = ctx.today, dry_run = ctx.dry }
   local plans_closed, projects_closed, notes = {}, {}, {}
+  local paths_open
   if kind == "plan" then
     local file, ferr = require("tasks_nvim.plans").find(op.id, { root = ctx.root })
     if not file then
@@ -2367,6 +2374,7 @@ local function close_file(op, ctx, kind)
       return refuse("internal", tostring(res.notes[1] or (op.id .. " was not closed")))
     end
     plans_closed = res.closed
+    paths_open = done_flow.paths_left(res.summaries)
     vim.list_extend(notes, res.notes)
     if not ctx.dry then
       local project_ids = {}
@@ -2444,6 +2452,7 @@ local function close_file(op, ctx, kind)
     outcome = ctx.dry and "would_close" or "closed",
     plans_closed = plans_closed,
     projects_closed = projects_closed,
+    paths_open = paths_open,
     notes = redacted,
     changed_ids = changed,
   }
@@ -2469,7 +2478,7 @@ end
 ---@param ctx Tasks.OpsCtx
 ---@return table entry
 local function do_path_new(op, ctx)
-  -- a path has no stages: `phases`, `gate` and `phase` are no fields of `path_new` (the request is refused)
+  -- a path has no stages of its own: `phases` and `gate` are no fields of `path_new` (the request is refused)
   return new_file(op, ctx, "path")
 end
 

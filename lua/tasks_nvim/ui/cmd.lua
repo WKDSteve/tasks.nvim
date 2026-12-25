@@ -531,6 +531,7 @@ function M.plan(ctx)
         with_steps = flags["with-steps"] == true,
         plan_file = scope.plan_file,
         touched_by = scope.touched_by,
+        learning_paths = scope.learning_paths,
         contributions = scope.contributions,
       })
     elseif format == "tsv" then
@@ -734,6 +735,8 @@ function M.path_new(ctx)
     areas = flags.areas,
     target = flags.target,
     project = flags.project,
+    plan = flags.plan,
+    phase = flags.phase,
     status = flags.status,
     summary = flags.summary,
     slug = flags.slug,
