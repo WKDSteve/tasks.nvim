@@ -803,6 +803,11 @@ return function(H)
       keys("gh")
       flush()
       eq(#handed, 2, "no hand-over while the AI functions are off")
+      -- `gh` is the editor's own key again: Select mode. Neovim 0.11 keeps it when the picker closes, and the
+      -- next picker would get its keys as typed text (`r`: E21).
+      eq(vim.api.nvim_get_mode().mode, "s", "gh is the editor's own key")
+      keys("<Esc>")
+      eq(vim.api.nvim_get_mode().mode, "n", "Select mode is over before the picker closes")
       close_all()
     end)
     dash.hand_to_agent = real_hand
