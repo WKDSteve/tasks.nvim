@@ -71,6 +71,7 @@ blockers, plan or estimate is valid and stays visible everywhere.
       private_vaults = { "tricentis-vault" },
     },
     open = { web_dir = nil },           -- a tasks-web checkout (tasks.html) for :Tasks open --web
+    reports = { rules_vault = nil },    -- rules-vault whose rule ids a report links (else $RULES_VAULT)
   })
 <
 
