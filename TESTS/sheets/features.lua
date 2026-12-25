@@ -32,6 +32,16 @@ return {
     docs = "docs/COMMANDS.md",
   },
   {
+    id = "tasks.open-app",
+    title = ":Tasks open --desktop and --web open the page of a task; a task made from marked lines asks whether to",
+    surface = {
+      "command:Tasks open --desktop",
+      "command:Tasks open --web",
+      "config:new.open_after",
+    },
+    docs = "docs/COMMANDS.md",
+  },
+  {
     id = "tasks.ui-menu",
     title = "the right-click menu of ui.nvim: a task from the line or the selection, open the task under the pointer",
     surface = { "integration:ui.menu" },
