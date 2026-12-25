@@ -237,7 +237,7 @@ end
 ---@param path string
 local function reload_path(path)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(buf) and fsio.same_path(vim.api.nvim_buf_get_name(buf), path) then
+    if vim.api.nvim_buf_is_loaded(buf) and fsio.same_file(vim.api.nvim_buf_get_name(buf), path) then
       if vim.bo[buf].modified then
         notify.warn(path .. " changed on disk while its buffer has unsaved changes")
       else

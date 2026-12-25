@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- In a vault reached over a symbolic link (or a junction) a window follows its task when the file moves, an open buffer is read
+  again after a change, `sheet-run`, `touches` and `agent` take the task or the plan of the current buffer, an attachment's link
+  goes to the cursor and not to the clipboard, and a preview file is deleted with its buffer. Spec `tasks_linked_buffers_spec`.
 - A move or `done` in a clone no longer fails on a host without `vim.mpack` (the web variant of tasks-desktop, "attempt to
   index a nil value (field 'mpack')"): such a host keeps no index of link targets, the links follow as in a vault without git,
   and nothing is written into the git folder.

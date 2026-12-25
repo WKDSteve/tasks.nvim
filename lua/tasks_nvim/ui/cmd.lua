@@ -77,8 +77,6 @@ M.FOLDERS = {
 
 -- ── helpers ──────────────────────────────────────────────────────────────────
 
-local same_path = fsio.same_path
-
 ---An existing `file:` target is replaced only after a yes in a dialog (UI-05): the command already knows the file,
 ---so it asks instead of telling the user to type the whole line again with `--force`. `--force` skips the question.
 ---`run(force)` is called at once when nothing is in the way, after a yes with `true`; a no leaves the file alone.
@@ -251,7 +249,7 @@ local function refresh_buffers(path)
     if
       vim.api.nvim_buf_is_loaded(buf)
       and not vim.bo[buf].modified
-      and same_path(vim.api.nvim_buf_get_name(buf), path)
+      and fsio.same_file(vim.api.nvim_buf_get_name(buf), path)
     then
       pcall(vim.cmd, "checktime " .. buf)
     end
@@ -267,7 +265,7 @@ M.refresh_buffers = refresh_buffers
 ---@param to string
 function M.retarget_buffers(from, to)
   for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    if vim.api.nvim_buf_is_loaded(buf) and same_path(vim.api.nvim_buf_get_name(buf), from) then
+    if vim.api.nvim_buf_is_loaded(buf) and fsio.same_file(vim.api.nvim_buf_get_name(buf), from) then
       if vim.bo[buf].modified then
         notify.warn("buffer for the finished task has unsaved changes and still points at " .. from)
       else
@@ -2376,7 +2374,7 @@ local function write_answer(id, question, option)
 end
 
 ---The id of the task the current buffer shows (its file, or any file of a folder task's folder), or nil. Paths
----compare as the file system does (`fsio.same_path`: case-insensitive on Windows).
+---compare as the file system does (`fsio.same_file`: case-insensitive on Windows, a linked vault is the same vault).
 ---@return string|nil
 local function buffer_task_id()
   local name = vim.api.nvim_buf_get_name(0)
@@ -2389,7 +2387,7 @@ local function buffer_task_id()
     if
       t.path
       and (
-        fsio.same_path(t.path, want) or (t.folder and fsio.same_path(vim.fs.dirname(t.path), dir))
+        fsio.same_file(t.path, want) or (t.folder and fsio.same_file(vim.fs.dirname(t.path), dir))
       )
     then
       return t.id
@@ -3025,12 +3023,11 @@ end
 ---@param text string
 ---@return boolean inserted
 local function insert_at_cursor(path, text)
-  local want = vim.fs.normalize(path, { expand_env = false })
   for _, win in ipairs(vim.api.nvim_list_wins()) do
     local buf = vim.api.nvim_win_get_buf(win)
     if
       vim.bo[buf].buftype == ""
-      and vim.fs.normalize(vim.api.nvim_buf_get_name(buf), { expand_env = false }) == want
+      and fsio.same_file(vim.api.nvim_buf_get_name(buf), path)
       and vim.bo[buf].modifiable
     then
       local fm_end = frontmatter_end_at(buf, vim.api.nvim_win_get_cursor(win)[1])
@@ -4275,7 +4272,7 @@ local function buffer_plan_id()
   end
   local want = vim.fn.fnamemodify(name, ":p")
   for _, plan in ipairs(require("tasks_nvim.plans").all() or {}) do
-    if plan.path and fsio.same_path(plan.path, want) then
+    if plan.path and fsio.same_file(plan.path, want) then
       return plan.id
     end
   end
