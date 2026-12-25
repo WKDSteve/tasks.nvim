@@ -83,6 +83,27 @@ return function(H)
   has(select(2, draft.extract(draft.BEGIN .. '{"title": "x"}', choices)), "does not end")
   has(select(2, draft.extract(draft.BEGIN .. "{title: x}" .. draft.END, choices)), "not valid JSON")
 
+  -- ── U+200D joins emoji and stays; the other characters nobody sees make the draft invalid ──
+  local coder = "\240\159\145\169\226\128\141\240\159\146\187"
+  local joined, jerr =
+    draft.check({ title = coder .. " a", summary = coder, acceptance = { coder } }, choices)
+  eq(jerr, nil)
+  eq(joined.title, coder .. " a")
+  eq(joined.summary, coder)
+  eq(joined.acceptance, { coder })
+  for name, bytes in pairs({
+    ["U+200B"] = "\226\128\139",
+    ["U+200C"] = "\226\128\140",
+    ["U+200E"] = "\226\128\142",
+    ["U+202E"] = "\226\128\174",
+    ["U+2066"] = "\226\129\166",
+    ["U+FEFF"] = "\239\187\191",
+  }) do
+    local hidden, why = draft.check({ title = "a" .. bytes .. "b" }, choices)
+    eq(hidden, nil, name)
+    has(why, name)
+  end
+
   -- ── the body of the job, the prompt, the values of the form ───────────────
   local body = draft.payload("  Der Knopf\nsoll blau sein", "/vault/", {
     areas = { "a" },

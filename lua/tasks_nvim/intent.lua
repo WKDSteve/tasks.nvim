@@ -331,7 +331,7 @@ function M.check(input, modes)
       out[#out + 1] = "a field holds a control character"
       break
     end
-    local bad = require("tasks_nvim.draft").text_error(text, true, true)
+    local bad = require("tasks_nvim.draft").text_error(text, true)
     if bad then
       out[#out + 1] = "a field " .. bad
       break
