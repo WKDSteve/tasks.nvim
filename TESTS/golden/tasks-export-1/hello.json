@@ -22,6 +22,7 @@
     "ci",
     "claim_place",
     "claims",
+    "claims_refresh",
     "code_places",
     "competences",
     "contact",

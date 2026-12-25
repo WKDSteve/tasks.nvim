@@ -1338,6 +1338,34 @@ G.cases = {
   { name = "order-roi", method = "order", request = '{"params":{"sort":"roi"}}' },
   -- the order to work through an area (capability `work_order`)
   { name = "work-order", method = "work_order", request = '{"params":{"area":"lib.nvim"}}' },
+  -- the claims of other machines (capability `claims_refresh`): a vault that shares none, and one whose `origin` did not
+  -- answer 40 seconds ago (too soon to ask again) and last did ten minutes ago
+  { name = "claims-refresh-off", method = "claims_refresh" },
+  {
+    name = "claims-refresh",
+    method = "claims_refresh",
+    fresh = true,
+    request = function(root)
+      local res = vim.system({ "git", "-C", root, "init", "-q" }, { text = true }):wait()
+      assert(res.code == 0, res.stderr)
+      local function put(path, text)
+        vim.fn.mkdir(vim.fs.dirname(path), "p")
+        local fh = assert(io.open(path, "wb"))
+        fh:write(text)
+        fh:close()
+      end
+      put(root .. "/claims.json", '{ "schema": 1, "share": "origin" }\n')
+      local claims = require("tasks_nvim.claims")
+      local now = claims.parse_time("2026-01-01T00:00:00Z")
+      local mirror = require("tasks_nvim.claim_refs").mirror_dir(root)
+      put(mirror .. "/asked", ("%d failed %d\n"):format(now - 40, now - 600))
+      put(
+        mirror .. "/lib.nvim/alpha.json",
+        '{ "by": "x", "since": "2025-12-31T23:00:00Z", "until": "2099-01-01T00:00:00Z" }\n'
+      )
+      return "{}"
+    end,
+  },
   { name = "lists-builtin", method = "lists" },
   -- a list of the configuration that leaves tasks out by tag (capability `list_not_tag`)
   {

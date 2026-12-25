@@ -85,6 +85,7 @@ M.CAPABILITIES = {
   "ci",
   "claim_place",
   "claims",
+  "claims_refresh",
   "code_places",
   "competences",
   "contact",
@@ -1638,6 +1639,42 @@ function M.order(params, opts)
   doc.total = #ids
   doc.ids = json.memo(ids)
   doc.incomplete = view.errors
+  return seal(doc, nil), nil
+end
+
+---`tasks.claims_refresh`: ask `origin` for the claims of other machines (`tasks_nvim.claim_refs`), for a reader that stays
+---open. Only fetches, never pushes, and at most once in `claim_refs.MAX_AGE` seconds for all processes of the clone. An
+---`origin` that does not answer is no error: the document says how old what is known is. Capability `claims_refresh`.
+---@param opts? Tasks.Opts
+---@return table|nil doc
+---@return string|table|nil err
+function M.claims_refresh(opts)
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  local refs = require("tasks_nvim.claim_refs")
+  local claims = require("tasks_nvim.claims")
+  local doc = M.head("tasks.claims_refresh", root)
+  local on, why = refs.enabled(root)
+  doc.shared = on
+  if not on then
+    doc.problem = why
+    return seal(doc, nil), nil
+  end
+  local now = claims.parse_time(M.clock()) --[[@as integer]]
+  -- why it failed is git's words (an address, a path of this machine): not for a document
+  refs.refresh(root, { max_age = refs.MAX_AGE, wait_ms = refs.READ_MS, now = now })
+  refs.take_problem()
+  local known = refs.known(root)
+  doc.reached = known.reached
+  doc.claims_rev = known.rev
+  if known.answered then
+    -- the clock may have moved on while git was asked
+    local at = claims.parse_time(M.clock()) or now
+    doc.as_of = claims.add_seconds("1970-01-01T00:00:00Z", known.answered)
+    doc.age = math.max(0, at - known.answered)
+  end
   return seal(doc, nil), nil
 end
 

@@ -19,6 +19,7 @@ export type TasksExport =
   | AgentAnswer
   | Next
   | WorkOrder
+  | ClaimsRefresh
   | Areas
   | ReleaseState
   | Finished
@@ -1050,6 +1051,37 @@ export type WorkOrder = Head & {
     waits_for?: string[];
   }[];
   incomplete: string[];
+};
+/**
+ * tasks.claims_refresh: how fresh the claims of other machines are, after asking `origin` for them when nobody did within the last minute. Only fetches, never pushes. Capability `claims_refresh`.
+ */
+export type ClaimsRefresh = Head & {
+  kind: "tasks.claims_refresh";
+  digest: Digest;
+  /**
+   * Does the vault share its claims (`claims.json`)? When not, nothing was asked and the fields below are absent; when it does, `reached` and `claims_rev` are there.
+   */
+  shared: boolean;
+  /**
+   * Why a `claims.json` that is there does not count.
+   */
+  problem?: string;
+  /**
+   * `origin` answered when it was last asked. False: what is known is from `as_of`.
+   */
+  reached?: boolean;
+  /**
+   * When `origin` last answered; absent when it never did.
+   */
+  as_of?: string;
+  /**
+   * The seconds since `as_of`.
+   */
+  age?: number;
+  /**
+   * A digest of the claims `origin` held then: another one means the claims of the tasks may have changed, whoever asked.
+   */
+  claims_rev?: string;
 };
 /**
  * tasks.areas: the areas of the vault with their open counts.

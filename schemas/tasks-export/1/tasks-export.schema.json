@@ -50,6 +50,9 @@
       "$ref": "#/$defs/WorkOrder"
     },
     {
+      "$ref": "#/$defs/ClaimsRefresh"
+    },
+    {
       "$ref": "#/$defs/Areas"
     },
     {
@@ -5438,6 +5441,24 @@
           "const": true
         }
       },
+      "unevaluatedProperties": false
+    },
+    "ClaimsRefresh": {
+      "description": "tasks.claims_refresh: how fresh the claims of other machines are, after asking `origin` for them when nobody did within the last minute. Only fetches, never pushes. Capability `claims_refresh`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "digest", "shared"],
+      "properties": {
+        "kind": { "const": "tasks.claims_refresh" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "shared": { "type": "boolean", "description": "Does the vault share its claims (`claims.json`)? When not, nothing was asked and the fields below are absent; when it does, `reached` and `claims_rev` are there." },
+        "problem": { "type": "string", "description": "Why a `claims.json` that is there does not count." },
+        "reached": { "type": "boolean", "description": "`origin` answered when it was last asked. False: what is known is from `as_of`." },
+        "as_of": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", "description": "When `origin` last answered; absent when it never did." },
+        "age": { "type": "integer", "minimum": 0, "description": "The seconds since `as_of`." },
+        "claims_rev": { "type": "string", "pattern": "^sha256:[0-9a-f]{16}$", "description": "A digest of the claims `origin` held then: another one means the claims of the tasks may have changed, whoever asked." }
+      },
+      "dependentRequired": { "reached": ["claims_rev"], "claims_rev": ["reached"], "as_of": ["age", "reached"], "age": ["as_of"] },
       "unevaluatedProperties": false
     },
     "WorkOrder": {

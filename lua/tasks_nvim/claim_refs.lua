@@ -18,6 +18,7 @@
 ---
 ---  - `enabled(root)`       does the vault share its claims
 ---  - `refresh(root, o)`    ask `origin` and bring the mirror up to date (never pushes)
+---  - `known(root)`         how old the mirror is, whether `origin` answered last, and a digest of what it holds
 ---  - `flush(root, o)`      also push what this clone has to say: new and renewed claims, given back ones, and the
 ---                          claims that ran out long ago, whoever made them
 ---  - `forget(root, id)`    note that a claim was given back here, for the next `flush`
@@ -170,14 +171,15 @@ end
 ---Run `fn` alone among the processes that bring this clone's mirror up to date.
 ---@param root string
 ---@param fn fun(): any, string|nil
+---@param wait_ms? integer  # How long to wait for the others (default `PUSH_MS`).
 ---@return any
 ---@return string|nil err
-local function alone(root, fn)
+local function alone(root, fn, wait_ms)
   local dir = mirror_dir(root)
   if not (require("tasks_nvim.claims").ensure_dir(root) and fsio.mkdirp(dir)) then
     return nil, "cannot make " .. dir
   end
-  return fsio.with_lock(dir .. "/sync", fn, { wait_ms = M.PUSH_MS })
+  return fsio.with_lock(dir .. "/sync", fn, { wait_ms = wait_ms or M.PUSH_MS })
 end
 
 -- ── what origin holds ────────────────────────────────────────────────────────
@@ -297,16 +299,38 @@ local function reconcile(root, remote)
   end
 end
 
+---When `origin` was last asked, whether it answered, and when it last did (seconds since 1970).
+---@param root string
+---@return integer|nil asked
+---@return boolean ok
+---@return integer|nil answered
+local function stamped(root)
+  local text = text_of(mirror_dir(root) .. "/asked") or ""
+  local at, word, last = text:match("^(%d+) (%a+) ?(%d*)")
+  local asked = tonumber(at) --[[@as integer|nil]]
+  if word == "ok" then
+    return asked, true, asked
+  end
+  return asked, false, tonumber(last) --[[@as integer|nil]]
+end
+
+---Note that `origin` was asked: `<when> ok`, or `<when> failed <when it last answered>`.
 ---@param root string
 ---@param err string|nil
 local function stamp(root, err)
-  put(mirror_dir(root) .. "/asked", ("%d %s\n"):format(os.time(), err and "failed" or "ok"))
+  local line = ("%d ok"):format(os.time())
+  if err then
+    local _, _, answered = stamped(root)
+    line = ("%d failed %s"):format(os.time(), answered or "")
+  end
+  put(mirror_dir(root) .. "/asked", vim.trim(line) .. "\n")
 end
 
 ---Ask `origin` for the claims and bring the mirror up to date. Never pushes. `max_age`: do nothing when that was tried
 ---within so many seconds (an `origin` that does not answer is not waited for at every command).
+---`wait_ms`: how long to wait for another process that is at it. `now`: the time `max_age` counts from.
 ---@param root string
----@param o? { max_age?: integer }
+---@param o? { max_age?: integer, wait_ms?: integer, now?: integer }
 ---@return boolean|nil ok  # nil: `origin` was not reached, the mirror is as it was
 ---@return string|nil err
 function M.refresh(root, o)
@@ -320,8 +344,8 @@ function M.refresh(root, o)
     if max_age <= 0 then
       return false
     end
-    local at = tonumber((text_of(mirror_dir(root) .. "/asked") or ""):match("^(%d+)"))
-    return at ~= nil and math.abs(os.time() - at) < max_age
+    local at = stamped(root)
+    return at ~= nil and math.abs((o and o.now or os.time()) - at) < max_age
   end
   if fresh() then
     return true, nil
@@ -331,22 +355,48 @@ function M.refresh(root, o)
       return true
     end
     local got, ferr = fetch(root, max_age > 0 and M.READ_MS or nil)
-    stamp(root, ferr)
-    if not got then
+    local remote
+    if got then
+      remote, ferr = refs(root)
+    end
+    if not remote then
+      stamp(root, ferr or "failed")
       return nil, ferr
     end
-    local remote, rerr = refs(root)
-    if not remote then
-      return nil, rerr
-    end
     reconcile(root, remote)
+    -- last: the mirror is as old as this says
+    stamp(root, nil)
     return true
-  end)
+  end, o and o.wait_ms)
   if not ok then
     problem = "the claims of other machines were not asked for: " .. tostring(err)
     return nil, err
   end
   return true, nil
+end
+
+---@class Tasks.ClaimsKnown
+---@field reached boolean     # `origin` answered when it was last asked.
+---@field answered? integer   # When it last answered, in seconds since 1970 (nil: never).
+---@field rev string          # A digest of the claims it held then: another one when a claim there changed.
+
+---What this clone knows of the claims on `origin`. Reads files only.
+---@param root string
+---@return Tasks.ClaimsKnown
+function M.known(root)
+  local _, reached, answered = stamped(root)
+  local files, parts = {}, {}
+  require("tasks_nvim.claims").files_in(mirror_dir(root), files)
+  local ids = vim.tbl_keys(files)
+  table.sort(ids)
+  for _, id in ipairs(ids) do
+    parts[#parts + 1] = id .. "\n" .. (text_of(files[id]) or "")
+  end
+  return {
+    reached = reached,
+    answered = answered,
+    rev = "sha256:" .. vim.fn.sha256(table.concat(parts, "\n")):sub(1, 16),
+  }
 end
 
 ---The commit `origin` held for a task when it was last asked.

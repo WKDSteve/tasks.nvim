@@ -387,7 +387,8 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   which is named in a `note:`) nothing is fetched or pushed, so a vault that must not be pushed simply has none. The
   file is not a key of `tasks-vault.json`, as an older engine refuses a vault whose marker has a key it does not know.
   `claim`, `unclaim`, `done` and every other command that ends or moves a claim tell `origin` at once; `list`, `show`
-  and `next` ask it when that was not done for a minute, `claim`, `unclaim` and `busy --fetch` always. The answer is kept in
+  and `next` ask it when that was not done for a minute, `claim`, `unclaim` and `busy --fetch` always; an app asks with
+  `claims_refresh` ([CONTRACT.md](CONTRACT.md)), at most once a minute for all processes of the clone. The answer is kept in
   `.claims/.origin/`, so reading a vault starts no git, and `set` or `done` go by what this machine last saw. A claim of
   another machine then counts like one of another worktree: it is shown, and it refuses a claim and a write. Of two
   machines that claim at once one is refused: a push names the commit it expects on `origin`. Passing a claim

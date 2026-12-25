@@ -67,6 +67,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks-export/1`: method `claims_refresh` (capability `claims_refresh`) asks `origin` for the claims of other machines, so an app
+  that stays open sees them. It only fetches, at most once a minute for all processes of a clone, and answers with the age of what is
+  known when `origin` cannot be reached. Spec `tasks_claims_refresh_spec`.
 - A learning path can be part of a plan: `plan:` and `phase:` in its frontmatter (`path-new --plan= --phase=`, `set <path> plan=…`,
   `path_new` / `path_set`; additive, capability `path_plan`). `plan:` and `project:` may stand together. The plan shows its
   learning paths with their progress apart from its tasks (`plan --plan=<id>`, `plans[].learning_paths` of the snapshot); an open

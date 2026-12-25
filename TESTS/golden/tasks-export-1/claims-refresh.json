@@ -1,0 +1,20 @@
+{
+  "age": 600,
+  "as_of": "2025-12-31T23:50:00Z",
+  "claims_rev": "sha256:e36414092a5dfd9f",
+  "digest": "sha256:92b8bc97f543db3c",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.claims_refresh",
+  "plugin": "tasks.nvim",
+  "reached": false,
+  "schema": 1,
+  "shared": true,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -11,7 +11,7 @@
 --- a request that is silently half-understood is worse than one that is refused. A request is at most 256 KiB.
 ---
 --- Read methods (`hello`, `snapshot`, `list`, `task`, `next`, `areas`, `finished`, `history`, `activity`, `links`, `groupings`, `waits`, `meetings`, `meeting`, `meeting_parse`, `contacts`, `contact`, `contacts_export`, `time_entries`, `time_export_ics`, `time_read_ics`, `reports`, `report`,
---- `paths`, `path`, `milestones`, `milestone`, `done_preview`) and the write door `ops`
+--- `paths`, `path`, `milestones`, `milestone`, `done_preview`), `claims_refresh` (asks `origin`, may take seconds) and the write door `ops`
 --- (`tasks_nvim.ops`: the fields of the request are its own, `null` is kept because it means "remove" in a patch).
 ---
 --- Not its job: building a document (`contract`), the command line (`cli`: `tasks call`, `--format=json`).
@@ -95,6 +95,12 @@ local methods = {
     },
     run = function(params, opts)
       return contract.order(params, opts)
+    end,
+  },
+  claims_refresh = {
+    params = {},
+    run = function(_, opts)
+      return contract.claims_refresh(opts)
     end,
   },
   work_order = {

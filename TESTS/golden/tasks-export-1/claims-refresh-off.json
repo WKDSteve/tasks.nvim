@@ -1,0 +1,16 @@
+{
+  "digest": "sha256:650b7c5a4acb1a06",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "kind": "tasks.claims_refresh",
+  "plugin": "tasks.nvim",
+  "schema": 1,
+  "shared": false,
+  "vault": {
+    "id": "vault"
+  }
+}
