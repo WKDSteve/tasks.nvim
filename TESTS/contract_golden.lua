@@ -2837,6 +2837,22 @@ G.cases = {
       return '{"params":{"n":1,"model":"sonnet"}}'
     end,
   },
+  -- what suits a machine of the user's file (capability `next_machine`), every other open task with its reason
+  {
+    name = "next-machine",
+    method = "next",
+    fresh = true,
+    machines_file = '{"version":1,"public_areas":["lib.nvim"],"private_areas":["gone.nvim"],"machines":['
+      .. '{"id":"box1","label":"Box","role":"private","systems":["linux"]}]}',
+    request = function(root)
+      local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/tasks/for-windows.md", "wb"))
+      fh:write(
+        "---\ntitle: For Windows\nstatus: open\nactor: cdx\ntags: [needs-windows]\ncreated: 2026-01-01\nupdated: 2026-01-01\n---\n\nText.\n"
+      )
+      fh:close()
+      return '{"params":{"n":1,"machine":"box1","why":true}}'
+    end,
+  },
   {
     name = "finished-model",
     method = "finished",
@@ -3863,7 +3879,7 @@ end
 
 ---The readable canonical text of one case.
 ---@param root string
----@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil, rules_vault: (fun(root: string): string)|nil, repo_bases: (fun(root: string): string[])|nil, config_lists: table|nil }
+---@param case { method: string, request: string|(fun(root: string): string)|nil, fresh: boolean|nil, machines_file: string|nil, rules_vault: (fun(root: string): string)|nil, repo_bases: (fun(root: string): string[])|nil, config_lists: table|nil }
 ---@param build? fun(): string  # Makes a vault of its own, for a case that writes.
 ---@return string
 function G.render(root, case, build)
@@ -3882,6 +3898,14 @@ function G.render(root, case, build)
   local config = require("tasks_nvim.config")
   local staleness_cfg = vim.deepcopy(config.get().staleness or {})
   return G.fixed(function()
+    -- the user's file about their machines, of the case's own (never the one of this machine)
+    local machines_file = case.machines_file and vim.fn.tempname() or nil
+    if machines_file then
+      local fh = assert(io.open(machines_file, "wb"))
+      fh:write(case.machines_file)
+      fh:close()
+      vim.env.TASKS_MACHINES_FILE = machines_file
+    end
     if case.config_lists then
       config.merge({ lists = case.config_lists })
     end
@@ -3898,6 +3922,10 @@ function G.render(root, case, build)
       time = G.time,
       repos_dir = root .. "/no-checkouts",
     })
+    if machines_file then
+      vim.env.TASKS_MACHINES_FILE = nil
+      os.remove(machines_file)
+    end
     if bases then
       config.merge({ lists = {}, staleness = { repo_bases = staleness_cfg.repo_bases or {} } })
     end

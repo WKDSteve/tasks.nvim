@@ -1,0 +1,115 @@
+{
+  "alternatives": [],
+  "cdx": [],
+  "digest": "sha256:8df658953c7f0664",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "freed": [],
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.next",
+  "machine": {
+    "id": "box1",
+    "label": "Box"
+  },
+  "machine_notes": [
+    "tasks/machines.json: private_areas 'gone.nvim' matches no area of the vault"
+  ],
+  "no_system": 1,
+  "omitted": [
+    {
+      "count": 4,
+      "reason": "private_area"
+    },
+    {
+      "count": 1,
+      "reason": "system"
+    },
+    {
+      "count": 9,
+      "reason": "actor"
+    }
+  ],
+  "omitted_tasks": [
+    {
+      "id": "cascade.nvim/eta",
+      "reason": "private_area"
+    },
+    {
+      "id": "cascade.nvim/iota",
+      "reason": "private_area"
+    },
+    {
+      "id": "cascade.nvim/theta",
+      "reason": "private_area"
+    },
+    {
+      "id": "cascade.nvim/zeta",
+      "reason": "private_area"
+    },
+    {
+      "id": "lib.nvim/for-windows",
+      "reason": "system"
+    },
+    {
+      "id": "lib.nvim/alpha-twin",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/beta",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/broken",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/cyc-a",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/cyc-b",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/delta",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/epsilon",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/gamma",
+      "reason": "actor"
+    },
+    {
+      "id": "lib.nvim/order-a",
+      "reason": "actor"
+    }
+  ],
+  "open": {
+    "area": 0,
+    "vault": 15
+  },
+  "plugin": "tasks.nvim",
+  "ready": {
+    "area": 0,
+    "vault": 1
+  },
+  "schema": 1,
+  "task": {
+    "effort": "S",
+    "id": "lib.nvim/alpha",
+    "prio": 1,
+    "reason": "vault",
+    "status": "open",
+    "title": "Alpha \u003cscript>alert(1)\u003c/script> & \"quotes\" \\ slash"
+  },
+  "vault": {
+    "id": "vault"
+  }
+}

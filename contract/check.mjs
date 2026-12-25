@@ -579,6 +579,38 @@ function readSnapshot(doc) {
   }
 }
 
+// ---- 6. the user's file about their machines (schemas/tasks-machines/1)
+{
+  const dir = path.join(repo, "schemas/tasks-machines/1");
+  const read = (name) =>
+    JSON.parse(fs.readFileSync(path.join(dir, name), "utf8"));
+  const mvalidate = new Ajv2020({ strict: true, allErrors: true }).compile(
+    read("tasks-machines.schema.json"),
+  );
+  report(mvalidate(read("example.json")), "machines example.json is valid");
+  const one = { id: "box1", role: "private", systems: ["linux"] };
+  const file = (m, more = {}) => ({ version: 1, machines: [m], ...more });
+  report(mvalidate(file(one)), "a machine with the three required keys is valid");
+  const bad = {
+    "an unknown key": file(one, { colour: "red" }),
+    "a misspelt key of a machine": file({ ...one, not_area: ["x"] }),
+    "a newer version": { ...file(one), version: 2 },
+    "no version": { machines: [] },
+    "an id in capitals": file({ ...one, id: "BOX1" }),
+    "the reserved id here": file({ ...one, id: "here" }),
+    "an address as a name": file({ ...one, names: ["192.0.2.7"] }),
+    "an unknown role": file({ ...one, role: "server" }),
+    "an unknown system": file({ ...one, systems: ["beos"] }),
+    "no system": file({ ...one, systems: [] }),
+    "a word for private": file({ ...one, private: "yes" }),
+    "a path as an area": file({ ...one, areas: ["../x"] }),
+    "an unknown effort": file({ ...one, max_effort: "XXL" }),
+  };
+  for (const [name, doc] of Object.entries(bad)) {
+    report(!mvalidate(doc), `machines schema refuses ${name}`);
+  }
+}
+
 // ---- 4. the generated TypeScript
 const types = await compile(schema, "TasksExport", {
   additionalProperties: false,

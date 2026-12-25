@@ -590,13 +590,17 @@ end
 ---@param not_category string[]|nil
 ---@param not_tag string[]|nil  # `--no-tag`: not a parameter of the contract, an option of the call
 ---@return integer
-function M.next_json(ctx, area, count, actor, not_category, not_tag, want_model)
+---@param machine string|nil
+---@param why boolean|nil
+function M.next_json(ctx, area, count, actor, not_category, not_tag, want_model, machine, why)
   local doc, err = contract.next({
     area = area,
     actor = actor,
     n = count - 1,
     not_category = not_category,
     model = want_model,
+    machine = machine,
+    why = why,
   }, { root = ctx.eo.root, not_tag = not_tag })
   return emit(ctx, doc, err)
 end

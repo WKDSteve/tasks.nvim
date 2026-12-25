@@ -1411,6 +1411,35 @@ export type Next = Head & {
    */
   left_out_model?: number;
   /**
+   * The machine the request asked for (its id in the user's file about their machines). Only with `machine` in the request; capability `next_machine`.
+   */
+  machine?: {
+    id: string;
+    label: string;
+  };
+  /**
+   * How many open tasks the machine is not offered, per reason, in the order the reasons are asked. Only with `machine`.
+   */
+  omitted?: {
+    reason: OmitReason;
+    count: number;
+  }[];
+  /**
+   * The same tasks one by one. Only with `why`. It names tasks of private areas: for this machine, not to be sent.
+   */
+  omitted_tasks?: {
+    id: string;
+    reason: OmitReason;
+  }[];
+  /**
+   * How many of the offered tasks name no system they need (`needs-windows`, `needs-linux`, `needs-macos`). Only with `machine`.
+   */
+  no_system?: number;
+  /**
+   * What looks wrong in the file about the machines, like a pattern that matches no area; absent when nothing does.
+   */
+  machine_notes?: string[];
+  /**
    * Present when there is no task to start: which kind of nothing it is. `all_done` is only said when nothing is open at all.
    */
   empty?: {
@@ -1430,6 +1459,26 @@ export type Next = Head & {
   };
   incomplete: string[];
 };
+/**
+ * Why a machine is not offered an open task: the first that holds. `excluded` is what the request itself left out.
+ */
+export type OmitReason =
+  | "private_area"
+  | "area"
+  | "workstation_only"
+  | "not_on_workstation"
+  | "system"
+  | "actor"
+  | "parked"
+  | "blocked"
+  | "decision"
+  | "claimed"
+  | "doing"
+  | "later"
+  | "effort"
+  | "effort_unknown"
+  | "model"
+  | "excluded";
 /**
  * tasks.work_order: the open tasks of an area in the order to work through them, and apart what cannot be started. Computed, stored nowhere; a place set by hand is the `order` of a task (`reorder`). Capability `work_order`.
  */

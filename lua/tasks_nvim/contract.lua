@@ -151,6 +151,7 @@ M.CAPABILITIES = {
   "move_area_preview",
   "move_versions",
   "next",
+  "next_machine",
   "next_not_category",
   "node_note",
   "node_result",
@@ -2828,7 +2829,9 @@ end
 ---one of those tags out; the document does not count them.
 ---`model` (one family or `none`, capability `task_model`) offers only the tasks recommended for it or without a
 ---recommendation (`none`: only without), unlike `list`.
----@param params? { n?: integer, actor?: string, area?: string, not_category?: string[], model?: string }
+---`machine` (an id of the user's file about their machines, a host name or `here`; capability `next_machine`) offers what
+---suits that machine; `why` names every other open task with its reason.
+---@param params? { n?: integer, actor?: string, area?: string, not_category?: string[], model?: string, machine?: string, why?: boolean }
 ---@param opts? { root?: string, not_tag?: string[] }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -2886,16 +2889,23 @@ function M.next(params, opts)
     return nil,
       { code = "not_found", message = "unknown area: " .. tostring(params.area), retryable = false }
   end
+  if params.why and params.machine == nil then
+    return nil, { code = "invalid_argument", message = "why needs a machine", retryable = false }
+  end
   local pick, err = next_pick.pick_from_vault({
     root = root,
     area = params.area,
     actor = params.actor,
     not_category = params.not_category,
     model = want_model,
+    machine = params.machine,
     not_tag = opts and opts.not_tag,
     n = params.n,
   })
   if not pick then
+    if type(err) == "table" then
+      return nil, { code = err.code, message = err.message, retryable = false }
+    end
     return nil, err
   end
   local doc = M.head("tasks.next", root)
@@ -2917,6 +2927,20 @@ function M.next(params, opts)
   doc.left_out = (pick.left_out or 0) > 0 and pick.left_out or nil
   -- ready tasks left out by `model` (capability `task_model`): "nothing ready" is another answer than "for other models"
   doc.left_out_model = (pick.left_out_model or 0) > 0 and pick.left_out_model or nil
+  -- what suits a machine (capability `next_machine`); a document without a machine reads as before
+  if pick.machine then
+    doc.machine =
+      json.object({ id = pick.machine.rights.id, label = clip(pick.machine.rights.label, 80) })
+    doc.omitted =
+      vim.tbl_map(json.object, require("tasks_nvim.plan_view").omitted_counts(pick.omitted))
+    doc.no_system = pick.no_system or 0
+    if params.why then
+      doc.omitted_tasks = vim.tbl_map(json.object, pick.omitted)
+    end
+    if #(pick.file_notes or {}) > 0 then
+      doc.machine_notes = pick.file_notes
+    end
+  end
   if pick.empty then
     doc.empty = json.object({
       kind = pick.empty.kind,

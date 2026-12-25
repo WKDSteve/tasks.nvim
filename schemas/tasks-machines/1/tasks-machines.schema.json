@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/WKDSteve/tasks.nvim/schemas/tasks-machines/1/tasks-machines.schema.json",
+  "title": "tasks-machines/1",
+  "description": "The user's own file about what each of their machines may be given (`$TASKS_MACHINES_FILE`, else `<config>/tasks/machines.json`), read by `tasks next --machine=<id>`. It lies outside the vault. An unknown key or another version refuses the whole file (fail closed). Not said here, but held by the engine: an id or a name belongs to one machine only, whatever its case.",
+  "type": "object",
+  "required": ["version", "machines"],
+  "properties": {
+    "version": { "const": 1, "description": "Version of this file format." },
+    "public_areas": {
+      "$ref": "#/$defs/Patterns",
+      "description": "The areas that are public. Every other area is private."
+    },
+    "private_areas": {
+      "$ref": "#/$defs/Patterns",
+      "description": "Areas taken out of `public_areas` again; wins always, whatever the case."
+    },
+    "machines": {
+      "type": "array",
+      "maxItems": 50,
+      "items": { "$ref": "#/$defs/Machine" }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "Patterns": {
+      "type": "array",
+      "maxItems": 200,
+      "items": {
+        "type": "string",
+        "maxLength": 100,
+        "pattern": "^[A-Za-z0-9_.*?-]+$"
+      }
+    },
+    "Machine": {
+      "type": "object",
+      "required": ["id", "role", "systems"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "not": { "enum": ["here", "none"] },
+          "description": "The id of the machine in `testing machines`."
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "The name shown (default: the id)."
+        },
+        "names": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "string",
+            "maxLength": 63,
+            "pattern": "^[A-Za-z0-9_-]+$"
+          },
+          "description": "Host names of the same machine, as claims and `worked_on` write them. Never an address, no domain."
+        },
+        "role": {
+          "enum": ["workstation", "private"],
+          "description": "Decides about the tags `on-workstation` and `not-on-workstation`."
+        },
+        "systems": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "enum": ["windows", "linux", "macos"] },
+          "description": "The systems a task can run on there (Windows with WSL: both)."
+        },
+        "vault": {
+          "type": "boolean",
+          "description": "It has the vault and takes its tasks itself (default false)."
+        },
+        "private": {
+          "type": "boolean",
+          "description": "It may have tasks of private areas (default false)."
+        },
+        "areas": {
+          "$ref": "#/$defs/Patterns",
+          "description": "The areas it may have (default: all; an empty list: none)."
+        },
+        "not_areas": {
+          "$ref": "#/$defs/Patterns",
+          "description": "Areas it may never have; wins always, whatever the case."
+        },
+        "max_effort": {
+          "type": "string",
+          "pattern": "^(XS|S|M|L|XL|[0-9]+d|[0-9]*\\.[0-9]+d)$",
+          "description": "The biggest task it gets; a task without an effort is not offered then."
+        },
+        "models": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "maxLength": 64,
+            "pattern": "^[A-Za-z0-9._:-]+$"
+          },
+          "description": "The model families that run there (default: all)."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -350,7 +350,11 @@ return function(H)
     -- `--not-category` serves a client (the app hides learning tasks), `--no-tag` a script that hides the acceptance
     -- lists; the editor's `:Tasks next` is the human's own ask (the dashboard's `f` menu has `no-tag`)
     -- `--model` is an agent's ask for the tasks that suit it
-    ["next"] = { composer = {}, cli = { "by", "format", "model", "no-tag", "not-category" } },
+    -- `--machine`, `--why` and `--json` are for whoever hands tasks to a pool of machines, from a shell or an app
+    ["next"] = {
+      composer = {},
+      cli = { "by", "format", "json", "machine", "model", "no-tag", "not-category", "why" },
+    },
     ["plan"] = { composer = { "force", "list", "to" }, cli = { "stale-refs" } },
     ["quickwins"] = {
       composer = { "force", "phase", "to" },

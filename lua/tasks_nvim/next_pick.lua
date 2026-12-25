@@ -46,12 +46,23 @@ local M = {}
 ---@field not_category? string[]                # Ready tasks of one of these categories are left out (`model.categories`).
 ---@field not_tag? string[]                     # Ready tasks carrying one of these tags are left out (`--no-tag`).
 ---@field model? string                         # A model family or `none`: offer only the tasks recommended for it or without a recommendation (`none`: only without).
+---@field machine? Tasks.NextMachine            # Offer what suits this machine, and say of every other open task why not.
 ---@field n? integer                            # Runners-up to return (default 2).
 ---@field cdx? integer                          # Tasks for an AI session to list apart (default 3).
 ---@field unlisted? integer                     # Tasks of a status nobody knows (see `NextEmpty.unlisted`).
 ---@field unreadable? integer                   # Folders that could not be read (the answer may be incomplete).
 
+---@class Tasks.NextMachine
+---@field rights Tasks.MachineRights
+---@field forbids fun(task: Tasks.Task): string|nil  # Why this machine may never have the task.
+---@field misfit fun(task: Tasks.Task): string|nil   # Why a task that could start does not suit it.
+---@field private_text? fun(...: string|nil): boolean  # For a list to send: whether a text names a private area (`next_list`).
+
 ---@class Tasks.NextPick
+---@field machine? Tasks.NextMachine            # The machine that was asked for (`pick_from_vault` only).
+---@field omitted? { id: string, reason: string }[]  # With `machine`: every open task not offered, by the order of the reasons, then the id.
+---@field no_system? integer                    # With `machine`: how many of the offered tasks name no system they need.
+---@field file_notes? string[]                  # With `machine`: what looks wrong in the file about the machines.
 ---@field task? Tasks.Task
 ---@field reason? "freed"|"area"|"vault"
 ---@field alternatives Tasks.Task[]
@@ -94,6 +105,41 @@ local function wanted(task, want)
     return who == want
   end
   return who ~= "cdx"
+end
+
+---Why a machine is not offered a task: the first reason that holds (`machine_rights.REASONS`), nil when it may start.
+---What is claimed is being worked on, also by the caller; what is `doing` without a claim is somebody's as well.
+---@param node Tasks.PlanNode
+---@param opts Tasks.NextOpts
+---@return string|nil reason
+function M.why_not(node, opts)
+  local task, machine = node.task, opts.machine --[[@as Tasks.NextMachine]]
+  local forbidden = machine.forbids(task)
+  if forbidden then
+    return forbidden
+  end
+  if not wanted(task, opts.actor or "cdx") then
+    return "actor"
+  end
+  if task.status == "parked" then
+    return "parked"
+  end
+  if #node.open_blockers > 0 or node.in_cycle or task.status == "blocked" then
+    return "blocked"
+  end
+  if task.status == "decision" then
+    return "decision"
+  end
+  if (opts.foreign and opts.foreign[task.id]) or (opts.own and opts.own[task.id]) then
+    return "claimed"
+  end
+  if task.status == "doing" then
+    return "doing"
+  end
+  if model.not_started(task, opts.today or model.today()) then
+    return "later"
+  end
+  return machine.misfit(task)
 end
 
 ---@param opts Tasks.NextOpts
@@ -198,7 +244,37 @@ function M.pick(opts)
 
   ---@type Tasks.Task[]
   local candidates = {}
-  for _, id in ipairs(built.ready) do
+  if opts.machine then
+    -- for a machine every open task is offered or gets one reason
+    result.omitted = {}
+    for _, id in ipairs(built.ids) do
+      local task = built.nodes[id].task
+      local reason = M.why_not(built.nodes[id], opts)
+      if not reason and (left_out(task) or tag_left_out(task) or other_model(task)) then
+        reason = "excluded"
+      end
+      if reason then
+        result.omitted[#result.omitted + 1] = { id = id, reason = reason }
+      else
+        candidates[#candidates + 1] = task
+        result.ready.vault = result.ready.vault + 1
+        if home_set and home_set[task.area] then
+          result.ready.area = result.ready.area + 1
+        end
+      end
+    end
+    local rank = {}
+    for i, reason in ipairs(require("tasks_nvim.machine_rights").REASONS) do
+      rank[reason] = i
+    end
+    table.sort(result.omitted, function(a, b)
+      if a.reason ~= b.reason then
+        return rank[a.reason] < rank[b.reason]
+      end
+      return a.id < b.id
+    end)
+  end
+  for _, id in ipairs(opts.machine and {} or built.ready) do
     local node = built.nodes[id]
     if model.not_started(node.task, opts.today or model.today()) then
       -- free of blockers, but "the earliest day to begin" is still ahead: not offered, counted
@@ -288,6 +364,13 @@ function M.pick(opts)
     for i = 2, math.min(#candidates, 1 + (opts.n or 2)) do
       result.alternatives[#result.alternatives + 1] = candidates[i]
     end
+    if opts.machine then
+      local needs = require("tasks_nvim.machine_rights").needs
+      result.no_system = #needs(top) == 0 and 1 or 0
+      for _, t in ipairs(result.alternatives) do
+        result.no_system = result.no_system + (#needs(t) == 0 and 1 or 0)
+      end
+    end
     return result
   end
 
@@ -359,12 +442,67 @@ function M.due_reminders(open, finished, today)
   return out
 end
 
+---What `pick` needs to know about the machine a caller names.
+---@param opts { root?: string, machine?: string, sending?: boolean }
+---@return Tasks.NextMachine|nil
+---@return Tasks.MachineError|nil err
+---@return string[]|nil notes
+function M.for_machine(opts)
+  local machine_rights = require("tasks_nvim.machine_rights")
+  local file, err = machine_rights.load()
+  if not file then
+    return nil, err
+  end
+  local rights
+  rights, err = machine_rights.find(file, opts.machine)
+  if not rights then
+    return nil, err
+  end
+  local root = vault.root(opts)
+  local areas = root and vault.area_names(root) or {}
+  local private_text = opts.sending and require("tasks_nvim.next_list").private_text(file, areas)
+    or nil
+  return {
+    rights = rights,
+    private_text = private_text,
+    forbids = function(task)
+      if private_text then
+        if not file.is_public(task.area) then
+          return "private_area"
+        end
+        if
+          private_text(task.slug, task.title, require("tasks_nvim.next_list").plain(task.title))
+        then
+          return "private_text"
+        end
+      end
+      return machine_rights.forbids(rights, file, task)
+    end,
+    misfit = function(task)
+      return machine_rights.misfit(rights, task)
+    end,
+  },
+    nil,
+    machine_rights.idle_patterns(file, rights, areas)
+end
+
 ---The same over the vault on disk: every open task, the finished ids looked up in the Backlogs when needed.
----@param opts { root?: string, by?: string, done?: { id: string, area: string }, area?: string, actor?: string, not_category?: string[], not_tag?: string[], model?: string, n?: integer, cdx?: integer, today?: string, reminders?: boolean }
+---`machine` (an id, a host name or `here`) asks for what suits that machine (`machine_rights`): the ready tasks of the
+---queue `actor` (default `cdx`) and the reason for every other one. `sending` is for a list that leaves this machine:
+---nothing private in it, whatever the machine may have (`next_list`).
+---@param opts { root?: string, by?: string, done?: { id: string, area: string }, area?: string, actor?: string, not_category?: string[], not_tag?: string[], model?: string, machine?: string, sending?: boolean, n?: integer, cdx?: integer, today?: string, reminders?: boolean }
 ---@return Tasks.NextPick|nil result
----@return string|nil err
+---@return Tasks.MachineError|string|nil err  # A table for a machine nobody knows and a file that is refused.
 function M.pick_from_vault(opts)
   local scan = require("tasks_nvim.scan")
+  local for_machine, notes
+  if opts.machine ~= nil then
+    local err
+    for_machine, err, notes = M.for_machine(opts)
+    if not for_machine then
+      return nil, err
+    end
+  end
   local all, errors = scan.all({ root = opts.root })
   if not all then
     return nil, tostring(errors)
@@ -414,9 +552,12 @@ function M.pick_from_vault(opts)
     not_category = opts.not_category,
     not_tag = opts.not_tag,
     model = opts.model,
+    machine = for_machine,
     n = opts.n,
     cdx = opts.cdx,
   })
+  result.machine = for_machine
+  result.file_notes = notes
   result.held = held
   -- A folder that could not be read means the answer may be incomplete, in particular an "all done".
   if type(errors) == "table" and #errors > 0 then

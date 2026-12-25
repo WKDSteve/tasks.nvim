@@ -328,6 +328,12 @@ commands:
                                           recommendation; none: only without; unlike `list --model`, which is exact)
                                           (--not-category: leave the ready tasks of these categories out, e.g. learning;
                                           --no-tag: leave the ready tasks carrying one of these tags out, e.g. needs-live-test)
+  next [<area>] --machine=<id>|here [--n=8] [--why] [--format=text|json|list]   the ready tasks that suit one of your
+                                          machines (--actor: cdx unless you say another), by the file
+                                          $TASKS_MACHINES_FILE, else <config>/tasks/machines.json; claimed tasks are left out;
+                                          --why: every other open task with the reason; --json: --format=json;
+                                          --format=list: a list to send to a machine without the vault, never with anything
+                                          of an area that is not public
   call <method> [--params=<json>|-] [--pretty]   the machine contract (tasks-export/1): hello, snapshot, list, task, next,
                                           areas, done_preview and ops (the write door); `-` reads the JSON from stdin; the document
                                           on stdout, a tasks.error on failure (exit 1, 2 for a bad request)
@@ -789,7 +795,10 @@ local SPECS = {
     },
     flag = { "blocked", "stale-refs", "unestimated", "by-actor", "paths" },
   },
-  next = { value = { "n", "actor", "format", "by", "not-category", "no-tag", "model" }, flag = {} },
+  next = {
+    value = { "n", "actor", "format", "by", "not-category", "no-tag", "model", "machine" },
+    flag = { "why", "json" },
+  },
   ["plan-new"] = {
     value = {
       "areas",
@@ -4610,7 +4619,9 @@ commands["next"] = function(ctx)
   if not ok then
     return 2
   end
-  local count = 3
+  local machine = ctx.args.opt.machine --[[@as string|nil]]
+  local why = ctx.args.opt.why == true
+  local count = machine and 8 or 3
   if ctx.args.opt.n then
     local n, nerr = to_int(ctx.args.opt.n --[[@as string]], "--n")
     if not n or n < 1 then
@@ -4624,9 +4635,21 @@ commands["next"] = function(ctx)
     ctx.warn("error: unknown actor in --actor: " .. actor .. " (expected cdx, me, pair or none)")
     return 2
   end
-  local format = ctx.args.opt.format or "text"
-  if format ~= "text" and format ~= "json" then
-    ctx.warn("error: --format must be text or json")
+  local format = ctx.args.opt.format or (ctx.args.opt.json and "json") or "text"
+  if ctx.args.opt.json and format ~= "json" then
+    ctx.warn("error: --json is --format=json: give one of them")
+    return 2
+  end
+  if format ~= "text" and format ~= "json" and not (format == "list" and machine) then
+    ctx.warn("error: --format must be text or json, with --machine also list")
+    return 2
+  end
+  if why and not machine then
+    ctx.warn("error: --why needs --machine")
+    return 2
+  end
+  if why and format == "list" then
+    ctx.warn("error: --why names private tasks: not in a list to send")
     return 2
   end
   if ctx.eo.today ~= nil and not model.is_date(ctx.eo.today) then
@@ -4662,26 +4685,52 @@ commands["next"] = function(ctx)
     end
   end
   if format == "json" then
-    return contract_cli.next_json(ctx, area, count, actor, not_category, not_tag, want_model)
+    return contract_cli.next_json(
+      ctx,
+      area,
+      count,
+      actor,
+      not_category,
+      not_tag,
+      want_model,
+      machine,
+      why or nil
+    )
   end
   local pick, err = next_pick.pick_from_vault({
     root = ctx.eo.root,
     today = ctx.eo.today,
-    reminders = true,
+    -- the reminders are for the person here, not for a machine
+    reminders = machine == nil,
     area = area,
     actor = actor,
     not_category = not_category,
     not_tag = not_tag,
     model = want_model,
+    machine = machine,
+    sending = format == "list",
     n = count - 1,
     by = ctx.args.opt.by --[[@as string|nil]],
   })
   if not pick then
-    ctx.warn("error: " .. tostring(err))
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
     return 1
   end
-  for _, line in ipairs(plan_view.next_lines(pick)) do
-    ctx.say(line)
+  for _, note in ipairs(pick.file_notes or {}) do
+    ctx.warn("warn: " .. note)
+  end
+  if format == "list" then
+    for _, line in ipairs(require("tasks_nvim.next_list").lines(pick)) do
+      ctx.say(line)
+    end
+    -- for whoever sends it: not a part of the list
+    for _, e in ipairs(plan_view.omitted_counts(pick.omitted)) do
+      ctx.warn(("left out: %d %s"):format(e.count, e.reason))
+    end
+  else
+    for _, line in ipairs(plan_view.next_lines(pick, why)) do
+      ctx.say(line)
+    end
   end
   for _, e in ipairs(pick.incomplete or {}) do
     ctx.warn("warn: cannot read directory " .. e .. " (the answer may be incomplete)")

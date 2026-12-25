@@ -59,6 +59,7 @@ return function(H)
     TASKS_TRUST_VAULT_LINT = decoy .. "/lint",
     TASKS_FRECENCY_FILE = decoy .. "/frecency.json",
     TASKS_LISTS_FILE = decoy .. "/lists.json",
+    TASKS_MACHINES_FILE = decoy .. "/machines.json",
     TASKS_PARSE_CACHE = decoy .. "/parse-switch",
     TASKS_PARSE_CACHE_DIR = decoy .. "/parse",
     TASKS_PUSH_SYNC = decoy .. "/sync",

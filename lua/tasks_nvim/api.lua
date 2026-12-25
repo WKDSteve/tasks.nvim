@@ -171,6 +171,8 @@ local methods = {
       area = "string",
       not_category = "string_list",
       model = "string",
+      machine = "string",
+      why = "boolean",
     },
     run = function(params, opts)
       return contract.next(params, opts)

@@ -854,6 +854,7 @@ document does not count them (`left_out` stays the count of `not_category`: `--n
 `tasks next --model=sonnet` (and `model` of the contract) offers only the ready tasks recommended for that family **or**
 without a recommendation (`model:`); `--model=none` only those without. This differs from `list --model`, which is exact.
 The text answer says how many it left out (`left_out: N ready task(s) recommended for another model (--model)`).
+`tasks next --machine=<id>` asks for one of your machines instead of for you: see [ENGINE.md](ENGINE.md#next-machine).
 When there is nothing, the answer says which kind of nothing: **never** "all done" while work is only waiting
 ("Nothing can be started. Still open: 4 for you, 6 blocked, 3 parked."). Parked tasks that name what they wait for are
 broken down: "30 parked (25 waiting for mac, 3 for licence)".

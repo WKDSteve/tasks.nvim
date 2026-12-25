@@ -686,10 +686,27 @@ function M.ids(plan, opts)
   return vim.deepcopy(opts.ready_only and plan.ready or plan.ids)
 end
 
+---How many tasks were left out per reason, in the order of the reasons.
+---@param omitted { id: string, reason: string }[]  # Sorted by reason (`next_pick`).
+---@return { reason: string, count: integer }[]
+function M.omitted_counts(omitted)
+  local out = {}
+  for _, e in ipairs(omitted) do
+    local last = out[#out]
+    if last and last.reason == e.reason then
+      last.count = last.count + 1
+    else
+      out[#out + 1] = { reason = e.reason, count = 1 }
+    end
+  end
+  return out
+end
+
 ---The best ready tasks as lines for `next`: `id <tab> title`, the reason first for the top one.
 ---@param pick Tasks.NextPick
 ---@return string[] lines
-function M.next_lines(pick)
+---@param why? boolean  # With a machine: a line per task that is not offered, else the numbers per reason.
+function M.next_lines(pick, why)
   local out = {}
   local held = pick.held or {}
   -- a claimed task is being worked on: the line says whose claim until when, in a cell at the end
@@ -750,8 +767,30 @@ function M.next_lines(pick)
       pick.left_out_tag
     )
   end
+  if pick.omitted then
+    for _, e in ipairs(why and pick.omitted or {}) do
+      out[#out + 1] = ("omitted: %s\t%s"):format(fsio.clean(e.id), e.reason)
+    end
+    if not why and #pick.omitted > 0 then
+      local parts = {}
+      for _, e in ipairs(M.omitted_counts(pick.omitted)) do
+        parts[#parts + 1] = ("%s %d"):format(e.reason, e.count)
+      end
+      out[#out + 1] = ("omitted: %d open task(s): %s (--why names them)"):format(
+        #pick.omitted,
+        table.concat(parts, ", ")
+      )
+    end
+    if (pick.no_system or 0) > 0 then
+      out[#out + 1] = ("no-system: %d of the %d offered name no system they need (needs-windows, needs-linux, needs-macos)"):format(
+        pick.no_system,
+        1 + #pick.alternatives
+      )
+    end
+  end
   if pick.empty then
-    out[#out + 1] = "empty: " .. M.empty_text(pick.empty)
+    out[#out + 1] = "empty: "
+      .. (pick.omitted and "nothing here suits this machine now" or M.empty_text(pick.empty))
   end
   local reminders = pick.reminders
   if reminders then

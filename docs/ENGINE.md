@@ -39,6 +39,8 @@ lua/tasks_nvim/
 ├── plan_view.lua   a plan as Markdown / tsv / ids, the next-task texts
 ├── estimate.lua  sums of effort and value that name what is missing (pure)
 ├── next_pick.lua the best ready task, the reason, the honest empty answers (pure)
+├── machine_rights.lua what each of the user's machines may be given (their own file)
+├── next_list.lua the list to send to a machine without the vault, nothing private in it
 ├── batch.lua     several `set` / `done` steps with one index write per area; `release` of a `waits_for` key
 ├── waits.lua     what the parked tasks wait for: counts per `waits_for` key, the texts, the release steps (pure)
 ├── soft.lua      the one probe for soft dependencies (mdview, snacks, cascade, ...)
@@ -96,6 +98,8 @@ TESTS/              specs (run with scripts/test.sh, i.e. testing.nvim)
 | `tasks_nvim.lists` | Named lists: `normalize(name, def)` checks a definition with `filter_opts.parse` / `model.parse_sort` and names the list in every complaint; `resolve` gives the `Tasks.Filter`, the sort order and the area; `all` / `get` merge the sources (built in, saved, `setup({ lists })`, the later one wins by name, shadowing and rejected lists come back as notes); `save` / `delete` / `rename` change only the saved file (`stdpath("state")/tasks/lists.json`, atomic, never written over an unreadable or corrupt file); `from_filter` turns the dashboard's live filter into a definition (the quick-win bounds become `quick_win = true`); `words` prints a list as option words. | `normalize`, `resolve`, `all`, `get`, `save`, `delete`, `rename`, `from_filter`, `words`, `path` |
 | `tasks_nvim.quick_wins` | The quick-win report, pure: `build` groups the quick wins (best roi first), the small tasks without a value and the valuable tasks without an effort; `tsv`, `ids` and `markdown` (every cell through `fsio.md_cell`, an optional file column, `by_actor`) render it; `write` is the only function that touches the disk (a file this command did not generate is never replaced). The rule itself is `estimate.is_quick_win`. | `build`, `tsv`, `ids`, `markdown`, `write` |
 | `tasks_nvim.next_pick` | What to start next, pure: candidates are what `plan` calls ready; freed by the finished task, then area, then vault; status, effective prio, roi, effort, id. Tasks written `cdx` are listed apart unless that queue is asked for. An empty answer says which kind (`all_done` only when nothing is open at all, `nothing_startable` with counts, `only_cdx`). | `pick`, `pick_from_vault` |
+| `tasks_nvim.machine_rights` | The user's file about their machines (`load`, `validate`, `find`) and whether a task suits one: `forbids` (its rights), `misfit` (size, model); the reasons in `REASONS`. See [The next tasks for a machine](#next-machine). |
+| `tasks_nvim.next_list` | The list of next tasks to send to a machine without the vault, with nothing private in it: `private_text` (does a text name a private area or a machine), `lines`. |
 | `tasks_nvim.done_flow` | The one entry for finishing a task: `run(id, opts)` calls `mutate.done` and returns `{ done, steps_ticked, freed, plans_closed, docs_refreshed, notes, next }`. The `:Tasks done` command, the dashboard (through `batch.done_many`) and the CLI call only this. `preview(id, opts)` is the same finish worked out and not written (`mutate.done_preview`: target path, README row, the steps it would tick, the plan it would close, the tasks it would free), with the `etag` of the file it read and a `confirm` token for that version (`mutate.confirm_token` / `confirm_etag`: `done-`, 16 hex digits of the etag, six digits binding the id; stateless, a host adds its own authorisation). `run` takes `if_match`: a task file that is not that version is a `conflict` and nothing moves. The chain names the tasks it freed and picks the next task (`next_pick`); plan steps, plan files and generated blocks land behind the same seam. A failure after the finish never undoes it and goes to `notes`; an already finished task runs no chain; `batch.done_many` picks once for a whole stack and checks each plan once (`close_plans`). `marker_docs` is the list of documents a finish refreshes (config plus `$TASKS_MARKER_DOCS`). | `run`, `preview`, `close_plans`, `marker_docs`, `refresh_marker_docs` |
 | `tasks_nvim.batch` | `set_many` applies steps `{ id, patch, expect = { key, value } }` (a step whose task changed since it was read is refused) and `done_many` finishes several tasks; both write each area index once. `plan_cycle` plans advancing `status` / `prio` of a selection (each task from its own value; the steps carry `expect`), `model.cycle_status` / `cycle_prio` are the cycles: the dashboard only presses the keys. `reorder(id, { after, before, group, if_match }, opts)` moves a task inside its group (same stage, same `status|effective prio`, `plan.group_key`): it gets an `order` between its neighbours', tasks without an `order` are numbered only where the spot needs it (those before it), two values closer than `MIN_ORDER_GAP` renumber the numbered tasks 1, 2, 3, ...; a neighbour of another group, a group the caller did not see or neighbours that are no longer adjacent is a `conflict`, a move that would write more than `MAX_REORDER_WRITES` files is refused, every write is a `set` with `expect` on `order` (not all-or-nothing: what was written stays and the answer says how far it got), the answer carries the `inverse` that puts it back in its place and `restore` (a `set` of `order` for every file written) that gives every file its old value back. `plan_reorder` is the pure placement. | `set_many`, `done_many`, `plan_cycle`, `reorder`, `plan_reorder` |
 | `tasks_nvim.scan` | `lib.nvim.fs.collect_recursive` (or the TTL cache `scan_cached` with `ttl_seconds`) over `ROADMAP/tasks/` and `Backlog/`. A folder task's `<slug>/<slug>.md` is a task (`task.folder`), the other files in its folder are assets and ignored; any other nested file is returned, flagged. Backlog files count as tasks only with frontmatter and a `status`. A folder whose real path is outside the vault (a `ROADMAP` or `tasks` that is a link or a junction) is not read and is reported as a walk error (`vault.leaves`). Every function settles the bare `[[slug]]` wikilinks of what it returns (`wikilinks.resolve`; `opts.link_resolver` shares one index over several calls, `all` and `check` do). | `area`, `all`, `backlog`, `find`, `find_done`, `backlog_slugs` |
@@ -1615,6 +1619,60 @@ A finished task counts for every machine of its `worked_on`; without any, for it
 unknown machine (`none`). `list --done --machine=a,none`, `activity --machine=a` and `tasks machines` follow this rule, as do
 `finished`, `activity` and `machines` of the contract. A task made belongs to no machine: the balance of `activity` stays that
 of all. On which machines the commits were tested is not known here; the contract keeps the name `checked_on` for it.
+
+<a id="next-machine"></a>
+
+#### The next tasks for a machine (`next --machine`)
+
+`tasks next --machine=<id>` lists the ready tasks one of your machines may have and that suit it (eight, `--n=` for another
+number; the queue `cdx`, unless `--actor=` says another), in the order of `next`. What each machine may have you write
+into a file of your own, outside the vault: `$TASKS_MACHINES_FILE`, else `$XDG_CONFIG_HOME/tasks/machines.json`, else
+`~/.config/tasks/machines.json` (`%USERPROFILE%` on Windows). Without `--machine` the file is not read and `next` answers as ever.
+
+```json
+{
+  "version": 1,
+  "public_areas": ["*.nvim", "app-one"],
+  "private_areas": ["diary.nvim"],
+  "machines": [
+    { "id": "box1", "label": "Old Linux box", "names": ["old-box"], "role": "private", "systems": ["linux"],
+      "not_areas": ["big.nvim"], "max_effort": "M", "models": ["opus", "sonnet"] }
+  ]
+}
+```
+
+| Key | Meaning | Without it |
+| --- | --- | --- |
+| `id` | the id of the machine in `testing machines` | refused |
+| `label`, `names` | the name shown; the host names, as claims and `worked_on` write them (never an address) | the id; none |
+| `role` | `workstation` or `private`: decides about the tags `on-workstation` and `not-on-workstation` | refused |
+| `systems` | `windows`, `linux`, `macos`; Windows with WSL has two | refused |
+| `private` | it may have tasks of private areas | `false` |
+| `vault` | it has the vault and takes its tasks itself (a note for you, nothing depends on it) | `false` |
+| `areas`, `not_areas` | the areas it may have and may never have, with `*` and `?` | all; none |
+| `max_effort` | the biggest task; one without an effort is not offered then | no limit |
+| `models` | the model families that run there; a task without a `model` suits all | all |
+
+- **An area is private unless `public_areas` names it**, also a new one and `ALL`. `private_areas` takes areas out of a pattern again.
+- **The file is refused as a whole** when anything in it is wrong (an unknown key, a name that is there twice): a misspelt
+  `not_areas` must not allow what it was written to forbid. A pattern that forbids something and matches no area is a warning.
+- `--machine=here` is this machine, found by its `names`; a host name works like the id.
+- A task says what it needs with the tags `needs-windows`, `needs-linux`, `needs-macos` (several: all of them). The tags
+  `windows`, `linux`, `macos` say what a task is about and count for nothing here. The answer says once how many of the
+  offered tasks name no system (`no-system: ...`).
+- Claimed tasks are left out, your own too, and so is what is `doing`. Two machines may be offered the same task: claim what
+  you hand out (`tasks claim <id> --on=<machine>`).
+- `--why` names every open task that is not offered with one reason, the first that holds: `private_area`, `area`,
+  `workstation_only`, `not_on_workstation`, `system`, `actor`, `parked`, `blocked`, `decision`, `claimed`, `doing`, `later`,
+  `effort`, `effort_unknown`, `model`, `excluded` (by `--not-category`, `--no-tag` or `--model`). Without it: how many per reason.
+
+**A list to send: `--format=list`.** Markdown for a machine without the vault: id, title, effort, model and summary of each
+task, no body, no link. Nothing private is in it, whatever the machine may have: no task of a private area, none whose title
+or slug names a private area, a machine by its host name or an IPv4 address (`private_text`), no summary that does. Such
+names are looked for in any case and spelling, so an area called like a common word costs harmless tasks until it is public.
+What was left out is said on stderr only, and `--why` is refused here.
+
+The file has a schema, `schemas/tasks-machines/1`, with an `example.json`.
 
 #### The CI state of the commits (`ci`)
 

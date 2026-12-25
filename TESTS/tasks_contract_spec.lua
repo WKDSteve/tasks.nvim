@@ -123,6 +123,7 @@ return function(H)
     "milestone_set",
     "move_area",
     "move_area_preview",
+    "next_machine",
     "next_not_category",
     "node_note",
     "node_result",

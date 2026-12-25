@@ -186,6 +186,27 @@
     }
   ],
   "$defs": {
+    "OmitReason": {
+      "enum": [
+        "private_area",
+        "area",
+        "workstation_only",
+        "not_on_workstation",
+        "system",
+        "actor",
+        "parked",
+        "blocked",
+        "decision",
+        "claimed",
+        "doing",
+        "later",
+        "effort",
+        "effort_unknown",
+        "model",
+        "excluded"
+      ],
+      "description": "Why a machine is not offered an open task: the first that holds. `excluded` is what the request itself left out."
+    },
     "MeetingEntry": {
       "description": "One meeting (`<area>/MEETINGS/<slug>.md`). A broken meeting is still here (`valid: false`, `problems`); a field that is missing is unknown. Nothing changes with the day: whether a meeting is past is for the reader to say from `starts_at` and `ends_at` (local wall time, or the time of `tz`).",
       "type": "object",
@@ -5610,6 +5631,52 @@
           "type": "integer",
           "minimum": 1,
           "description": "Ready tasks left out because they recommend another model than the `model` of the request (capability `task_model`); absent when none."
+        },
+        "machine": {
+          "type": "object",
+          "required": ["id", "label"],
+          "properties": {
+            "id": { "type": "string" },
+            "label": { "type": "string", "maxLength": 80 }
+          },
+          "additionalProperties": false,
+          "description": "The machine the request asked for (its id in the user's file about their machines). Only with `machine` in the request; capability `next_machine`."
+        },
+        "omitted": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["reason", "count"],
+            "properties": {
+              "reason": { "$ref": "#/$defs/OmitReason" },
+              "count": { "type": "integer", "minimum": 1 }
+            },
+            "additionalProperties": false
+          },
+          "description": "How many open tasks the machine is not offered, per reason, in the order the reasons are asked. Only with `machine`."
+        },
+        "omitted_tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "reason"],
+            "properties": {
+              "id": { "type": "string" },
+              "reason": { "$ref": "#/$defs/OmitReason" }
+            },
+            "additionalProperties": false
+          },
+          "description": "The same tasks one by one. Only with `why`. It names tasks of private areas: for this machine, not to be sent."
+        },
+        "no_system": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "How many of the offered tasks name no system they need (`needs-windows`, `needs-linux`, `needs-macos`). Only with `machine`."
+        },
+        "machine_notes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "What looks wrong in the file about the machines, like a pattern that matches no area; absent when nothing does."
         },
         "empty": {
           "description": "Present when there is no task to start: which kind of nothing it is. `all_done` is only said when nothing is open at all.",

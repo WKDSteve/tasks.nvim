@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "public_areas": ["*.nvim", "app-one"],
+  "private_areas": ["diary.nvim"],
+  "machines": [
+    {
+      "id": "desk",
+      "label": "Desk",
+      "names": ["DESK-PC"],
+      "role": "private",
+      "systems": ["windows", "linux"],
+      "vault": true,
+      "private": true
+    },
+    {
+      "id": "box1",
+      "label": "Old Linux box",
+      "names": ["old-box"],
+      "role": "private",
+      "systems": ["linux"],
+      "areas": ["*.nvim"],
+      "not_areas": ["big.nvim"],
+      "max_effort": "M",
+      "models": ["opus", "sonnet"]
+    },
+    {
+      "id": "office",
+      "label": "Office",
+      "role": "workstation",
+      "systems": ["windows"],
+      "max_effort": "S"
+    }
+  ]
+}
