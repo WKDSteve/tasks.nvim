@@ -91,6 +91,27 @@ return {
       note = "close marks it done and writes the result",
     },
 
+    -- the characters of a quick line that the command line knows too (`#`, `!`, `:` and `/` of a link)
+    { keys = ":enew<CR>" },
+    {
+      keys = ":Tasks meeting new lib.nvim 2026-12-08 09:00-09:30 Abstimmung @teams https://teams.microsoft.com/l/x#a !-15m<CR>",
+    },
+    {
+      expect = [[_G.buf_ends("lib.nvim/MEETINGS/abstimmung-2026-12-08.md") and _G.line() == "## Agenda"]],
+      note = "a quick line with a service, its link and a reminder makes a meeting too, open at its agenda",
+    },
+    {
+      lua = [[local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, 20, false), "\n")
+      local missing = {}
+      for _, want in ipairs({
+        "title: Abstimmung\n", "date: 2026-12-08", "09:00", "https://teams.microsoft.com/l/x#a", "-15m",
+      }) do
+        if not text:find(want, 1, true) then missing[#missing + 1] = want end
+      end
+      assert(#missing == 0, "not in the file: " .. table.concat(missing, " | ") .. " in " .. text:gsub("\n", " / "))]],
+      note = "title, day, time, link and reminder are in the file, and nothing of them in the title",
+    },
+
     {
       expect = [[vim.v.errmsg == "" and not vim.fn.execute("messages"):find("rror", 1, true)]],
       note = "no error in v:errmsg or :messages",

@@ -48,8 +48,9 @@ return {
       note = "a fixture vault",
     },
     {
-      lua = [[local drop = function() end
-      local nothing = function() return { {}, "v" } end
+      lua = [[_G.keep, _G.kept = false, { {}, "v" }
+      local drop = function(lines, kind) if _G.keep then _G.kept = { lines, kind } end end
+      local nothing = function() return _G.kept end
       vim.g.clipboard = {
         name = "sheet-drops-text",
         copy = { ["+"] = drop, ["*"] = drop },
@@ -73,6 +74,17 @@ return {
     {
       expect = [[_G.said("Copied ") and _G.said("lib.nvim")]],
       note = "the copy is reported with the path",
+    },
+    { lua = [[_G.keep = true]], note = "from here on the + register works" },
+    { keys = ":TasksVault cdx lib.nvim<CR>" },
+    {
+      wait = [[vim.fn.getreg("+"):find(_G.root .. "/lib.nvim", 1, true) ~= nil]],
+      timeout = 5000,
+      note = "cdx copies the prompt that names the folder",
+    },
+    {
+      expect = [[vim.fn.getreg("+"):find("^Read ") ~= nil and vim.fn.getreg("+"):find("continue the work", 1, true) ~= nil]],
+      note = "a prompt, not the bare path",
     },
     {
       expect = [[vim.v.errmsg == "" and not vim.fn.execute("messages"):find("rror", 1, true)]],
