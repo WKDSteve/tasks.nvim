@@ -1,5 +1,5 @@
 -- `<C-e>` in the form of `:Tasks new` with the real emojis.nvim: its insert picker writes the chosen emoji into the `Icon:`
--- line, over an old value, and `<C-s>` writes it into the task. An icon that is none and a cover outside `assets/` are
+-- line, over an old value, and `<C-s>` writes it into the task, where `tasks show` names it. An icon that is none and a cover outside `assets/` are
 -- refused at the top of the form, and nothing is made.
 -- The picker runs on Neovim's own list (`picker.engine = "select"`): which finder draws the list is a matter of emojis.nvim.
 -- form-icon-missing.sheet.lua is the same key without the plugin.
@@ -136,6 +136,19 @@ return {
         end
       end)()]],
       note = "with the emoji as its icon",
+    },
+    {
+      -- the entry of the shell command (`scripts/tasks.lua` hands its arguments to it)
+      lua = [[local out = {}
+      local io = { out = function(s) out[#out + 1] = s end, err = function(s) out[#out + 1] = s end }
+      local id = "lib.nvim/" .. vim.fn.fnamemodify(_G.tasks()[1], ":t:r")
+      _G.code = require("tasks_nvim.cli").run({ "show", id, "--vault=" .. _G.root }, io)
+      _G.shown = vim.split(table.concat(out), "\n")]],
+      note = "tasks show <id>",
+    },
+    {
+      expect = [[_G.code == 0 and vim.tbl_contains(_G.shown, "icon: " .. _G.want .. " (emoji)")]],
+      note = "it names the icon and what kind it is",
     },
   },
   judge = {},
