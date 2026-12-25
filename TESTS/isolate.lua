@@ -40,7 +40,8 @@ local REDIRECTED = {
   APPKIT_FAMILY_DIR = "appkit-family",
 }
 
--- `stdpath()` follows these: the saved lists, the frecency file, the parse store and the salts.
+-- `stdpath()` follows these: the saved lists, the frecency file, the parse store and the salts. A child editor of
+-- testing.nvim has folders of its own already (`own_folders`), and they stay: its file guard knows its sandbox by them.
 local STATE = {
   XDG_STATE_HOME = "state",
   XDG_CACHE_HOME = "cache",
@@ -64,6 +65,22 @@ local function redirect(name, folder)
   vim.env[name] = dir
 end
 
+--- Whether this editor lives in a sandbox: state and cache lie beside its temp folder (`<base>/tmp`, `<base>/state`,
+--- `<base>/cache`), as testing.nvim lays them out. Seen by the folders, not by a variable a spec could inherit.
+---@return boolean
+local function own_folders()
+  local base = vim.fs.normalize(vim.uv.os_tmpdir() or ""):match("^(.+)/tmp$")
+  if not base then
+    return false
+  end
+  for name, folder in pairs(STATE) do
+    if vim.fs.normalize(vim.env[name] or "") ~= base .. "/" .. folder then
+      return false
+    end
+  end
+  return true
+end
+
 local repos = vim.env.REPOS_DIR
 
 for _, name in ipairs(UNSET) do
@@ -72,8 +89,10 @@ end
 for name, folder in pairs(REDIRECTED) do
   redirect(name, folder)
 end
-for name, folder in pairs(STATE) do
-  redirect(name, folder)
+if not own_folders() then
+  for name, folder in pairs(STATE) do
+    redirect(name, folder)
+  end
 end
 
 -- The headless entry points a spec starts find lib.nvim through `$REPOS_DIR` too: where that was the only way to it,
