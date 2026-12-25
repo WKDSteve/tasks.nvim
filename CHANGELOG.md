@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `report_named_by` (capability of the same name, CLI `tasks report-named-by <area>/<name>`): the documents and open tasks whose text
+  names a report or a reference work, by its id or by a link to its file. A call of its own; finished tasks are not read. Spec
+  `tasks_report_named_by_spec`.
 - Optional field `model` on a task: the recommended model family (`fable`, `opus`, `sonnet`, `haiku`, `gpt`, `gemini`, `local`;
   another single word is kept and `check` hints `unknown-model`). `new --model=`, `set <id> model=`, `show`, the write door.
   `list --model=a,none` matches exactly, `next --model=m` offers the tasks recommended for `m` or without a recommendation.
