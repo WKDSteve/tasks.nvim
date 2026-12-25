@@ -108,4 +108,36 @@ return {
     surface = { "command:TasksVault find", "command:TasksVault grep" },
     perf = "skip:the search process (rg) is pickers.nvim's, measured by its own sheets; tasks.nvim only hands over the folder",
   },
+  {
+    id = "tasks.write-commands",
+    title = ":Tasks set, folderize, done, index and time add|end write the files of a task or a day and leave unsaved text alone",
+    surface = {
+      "command:Tasks set",
+      "command:Tasks folderize",
+      "command:Tasks done",
+      "command:Tasks index",
+      "command:Tasks time add",
+      "command:Tasks time end",
+    },
+    docs = "docs/COMMANDS.md",
+  },
+  {
+    id = "tasks.view-commands",
+    title = ":Tasks order, touches, template, open, activity and web",
+    surface = {
+      "command:Tasks order",
+      "command:Tasks touches",
+      "command:Tasks template",
+      "command:Tasks open",
+      "command:Tasks activity",
+      "command:Tasks web",
+    },
+    docs = "docs/COMMANDS.md",
+  },
+  {
+    id = "tasks.dashboard-keys",
+    title = "the letter keys of the dashboard (:Tasks list) in the Snacks list",
+    surface = { "command:Tasks list" },
+    docs = "docs/COMMANDS.md",
+  },
 }
