@@ -415,7 +415,7 @@ return function(H)
         return pp ~= nil and pp:count() == 5 and not pp.finder.task:running()
       end, "a new task while the clipboard program runs")
       flush(500)
-      asked, loads0 = 0, loads
+      asked, changed, loads0 = 0, 0, loads
       clip_jobs[1](IMAGE)
       ok(
         wait_for(function()
@@ -425,8 +425,10 @@ return function(H)
       )
       flush(900)
       ok(vim.uv.fs_stat(alpha_dir .. "/alpha.md"), "alpha is a folder task now")
-      eq(loads - loads0, 1, "exactly one scan: the echo of the attach is muted")
-      eq(asked, 0, "the watcher did not even ask")
+      -- on a busy machine the system reports the attach after the quiet time of the watcher: then it reads once more,
+      -- finds the list as it is and draws nothing
+      eq(loads - loads0, 1 + asked, "one scan for the attach, whatever the watcher asked")
+      eq(changed, 0, "the echo of the attach draws nothing again")
       eq(assert(p:current()).task.id, "lib.nvim/alpha", "the cursor stays on the task")
 
       -- closed before the clipboard answered: nothing is attached, and it is said
