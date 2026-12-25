@@ -50,7 +50,8 @@ the version is not tagged yet (the repository is not published).
 
 - `reorder` of `tasks-ops/1` takes `basis` (additive, capability `reorder_basis`): with `work_order` the tasks a move has
   to number get their numbers in the order `tasks.work_order` lists them, as `:Tasks order` does it, so a first drag in
-  that list moves one task and leaves the others where they were shown. Without it nothing changes.
+  that list moves one task and leaves the others where they were shown; the `inverse` of the move carries it. Without it
+  nothing changes.
 - `:Tasks order <area>|all` shows the open tasks in the order to work through them in a float (what `tasks order` prints):
   `<CR>` opens a task, `J` / `K` move it (the field `order`), `v` takes the other variant.
 - Contract method `work_order` (`tasks.work_order`, capability `work_order`): what `tasks order` prints, as a document; a held task
