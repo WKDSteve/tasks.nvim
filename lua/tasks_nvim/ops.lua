@@ -1854,6 +1854,8 @@ local function do_reorder(op, ctx)
       id = r.id,
       after = r.inverse and r.inverse.after,
       before = r.inverse and r.inverse.before,
+      -- the neighbours are those of the list the move was made in: the way back is judged in the same list
+      basis = before and op.basis or nil,
       if_match = r.etag_after,
     })
     -- The way back that puts the moved task behind its old neighbour restores the place, not the numbers: a task

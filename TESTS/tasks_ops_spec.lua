@@ -947,7 +947,22 @@ return function(H)
     { 1, 2, nil },
     "w3, w1, w2: the list the caller saw with one task moved"
   )
+  -- the way back names the neighbours of the working order (w1 stood behind w2), so it says which list they are of:
+  -- judged in the plan's list, where w1 is the first, "behind w2" would be another place
+  eq(wo.inverse, {
+    op = "reorder",
+    id = "lib.nvim/w1",
+    after = "lib.nvim/w2",
+    basis = "work_order",
+    if_match = wo.etag_after,
+  })
+  local home = one({ wo.inverse })
+  eq({ home.ok, home.outcome }, { true, "changed" }, vim.inspect(home))
+  for _, step in ipairs(home.restore) do
+    eq(one({ step }).outcome, "changed", vim.inspect(step))
+  end
   for _, step in ipairs(wo.restore) do
+    step.if_match = nil -- the way back wrote w1 again; the old values are what this is about
     eq(one({ step }).outcome, "changed", vim.inspect(step))
   end
   eq({ find("lib.nvim/w3").order, find("lib.nvim/w1").order }, { nil, nil }, "taken back")
