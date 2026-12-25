@@ -1506,9 +1506,10 @@ end
 ---(`tasks.form`), then the question "attach assets?", then `mutate.new` -- the
 ---one write path the CLI uses too. A failure shows in the form, which stays
 ---open with everything typed; cancelling creates nothing.
----@param given table  kv values from the command line, pre-ticked; `on_created(ids)` is called once the task is there
+---@param given table  kv values from the command line, pre-ticked; `on_created(ids)` is called once the task is there;
+---  `root` is the vault the values belong to (a draft takes minutes, the vault may be another one by then)
 function M.task_new_form(given)
-  local root = vault_root()
+  local root = given.root or vault_root()
   if not root then
     return
   end
@@ -1582,7 +1583,7 @@ function M.task_new_form(given)
           local with_assets = picked == 2 or with_screenshot
           -- order= is no field of the form: it goes on as it was typed on the command line (after, plan, phase, due
           -- and start are in the form, typed there or put in by the command line)
-          local carried = { order = given.order, model = given.model }
+          local carried = { order = given.order, model = given.model, root = given.root }
           local opts = vim.tbl_extend("force", carried, values.opts, { folder = with_assets })
           -- The range ref is typed into the form as text, and a text field cannot hold a comma (`a,b.lua:5`): when the
           -- user left the line alone, the ref goes on as the list it is.
@@ -1886,38 +1887,6 @@ function M.task_new_draft(ctx, deps)
   local agent = require("tasks_nvim.agent")
   local draft = require("tasks_nvim.draft")
   local state = deps.state or ai.state()
-  if not state.on then
-    notify.error(
-      state.setting == false and "new --draft: the AI functions are off (setup({ ai = false }))"
-        or "new --draft: neither ai-desktop nor ai.nvim is found on this machine"
-    )
-    return
-  end
-  local text = deps.text or M.draft_text(ctx)
-  if text == "" then
-    notify.error(
-      "new --draft: give a text (the words after --draft) or select the lines to draft from"
-    )
-    return
-  end
-  if #text > draft.MAX_TEXT then
-    notify.error(("new --draft: the text is larger than %d KiB"):format(draft.MAX_TEXT / 1024))
-    return
-  end
-  local root = deps.root or vault_root()
-  if not root then
-    return
-  end
-  local choices = deps.choices or draft.choices(root)
-  if #choices.areas == 0 then
-    notify.error(require("tasks_nvim.form").no_areas_message(root))
-    return
-  end
-  local confirm_fn = deps.confirm
-    or function(msg, label, cb)
-      require("tasks_nvim.ui.confirm").yesno(msg, label, cb)
-    end
-  local source = M.range_source(ctx)
   -- No draft came: said, and the caller's own way goes on (`deps.none`).
   ---@param msg string
   local function failed(msg)
@@ -1926,10 +1895,41 @@ function M.task_new_draft(ctx, deps)
       deps.none()
     end
   end
+  if not state.on then
+    failed(
+      state.setting == false and "new --draft: the AI functions are off (setup({ ai = false }))"
+        or "new --draft: neither ai-desktop nor ai.nvim is found on this machine"
+    )
+    return
+  end
+  local text = deps.text or M.draft_text(ctx)
+  if text == "" then
+    failed("new --draft: give a text (the words after --draft) or select the lines to draft from")
+    return
+  end
+  if #text > draft.MAX_TEXT then
+    failed(("new --draft: the text is larger than %d KiB"):format(draft.MAX_TEXT / 1024))
+    return
+  end
+  local root = deps.root or vault_root()
+  if not root then
+    return
+  end
+  local choices = deps.choices or draft.choices(root)
+  if #choices.areas == 0 then
+    failed(require("tasks_nvim.form").no_areas_message(root))
+    return
+  end
+  local confirm_fn = deps.confirm
+    or function(msg, label, cb)
+      require("tasks_nvim.ui.confirm").yesno(msg, label, cb)
+    end
+  local source = M.range_source(ctx)
 
   ---@param d Tasks.Draft
   local function fill(d)
     local given = draft.given(d)
+    given.root = root
     if source and source.ref then
       given.refs, given.ref_list = source.ref, { source.ref }
       given.code_ref = source.code_ref
@@ -3707,11 +3707,12 @@ function M.intent(ctx, deps)
     local _, doc = intent.check(input, intent.MODES)
     ---@cast doc table
     local base = intent.form_of(doc.finding, "de")
+    local root = deps.root or vault_root()
+    if not root then
+      return
+    end
+    base.root = root
     if doc.mode == "ai-draft" then
-      local root = deps.root or vault_root()
-      if not root then
-        return
-      end
       local function plain()
         M.task_new_form(base)
       end
@@ -3736,10 +3737,20 @@ function M.intent(ctx, deps)
           "intent: once you create the task it is prepared for an agent (:Tasks agent mode=prefill); nothing runs"
         )
         base.on_created = function(ids)
-          M.task_agent(
-            { args = { id = ids[1] }, kv = { mode = "prefill" }, flags = {}, rest = {} },
-            deps
-          )
+          -- `:Tasks agent` looks in the vault of the editor, which may be another one by now
+          if vault.root() ~= vault.root({ root = root }) then
+            notify.warn(
+              "intent: the vault was switched, so no agent gets the task " .. tostring(ids[1])
+            )
+            return
+          end
+          M.task_agent({
+            args = { id = ids[1] },
+            kv = { mode = "prefill" },
+            flags = {},
+            rest = {},
+            private = doc.finding.class == "internal",
+          }, deps)
         end
       else
         notify.warn(
@@ -4799,6 +4810,10 @@ function M.task_agent(ctx, deps)
     local markdown = file:read("*a") or ""
     file:close()
     payload = agent.payload(task, root, markdown, mode, kind)
+  end
+  -- the class of the finding a task was just made of (`M.intent`); else ai-desktop's own list of areas decides
+  if ctx.private then
+    payload.private = true
   end
 
   local desktop = deps.ai_desktop or ai.ai_desktop()

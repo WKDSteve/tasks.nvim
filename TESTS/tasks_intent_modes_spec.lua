@@ -42,6 +42,25 @@ return function(H)
   end
   eq(intent.handshake().modes, { "form" }, "the handshake speaks for the engine")
 
+  -- ── characters nobody sees are refused, as in the answer of a model ────────
+  for name, bytes in pairs({
+    ["U+200B"] = "\226\128\139", -- zero width space
+    ["U+202E"] = "\226\128\174", -- right-to-left override
+    ["U+2066"] = "\226\129\166", -- left-to-right isolate
+    ["U+FEFF"] = "\239\187\191", -- byte order mark
+  }) do
+    local hidden = doc_of("form", function(d)
+      d.finding.excerpt = "a" .. bytes .. "b"
+    end)
+    eq((intent.check(vim.json.encode(hidden))), {
+      "a field holds the invisible character " .. name,
+    })
+  end
+  local umlaut = doc_of("form", function(d)
+    d.finding.excerpt = "gr\195\188n \226\156\147\n\tzweite Zeile"
+  end)
+  eq((intent.check(vim.json.encode(umlaut))), {}, "other characters stay")
+
   -- ── the text for the model ─────────────────────────────────────────────────
   local text = intent.draft_text(doc_of("ai-draft").finding)
   has(text, "parse_spec: an empty line ends the list")
@@ -183,6 +202,30 @@ return function(H)
       ok(#told > 0, name .. ": it is said")
     end
 
+    -- ── the vault is switched while the model drafts: the task goes where the finding was taken ─
+    local other = F.vault(H)
+    local switched = doc_of("ai-draft", function(d)
+      d.finding.fp = "cccccccccccccccc"
+    end)
+    local answer_later
+    take(switched, {
+      watch = function(_, _, on_end)
+        answer_later = on_end
+      end,
+    })
+    eq(opened, {})
+    vault.set_root(other)
+    answer_later(nil, { status = "done", draft = { title = "Drafted late", dropped = {} } })
+    eq(#opened, 1)
+    opened[1].on_submit(
+      { area = "lib.nvim", opts = { title = "Drafted late", refs = opened[1].refs } },
+      nil
+    )
+    local late = { "testing-finding:cccccccccccccccc" }
+    eq(#find.by_refs(late, { root = root }), 1, "in the vault of the finding")
+    eq(#find.by_refs(late, { root = other }), 0, "not in the other one")
+    vault.set_root(root)
+
     -- ── agent: the task first, then prepared, never run ──────────────────────
     local agent_doc = doc_of("agent", function(d)
       d.finding.fp = "aaaaaaaaaaaaaaaa"
@@ -205,6 +248,31 @@ return function(H)
     eq(#handed, 1)
     eq(handed[1].task_id, made[1].id)
     eq(handed[1].mode, "prefill", "prepared, not started")
+    eq(handed[1].private, nil, "a public finding")
+
+    take(doc_of("agent", function(d)
+      d.finding.fp = "dddddddddddddddd"
+      d.finding.class = "internal"
+    end))
+    opened[1].on_submit(
+      { area = "lib.nvim", opts = { title = "An internal one", refs = opened[1].refs } },
+      nil
+    )
+    eq(handed[1].private, true, "an internal finding is private for ai-desktop")
+
+    -- the vault was switched while the form was open: the task is made, no agent gets a wrong one
+    take(doc_of("agent", function(d)
+      d.finding.fp = "eeeeeeeeeeeeeeee"
+    end))
+    vault.set_root(other)
+    opened[1].on_submit(
+      { area = "lib.nvim", opts = { title = "Switched away", refs = opened[1].refs } },
+      nil
+    )
+    vault.set_root(root)
+    eq(#find.by_refs({ "testing-finding:eeeeeeeeeeeeeeee" }, { root = root }), 1)
+    eq(handed, {})
+    has(table.concat(told, "\n"), "the vault was switched")
 
     -- ── a finding that has a task: that task, before any model ───────────────
     for _, mode in ipairs({ "form", "ai-draft", "agent" }) do
