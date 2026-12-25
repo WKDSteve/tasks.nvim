@@ -1226,6 +1226,11 @@ return function(H)
   local win = call("finished", { since = "2025-12-31", ["until"] = "2025-12-31" })
   eq({ win.total, win.undated }, { 1, 1 })
   eq(win.items[1].id, "cascade.nvim/shipped-feature")
+  eq(
+    call("finished_count", { since = "2025-12-31", ["until"] = "2025-12-31" }).total,
+    win.total,
+    "the count from the names says the same"
+  )
   eq(call("finished", { since = "2026-01-02" }).total, 2, "since is included")
   eq(call("finished", { ["until"] = "2025-12-30" }).total, 1, "until is included")
   eq(call("finished", { area = "cascade.nvim" }).total, 2, "one area")

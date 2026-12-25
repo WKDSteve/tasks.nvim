@@ -59,6 +59,9 @@
       "$ref": "#/$defs/Finished"
     },
     {
+      "$ref": "#/$defs/FinishedCount"
+    },
+    {
       "$ref": "#/$defs/History"
     },
     {
@@ -6000,6 +6003,41 @@
         },
         "stats": {
           "$ref": "#/$defs/FinishedStats"
+        },
+        "incomplete": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "FinishedCount": {
+      "description": "tasks.finished_count (capability `finished_count`): how many finished tasks a window of days holds, from the names of the Backlog files alone, so that no task file is opened. `total` is that of tasks.finished for the same `area`, `since` and `until` (`window: done`, no `plan`, no `ci`), except that a dated markdown file in a Backlog bucket without `status` is counted here.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/Head"
+        }
+      ],
+      "type": "object",
+      "required": ["kind", "digest", "total", "incomplete"],
+      "properties": {
+        "kind": {
+          "const": "tasks.finished_count"
+        },
+        "digest": {
+          "$ref": "#/$defs/Digest"
+        },
+        "since": {
+          "$ref": "#/$defs/Date"
+        },
+        "until": {
+          "$ref": "#/$defs/Date"
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0
         },
         "incomplete": {
           "type": "array",

@@ -48,6 +48,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `finished_count` in the contract (capability `finished_count`): how many finished tasks a window of days holds, counted
+  from the names of the Backlog files without opening one, so a reader can show the number before `finished` has read the
+  Backlogs. Spec `tasks_finished_count_spec`.
 - `:Tasks order <area>|all` shows the open tasks in the order to work through them in a float (what `tasks order` prints):
   `<CR>` opens a task, `J` / `K` move it (the field `order`), `v` takes the other variant.
 - Contract method `work_order` (`tasks.work_order`, capability `work_order`): what `tasks order` prints, as a document; a held task

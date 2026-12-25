@@ -22,6 +22,7 @@ export type TasksExport =
   | Areas
   | ReleaseState
   | Finished
+  | FinishedCount
   | History
   | Activity
   | Links
@@ -1104,6 +1105,17 @@ export type Finished = Head & {
    */
   undated: number;
   stats: FinishedStats;
+  incomplete: string[];
+};
+/**
+ * tasks.finished_count (capability `finished_count`): how many finished tasks a window of days holds, from the names of the Backlog files alone, so that no task file is opened. `total` is that of tasks.finished for the same `area`, `since` and `until` (`window: done`, no `plan`, no `ci`), except that a dated markdown file in a Backlog bucket without `status` is counted here.
+ */
+export type FinishedCount = Head & {
+  kind: "tasks.finished_count";
+  digest: Digest;
+  since?: Date;
+  until?: Date;
+  total: number;
   incomplete: string[];
 };
 /**

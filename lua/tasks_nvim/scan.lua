@@ -254,12 +254,14 @@ function M.open_tasks(opts)
   return open, skipped, type(errors) == "table" and errors or {}
 end
 
----Backlog files of one area that are task files (frontmatter with `status`).
+---The files below `<area>/Backlog/FEATURES` and `TASKS` that can be a finished task, by their names alone: every
+---markdown file but the assets of a folder task. Nothing is opened, so whether a file really is one (frontmatter with
+---`status`) is not known here (`M.backlog`).
 ---@param area string
 ---@param opts? Tasks.ScanOpts
----@return Tasks.Task[]|nil tasks
+---@return { path: string, folder: boolean, nested: boolean }[]|nil entries
 ---@return string[]|string errors
-function M.backlog(area, opts)
+function M.backlog_files(area, opts)
   opts = opts or {}
   local root, err = resolve_root(opts)
   if not root then
@@ -268,7 +270,7 @@ function M.backlog(area, opts)
   if not vault.valid_area(area) then
     return nil, "invalid area name: " .. tostring(area)
   end
-  local tasks, all_errors = {}, {}
+  local entries, all_errors = {}, {}
   for _, bucket in ipairs({ "FEATURES", "TASKS" }) do
     local dir = vault.backlog_dir(root, area, bucket)
     local files, errors = markdown_files(dir, opts, root)
@@ -276,13 +278,32 @@ function M.backlog(area, opts)
       all_errors[#all_errors + 1] = e
     end
     for _, entry in ipairs(classify(dir, files)) do
-      -- Through the parse cache (mtime and size): a finished task does not change, so a second look is a stat.
-      -- A document without frontmatter parses to an empty `meta` and is no task.
-      local task =
-        model.from_file(entry.path, { area = area, location = "backlog", folder = entry.folder })
-      if task.meta.status ~= nil then
-        tasks[#tasks + 1] = task
-      end
+      entries[#entries + 1] = entry
+    end
+  end
+  return entries, all_errors
+end
+
+---Backlog files of one area that are task files (frontmatter with `status`).
+---@param area string
+---@param opts? Tasks.ScanOpts
+---@return Tasks.Task[]|nil tasks
+---@return string[]|string errors
+function M.backlog(area, opts)
+  opts = opts or {}
+  local entries, all_errors = M.backlog_files(area, opts)
+  if not entries then
+    return nil, all_errors
+  end
+  local root = assert(resolve_root(opts))
+  local tasks = {}
+  for _, entry in ipairs(entries) do
+    -- Through the parse cache (mtime and size): a finished task does not change, so a second look is a stat.
+    -- A document without frontmatter parses to an empty `meta` and is no task.
+    local task =
+      model.from_file(entry.path, { area = area, location = "backlog", folder = entry.folder })
+    if task.meta.status ~= nil then
+      tasks[#tasks + 1] = task
     end
   end
   return linked(tasks, root, opts), all_errors

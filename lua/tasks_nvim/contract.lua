@@ -6,7 +6,7 @@
 --- (`lib.nvim.json.canonical`). The contract is versioned (`schema: 1`), only ever grows inside a version, and is described by
 --- the JSON Schemas in `schemas/tasks-export/1/`. The Markdown files stay the single source of truth.
 ---
---- Documents (`kind`): `tasks.hello`, `tasks.snapshot`, `tasks.list`, `tasks.task`, `tasks.next`, `tasks.areas`, `tasks.finished`, `tasks.history`, `tasks.links`, `tasks.groupings`,
+--- Documents (`kind`): `tasks.hello`, `tasks.snapshot`, `tasks.list`, `tasks.task`, `tasks.next`, `tasks.areas`, `tasks.finished`, `tasks.finished_count`, `tasks.history`, `tasks.links`, `tasks.groupings`,
 --- `tasks.views`, `tasks.waits`, `tasks.meetings`, `tasks.meeting`, `tasks.meetingparse`, `tasks.contacts`, `tasks.contact`, `tasks.error`. Every one starts with the same head (`schema`, `plugin`, `kind`, `generated_at`, `vault.id`,
 --- `engine`); a document that comes from a scan also carries `rev` (what the vault looked like) and `digest` (the hash
 --- of the content: without `generated_at` and `engine`, so two runs on an unchanged vault have the same digest).
@@ -103,6 +103,7 @@ M.CAPABILITIES = {
   "find",
   "finished",
   "finished_ci",
+  "finished_count",
   "finished_created",
   "finished_dates",
   "finished_window",
@@ -2992,6 +2993,48 @@ for _, name in ipairs(FINISHED_WINDOW_ORDER) do
   FINISHED_WINDOW[name] = true
 end
 
+---The refusal of `since` and `until` of `tasks.finished` and `tasks.finished_count`: each a day, and not the wrong way round.
+---@param params { since?: any, until?: any }
+---@return Tasks.ContractError|nil
+local function bad_window(params)
+  for _, name in ipairs({ "since", "until" }) do
+    if params[name] ~= nil and not model.is_date(params[name]) then
+      return {
+        code = "invalid_argument",
+        message = name .. " must be a day, YYYY-MM-DD",
+        retryable = false,
+      }
+    end
+  end
+  if params.since and params["until"] and params.since > params["until"] then
+    return { code = "invalid_argument", message = "since is after until", retryable = false }
+  end
+end
+
+---The areas of `root` a request names: all of them, one area or the members of an area group.
+---@param root string
+---@param area? string
+---@return string[]|nil names
+---@return Tasks.ContractError|nil err
+local function areas_named(root, area)
+  local set = nil
+  if area ~= nil then
+    local scope = vault.area_scope(root, area)
+    if not scope then
+      return nil,
+        { code = "not_found", message = "unknown area: " .. tostring(area), retryable = false }
+    end
+    set = scope.set
+  end
+  local names = {}
+  for _, a in ipairs(vault.areas(root)) do
+    if set == nil or set[a.name] then
+      names[#names + 1] = a.name
+    end
+  end
+  return names, nil
+end
+
 ---The finished tasks of the Backlogs and what they add up to. `since` and `until` (both days, both included) narrow
 ---it by the day `done` ran (the date in the file name); a task whose file has no such date is counted under
 ---`undated` and is only in the figures when no window is asked for. Every figure covers all the tasks that match, the
@@ -3035,18 +3078,9 @@ function M.finished(params, opts)
         retryable = false,
       }
   end
-  for _, name in ipairs({ "since", "until" }) do
-    if params[name] ~= nil and not model.is_date(params[name]) then
-      return nil,
-        {
-          code = "invalid_argument",
-          message = name .. " must be a day, YYYY-MM-DD",
-          retryable = false,
-        }
-    end
-  end
-  if params.since and params["until"] and params.since > params["until"] then
-    return nil, { code = "invalid_argument", message = "since is after until", retryable = false }
+  local refused = bad_window(params)
+  if refused then
+    return nil, refused
   end
   -- which day `since`/`until` look at: the day it was finished, or the day it was made (capability `finished_window`),
   -- or another day of its frontmatter (capability `finished_window_dates`)
@@ -3081,24 +3115,9 @@ function M.finished(params, opts)
   if not root then
     return nil, rerr
   end
-  local area_set = nil
-  if params.area ~= nil then
-    local scope = vault.area_scope(root, params.area)
-    if not scope then
-      return nil,
-        {
-          code = "not_found",
-          message = "unknown area: " .. tostring(params.area),
-          retryable = false,
-        }
-    end
-    area_set = scope.set
-  end
-  local names = {}
-  for _, a in ipairs(vault.areas(root)) do
-    if area_set == nil or area_set[a.name] then
-      names[#names + 1] = a.name
-    end
+  local names, unknown = areas_named(root, params.area)
+  if not names then
+    return nil, unknown
   end
   local windowed = params.since ~= nil or params["until"] ~= nil
   local matching, undated, incomplete = {}, 0, {}
@@ -3234,6 +3253,75 @@ function M.finished(params, opts)
       return dates[t] and week_start(dates[t]) or nil
     end, true),
   })
+  doc.incomplete = incomplete
+  return seal(doc, nil), nil
+end
+
+---How many finished tasks a window of days holds, from the names of the Backlog files alone (capability
+---`finished_count`): the number a reader shows first, without a task file being opened. `since` and `until` (days, both
+---included; one of them at least) look at the day `done` ran, as `tasks.finished` does with `window: done`; the answer is
+---its `total` for the same `area`, `since` and `until`, asked without `plan` and `ci`.
+---
+---A file whose name starts with a day in the window is taken for the task `done` made of it. Only a nested file (one
+---`done` never writes) is opened, when its name has a day in the window. So the two numbers differ in one case: a dated
+---markdown file in a Backlog bucket without `status` (a document written by hand) is counted here and is no task there.
+---Without a window there is no count: a file without a day in its name would have to be opened to tell whether it is one.
+---@param params? { area?: string, since?: string, until?: string }
+---@param opts? { root?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.finished_count(params, opts)
+  params = params or {}
+  local refused = bad_window(params)
+  if refused then
+    return nil, refused
+  end
+  if params.since == nil and params["until"] == nil then
+    return nil,
+      {
+        code = "invalid_argument",
+        message = "since or until is needed: the number of all finished tasks is the total of finished",
+        retryable = false,
+      }
+  end
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  local names, unknown = areas_named(root, params.area)
+  if not names then
+    return nil, unknown
+  end
+  local total, incomplete = 0, {}
+  for _, name in ipairs(names) do
+    local files, errors = scan.backlog_files(name, { root = root })
+    if type(errors) == "table" then
+      for _, e in ipairs(errors) do
+        incomplete[#incomplete + 1] = redact(root, tostring(e))
+      end
+    elseif files == nil then
+      incomplete[#incomplete + 1] = redact(root, tostring(errors))
+    end
+    for _, f in ipairs(files or {}) do
+      local day = model.done_date(f.path)
+      if
+        day ~= nil
+        and (params.since == nil or day >= params.since)
+        and (params["until"] == nil or day <= params["until"])
+        and (
+          not f.nested
+          or model.from_file(f.path, { area = name, location = "backlog", folder = f.folder }).meta.status
+            ~= nil
+        )
+      then
+        total = total + 1
+      end
+    end
+  end
+  local doc = M.head("tasks.finished_count", root)
+  doc.since = params.since
+  doc["until"] = params["until"]
+  doc.total = total
   doc.incomplete = incomplete
   return seal(doc, nil), nil
 end

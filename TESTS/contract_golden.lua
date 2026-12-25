@@ -2545,6 +2545,12 @@ G.cases = {
     method = "finished",
     request = '{"params":{"ci":["green","red"]}}',
   },
+  -- the number of a window from the file names alone (capability `finished_count`)
+  {
+    name = "finished-count",
+    method = "finished_count",
+    request = '{"params":{"since":"2025-12-31","until":"2026-01-01"}}',
+  },
   -- the series of the figures: a window around the rows of the fixture (a day before the first row, a carried day,
   -- a line that is no row), and the same by week for one area
   {
