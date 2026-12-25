@@ -18,7 +18,7 @@
 ---  - `prune`: drop entries that faded below `MIN_SCORE`, keep at most `MAX_ENTRIES`
 ---  - `decode` / `encode`: the file format; entries that do not validate are dropped
 ---  - `load` / `save` / `record`: persistence; a corrupt file starts empty (the old
----    bytes are kept as `<file>.bad`), an unreadable one is never overwritten
+---    bytes are kept as `<file>.corrupt`, `.corrupt.2`, ...), an unreadable one is never overwritten
 ---
 --- Not its job: windows, keys, which action counts as a visit (`tasks_dash`), or
 --- how the score orders a list (`model.sort`).
@@ -288,9 +288,33 @@ function M.save(entries, opts)
   return fsio.write_atomic(path, M.encode(entries))
 end
 
+---@internal
+---Copy the bytes of a corrupt file beside it (`lib.nvim.fs.quarantine`: no earlier copy is overwritten).
+---@param path string
+---@return boolean ok
+---@return string|nil err
+local function keep_aside(path)
+  local found, quarantine = pcall(require, "lib.nvim.fs.quarantine")
+  if not found then
+    return false, "lib.nvim.fs.quarantine is missing, update lib.nvim"
+  end
+  -- not `fsio.read`: the bytes as they are
+  local fh, open_err = io.open(path, "rb")
+  if not fh then
+    return false, tostring(open_err)
+  end
+  local raw, read_err = fh:read("*a")
+  fh:close()
+  if not raw then
+    return false, tostring(read_err)
+  end
+  local _, ok, err = quarantine(path, raw)
+  return ok, err
+end
+
 ---Count one visit for each id and write the result. A file that could not be
 ---read is left alone (its content may be fine, only this read failed); a
----corrupt one is replaced, the old bytes kept as `<file>.bad`.
+---corrupt one is replaced, once the old bytes are kept as `<file>.corrupt` (`.corrupt.2`, ...).
 ---@param ids string|string[]
 ---@param opts? Tasks.FrecencyOpts
 ---@return boolean ok
@@ -308,12 +332,10 @@ function M.record(ids, opts)
     return false, "frecency file not readable: " .. tostring(lerr)
   end
   if status == "corrupt" then
-    -- The old bytes are kept as `.bad`. When they cannot be moved aside, nothing is overwritten (`pcall` would
-    -- not notice: `fs_rename` answers `nil, err` instead of raising).
-    local called, moved, merr = pcall(uv.fs_rename, path, path .. ".bad")
-    if not called or not moved then
-      return false,
-        "corrupt frecency file could not be moved aside: " .. tostring(called and merr or moved)
+    -- When the bytes cannot be kept, nothing is overwritten.
+    local kept, kerr = keep_aside(path)
+    if not kept then
+      return false, "corrupt frecency file could not be copied aside: " .. tostring(kerr)
     end
   end
   local now = now_of(opts)
