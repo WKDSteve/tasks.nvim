@@ -1122,6 +1122,24 @@ window (default: the last 90 days), those of them known only by where they were 
 claims and its last task. The line `none` holds the tasks that name no machine. `list --done --machine=` and
 `activity --machine=` take the same names. Details: [ENGINE.md](ENGINE.md#machines).
 
+### Headless: `models` (your rule about AI models)
+
+```
+nvim --headless -u NONE -l scripts/tasks.lua models                               # the rule, what it comes to, since when
+nvim --headless -u NONE -l scripts/tasks.lua models set "prefer Opus, no Fable"
+nvim --headless -u NONE -l scripts/tasks.lua models clear
+nvim --headless -u NONE -l scripts/tasks.lua models --format=json                 # tasks-models/1
+```
+
+One rule per machine, in plain words (German or English), in the file all tools of the family share:
+`~/.local/share/ai-family/model-rule.json`, or the one `AI_MODEL_RULE_FILE` names. `applies:` says what programs read in
+it; a part they do not understand is listed as `not understood`, never dropped. `agent-brief` hands the rule to an agent
+word for word. It is a rule to follow, not a lock: a program that does not read it is not stopped by it.
+
+A file that cannot be read is not "no rule": `models` says why, and `set` and `clear` leave it alone without `--force`. The
+JSON has `state` (`none`, `ok`, `unreadable`), `text`, `applies` and per family the `verdict` (`ok`, `off`, `ask`). It needs
+a lib.nvim with `lib.nvim.model_rule`; without it the command says so (exit 1). It reads no vault.
+
 ### Headless: `busy` (who writes in a repository now)
 
 ```

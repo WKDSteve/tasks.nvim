@@ -68,6 +68,10 @@ return function(H)
   end
   eq(model.model_word({ "opus" }), nil, "a list is not one word")
   eq(model.model_filter_word("NoNe"), "none")
+  -- a full model name is its family, in a task and in a filter
+  eq(model.model_word("claude-opus-5-6"), "opus")
+  eq(model.model_word("claude-code:Sonnet"), "sonnet")
+  eq(model.model_filter_word("claude-haiku-5-5"), "haiku")
 
   -- ── new and set ────────────────────────────────────────────────────────────
   local plain = new("Plain")

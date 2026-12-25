@@ -25,6 +25,7 @@ local contract = require("tasks_nvim.contract")
 local history = require("tasks_nvim.history")
 local index = require("tasks_nvim.index")
 local model = require("tasks_nvim.model")
+local model_rule = require("tasks_nvim.model_rule")
 local done_flow = require("tasks_nvim.done_flow")
 local estimate = require("tasks_nvim.estimate")
 local contract_cli = require("tasks_nvim.cli_contract")
@@ -537,6 +538,11 @@ commands:
                                           what each machine did and does: tasks finished in the window (default: last
                                           90 days), those of them known only by where they were finished, those it
                                           closed, valid claims, day and id of the last one; `none` names no machine
+  models [--format=text|json]             the user's rule about AI models on this machine, in plain words, and what it
+                                          comes to; no vault
+  models set "<text>" [--force] | models clear [--force]
+                                          write it ("prefer Opus, no Fable") or take it away; --force also replaces
+                                          a file that cannot be read
   busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]
                                           who writes in $REPOS_DIR/<repo> (or a path) now, read only: the tasks of
                                           the area of that name with a claim or status doing, the worktrees with
@@ -1062,6 +1068,7 @@ local SPECS = {
     flag = { "with-plan" },
   },
   ["agent-brief"] = { value = { "format", "by", "repo" }, flag = {} },
+  models = { value = { "format" }, flag = { "force" } },
   areas = { value = { "format" }, flag = {} },
   export = { value = { "top", "link-prefix" }, flag = { "no-links" } },
   import = { value = { "from-rules", "lang" }, flag = { "apply", "dry-run" } },
@@ -6528,6 +6535,54 @@ function commands.ci(ctx)
     parse_store.save(kept_root)
   end
   return res.code
+end
+
+---`models [--format=text|json]`, `models set "<text>"`, `models clear`: the user's rule about AI models on this machine
+---(`tasks_nvim.model_rule`). Reads no vault.
+commands.models = function(ctx)
+  local opt, pos = ctx.args.opt, ctx.args.pos
+  local verb = pos[1]
+  if verb ~= nil and verb ~= "set" and verb ~= "clear" then
+    ctx.warn('error: models takes nothing, `set "<text>"` or `clear`')
+    return 2
+  end
+  local format = opt.format or "text"
+  if format ~= "text" and format ~= "json" then
+    ctx.warn("error: --format must be text or json")
+    return 2
+  end
+  if verb == nil and opt.force then
+    ctx.warn("error: --force goes with set and clear")
+    return 2
+  end
+  if verb then
+    -- the words may come without quotes: `models set prefer Opus`
+    local text = vim.trim(table.concat(pos, " ", 2))
+    if verb == "set" and text == "" then
+      ctx.warn("error: models set needs the text of the rule (`models clear` takes it away)")
+      return 2
+    end
+    if verb == "clear" and text ~= "" then
+      ctx.warn("error: models clear takes no text")
+      return 2
+    end
+    local ok, err = model_rule.write(text, opt.force == true)
+    if not ok then
+      ctx.warn("error: " .. tostring(err))
+      return 1
+    end
+  end
+  local state, core = model_rule.read()
+  if not state or not core then
+    ctx.warn("error: " .. model_rule.TOO_OLD)
+    return 1
+  end
+  ctx.out(
+    format == "json"
+        and (require("lib.nvim.json.canonical").encode(model_rule.document(state, core)) .. "\n")
+      or model_rule.text(state, core)
+  )
+  return 0
 end
 
 ---`agent-brief [--format=md|json] [--by=<name>] [--repo=<dir>]`: the tasks-family brief for an AI agent

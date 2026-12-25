@@ -13,6 +13,7 @@ local contract = require("tasks_nvim.contract")
 local json = require("lib.nvim.json.canonical")
 local read_bounded = require("lib.nvim.fs.read_bounded")
 local model = require("tasks_nvim.model")
+local model_rule = require("tasks_nvim.model_rule")
 
 local M = {}
 
@@ -394,6 +395,8 @@ function M.markdown(opts)
     "- `plan`, `phase`, `after`, `blocked_by`, `refs`, `tags`, `due`, `start`: see `tasks set` and `tasks new` below",
     "",
   }
+  -- only with a rule: without one the brief is the same on every machine
+  vim.list_extend(lines, model_rule.brief_lines() or {})
   if opts.checks then
     vim.list_extend(lines, checking_lines(opts.checks))
   end

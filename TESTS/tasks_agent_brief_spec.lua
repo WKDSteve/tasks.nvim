@@ -6,6 +6,8 @@ return function(H)
   local brief = require("tasks_nvim.agent_brief")
   local contract = require("tasks_nvim.contract")
   local model = require("tasks_nvim.model")
+  -- the brief quotes the rule about models of the machine: never the real one of whoever runs this
+  vim.env.AI_MODEL_RULE_FILE = H.tmpdir() .. "/no-rule.json"
 
   ---@param argv string[]
   ---@return { code: integer, out: string, err: string }

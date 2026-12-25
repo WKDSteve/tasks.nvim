@@ -11,6 +11,9 @@ the version is not tagged yet (the repository is not published).
   and estimates after a question, area, kind, tags, refs and context stay the finding's; without a draft the plain form opens.
   `agent`: the task, once created in the form, goes to `:Tasks agent` with `mode=prefill`. The command line, the API and the
   handshake stay at `form`. Spec `tasks_intent_modes_spec`.
+- `tasks models` shows the rule about AI models of this machine ("prefer Opus, no Fable") and what it comes to, `models set "<text>"`
+  and `models clear` change it, `--format=json` is for programs. `agent-brief` quotes the rule. A full model name in `model:` or
+  `--model=` (`claude-opus-5-6`) counts as its family. Needs `lib.nvim.model_rule`. Spec `tasks_models_spec`.
 - Optional field `model` on a task: the recommended model family (`fable`, `opus`, `sonnet`, `haiku`, `gpt`, `gemini`, `local`;
   another single word is kept and `check` hints `unknown-model`). `new --model=`, `set <id> model=`, `show`, the write door.
   `list --model=a,none` matches exactly, `next --model=m` offers the tasks recommended for `m` or without a recommendation.

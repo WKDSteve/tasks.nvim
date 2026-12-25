@@ -53,6 +53,8 @@ return function(H)
     "migrate-actor",
     -- `milestone-new` makes a milestone file from a shell; the editor shows them with `:Tasks milestones`
     "milestone-new",
+    -- `models` reads and writes the rule about AI models of the machine, for a shell and for programs; no task is concerned
+    "models",
     -- `path` prints the XP overview of a learning path for a person planning it in a shell; the editor shows XP and
     -- levels in `:Tasks learn`
     "path",

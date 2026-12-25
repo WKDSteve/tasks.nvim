@@ -22,6 +22,7 @@ local fsio = require("tasks_nvim.fsio")
 local lernbaum = require("tasks_nvim.lernbaum")
 local questions = require("tasks_nvim.questions")
 local sheets = require("tasks_nvim.sheets")
+local soft = require("tasks_nvim.soft")
 local steps = require("tasks_nvim.steps")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
@@ -402,7 +403,7 @@ M.MODELS = { "fable", "opus", "sonnet", "haiku", "gpt", "gemini", "local" }
 ---The longest word `model:` takes.
 M.MAX_MODEL_WORD = 64
 
----The word of a `model:` value as it is stored (trimmed, lower case), or nil when `s` is not one word of letters,
+---The word of a `model:` value as it is stored (trimmed, lower case; a full model name as its family), or nil when `s` is not one word of letters,
 ---digits, `.`, `_`, `:` and `-`, or is `none` (which the filters mean "no recommendation").
 ---@param s any
 ---@return string|nil word
@@ -414,7 +415,9 @@ function M.model_word(s)
   if word == "none" or #word > M.MAX_MODEL_WORD or not word:match("^[a-z0-9._:%-]+$") then
     return nil
   end
-  return word
+  -- a full name (`claude-opus-5-6`, `claude-code:sonnet`) is its family; an unknown one stays as it is
+  local names = soft.check({ "family" }, pcall(require, "lib.lua.model_rule"))
+  return names and names.family(word) or word
 end
 
 ---A word of a `model` filter: a model word, or `none` (the tasks without a recommendation).
