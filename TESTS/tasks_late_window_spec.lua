@@ -318,7 +318,8 @@ return function(H)
         api.nvim_get_mode = saved.get_mode
         eq(api.nvim_get_current_win(), win, what .. "the focus stays")
         eq(api.nvim_get_current_buf(), buf, what .. "so does the buffer")
-        local shown = vim.fn.win_findbuf(assert(named(buf_name), what .. "the buffer is there"))
+        local there = assert(named(buf_name), what .. "the buffer is there")
+        local shown = vim.fn.win_findbuf(there)
         eq(#shown, 1, what .. "shown once")
         eq(vim.bo[api.nvim_win_get_buf(shown[1])].filetype, "markdown")
         if move.beside then
