@@ -4001,6 +4001,42 @@ local function agent_buffer(id, lines, asked, what)
   return buf
 end
 
+---Offer to add an answer of ai-desktop to its task. The question comes at once only to who is still where the answer was
+---asked for (`still`, read before its buffer opened): a dialog would take the keys of anyone else. `:w` in the buffer
+---asks at any time, also again after a no. What is added is the answer as it was checked, not the text of the buffer.
+---@param buf integer The buffer of `agent_buffer`.
+---@param still boolean
+---@param what string The answer in words, for the message.
+---@param ask fun(picked: boolean) Puts the question; `picked`: the person asked for it with `:w`.
+local function offer(buf, still, what, ask)
+  vim.bo[buf].buftype = "acwrite"
+  vim.bo[buf].modified = false
+  vim.api.nvim_create_autocmd("BufWriteCmd", {
+    group = vim.api.nvim_create_augroup("tasks_offer_" .. buf, { clear = true }),
+    buffer = buf,
+    callback = function()
+      if vim.bo[buf].modified then
+        notify.warn("agent: changes in this buffer are not taken; what is added is the answer")
+        vim.bo[buf].modified = false
+      end
+      ask(true)
+    end,
+  })
+  if still then
+    ask(false)
+    return
+  end
+  notify.info(
+    ("agent: %s is in the buffer %s; :w there adds it to the task, after a question"):format(
+      what,
+      vim.api.nvim_buf_get_name(buf)
+    )
+  )
+end
+
+---A question about an answer of ai-desktop. `picked`: the person asked for it (`:w`), it does not come by itself.
+---@alias Tasks.AgentConfirm fun(msg: string, label: string, cb: fun(yes: boolean), picked?: boolean)
+
 ---Without ai-desktop: the task as one prompt for ai.nvim, in a scratch buffer; `run` sends it after a question and
 ---puts the answer below it (one answer, no tools, nothing written but the buffer).
 ---@param ai_nvim table
@@ -4052,10 +4088,10 @@ local function agent_ai_nvim(ai_nvim, payload, confirm_fn)
 end
 
 ---The review of a finished task came back (`kind=review-done`): show its block, add it to the task as a section after
----a yes, and create the follow-up task it proposes after a second yes. Nothing is written without them.
+---a yes (`offer`), and create the follow-up task it proposes after a second yes. Nothing is written without them.
 ---@param task table The task as `scan.find` / `scan.find_done` gave it.
 ---@param job table The job of ai-desktop (`GET /jobs/<id>`).
----@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
+---@param confirm_fn Tasks.AgentConfirm
 ---@param asked Tasks.Asked
 ---@param create? fun(area: string, opts: table): table|nil, string|nil A stand-in for `mutate.new` (specs).
 local function review_came_back(task, job, confirm_fn, asked, create)
@@ -4081,14 +4117,14 @@ local function review_came_back(task, job, confirm_fn, asked, create)
     )
     return
   end
-  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "review")
+  local still = asked_in.still(asked)
+  local buf = agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "review")
   local heading = block:match("^[^\n]*")
-  confirm_fn(
-    ("Add this review to %s as its section %s?"):format(task.id, heading),
-    "add",
-    function(yes)
+  offer(buf, still, "the review of " .. task.id, function(picked)
+    local question = ("Add this review to %s as its section %s?"):format(task.id, heading)
+    confirm_fn(question, "add", function(yes)
       if not yes then
-        notify.info("agent: the review was not added; it stays in its buffer")
+        notify.info("agent: the review was not added; it stays in its buffer (:w there asks again)")
         return
       end
       write_door_prewarm()
@@ -4123,18 +4159,20 @@ local function review_came_back(task, job, confirm_fn, asked, create)
             return
           end
           notify.info("agent: created " .. tostring(made.id))
-        end
+        end,
+        picked
       )
-    end
-  )
+    end, picked)
+  end)
 end
 
----The hand-over ran to its end (`kind=handoff mode=run`): show its summary as text and, after a yes, add it to the task
----as the section `## Agent-Verlauf (Job <id>, <date>)`. The summary is checked first (`review.handoff_summary`); a run
----that failed or was cancelled has none and says only that. Nothing is written without the yes.
+---The hand-over ran to its end (`kind=handoff mode=run`): show its summary as text and, after a yes (`offer`), add it to
+---the task as the section `## Agent-Verlauf (Job <id>, <date>)`. The summary is checked first
+---(`review.handoff_summary`); a run that failed or was cancelled has none and says only that. Nothing is written without
+---the yes.
 ---@param task table
 ---@param job table The job of ai-desktop (`GET /jobs/<id>`).
----@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
+---@param confirm_fn Tasks.AgentConfirm
 ---@param asked Tasks.Asked
 local function handoff_came_back(task, job, confirm_fn, asked)
   local review = require("tasks_nvim.review")
@@ -4159,14 +4197,16 @@ local function handoff_came_back(task, job, confirm_fn, asked)
     )
     return
   end
-  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "summary")
+  local still = asked_in.still(asked)
+  local buf = agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "summary")
   local heading = block:match("^[^\n]*")
-  confirm_fn(
-    ("Add this summary to %s as its section %s?"):format(task.id, heading),
-    "add",
-    function(yes)
+  offer(buf, still, "the summary of " .. task.id, function(picked)
+    local question = ("Add this summary to %s as its section %s?"):format(task.id, heading)
+    confirm_fn(question, "add", function(yes)
       if not yes then
-        notify.info("agent: the summary was not added; it stays in its buffer")
+        notify.info(
+          "agent: the summary was not added; it stays in its buffer (:w there asks again)"
+        )
         return
       end
       write_door_prewarm()
@@ -4177,16 +4217,16 @@ local function handoff_came_back(task, job, confirm_fn, asked)
       end
       refresh_task_buffers(task.id)
       notify.info(("agent: the summary is in %s (%s)"):format(task.id, heading))
-    end
-  )
+    end, picked)
+  end)
 end
 
----A prepared decision came back (`kind=prepare-decision`): show it, and after a yes write the proposal (and the open
----questions, when the task has none of its own) into the task through the engine (`mutate.edit_text`); the status
+---A prepared decision came back (`kind=prepare-decision`): show it, and after a yes (`offer`) write the proposal (and the
+---open questions, when the task has none of its own) into the task through the engine (`mutate.edit_text`); the status
 ---stays `decision`, the person answers the questions (`:Tasks answer`).
 ---@param task table The open task as `scan.find` gave it.
 ---@param job table The job of ai-desktop.
----@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
+---@param confirm_fn Tasks.AgentConfirm
 ---@param asked Tasks.Asked
 local function decision_came_back(task, job, confirm_fn, asked)
   local review = require("tasks_nvim.review")
@@ -4211,16 +4251,18 @@ local function decision_came_back(task, job, confirm_fn, asked)
     )
     return
   end
-  agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "decision")
-  confirm_fn(
-    ("Add this proposal to %s%s? The task stays a decision; you decide."):format(
+  local still = asked_in.still(asked)
+  local buf = agent_buffer(task.id, vim.split(block, "\n", { plain = true }), asked, "decision")
+  offer(buf, still, "the proposal for " .. task.id, function(picked)
+    local question = ("Add this proposal to %s%s? The task stays a decision; you decide."):format(
       task.id,
       parts.questions and " (with its open questions)" or ""
-    ),
-    "add",
-    function(yes)
+    )
+    confirm_fn(question, "add", function(yes)
       if not yes then
-        notify.info("agent: the proposal was not added; it stays in its buffer")
+        notify.info(
+          "agent: the proposal was not added; it stays in its buffer (:w there asks again)"
+        )
         return
       end
       local blocks, added = review.decision_blocks(fsio.read(task.path) or "", parts)
@@ -4241,8 +4283,8 @@ local function decision_came_back(task, job, confirm_fn, asked)
           "agent: the task has open questions of its own; they stay, the proposal's are only in its text"
         )
       end
-    end
-  )
+    end, picked)
+  end)
 end
 
 ---The plan of the current buffer (its file is a plan file), or nil.
@@ -4766,10 +4808,10 @@ function M.task_agent(ctx, deps)
           return
         end
         local confirm_fn = deps.confirm
-          or function(msg, label, cb)
+          or function(msg, label, cb, picked)
             -- The job ends when it ends: a question then waits behind an open dialog and ignores typed-ahead keys.
-            -- What a split creates is asked at its `:w`.
-            confirm.yesno(msg, label, cb, not is_split and { unprompted = true } or nil)
+            -- What a split creates is asked at its `:w`, as is any other answer the person comes back to.
+            confirm.yesno(msg, label, cb, not (is_split or picked) and { unprompted = true } or nil)
           end
         if is_split then
           split_came_back(task, job, confirm_fn, asked, deps)

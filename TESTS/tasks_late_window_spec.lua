@@ -207,6 +207,11 @@ return function(H)
       end
     end
     local questions = 0
+    ---The answer to the question of the summary; nil: it stays open.
+    local yes
+    local SUMMARY = "tasks://summary/lib.nvim/alpha-one"
+    local task_file = assert(require("tasks_nvim.scan").find("lib.nvim/alpha-one")).path
+    local section = "## Agent-Verlauf (Job " .. JOB
     local scratch = {
       ["tasks://sheet-ai/draft/lib.nvim/alpha-one"] = function()
         cmd.task_sheet_ai({
@@ -215,7 +220,7 @@ return function(H)
           rest = {},
         })
       end,
-      ["tasks://summary/lib.nvim/alpha-one"] = function()
+      [SUMMARY] = function()
         cmd.task_agent({
           args = { id = "lib.nvim/alpha-one" },
           kv = { kind = "handoff", mode = "run" },
@@ -243,8 +248,11 @@ return function(H)
               })
             end
           end,
-          confirm = function()
+          confirm = function(_, _, cb)
             questions = questions + 1
+            if yes ~= nil then
+              cb(yes)
+            end
           end,
         })
       end,
@@ -319,12 +327,17 @@ return function(H)
           end)
           eq(shown[1], below, what .. "right below the window it was asked in")
         end
+        eq(questions, 0, what .. "no question over what the person does now")
+        if buf_name == SUMMARY then
+          ok(said("in the buffer " .. SUMMARY .. "; :w there adds it"), what .. "how to add it")
+        end
       end
 
       clean()
       ask()
       answer()
       eq(api.nvim_buf_get_name(0), buf_name, "nothing changed: it opens with the focus")
+      eq(questions, buf_name == SUMMARY and 1 or 0, "and the summary is offered at once")
       -- The buffer of the first answer has the focus: no moving on.
       vim.cmd("wincmd p")
       ask()
@@ -335,8 +348,28 @@ return function(H)
         buf_name,
         "being in the buffer of an earlier answer is no moving on"
       )
+      questions = 0
     end
-    ok(questions > 0, "the summary is offered to the task")
+
+    -- An answer that came while the person was elsewhere is added later, with `:w` in its buffer.
+    clean()
+    scratch[SUMMARY]()
+    vim.cmd("new")
+    answer()
+    eq(questions, 0)
+    api.nvim_set_current_win(vim.fn.bufwinid(assert(named(SUMMARY))))
+    yes = false
+    vim.cmd("write")
+    eq(questions, 1, ":w asks")
+    ok(not H.read(task_file):find(section, 1, true), "a no writes nothing")
+    ok(not vim.bo.modified)
+    yes = true
+    api.nvim_buf_set_lines(0, -1, -1, false, { "typed below the summary" })
+    vim.cmd("write")
+    eq(questions, 2, ":w asks again after a no")
+    ok(said("changes in this buffer are not taken"))
+    ok(H.read(task_file):find(section, 1, true), "a yes adds the summary")
+    ok(not H.read(task_file):find("typed below the summary", 1, true), "as it was checked")
   end)
 
   vim.notify, api.nvim_get_mode = saved.notify, saved.get_mode
