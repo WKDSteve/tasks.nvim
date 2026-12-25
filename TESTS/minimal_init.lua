@@ -83,4 +83,8 @@ for _, name in ipairs(DEPS) do
   vim.opt.rtp:append(found[name])
 end
 
+-- testing:keep begin no data of this machine reaches a spec (TESTS/isolate.lua)
+dofile(root .. "/TESTS/isolate.lua")
+-- testing:keep end
+
 return { root = root, deps = found }

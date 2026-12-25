@@ -26,25 +26,16 @@ local function find(candidates, rel)
   return nil
 end
 
--- Nothing of the person's own setup reaches this run: no real vault, no documents a finish would refresh
--- (`$TASKS_MARKER_DOCS`), and the state files (frecency, checkpoints) go to a temp folder.
-local scratch = vim.fn.tempname():gsub("\\", "/")
-vim.fn.mkdir(scratch, "p")
-for _, var in ipairs({
-  "TASKS_VAULT",
-  "TASKS_MARKER_DOCS",
-  "TASKS_EXTRA_AREAS",
-  "TASKS_LINKS",
-  "TASKS_FRECENCY_FILE",
-  "TASKS_LISTS_FILE",
-}) do
-  vim.env[var] = nil
-end
+-- (asked before the isolation: it is only used to find the code of the dependencies)
+local repos = vim.env.REPOS_DIR
+
+-- Nothing of the person's own setup reaches this run (TESTS/isolate.lua: no real vault, no documents a finish would
+-- refresh), and the state files (frecency, checkpoints, what the tree keeps) go to a temp folder.
+local scratch = dofile(here .. "/isolate.lua")
 for _, var in ipairs({ "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME" }) do
   vim.env[var] = scratch
 end
 
-local repos = vim.env.REPOS_DIR
 -- Only where it is named: a sibling checkout is somebody's working tree, and its state of the hour must not
 -- decide whether the suite of tasks.nvim is green.
 local filetree = find({ vim.env.FILETREE_NVIM_DIR or "" }, "TESTS/native_drive.lua")
