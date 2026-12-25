@@ -123,6 +123,10 @@ end
 ---@field col integer
 ---@field end_col integer
 ---@field group string
+---@field priority? integer  # over the marks inside it; default: the editor's
+
+---Of a ticked entry's dimming: one over the default of an extmark (4096), which its day and its tags have.
+local DONE_PRIORITY = 4097
 
 ---The lines of a list's buffer: its title with the open count, the filter, then one line per entry shown, as a tree
 ---(`checklist.tree`: a child right below its parent, two spaces in per level), each `[ ]`/`[x]`, the day it was made,
@@ -194,8 +198,14 @@ function M.render(list, all, shown, f)
         { line = l0, col = count_from + 2, end_col = count_to, group = "TasksChecklistDay" }
     end
     if e.done then
-      marks[#marks + 1] =
-        { line = l0, col = #indent, end_col = #line, group = "TasksChecklistDone" }
+      -- of two marks with the same priority the editor draws the one that starts later on top: the day, the tags
+      marks[#marks + 1] = {
+        line = l0,
+        col = #indent,
+        end_col = #line,
+        group = "TasksChecklistDone",
+        priority = DONE_PRIORITY,
+      }
     end
   end
   if #shown == 0 then
@@ -301,6 +311,7 @@ function M.refresh(buf, focus)
     pcall(vim.api.nvim_buf_set_extmark, buf, NS, m.line, m.col, {
       end_col = m.end_col,
       hl_group = m.group,
+      priority = m.priority,
     })
   end
   st.rows = rows

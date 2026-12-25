@@ -159,6 +159,17 @@ return function(H)
   has(line(4), "(done ")
   has(fsio.read(second.path), "done: ")
   eq(cursor_entry().id, second.id)
+  -- its dimming is drawn over the colours of its day and its tags
+  local ns = vim.api.nvim_get_namespaces().tasks_checklist
+  local over = {}
+  for _, m in ipairs(vim.api.nvim_buf_get_extmarks(0, ns, { 3, 0 }, { 3, -1 }, { details = true })) do
+    over[m[4].hl_group] = m[4].priority
+  end
+  ok(over.TasksChecklistDone > over.TasksChecklistDay, "dimmed over the day: " .. vim.inspect(over))
+  ok(
+    over.TasksChecklistDone > over.TasksChecklistTag,
+    "dimmed over the tags: " .. vim.inspect(over)
+  )
   press("x")
   eq(line(4):sub(1, 3), "[ ]")
   ok(not fsio.read(second.path):find("done:", 1, true), "opened again: no done in the file")

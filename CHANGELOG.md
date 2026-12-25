@@ -10,6 +10,7 @@ the version is not tagged yet (the repository is not published).
 - A move or `done` in a clone no longer fails on a host without `vim.mpack` (the web variant of tasks-desktop, "attempt to
   index a nil value (field 'mpack')"): such a host keeps no index of link targets, the links follow as in a vault without git,
   and nothing is written into the git folder.
+- A ticked entry of `:Tasks checklist` is dimmed from end to end: its day and its tags kept their own colours.
 - Finishing several tasks that link to each other in one request no longer refuses the later ones as "changed since it was
   read": the links an earlier operation mended are followed as for `move_area`. The entries of `done`, `reopen` and `attach`
   name those writes as `versions` too.
