@@ -363,7 +363,7 @@ return function(H)
   end
 
   -- ── the UI says so when a visit is not recorded ─────────────────────────
-  local F = require("fixture")
+  local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
   local root = F.vault(H)
   F.task(H, root, "lib.nvim", "one", F.meta("Task one", "open", {}))
   local one = assert(require("tasks_nvim.scan").find("lib.nvim/one", { root = root }))
