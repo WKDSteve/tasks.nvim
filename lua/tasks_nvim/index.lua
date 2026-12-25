@@ -628,7 +628,8 @@ function M.write_area(area, opts)
   if current ~= nil and fsio.eol_of(current) == "\r\n" then
     text = text:gsub("\n", "\r\n")
   end
-  local ok, err = fsio.write_atomic(path, text)
+  -- `current` is generated (checked above) or not there: a half-written index is repaired by writing it anew
+  local ok, err = fsio.write_atomic(path, text, { generated = true })
   if not ok then
     return nil, "cannot write " .. path .. ": " .. tostring(err)
   end

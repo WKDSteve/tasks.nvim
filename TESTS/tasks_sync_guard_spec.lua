@@ -220,6 +220,112 @@ return function(H)
     has(err, "conflict copy")
   end
 
+  -- a new title does not make the copy a task of its own without a word: it counts by the title it had
+  do
+    local root = F.vault(H)
+    local path = write_task(root, "beta", text_of("beta", "Beta"))
+    write_task(root, "beta-STEVESPC", text_of("beta", "Beta") .. "from the other device\n")
+    local code, _, err = run(root, { "set", AREA .. "/beta", "title=Gamma", "--today=" .. F.TODAY })
+    eq(code, 0, err)
+    has(fsio.read(path), "title: Gamma")
+    has(err, "beta-STEVESPC.md")
+    write_task(root, "delta", text_of("delta", "Delta"))
+    write_task(root, "delta-STEVESPC", text_of("delta", "Delta"))
+    local edited = assert(mutate.edit_text(AREA .. "/delta", function(t)
+      return (t:gsub("title: Delta", "title: Epsilon"))
+    end, { root = root, today = F.TODAY }))
+    eq(edited.sync_copies, { "delta-STEVESPC.md" })
+  end
+
+  -- a plan is neither closed nor opened again, a task and a path are not renamed, a learning point not taken back
+  do
+    local root = F.vault(H)
+    local o = { root = root, today = F.TODAY, checkpoint_dir = H.tmpdir() .. "/cp" }
+    local function refused(what, path, call)
+      local copy = path:gsub("%.md$", "_conf(1).md")
+      H.write(copy, fsio.read(path))
+      local before = fsio.read(path)
+      local res, err, info = call()
+      eq(res, nil, what .. " is refused")
+      has(err, "conflict copy", what)
+      eq((info or {}).code, "forbidden", what)
+      eq(fsio.read(path), before, what .. " changed nothing")
+      ok(fsio.is_file(copy), what .. " left the copy alone")
+      assert(fsio.remove(copy))
+    end
+    local plans = require("tasks_nvim.plans")
+    local plan = assert(plans.new(AREA, vim.tbl_extend("force", o, { title = "Umbau" })))
+    refused("closing a plan", assert(plans.find(plan.id, { root = root })).path, function()
+      return plans.close(plan.id, o)
+    end)
+    assert(plans.close(plan.id, o))
+    refused("reopening it", assert(scan.find_done(plan.id, { root = root })).path, function()
+      return mutate.reopen(plan.id, o)
+    end)
+    assert(mutate.reopen(plan.id, o), "without the copy it is reopened")
+
+    local path = root .. "/" .. AREA .. "/ROADMAP/paths/rust.md"
+    H.write(
+      path,
+      "---\ntitle: Rust\nstatus: doing\nupdated: "
+        .. F.TODAY
+        .. "\n---\n\n## Lernpunkte\n\n- [ ] Ownership {#own}\n  - [ ] Borrowing\n"
+    )
+    refused("renaming a path", path, function()
+      return require("tasks_nvim.path_rename").rename(AREA .. "/rust", "rost", o)
+    end)
+    local promote = require("tasks_nvim.promote")
+    local made = assert(promote.promote(AREA .. "/rust", "own", o))
+    refused("taking a point back", assert(scan.find(made.id, { root = root })).path, function()
+      return promote.unpromote(AREA .. "/rust", "own", o)
+    end)
+    assert(promote.unpromote(AREA .. "/rust", "own", o))
+  end
+
+  -- the copy of a report is no report, that of a day no day
+  do
+    local root = F.vault(H)
+    local dir = root .. "/" .. AREA .. "/ROADMAP/reports/"
+    H.write(dir .. "2026-10-01_look.md", "# Look\n")
+    H.write(dir .. "2026-10-01_look_conf(1).md", "# Look\n")
+    eq(#require("tasks_nvim.reports").all(root, { [AREA] = true }), 1)
+    local entries = require("tasks_nvim.time_entries")
+    local days = entries.dir(root, AREA) .. "/"
+    H.write(days .. "2026-10-01.md", "---\ndate: 2026-10-01\n---\n")
+    H.write(days .. "2026-10-01_conf(1).md", "---\ndate: 2026-10-01\n---\n")
+    H.write(days .. "someday.md", "---\ndate: 2026-10-01\n---\n")
+    local got = assert(entries.area(AREA, { root = root }))
+    eq(#got, 2, "the day and the name that is no day, not the copy")
+  end
+
+  -- the generated index: a damaged one is written anew, its copy has nothing to compare
+  do
+    local root = F.vault(H)
+    write_task(root, "alpha", text_of("alpha", "Alpha"))
+    local index = require("tasks_nvim.index")
+    assert(index.write_area(AREA, { root = root }))
+    local path = vault.index_path(root, AREA)
+    local whole = assert(fsio.read(path))
+    local half = whole:sub(1, math.floor(#whole / 2)) .. ("\0"):rep(64)
+    H.write(path, half)
+    H.write((path:gsub("%.md$", " (Ann's conflicted copy 2026-12-25).md")), whole .. "x\n")
+    local found = findings(root, "file-damaged")
+    eq(#found, 1)
+    has(found[1].message, "writes it anew")
+    found = findings(root, "sync-conflict")
+    eq(#found, 1)
+    has(found[1].message, "nothing is lost with it, delete the copy")
+    local code, _, err = run(root, { "set", AREA .. "/alpha", "effort=M", "--today=" .. F.TODAY })
+    eq({ code, err }, { 0, "" }, "set repairs the index")
+    has(fsio.read(path), "Alpha")
+    ok(not fsio.is_damaged(fsio.read(path)))
+    -- one that is somebody's own is not touched
+    local own = "# Mine\n" .. ("\0"):rep(8)
+    H.write(path, own)
+    eq((index.write_area(AREA, { root = root })), nil)
+    eq(fsio.read(path), own)
+  end
+
   -- an entry of a checklist: neither made a task, nor taken to another list, nor deleted
   do
     local root = F.vault(H)
@@ -300,13 +406,17 @@ return function(H)
   do
     local root = F.vault(H)
     local path = write_task(root, "alpha", text_of("alpha", "Alpha"))
-    local other = text_of("alpha", "Alpha") .. "what the sync service brought\n"
+    local brought = 0
     local real = fsio.write_atomic
     ---@diagnostic disable-next-line: duplicate-set-field
     fsio.write_atomic = function(p, content, opts)
       -- the service holds no lock of ours: it replaces the file while the change is being made
       if fsio.norm(p) == fsio.norm(path) then
-        H.write(path, other)
+        brought = brought + 1
+        H.write(
+          path,
+          text_of("alpha", "Alpha") .. ("what the sync service brought (%d)\n"):format(brought)
+        )
       end
       return real(p, content, opts)
     end
@@ -316,16 +426,20 @@ return function(H)
       { effort = "M" },
       { root = root, today = F.TODAY }
     )
-    local pass2, res2, _, info2 = pcall(mutate.edit_text, AREA .. "/alpha", function(t)
+    local pass2, res2, err2, info2 = pcall(mutate.edit_text, AREA .. "/alpha", function(t)
       return t .. "mine\n"
     end, { root = root, today = F.TODAY })
+    local pass3, res3, err3, info3 = pcall(fsio.update_frontmatter, path, { { "effort", "L" } })
     fsio.write_atomic = real
-    ok(pass and pass2, tostring(res) .. tostring(res2))
-    -- the edit read the new text already and writes on it
+    ok(pass and pass2 and pass3, tostring(res) .. tostring(res2) .. tostring(res3))
     eq({ res, (info or {}).code }, { nil, "conflict" }, tostring(err))
-    ok(res2 ~= nil or (info2 or {}).code == "conflict")
-    has(fsio.read(path), "what the sync service brought", "the other change is still there")
-    ok(not fsio.read(path):find("effort: M", 1, true))
+    eq({ res2, (info2 or {}).code }, { nil, "conflict" }, tostring(err2))
+    eq({ res3, (info3 or {}).code }, { false, "conflict" }, tostring(err3))
+    eq(
+      fsio.read(path),
+      text_of("alpha", "Alpha") .. "what the sync service brought (3)\n",
+      "the other change is still there, whole"
+    )
   end
 
   -- ── only online: neither read nor written ────────────────────────────────

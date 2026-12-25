@@ -1991,8 +1991,9 @@ local function precondition(task, text, opts)
   return nil, nil
 end
 
----The conflict copies beside a file that was just written, for the warning of the caller: what the other device wrote is
----only in them. Nil when there is none.
+---The conflict copies beside a file that is about to be written, for the warning of the caller: what the other device
+---wrote is only in them. Asked before the write: a new title would take an ambiguous copy (`x-PC.md`) for a task of its
+---own. Nil when there is none.
 ---@param path string
 ---@return string[]|nil names
 local function sync_copies_of(path)
@@ -2249,6 +2250,7 @@ function M.set(id, patch, opts)
   -- Under the lock: the text is read again (nobody else can change it now) and the preconditions are checked against
   -- THAT text; `fm.update` then patches only these keys, so a second process changing OTHER keys of the same task at
   -- the same moment is not undone.
+  result.sync_copies = sync_copies_of(task.path)
   local ok, werr, winfo = fsio.with_lock(task.path, function()
     local cur, curerr = fsio.read(task.path)
     if not cur then
@@ -2328,7 +2330,6 @@ function M.set(id, patch, opts)
     result.point, result.point_err =
       mirror_point(task.id, task.point, eff_status, { root = root, today = today })
   end
-  result.sync_copies = sync_copies_of(task.path)
   if opts.index ~= false and task.location ~= "backlog" then
     result.index, result.index_err = index.write_area(task.area, { root = root })
   end
@@ -2426,6 +2427,7 @@ function M.edit_text(id, transform, opts)
     end
     return result, nil
   end
+  result.sync_copies = sync_copies_of(task.path)
   local ok, werr, winfo = fsio.with_lock(task.path, function()
     local cur, curerr = fsio.read(task.path)
     if not cur then
@@ -2463,7 +2465,6 @@ function M.edit_text(id, transform, opts)
     end
     return nil, "cannot write " .. task.path .. ": " .. tostring(werr), winfo
   end
-  result.sync_copies = sync_copies_of(task.path)
   if opts.index ~= false and task.location ~= "backlog" then
     result.index, result.index_err = index.write_area(task.area, { root = root })
   end

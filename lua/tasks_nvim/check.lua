@@ -2709,14 +2709,20 @@ local function sync_findings(findings, root, names, by_area, finished_by_area)
     local kept, copies = sync_guard.split(paths)
     for _, c in ipairs(copies) do
       local file, original = vim.fs.basename(c.path), vim.fs.basename(c.original)
+      local a = fsio.read(c.path)
       local message
-      if not c.original_there then
+      if a and original == "TASKS.md" and index.is_generated(a) then
+        message = ("%s is the conflict copy of a sync service of the generated %s: nothing is lost with it, delete the copy"):format(
+          file,
+          original
+        )
+      elseif not c.original_there then
         message = ("%s is the conflict copy of a sync service, and %s is not there any more: rename the copy to it, or delete the copy"):format(
           file,
           original
         )
       else
-        local a, b = fsio.read(c.path), fsio.read(c.original)
+        local b = fsio.read(c.original)
         if a and b and fsio.lf(a) == fsio.lf(b) then
           message = ("%s is the conflict copy of a sync service of %s, with the same text: delete the copy"):format(
             file,
@@ -2741,9 +2747,9 @@ local function sync_findings(findings, root, names, by_area, finished_by_area)
     for _, p in ipairs(kept) do
       local t = tasks[p]
       -- a task was read already, its text with it; anything else is read here
-      local damaged = t and t.damaged
+      local damaged, text = t and t.damaged, nil
       if not t then
-        local text = fsio.read(p)
+        text = fsio.read(p)
         damaged = text and fsio.is_damaged(text)
       end
       if damaged then
@@ -2752,7 +2758,11 @@ local function sync_findings(findings, root, names, by_area, finished_by_area)
           "error",
           "file-damaged",
           t or { area = name, path = p },
-          fsio.damaged_message(vim.fs.basename(p))
+          text
+              and p == fsio.norm(vault.index_path(root, name))
+              and index.is_generated(text)
+              and "TASKS.md holds NUL bytes, as a half-written file does: it is generated, `index` writes it anew"
+            or fsio.damaged_message(vim.fs.basename(p))
         )
       end
     end
