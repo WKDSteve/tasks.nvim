@@ -4969,7 +4969,7 @@ export interface ResultEntry {
     files: number;
   };
   /**
-   * `move_area`: the files of other tasks this move wrote to (a changed id, a mended link), each with its version before and after. A caller that holds `etag_before` of such a task may send `etag_after` in the next request; within one request the engine does so itself (capability `move_versions`; only when there were some).
+   * `move_area`, `done`, `reopen` and `attach`: the files of other tasks this operation wrote to (a changed id, a mended link), each with its version before and after. A caller that holds `etag_before` of such a task may send `etag_after` in the next request; within one request the engine does so itself (capability `move_versions`; only when there were some).
    *
    * @minItems 1
    */

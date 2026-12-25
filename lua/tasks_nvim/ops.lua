@@ -750,7 +750,7 @@ end
 ---@field today string
 ---@field dry boolean
 ---@field touched table<string, boolean>   # Areas whose index must be written.
----@field written table<string, Tasks.OwnWrites>   # What moves of this request wrote to the files of other tasks, by id.
+---@field written table<string, Tasks.OwnWrites>   # What this request wrote to the files of tasks it was not about, by id.
 ---@field claimed table<string, string>   # A dry run: the new id an earlier `move_area` of the request takes -> its old id.
 ---@field created table<string, Tasks.PendingTask>   # A dry run: the tasks earlier `new` operations would create.
 ---@field drafts table<string, Tasks.DraftTask>   # A dry run: the files of those tasks, for later operations on them.
@@ -777,6 +777,43 @@ local function own_write(ctx, id, before, after)
   end
   row.from[before] = true
   row.last = after
+end
+
+---Follow writes to the files of other tasks, and name them for the answer: one entry per task, from the version before
+---the first write to the one after the last.
+---@param ctx Tasks.OpsCtx
+---@param writes { id: string, before: string, after: string }[]
+---@return table[]|nil versions  # `{ id, etag_before, etag_after }`; nil when there were none
+local function follow_writes(ctx, writes)
+  local versions, listed = {}, {}
+  for _, w in ipairs(writes) do
+    own_write(ctx, w.id, w.before, w.after)
+    local seen = listed[w.id]
+    if seen and seen.etag_after == w.before then
+      seen.etag_after = w.after
+    elseif seen then
+      seen.etag_before, seen.etag_after = w.before, w.after
+    else
+      listed[w.id] = { id = w.id, etag_before = w.before, etag_after = w.after }
+      versions[#versions + 1] = listed[w.id]
+    end
+  end
+  return #versions > 0 and versions or nil
+end
+
+---The same for the links `relink.follow` mended.
+---@param ctx Tasks.OpsCtx
+---@param relinked? Tasks.RelinkResult
+---@return table[]|nil versions
+local function follow_relinked(ctx, relinked)
+  local writes = {}
+  for _, v in ipairs(relinked and relinked.versions or {}) do
+    local id = moves.task_of(ctx.root, v.path)
+    if id and v.before ~= v.after then
+      writes[#writes + 1] = { id = id, before = v.before, after = v.after }
+    end
+  end
+  return follow_writes(ctx, writes)
 end
 
 ---The version a caller's `if_match` stands for now: the caller saw the file before this request wrote to it, and
@@ -1351,6 +1388,7 @@ local function do_reopen(op, ctx)
     etag_after = (not ctx.dry) and r.etag_after or nil,
     changed_ids = (r.changed and not ctx.dry) and { r.id } or {},
     relinked = relinked_entry(r.relinked),
+    versions = follow_relinked(ctx, r.relinked),
   }
   if r.path and r.changed then
     entry.file = rel(ctx, r.path)
@@ -1878,6 +1916,8 @@ local function do_done(op, ctx)
   if not etag then
     return refuse("invalid_argument", "the confirm token is not one for " .. op.id)
   end
+  -- an earlier operation of this request may have mended a link in the file since it was shown
+  etag = current_version(ctx, op.id, etag)
   if has_control(op.done_in) then
     return refuse("invalid_argument", "done_in contains a control character")
   end
@@ -1951,6 +1991,7 @@ local function do_done(op, ctx)
     projects_closed = flow.projects_closed,
     -- the links of other files that followed the task into the Backlog (only when there were some)
     relinked = relinked_entry(done.relinked),
+    versions = follow_relinked(ctx, done.relinked),
     -- capability `milestones`: only when the finish reached or opened one
     milestones_reached = #flow.milestones_reached > 0 and flow.milestones_reached or nil,
     milestones_reopened = #flow.milestones_reopened > 0 and flow.milestones_reopened or nil,
@@ -1995,19 +2036,6 @@ local function do_move_area(op, ctx)
       changed[#changed + 1] = w.id
       rewritten[#rewritten + 1] = { kind = w.kind, id = w.id }
     end
-    local versions, listed = {}, {}
-    for _, w in ipairs(r.versions) do
-      own_write(ctx, w.id, w.before, w.after)
-      local seen = listed[w.id]
-      if seen and seen.etag_after == w.before then
-        seen.etag_after = w.after
-      elseif seen then
-        seen.etag_before, seen.etag_after = w.before, w.after
-      else
-        listed[w.id] = { id = w.id, etag_before = w.before, etag_after = w.after }
-        versions[#versions + 1] = listed[w.id]
-      end
-    end
     local entry = {
       ok = true,
       id = r.id,
@@ -2018,7 +2046,7 @@ local function do_move_area(op, ctx)
       file = rel(ctx, r.to),
       rewritten = rewritten,
       relinked = relinked_entry(r.relinked),
-      versions = #versions > 0 and versions or nil,
+      versions = follow_writes(ctx, r.versions),
       changed_ids = changed,
       inverse = json.object({
         op = "move_area",
@@ -3401,6 +3429,7 @@ local function do_attach(op, ctx)
   entry.asset = r.rel
   entry.link = r.link
   entry.relinked = relinked_entry(r.relinked)
+  entry.versions = follow_relinked(ctx, r.relinked)
   if r.updated_err then
     entry.notes = { "updated was not set: " .. contract.redact(ctx.root, r.updated_err) }
   end
@@ -5539,7 +5568,7 @@ for _, name in ipairs(M.OPS) do
           return fail(ctx, gitbusy.message(what, where), { code = "locked", retryable = true })
         end
       end
-      -- a change an earlier move of this request made is not a change behind the caller's back
+      -- a change an earlier operation of this request made is not a change behind the caller's back
       local seen = current_version(ctx, op.id, op.if_match)
       if seen ~= op.if_match then
         op = vim.tbl_extend("force", op, { if_match = seen })

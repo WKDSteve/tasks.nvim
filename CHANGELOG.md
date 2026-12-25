@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Finishing several tasks that link to each other in one request no longer refuses the later ones as "changed since it was
+  read": the links an earlier operation mended are followed as for `move_area`. The entries of `done`, `reopen` and `attach`
+  name those writes as `versions` too.
 - Moving several tasks that link to or name each other in one request no longer refuses the later ones as "changed since it was
   read": what an earlier move of the request wrote is followed, a change of somebody else is still a conflict. The entry of a
   move names those writes as `versions` (capability `move_versions`), and its `inverse` holds the version the request left.

@@ -340,7 +340,7 @@ end
 ---@param root string
 ---@param path string
 ---@return string|nil
-local function task_of(root, path)
+function M.task_of(root, path)
   local area, rest = tostring(vault_relative(root, path)):match("^([^/]+)/ROADMAP/tasks/(.+)%.md$")
   if not area then
     return nil
@@ -627,7 +627,7 @@ function M.move(id, to_area, opts)
         end
         local done, derr = fsio.write_atomic(ref.path, new)
         if done then
-          wrote_task(task_of(root, ref.path), fsio.etag(text), fsio.etag(new))
+          wrote_task(M.task_of(root, ref.path), fsio.etag(text), fsio.etag(new))
         end
         return done, derr
       end)
@@ -722,7 +722,7 @@ function M.move(id, to_area, opts)
   if opts.relink ~= false then
     relinked = relink.follow(root, link_moves, { skip = { report.to } })
     for _, v in ipairs(relinked.versions) do
-      wrote_task(task_of(root, v.path), v.before, v.after)
+      wrote_task(M.task_of(root, v.path), v.before, v.after)
     end
     for _, e in ipairs(relinked.errors) do
       notes[#notes + 1] = "a link to the task was not moved along: " .. e
