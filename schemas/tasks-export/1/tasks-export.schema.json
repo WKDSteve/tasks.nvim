@@ -68,6 +68,9 @@
       "$ref": "#/$defs/Activity"
     },
     {
+      "$ref": "#/$defs/Machines"
+    },
+    {
       "$ref": "#/$defs/Links"
     },
     {
@@ -3280,6 +3283,9 @@
         "ci": { "$ref": "#/$defs/Ci" },
         "outcome": { "$ref": "#/$defs/Outcome" },
         "outcome_reason": { "type": "string", "description": "Why it ended so (required by the engine for `seen` and `not-applicable`). Capability `outcome`." },
+        "worked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines the task was worked on, oldest first. Absent when nobody wrote it. Capability `machines`." },
+        "finished_on": { "$ref": "#/$defs/MachineName", "description": "The machine `done` ran on, which need not be one of `worked_on`. Capability `machines`." },
+        "checked_on": { "$ref": "#/$defs/MachineNames", "description": "Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it." },
         "point": { "$ref": "#/$defs/Point" },
         "xp": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "The XP of a learning task, as written; its learning point counts them after the outcome. Capability `xp`." },
         "id": {
@@ -5875,6 +5881,9 @@
         "ci": { "$ref": "#/$defs/Ci" },
         "outcome": { "$ref": "#/$defs/Outcome" },
         "outcome_reason": { "type": "string", "description": "Why it ended so (required by the engine for `seen` and `not-applicable`). Capability `outcome`." },
+        "worked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines the task was worked on, oldest first. Absent when nobody wrote it. Capability `machines`." },
+        "finished_on": { "$ref": "#/$defs/MachineName", "description": "The machine `done` ran on, which need not be one of `worked_on`. Capability `machines`." },
+        "checked_on": { "$ref": "#/$defs/MachineNames", "description": "Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it." },
         "point": { "$ref": "#/$defs/Point" },
         "xp": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "The XP of a learning task, as written; its learning point counts them after the outcome. Capability `xp`." },
         "file": { "type": "string" }
@@ -6354,6 +6363,97 @@
       },
       "additionalProperties": false
     },
+    "MachineName": {
+      "description": "A machine by name (the host name or a chosen one), never an address. Two names that differ in case only are one machine. Capability `machines`.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 63,
+      "pattern": "^[A-Za-z0-9_-]+$",
+      "not": { "pattern": "^[Nn][Oo][Nn][Ee]$" }
+    },
+    "MachineNames": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/MachineName" },
+      "minItems": 1,
+      "maxItems": 20
+    },
+    "MachineSum": {
+      "description": "What one machine did and does. A finished task counts for every machine of its `worked_on`; without any, for its `finished_on` (`by_finish`). Capability `machines`.",
+      "type": "object",
+      "required": ["finished", "by_finish", "closed", "days", "areas", "claims"],
+      "properties": {
+        "name": { "$ref": "#/$defs/MachineName", "description": "As most tasks and claims write it. Absent only in `unknown`." },
+        "here": { "const": true, "description": "The machine that wrote the document." },
+        "finished": { "type": "integer", "minimum": 0, "description": "Tasks finished in the window that count for it." },
+        "by_finish": { "type": "integer", "minimum": 0, "description": "Of `finished`, the tasks known only by where they were finished: say \"finished on\", not \"worked on\"." },
+        "closed": { "type": "integer", "minimum": 0, "description": "Tasks of the window that were finished on it, whoever worked on them." },
+        "days": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["day", "count"],
+            "properties": { "day": { "$ref": "#/$defs/Date" }, "count": { "type": "integer", "minimum": 1 } },
+            "additionalProperties": false
+          },
+          "description": "`finished` per day, oldest first; a day without a task is not listed."
+        },
+        "areas": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["area", "count"],
+            "properties": { "area": { "type": "string" }, "count": { "type": "integer", "minimum": 1 } },
+            "additionalProperties": false
+          },
+          "description": "`finished` per area, the largest first."
+        },
+        "last": {
+          "description": "The last task that counts for it, of all days (a finish has a day and no hour).",
+          "type": "object",
+          "required": ["id", "done"],
+          "properties": { "id": { "type": "string" }, "title": { "type": "string" }, "done": { "$ref": "#/$defs/Date" } },
+          "additionalProperties": false
+        },
+        "claims": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["id", "by", "since", "until"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "by": { "type": "string" },
+              "since": { "type": "string" },
+              "until": { "type": "string" },
+              "session_title": { "type": "string" }
+            },
+            "additionalProperties": false
+          },
+          "description": "The valid claims of open tasks it works on, the latest first."
+        }
+      },
+      "additionalProperties": false
+    },
+    "Machines": {
+      "description": "tasks.machines: what each machine did in the window `since`..`until` (both included; default: the 90 days up to today; at most 800 days) and works on now. A machine is listed as soon as a finished task or a valid claim names it, so the names are all there is to choose from. Names only, never an address. Capability `machines`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "digest", "since", "until", "total", "claims_shared", "machines", "unknown", "undated", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.machines" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "since": { "$ref": "#/$defs/Date" },
+        "until": { "$ref": "#/$defs/Date" },
+        "area": { "type": "string", "description": "The area or area group of the request; it narrows all of the document." },
+        "total": { "type": "integer", "minimum": 0, "description": "Tasks finished in the window, each once: less than the sum of the machines when a task was worked on several." },
+        "claims_shared": { "type": "boolean", "description": "The vault shares its claims (`claims.json`). False: only the claims of this clone are known, so no claim on another machine means nothing." },
+        "machines": { "type": "array", "items": { "$ref": "#/$defs/MachineSum" }, "description": "Most `finished` first, then by name." },
+        "unknown": { "$ref": "#/$defs/MachineSum", "description": "The tasks and claims that name no machine." },
+        "undated": { "type": "integer", "minimum": 0, "description": "Finished tasks without a day in the file name: in no window." },
+        "incomplete": { "type": "array", "items": { "type": "string" }, "description": "Folders that could not be read." }
+      },
+      "unevaluatedProperties": false
+    },
     "ActivityRow": {
       "description": "One day, or one week from Monday to Sunday cut to the window, of `tasks.activity` (or the sum of the window, `total`). `created` counts the tasks, open or finished, whose `created` is a day of the row; `finished` the tasks whose Backlog file names a day of the row.",
       "type": "object",
@@ -6384,6 +6484,7 @@
           "type": "integer",
           "minimum": 0
         },
+        "finished_all": { "type": "integer", "minimum": 0, "description": "The tasks every machine finished; only when the request named a `machine`, which then narrows `finished`, the effort and the lead time. `balance` and `ratio` are always those of all. Capability `machines`." },
         "balance": {
           "type": "integer",
           "description": "finished minus created: positive when the backlog shrinks."

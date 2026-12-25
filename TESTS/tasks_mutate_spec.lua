@@ -27,6 +27,10 @@ return function(H)
     end
   end
 
+  -- the machine `done` writes into the finished task
+  local saved_machine = vim.env.TASKS_MACHINE
+  vim.env.TASKS_MACHINE = "spec-machine"
+
   local TODAY = F.TODAY
   local cpdir = H.tmpdir() .. "/checkpoints"
 
@@ -604,12 +608,13 @@ return function(H)
       "prio: 1",
       "updated: 2026-10-03",
       "done_in: lib.nvim@abc1234",
+      "finished_on: spec-machine",
       "---",
       "",
       "A feature to ship.",
       "",
     }, "\n"),
-    "status done, updated, done_in; the rest as it was"
+    "status done, updated, done_in, finished_on; the rest as it was"
   )
   has(feat_before, "status: doing")
   local done_task = scan.find_done("lib.nvim/ship-it", { root = root })
@@ -758,6 +763,7 @@ return function(H)
   local half_text = H.read(half_path)
   local half_done_text = require("lib.nvim.markdown.frontmatter").update_text(half_text, {
     { "status", "done" },
+    { "finished_on", "spec-machine" },
     { "updated", TODAY },
   })
   local half_target = root .. "/lib.nvim/Backlog/TASKS/2026-10-03_half-done.md"
@@ -818,7 +824,7 @@ return function(H)
   eq(
     crlf_moved,
     H.crlf(
-      "---\ntitle: Windows done\nstatus: done\nkind: task\nupdated: 2026-10-03\n---\n\nWin body.\n"
+      "---\ntitle: Windows done\nstatus: done\nkind: task\nfinished_on: spec-machine\nupdated: 2026-10-03\n---\n\nWin body.\n"
     ),
     "moved file keeps CRLF"
   )
@@ -844,4 +850,6 @@ return function(H)
   ok(vim.tbl_contains(mutate.SETTABLE, "done_in"), "done_in is settable")
   ok(vim.tbl_contains(mutate.SETTABLE, "commits"), "commits is settable")
   ok(not vim.tbl_contains(mutate.SETTABLE, "updated"), "updated is the tool's, never settable")
+
+  vim.env.TASKS_MACHINE = saved_machine
 end

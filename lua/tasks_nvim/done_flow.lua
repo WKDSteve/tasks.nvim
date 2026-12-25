@@ -665,6 +665,8 @@ local function start_next_round(routine, opts)
     { "done_in", mutate.REMOVE },
     { "outcome", mutate.REMOVE },
     { "outcome_reason", mutate.REMOVE },
+    { "worked_on", mutate.REMOVE },
+    { "finished_on", mutate.REMOVE },
     { "blocked_by", mutate.REMOVE },
     -- the round of a ladder; a routine of one interval has none. What it started after belongs to its first round.
     { "repeat_step", step and tostring(step) or mutate.REMOVE },

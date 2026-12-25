@@ -1,0 +1,86 @@
+{
+  "digest": "sha256:150d3ce5a10c793b",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "area": "lib.nvim",
+      "created": "2026-01-08",
+      "done": "2026-01-10",
+      "file": "lib.nvim/Backlog/TASKS/2026-01-10_closed.md",
+      "finished_on": "alpha-pc",
+      "id": "lib.nvim/closed",
+      "slug": "closed",
+      "tags": [],
+      "title": "closed"
+    },
+    {
+      "area": "lib.nvim",
+      "created": "2026-01-08",
+      "done": "2026-01-09",
+      "file": "lib.nvim/Backlog/TASKS/2026-01-09_both.md",
+      "finished_on": "alpha-pc",
+      "id": "lib.nvim/both",
+      "slug": "both",
+      "tags": [],
+      "title": "both",
+      "worked_on": [
+        "alpha-pc",
+        "pool-1"
+      ]
+    }
+  ],
+  "kind": "tasks.finished",
+  "limit": 100,
+  "offset": 0,
+  "plugin": "tasks.nvim",
+  "schema": 1,
+  "stats": {
+    "by_area": [
+      {
+        "area": "lib.nvim",
+        "count": 2,
+        "effort_days": 0
+      }
+    ],
+    "by_kind": [
+      {
+        "count": 2,
+        "effort_days": 0
+      }
+    ],
+    "by_month": [
+      {
+        "count": 2,
+        "effort_days": 0,
+        "month": "2026-01"
+      }
+    ],
+    "by_prio": [
+      {
+        "count": 2,
+        "effort_days": 0
+      }
+    ],
+    "by_week": [
+      {
+        "count": 2,
+        "effort_days": 0,
+        "week": "2026-01-05"
+      }
+    ],
+    "created_in_window": 2,
+    "effort_days": 0,
+    "without_effort": 2
+  },
+  "total": 2,
+  "undated": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

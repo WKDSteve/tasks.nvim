@@ -214,6 +214,7 @@ local methods = {
       limit = "integer",
       offset = "integer",
       ci = "string_list",
+      machine = "string_list",
       window = "string",
     },
     run = function(params, opts)
@@ -228,9 +229,16 @@ local methods = {
       by = "string",
       gap = "integer",
       commits = "boolean",
+      machine = "string_list",
     },
     run = function(params, opts)
       return contract.activity(params, opts)
+    end,
+  },
+  machines = {
+    params = { area = "string", since = "string", ["until"] = "string" },
+    run = function(params, opts)
+      return contract.machines(params, opts)
     end,
   },
   history = {

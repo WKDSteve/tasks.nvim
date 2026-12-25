@@ -129,6 +129,8 @@ return function(H)
     commits = true,
     refs = true,
     tags = true,
+    worked_on = true,
+    finished_on = true,
   })
 
   -- ── list --done --ci= and show ────────────────────────────────────────────

@@ -854,6 +854,8 @@ local SETTABLE = {
   "ci",
   "outcome",
   "outcome_reason",
+  "worked_on",
+  "finished_on",
   "point",
   "created",
   "remind",
@@ -927,6 +929,18 @@ local function strings_field(value, key)
     return nil, err
   end
   return #list > 0 and list or M.REMOVE
+end
+
+---One name of a machine (`tasks_nvim.machines`).
+---@param value any
+---@return string|nil name
+---@return string|nil err
+local function machine_name(value)
+  local names, err = require("tasks_nvim.machines").parse({ value })
+  if not names or #names ~= 1 then
+    return nil, err or "a machine needs a name"
+  end
+  return names[1], nil
 end
 
 ---`blocked_by` and `after`: ids, one as a plain scalar.
@@ -1085,6 +1099,12 @@ local FIELD_NORMALIZERS = {
   severity = one_of("severity", model.is_severity, model.SEVERITIES),
   outcome = one_of("outcome", model.is_outcome, model.OUTCOMES),
   ci = one_of("ci", model.is_ci, model.CI_STATES),
+  worked_on = list_or_remove(function(value)
+    return require("tasks_nvim.machines").parse(value)
+  end),
+  finished_on = function(value)
+    return machine_name(value)
+  end,
   point = function(value)
     if not model.parse_point(value) then
       return nil, ("point '%s' is not <area>/<slug>#<key>"):format(tostring(value))
@@ -1961,6 +1981,8 @@ M.BOOKKEEPING = {
   commits = true,
   refs = true,
   tags = true,
+  worked_on = true,
+  finished_on = true,
 }
 
 ---The finished task in `Backlog/` that `patch` may change, found when no open task has the id (`find_err` is that
@@ -3253,6 +3275,8 @@ function M.reopen(id, opts)
   local reopened = {
     { "status", status },
     { "done_in", M.REMOVE },
+    -- it is finished nowhere now; where it was worked on stays true
+    { "finished_on", M.REMOVE },
     { "remind", M.REMOVE },
     { "remind_at", M.REMOVE },
     { "remind_to", M.REMOVE },
@@ -3412,6 +3436,8 @@ end
 ---@field outcome? string            # How it ended (`model.OUTCOMES`); nil: as the task says (none: done as meant).
 ---@field outcome_reason? string     # Why; required for `seen` and `not-applicable` unless the task has one already.
 ---@field ci? string                 # The CI state of the commits (`model.CI_STATES`); nil: the task's own `ci` stays.
+---@field worked_on? string|string[]  # The machines it was worked on, beside those the task names (default: those of its claims).
+---@field finished_on? string        # The machine it is finished on (default: this one).
 ---@field date? string               # `YYYY-MM-DD` filename prefix (default: today).
 ---@field today? string              # Sets `updated` (default: today).
 ---@field index? boolean             # Regenerate the area index (default true).
@@ -3498,6 +3524,46 @@ local function done_outcome(task, opts)
     pairs_[#pairs_ + 1] = { "outcome_reason", reason }
   end
   return pairs_, nil
+end
+
+---Where the task was worked on and where it is finished (`tasks_nvim.machines`), as fields to write: the finish may run
+---on another machine than the work, and the claim that knows it goes with the finish.
+---@param task Tasks.Task
+---@param claimed string[]  # The machines of its claims (`claims.machines`).
+---@param opts Tasks.DoneOpts
+---@return table[]|nil pairs
+---@return string|nil err
+local function done_machines(task, claimed, opts)
+  local machines = require("tasks_nvim.machines")
+  local here = machines.here()
+  local finished = here
+  if opts.finished_on ~= nil then
+    local name, err = machine_name(opts.finished_on)
+    if not name then
+      return nil, "finished_on: " .. tostring(err)
+    end
+    finished = name
+  end
+  local said
+  if opts.worked_on ~= nil then
+    local names, err = machines.parse(opts.worked_on)
+    if not names then
+      return nil, "worked_on: " .. tostring(err)
+    end
+    said = names
+  else
+    said = claimed
+  end
+  local worked = machines.merge(task.worked_on, said)
+  -- without a claim nobody knows where the work ran: only the finish is written (`machines.of_task`, `by_finish`)
+  local out = {}
+  if #worked > 0 then
+    out[#out + 1] = { "worked_on", worked }
+  end
+  if finished then
+    out[#out + 1] = { "finished_on", finished }
+  end
+  return out, nil
 end
 
 ---Validate and compute: no file is written. `nil, err` when the task cannot be finished;
@@ -3601,6 +3667,11 @@ local function plan_done(id, opts)
       patch[#patch + 1] = { "started", day }
     end
   end
+  local on, merr = done_machines(task, claims.machines(root, id), opts)
+  if not on then
+    return nil, merr, { code = "invalid_argument" }
+  end
+  vim.list_extend(patch, on)
   local ended, oerr = done_outcome(task, opts)
   if not ended then
     -- a wrong word or a missing reason is the caller's (the contract answers `invalid_argument`, not `internal`)

@@ -1704,6 +1704,23 @@ function M.parse_text(text, ctx)
     end
     task.outcome_reason = as_text(meta.outcome_reason, "outcome_reason", bad)
 
+    -- where it was worked on and where it was finished; what is no name of a machine stays as written, counts for
+    -- none and is a hint, so one typo does not make the whole task unreadable
+    if meta.worked_on ~= nil then
+      task.worked_on = as_list(meta.worked_on, "worked_on", bad)
+    end
+    task.finished_on = as_text(meta.finished_on, "finished_on", bad)
+    for _, name in ipairs(vim.list_extend({ task.finished_on }, task.worked_on or {})) do
+      if not require("tasks_nvim.machines").name(name) then
+        hints[#hints + 1] = {
+          code = "bad-machine",
+          msg = ("'%s' is no name of a machine (letters, digits, - and _; never an address)"):format(
+            name
+          ),
+        }
+      end
+    end
+
     -- the CI state of the task's commits
     local ci = as_text(meta.ci, "ci", bad)
     if ci then

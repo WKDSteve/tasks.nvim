@@ -5,6 +5,14 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Added
+
+- `done` writes on which machine a task was worked on (`worked_on`, a list, from its claims: `on`, else `host`; nothing without a claim) and on which it was
+  finished (`finished_on`); `--worked-on=`, `--finished-on=` and `set` say it by hand, also on a finished task, `unclaim --worked`
+  writes it when a task goes on elsewhere. A machine is a name (`$TASKS_MACHINE`, else the host name), never an address.
+  `list --done --machine=`, `activity --machine=`, `tasks machines` and the contract (capability `machines`: the method
+  `machines`, the parameter `machine` of `finished` and `activity`) count by one rule. Spec `tasks_machines_spec`.
+
 ### Fixed
 
 - A move in the working order (`:Tasks order`, `reorder` with `basis: "work_order"`) no longer writes tasks of other areas, and as

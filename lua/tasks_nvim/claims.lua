@@ -56,9 +56,10 @@ M.MAX_SECONDS = 24 * 3600
 ---@field session? Tasks.ClaimSession  # The Claude chat that works on it (none: a person).
 ---@field on? string                 # The machine that runs the work, when it is not `host` (a pool machine).
 ---@field ip? string                 # The address of `host`: only when it was asked for (`--ip`), never by itself.
+---@field worked? string[]           # The machines earlier claims of the task named, when it went on to another one.
 
 ---The optional fields of a claim, in the order the file writes them (with `by`, `note`, `since`, `until`).
-M.EXTRA_FIELDS = { "host", "ip", "on", "role", "session", "where" }
+M.EXTRA_FIELDS = { "host", "ip", "on", "role", "session", "where", "worked" }
 
 -- ── time ─────────────────────────────────────────────────────────────────────
 
@@ -207,6 +208,9 @@ local function clean_field(key, v)
     return (v == "workstation" or v == "private") and v or nil
   elseif key == "ip" then
     return M.valid_ip(v) and v or nil
+  elseif key == "worked" then
+    local names = require("tasks_nvim.machines").merge(type(v) == "table" and v or nil)
+    return #names > 0 and names or nil
   elseif key == "session" then
     if type(v) ~= "table" or type(v.id) ~= "string" then
       return nil
@@ -246,12 +250,27 @@ function M.role_of(value)
   return nil
 end
 
----This machine's name (a seam for the specs).
+---This machine's name (a seam for the specs): `$TASKS_MACHINE` when it holds one (an address or `none` is no name), else
+---the host name.
 ---@return string|nil
 function M.hostname()
   local uv = vim.uv or vim.loop
+  local chosen = vim.trim(vim.env.TASKS_MACHINE or "")
+  if M.valid_host(chosen) and require("tasks_nvim.machines").name(chosen) then
+    return chosen
+  end
   local name = uv.os_gethostname and uv.os_gethostname()
   return M.valid_host(name) and name or nil
+end
+
+---What is wrong with `$TASKS_MACHINE`: it is set and names no machine, so the host name counts.
+---@return string|nil
+function M.machine_problem()
+  local chosen = vim.trim(vim.env.TASKS_MACHINE or "")
+  if chosen == "" or M.valid_host(chosen) and require("tasks_nvim.machines").name(chosen) then
+    return nil
+  end
+  return "TASKS_MACHINE is no name of a machine (letters, digits, - and _; not `none`, no address): the host name counts"
 end
 
 ---An address of this machine for `--ip`: one of the tailnet (100.64.0.0/10) first, then another IPv4 that is not the
@@ -545,6 +564,25 @@ function M.read(root, id)
   return found.claim, found.etag, found.path
 end
 
+---The machines the claims of a task speak of, oldest first. Where the work ran stays true when a claim runs out, so an
+---expired one counts here, also one of another machine (`claim_refs`), which `read` takes for none.
+---@param root string
+---@param id string
+---@return string[]
+function M.machines(root, id)
+  local machines = require("tasks_nvim.machines")
+  local old = legacy_dir(root)
+  local own = counting(load(claim_path(root, id)), load(old and path_in(old, id)))
+  local there = load(path_in(refs().mirror_dir(root), id))
+  if own and there and M.newer(own.claim, there.claim) then
+    own, there = there, own
+  end
+  return machines.merge(
+    machines.of_claim(own and own.claim),
+    machines.of_claim(there and there.claim)
+  )
+end
+
 ---The claim files below one folder of claims, by task id.
 ---@param base string
 ---@param out table<string, string>
@@ -660,6 +698,9 @@ end
 local function json_sorted(v)
   if type(v) ~= "table" then
     return vim.json.encode(v)
+  end
+  if vim.islist(v) and #v > 0 then
+    return "[" .. table.concat(vim.tbl_map(json_sorted, v), ", ") .. "]"
   end
   local keys = vim.tbl_keys(v)
   table.sort(keys)
@@ -1058,6 +1099,15 @@ function M.acquire(id, opts)
         claim[key] = existing[key]
       end
     end
+    -- the machines the task was worked on before this one: `done` writes them into the task (`machines`)
+    local machines = require("tasks_nvim.machines")
+    local now_on = machines.name(claim.on or claim.host)
+    claim.worked = clean_field(
+      "worked",
+      vim.tbl_filter(function(name)
+        return not now_on or machines.key(name) ~= machines.key(now_on)
+      end, M.machines(root, id))
+    )
     -- the same chat renewing without a title keeps the title it gave
     local had = state == "own" and existing and existing.session
     if claim.session and not claim.session.title and had and had.id == claim.session.id then
@@ -1111,10 +1161,12 @@ end
 ---hand) goes to `open`, as nothing says "somebody works on it" any more; `opts.status` is written whatever the status
 ---was. Else the task file is not written. A task already finished (its file in `Backlog/`,
 ---done in another checkout of the vault) is never written: only the claim goes, `already_done` names the finished
----file and `leftover` an open file still lying beside it (to remove by hand).
+---file and `leftover` an open file still lying beside it (to remove by hand). `opts.worked` writes the machines of the
+---claim (without one: this machine) into the task (`worked_on`), for a task that goes on elsewhere; without an open file
+---to write it into nothing is given back.
 ---@param id string
 ---@param opts? Tasks.ClaimOpts
----@return { id: string, released: boolean, status?: string, already_done?: string, leftover?: string }|nil result
+---@return { id: string, released: boolean, status?: string, worked_on?: string[], already_done?: string, leftover?: string }|nil result
 ---@return string|nil err
 ---@return table|nil info
 function M.release(id, opts)
@@ -1158,6 +1210,18 @@ function M.release(id, opts)
       return nil, gerr, ginfo
     end
   end
+  -- the claim is all that knows the machine: it does not go while there is no file to write it into
+  if opts.worked and (finished or not task) then
+    return nil,
+      finished
+          and ("%s is finished: say the machine with `set %s worked_on=<name>` and give it back without --worked"):format(
+            id,
+            id
+          )
+        or ("%s is not in this checkout: nothing to write the machine into (pull, or give it back without --worked)"):format(
+          id
+        )
+  end
   if finished then
     local removed, lerr, linfo = remove_seen(root, id, claim)
     if not removed then
@@ -1178,14 +1242,25 @@ function M.release(id, opts)
   end
   -- a `doing` from an older claim (or by hand) goes back to `open`; a status asked for is written; else the task file
   -- stays as it is (the claim wrote nothing into it)
-  local back
+  local back, worked
   if
     task
     and (task.status == "doing" or opts.status)
     and (opts.status or "open") ~= task.status
   then
     back = opts.status or "open"
-    local set, serr, sinfo = require("tasks_nvim.mutate").set(id, { status = back }, {
+  end
+  if task and opts.worked then
+    local machines = require("tasks_nvim.machines")
+    local from = M.machines(root, id)
+    worked = machines.merge(task.worked_on, #from > 0 and from or { machines.here() })
+    if #worked == 0 then
+      return nil, "this machine has no name to write (set TASKS_MACHINE)"
+    end
+  end
+  if back or worked then
+    local patch = { status = back, worked_on = worked }
+    local set, serr, sinfo = require("tasks_nvim.mutate").set(id, patch, {
       root = root,
       by = by,
       force = opts.force,
@@ -1202,7 +1277,7 @@ function M.release(id, opts)
   if not removed then
     return nil, lerr, linfo
   end
-  return { id = id, released = had, status = back }, nil
+  return { id = id, released = had, status = back, worked_on = worked }, nil
 end
 
 ---The claim an override would pass: the claim of somebody else that is valid now, when the caller (or the request around

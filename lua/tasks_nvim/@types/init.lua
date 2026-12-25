@@ -34,6 +34,8 @@
 ---@field outcome? string              # How the task ended (`model.OUTCOMES`); nil: none written, or an unknown word (see `errors`).
 ---@field point? string                # The learning point the task was promoted from, `<container id>#<key>` (`tasks_nvim.promote`).
 ---@field outcome_reason? string       # Why it ended so; `check` hints when `seen` / `not-applicable` have none.
+---@field worked_on? string[]        # The machines it was worked on, as written (`tasks_nvim.machines`).
+---@field finished_on? string        # The machine `done` ran on, as written.
 ---@field created? string             # `YYYY-MM-DD`
 ---@field updated? string             # `YYYY-MM-DD`
 ---@field due? string                 # `YYYY-MM-DD`, optional: when the task is due (not the reminder, see `remind`).

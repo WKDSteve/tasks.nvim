@@ -333,6 +333,12 @@ mutate("a task entry with more than 20 meetings", "task-with-meetings", (d) => {
   d.task.meetings = Array.from({ length: 21 }, (_, i) => `lib.nvim/m${i}`);
 });
 mutate("a check without its findings", "check", (d) => delete d.findings);
+mutate("a machine by its address", "machines", (d) => (d.machines[0].name = "10.0.0.7"));
+mutate("a machine by its address in a network", "machines", (d) => (d.machines[0].name = "alpha.tail1234.ts.net"));
+mutate("a machine called none", "machines", (d) => (d.machines[0].name = "none"));
+mutate("machines without the tasks that name none", "machines", (d) => delete d.unknown);
+mutate("a claim that names an address", "machines", (d) => (d.machines.find((m) => m.claims.length).claims[0].ip = "10.0.0.7"));
+mutate("a finished task worked on nowhere", "finished-machine", (d) => (d.items[0].worked_on = []));
 mutate("a finished list without its stats", "finished", (d) => delete d.stats);
 mutate("a link of a kind nobody defined", "links", (d) => (d.pairs[0].edges[0].kind = "magic"));
 mutate("a pair of areas without its count", "links", (d) => delete d.pairs[0].count);

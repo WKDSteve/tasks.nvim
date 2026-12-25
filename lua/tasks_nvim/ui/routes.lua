@@ -752,6 +752,8 @@ local FIELD_DESC = {
   project = "Project this task belongs to directly, instead of a plan (area/slug)",
   phase = "Stage of that plan (or project) the task belongs to",
   touches = "Other plans it plays into without belonging to them (plan ids)",
+  worked_on = "Machines it was worked on, by name, comma list; never an address",
+  finished_on = "Machine it was finished on, by name; done writes it by itself",
 }
 
 ---The values worth a word of their own in the option float, per `key=`.

@@ -36,6 +36,7 @@ local json = require("lib.nvim.json.canonical")
 local links = require("tasks_nvim.links")
 local code_places = require("tasks_nvim.code_places")
 local contacts = require("tasks_nvim.contacts")
+local machines = require("tasks_nvim.machines")
 local meetings = require("tasks_nvim.meetings")
 local model = require("tasks_nvim.model")
 local next_pick = require("tasks_nvim.next_pick")
@@ -130,6 +131,7 @@ M.CAPABILITIES = {
   "list_not_tag",
   "list_query",
   "lists",
+  "machines",
   "meeting",
   "meeting_agenda_proposals",
   "meeting_bodies",
@@ -459,6 +461,34 @@ function M.claim_entry(root, id)
   })
 end
 
+---The machines a task was worked on, as a document names them: nil without any.
+---@param task Tasks.Task
+---@return string[]|nil
+local function worked_on(task)
+  local names = machines.merge(task.worked_on)
+  return #names > 0 and names or nil
+end
+
+---The `machine` of a request as a set (`machines.filter`): nil when none was asked for.
+---@param list any
+---@return table<string, boolean>|nil set
+---@return Tasks.ContractError|nil err
+local function machine_set(list)
+  if list == nil then
+    return nil, nil
+  end
+  local set, err = machines.filter(list)
+  if not set then
+    return nil,
+      {
+        code = "invalid_argument",
+        message = err --[[@as string]],
+        retryable = false,
+      }
+  end
+  return set, nil
+end
+
 ---@param root string
 ---@param task Tasks.Task
 ---@param node? Tasks.PlanNode
@@ -562,6 +592,9 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
     -- how the task ended, or a note of it in advance; the learning point it was promoted from (capability `outcome`)
     outcome = model.is_outcome(task.outcome) and task.outcome or nil,
     outcome_reason = task.outcome_reason,
+    -- where it was worked on and finished (capability `machines`); only names, only when the file has them
+    worked_on = worked_on(task),
+    finished_on = machines.name(task.finished_on),
     point = task.point,
     -- the XP of a learning task; only when the file has them (capability `xp`)
     xp = task.xp,
@@ -3084,7 +3117,9 @@ end
 ---looks at that day of the frontmatter in the same way: a task without it (or with a word that is no day) is in no
 ---window and counted under `undated`. The page stays newest finished first. Every entry also carries `start`, `due`,
 ---`updated`, `remind`, `actor`, `category` and `severity` where the file has them (capability `finished_dates`).
----@param params? { area?: string, plan?: string, since?: string, until?: string, limit?: integer, offset?: integer, ci?: string[], window?: "done"|"created"|"start"|"due"|"updated"|"remind"|"started" }
+---`machine` (a list of names and `none`, capability `machines`) keeps the tasks that count for one of those machines
+---(`tasks_nvim.machines`), `none` the ones that name no machine.
+---@param params? { area?: string, plan?: string, since?: string, until?: string, limit?: integer, offset?: integer, ci?: string[], machine?: string[], window?: "done"|"created"|"start"|"due"|"updated"|"remind"|"started" }
 ---@param opts? { root?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -3136,6 +3171,10 @@ function M.finished(params, opts)
         message = "window must be one of " .. table.concat(FINISHED_WINDOW_ORDER, ", "),
         retryable = false,
       }
+  end
+  local on, on_err = machine_set(params.machine)
+  if on_err then
+    return nil, on_err
   end
   local ci_set = nil
   if params.ci ~= nil then
@@ -3208,6 +3247,7 @@ function M.finished(params, opts)
         or (t.plan == params.plan and require("tasks_nvim.projects").finished_kind(t) ~= "path")
       )
         and (ci_set == nil or ci_set[model.is_ci(t.ci) and t.ci or "none"] == true)
+        and (on == nil or machines.matches(t, on))
         and (day ~= nil or not windowed)
         and (params.since == nil or (day ~= nil and day >= params.since))
         and (params["until"] == nil or (day ~= nil and day <= params["until"]))
@@ -3282,6 +3322,8 @@ function M.finished(params, opts)
       -- how it ended (capability `outcome`); only when the file says so
       outcome = model.is_outcome(t.outcome) and t.outcome or nil,
       outcome_reason = t.outcome_reason,
+      worked_on = worked_on(t),
+      finished_on = machines.name(t.finished_on),
       point = t.point,
       xp = t.xp,
       file = relative(root, t.path) or vim.fs.basename(t.path),
@@ -3554,6 +3596,7 @@ local function activity_row(r)
     ["end"] = r["end"],
     created = r.created,
     finished = r.finished,
+    finished_all = r.finished_all,
     balance = r.balance,
     ratio = r.ratio,
     effort_days_done = r.effort_days_done,
@@ -3615,6 +3658,17 @@ function M.activity(params, opts)
         retryable = false,
       }
   end
+  local on, on_err = machine_set(params.machine)
+  if on and by == "session" then
+    on_err = {
+      code = "invalid_argument",
+      message = "machine is not for by=session: a commit of the vault names no machine",
+      retryable = false,
+    }
+  end
+  if on_err then
+    return nil, on_err
+  end
   local since, until_, werr = day_window(params, opts, by == "week" and "week" or "day")
   if not since then
     return nil, werr
@@ -3644,7 +3698,12 @@ function M.activity(params, opts)
       if entry.done == nil then
         undated = undated + 1
       else
-        done[#done + 1] = { done = entry.done, created = t.created, effort = t.effort }
+        done[#done + 1] = {
+          done = entry.done,
+          created = t.created,
+          effort = t.effort,
+          other = on ~= nil and not machines.matches(t, on),
+        }
       end
     end
     local result = activity.rows({
@@ -3653,6 +3712,7 @@ function M.activity(params, opts)
       by = by == "week" and "week" or "day",
       made = made,
       finished = done,
+      narrowed = on ~= nil,
     })
     local doc = M.head("tasks.activity", root)
     doc.since = since
@@ -3683,6 +3743,84 @@ function M.activity(params, opts)
     end
     doc.rows = json.memo(vim.tbl_map(activity_row, rows))
     doc.total = activity_row(result.total)
+    doc.undated = undated
+    doc.incomplete = incomplete
+    return seal(doc, nil), nil
+  end)
+end
+
+---What each machine did and does (`tasks_nvim.machines`, capability `machines`): the finished tasks of the window that
+---count for it, per day and area, the last one of all days, and the valid claims of open tasks it works on. A machine is
+---listed as soon as a task or a claim names it. `claims_shared` says whether claims of other clones can be among them
+---at all (`claims.json`); the document asks nobody (`claims_refresh` does). It carries names, never an address.
+---@param params? { area?: string, since?: string, until?: string }
+---@param opts? { root?: string, today?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.machines(params, opts)
+  params = params or {}
+  opts = opts or {}
+  local since, until_, werr = day_window(params, opts, "day")
+  if not since then
+    return nil, werr
+  end
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  return fsio.read_scope(function()
+    local area_set, aerr = area_set_of(root, params.area)
+    if aerr then
+      return nil, aerr
+    end
+    local incomplete, undated = {}, 0
+    local open, finished = window_files(root, area_set, incomplete)
+    for _, entry in ipairs(finished) do
+      undated = undated + (entry.done == nil and 1 or 0)
+    end
+    local held = require("tasks_nvim.claims").valid(root)
+    local titles, claims = {}, {}
+    for _, t in ipairs(open) do
+      titles[t.id] = t.title
+      claims[t.id] = held[t.id]
+    end
+    local sum = machines.summary({
+      since = since,
+      ["until"] = until_,
+      finished = finished,
+      claims = claims,
+      here = machines.here(),
+    })
+    local function row(s)
+      return json.object({
+        name = s.name,
+        here = s.here,
+        finished = s.finished,
+        by_finish = s.by_finish,
+        closed = s.closed,
+        days = json.memo(vim.tbl_map(json.object, s.days)),
+        areas = json.memo(vim.tbl_map(json.object, s.areas)),
+        last = s.last and json.object(s.last) or nil,
+        claims = json.memo(vim.tbl_map(function(c)
+          return json.object({
+            id = c.id,
+            title = titles[c.id],
+            by = c.claim.by,
+            since = c.claim.since,
+            ["until"] = c.claim.until_,
+            session_title = c.claim.session and c.claim.session.title or nil,
+          })
+        end, s.claims)),
+      })
+    end
+    local doc = M.head("tasks.machines", root)
+    doc.since = since
+    doc["until"] = until_
+    doc.area = params.area
+    doc.total = sum.total
+    doc.claims_shared = require("tasks_nvim.claim_refs").enabled(root) == true
+    doc.machines = json.memo(vim.tbl_map(row, sum.machines))
+    doc.unknown = row(sum.unknown)
     doc.undated = undated
     doc.incomplete = incomplete
     return seal(doc, nil), nil

@@ -29,6 +29,7 @@ local M = {}
 ---@field done string  # the day in the name of the Backlog file
 ---@field created? string
 ---@field effort? string
+---@field other? boolean  # Of a machine that was not asked for: it counts in `finished_all` and the balance only.
 
 ---@class Tasks.ActivityLead
 ---@field count integer
@@ -41,6 +42,7 @@ local M = {}
 ---@field end string
 ---@field created integer
 ---@field finished integer
+---@field finished_all? integer  # Of every machine, when the row was narrowed to some (`input.narrowed`).
 ---@field balance integer
 ---@field ratio? number
 ---@field effort_days_done number
@@ -97,6 +99,7 @@ local function bucket(start, stop)
     stop = stop,
     created = 0,
     finished = 0,
+    all = 0,
     days_done = 0,
     done_without = 0,
     days_new = 0,
@@ -108,6 +111,10 @@ end
 
 ---Add what one finished task says to a bucket.
 local function add_finished(b, f)
+  b.all = b.all + 1
+  if f.other then
+    return
+  end
   b.finished = b.finished + 1
   local d = model.effort_days(f.effort)
   if d then
@@ -135,15 +142,18 @@ local function add_made(b, m)
 end
 
 ---A bucket as a row.
+---@param narrowed boolean|nil
 ---@return Tasks.ActivityRow
-local function row_of(b)
+local function row_of(b, narrowed)
   return {
     start = b.start,
     ["end"] = b.stop,
     created = b.created,
     finished = b.finished,
-    balance = b.finished - b.created,
-    ratio = b.created > 0 and round2(b.finished / b.created) or nil,
+    finished_all = narrowed and b.all or nil,
+    -- a made task belongs to no machine: what is weighed against it is what all of them finished
+    balance = b.all - b.created,
+    ratio = b.created > 0 and round2(b.all / b.created) or nil,
     effort_days_done = round2(b.days_done),
     done_without_effort = b.done_without,
     effort_days_new = round2(b.days_new),
@@ -165,7 +175,7 @@ function M.count(since, until_, by)
 end
 
 ---The rows of a window, oldest first, and their sum.
----@param input { since: string, until: string, by: "day"|"week", made: Tasks.ActivityMade[], finished: Tasks.ActivityFinished[] }
+---@param input { since: string, until: string, by: "day"|"week", made: Tasks.ActivityMade[], finished: Tasks.ActivityFinished[], narrowed?: boolean }
 ---@return { rows: Tasks.ActivityRow[], total: Tasks.ActivityRow }
 function M.rows(input)
   local since, until_ = input.since, input["until"]
@@ -201,9 +211,9 @@ function M.rows(input)
   end
   local rows = {}
   for i, b in ipairs(buckets) do
-    rows[i] = row_of(b)
+    rows[i] = row_of(b, input.narrowed)
   end
-  return { rows = rows, total = row_of(total) }
+  return { rows = rows, total = row_of(total, input.narrowed) }
 end
 
 return M

@@ -1554,6 +1554,34 @@ The Backlog row names it after the date (`(2026-11-19, seen: no Mac)`), `list --
 `done_preview` and the result of `done` carry `outcome` and `outcome_reason`. The next round of a routine starts
 without them. The contract (`tasks.finished`, `donepreview`) does not carry the fields yet.
 
+<a id="machines"></a>
+
+#### On which machine (`worked_on`, `finished_on`)
+
+`done` writes two facts, as one machine may finish what another one worked on:
+
+| Key | Meaning | Where it comes from |
+| --- | --- | --- |
+| `worked_on` | the machines the work ran on, oldest first | the claim: its `on`, else its `host`, and the machines of the claims it went on from, also of one that has run out; without a claim nothing: nobody knows it |
+| `finished_on` | the machine `done` ran on | this machine |
+
+`--worked-on=a,b` and `--finished-on=name` say it by hand, `set <id> worked_on=[a,b] finished_on=name` later, also on a
+finished task. A task that goes on elsewhere keeps its machines while the claim is renewed or taken over;
+`unclaim --worked` writes them into the task when it is given back, and gives nothing back when there is no open file to write
+into. A claim of another machine is known as this one last saw it; an older tasks.nvim that renews a claim drops the machines
+it went on from. `reopen` takes `finished_on` away and leaves
+`worked_on`, also when `done` wrote it from the claim: the work ran there. The next round of a routine starts with neither.
+
+A machine is a name: `$TASKS_MACHINE` when it holds one, else the host name (a value that is no
+name, like `none`, is said by `claim`, `done`, `unclaim` and `machines`). It is never an address: an IP address is refused, and of
+`ohana.example.ts.net` only `ohana` is kept. Upper and lower case make no other machine. The host of a page without a host name
+(the web variant) writes only what the claim says.
+
+A finished task counts for every machine of its `worked_on`; without any, for its `finished_on`; without both, it belongs to an
+unknown machine (`none`). `list --done --machine=a,none`, `activity --machine=a` and `tasks machines` follow this rule, as do
+`finished`, `activity` and `machines` of the contract. A task made belongs to no machine: the balance of `activity` stays that
+of all. On which machines the commits were tested is not known here; the contract keeps the name `checked_on` for it.
+
 #### The CI state of the commits (`ci`)
 
 `commits` names what was pushed for a task, not whether the CI of those commits passed. The optional key `ci` says it:

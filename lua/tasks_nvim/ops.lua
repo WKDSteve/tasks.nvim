@@ -310,6 +310,8 @@ local FIELDS = {
     outcome = "string",
     outcome_reason = "string",
     ci = "string",
+    worked_on = "strings",
+    finished_on = "string",
     ack = "boolean",
     keep_plan = "boolean",
   },
@@ -1915,6 +1917,13 @@ local function do_done(op, ctx)
       ("unknown ci '%s' (expected %s)"):format(tostring(op.ci), table.concat(model.CI_STATES, ", "))
     )
   end
+  local machines = require("tasks_nvim.machines")
+  for _, value in ipairs({ op.worked_on or {}, op.finished_on and { op.finished_on } or {} }) do
+    local _, merr = machines.parse(value)
+    if merr then
+      return refuse("invalid_argument", merr)
+    end
+  end
   if ctx.dry then
     local pv, err, info = done_flow.preview(op.id, {
       root = ctx.root,
@@ -1970,6 +1979,8 @@ local function do_done(op, ctx)
     outcome = op.outcome,
     outcome_reason = op.outcome_reason,
     ci = op.ci,
+    worked_on = op.worked_on,
+    finished_on = op.finished_on,
     ack = op.ack == true,
     keep_plan = op.keep_plan == true,
     pick_next = false,

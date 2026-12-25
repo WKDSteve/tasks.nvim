@@ -110,6 +110,32 @@ local function write_task_with_tree(root)
 end
 
 ---Write the task of the golden cases `chapters` and `result-chapters`: a folder task with three recordings.
+---Finished tasks that name their machines, and one claim that runs on a pool machine.
+---@param root string
+local function machines_of(root)
+  local function put(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  for stem, on in pairs({
+    ["2026-01-09_both"] = "worked_on: [alpha-pc, pool-1]\nfinished_on: alpha-pc\n",
+    ["2026-01-10_there"] = "worked_on: [pool-1]\nfinished_on: Alpha-PC\n",
+    ["2026-01-10_closed"] = "finished_on: alpha-pc\n",
+    ["2026-01-10_nowhere"] = "",
+  }) do
+    put(
+      root .. "/lib.nvim/Backlog/TASKS/" .. stem .. ".md",
+      ("---\ntitle: %s\nstatus: done\ncreated: 2026-01-08\n%s---\n"):format(stem:sub(12), on)
+    )
+  end
+  put(
+    require("tasks_nvim.claims").dir(root) .. "/lib.nvim/alpha.json",
+    '{ "by": "x", "host": "alpha-pc", "on": "pool-1", "since": "2025-12-31T23:00:00Z", "until": "2099-01-01T00:00:00Z" }\n'
+  )
+end
+
 ---A history of three commits for the vault: two in one session, one on the next day. The times are those of a wall clock
 ---(`os.time`), so the document is the same in every zone.
 ---@param root string
@@ -2751,6 +2777,35 @@ G.cases = {
     request = function(root)
       history_of(root)
       return '{"params":{"since":"2026-01-10","until":"2026-01-12","commits":true}}'
+    end,
+  },
+  -- where tasks were worked on and finished (capability `machines`): one of two machines, one known only by its finish,
+  -- one that names none; a claim that runs on a pool machine; then the same narrowed to one machine
+  {
+    name = "machines",
+    method = "machines",
+    fresh = true,
+    request = function(root)
+      machines_of(root)
+      return '{"params":{"since":"2026-01-01","until":"2026-01-31"}}'
+    end,
+  },
+  {
+    name = "finished-machine",
+    method = "finished",
+    fresh = true,
+    request = function(root)
+      machines_of(root)
+      return '{"params":{"machine":["ALPHA-PC"]}}'
+    end,
+  },
+  {
+    name = "activity-machine",
+    method = "activity",
+    fresh = true,
+    request = function(root)
+      machines_of(root)
+      return '{"params":{"since":"2026-01-09","until":"2026-01-10","machine":["alpha-pc"]}}'
     end,
   },
   { name = "error-unsupported-schema", method = "list", request = '{"schema":2}' },

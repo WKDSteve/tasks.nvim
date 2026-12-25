@@ -117,7 +117,8 @@ commands:
        [--claimed=own,foreign,none]
        [--sort=default|prio-effort|severity|frecency|roi|due|created-desc|created-asc|updated-desc|updated-asc|remind|title]
        [--group-by=area] [--format=tsv|ids|json] [--done]   open tasks, sorted; one line each
-       (--format=json: the tasks.list document in plan order or that of --sort, with [--limit=1..100] [--offset=N]; --done: the finished tasks)
+       (--format=json: the tasks.list document in plan order or that of --sort, with [--limit=1..100] [--offset=N]; --done: the finished tasks,
+        with [--machine=a,b|none] those of these machines, see `machines`)
        (<area>: an area, an area group, or a comma list of them (`list streamtap,takt,pult`), as for plan and estimate;
         --effort=>=XL / >=5d: at least that much, sizes and days on one scale (XL is 5d);
         --missing: a task that lacks any of these (prio stays optional; `check` says nothing about it);
@@ -404,11 +405,13 @@ commands:
                                           pull.rebase=true. Lines pre-rebase|post-merge<TAB><state><TAB><file> and
                                           pull.rebase<TAB>...; status exits 1 unless all three hooks are installed
                                           and a pull rebases
-  activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|session] [--gap=60] [--commits] [--format=tsv|json]
+  activity [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--by=day|week|session] [--gap=60] [--commits] [--machine=a,b|none] [--format=tsv|json]
                                           tasks made and finished per day or week (a week from Monday), the balance
                                           (finished minus made), the effort of both and the lead time (median, p90,
                                           days; tasks without created counted, not guessed); default: last 90 days;
-                                          --commits: also the commits of the vault per row (reads the git history)
+                                          --commits: also the commits of the vault per row (reads the git history);
+                                          --machine: finished, effort and lead time of these machines only, the
+                                          balance stays that of all
   history [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--resolution=day|week] [--format=tsv|json]
                                           the overview figures over time (open, ready, with value, ...; default: the
                                           last 90 days); '-' is a day before the first row, '*' a day with a row
@@ -437,7 +440,8 @@ commands:
   set <area>/<slug> key=value ... [--by=<name>] [--force --note=<why>]
                                           change frontmatter (empty value removes the key); waits_for=<key> parks
                                           the task with that reason, any other status drops the reason again; on a
-                                          finished task (Backlog/) only commits refs tags ci remind* change, in place
+                                          finished task (Backlog/) only commits refs tags ci remind* worked_on
+                                          finished_on change, in place
                                           (status: tasks reopen); an id
                                           of a learning path, plan or project (no open task of that id) changes its
                                           file: title status areas target project links icon cover tags (a path),
@@ -485,6 +489,9 @@ commands:
                                           seen and not-applicable need a reason (or the task's own outcome_reason)
                                           [--ci=pending|green|red]  the CI state of the commits (later:
                                           set <id> ci=green, on the finished task too)
+                                          [--worked-on=a,b]  the machines it was worked on (default: those of its
+                                          claims, none without one)  [--finished-on=name]  (default: this one, which is
+                                          $TASKS_MACHINE or the host name)
                                           [--commit] [--commit-message=text]  commit what the finish wrote in the vault
                                           (as `tasks commit`, own staging area); without it a line `commit-paths`
                                           lists the paths for `tasks commit`
@@ -519,9 +526,14 @@ commands:
                                           a vault with claims.json ({ "schema": 1, "share": "origin" }) shares its
                                           claims with other machines (refs/claims/* on origin): list, show, next,
                                           claim and busy --fetch ask for them
-  unclaim <area>/<slug> [--by=<name>] [--status=open|parked|decision] [--force --note=<why>]
-                                          give it back (a doing task goes to open, --status is written; else no
-                                          task file is written); `done` releases by itself
+  unclaim <area>/<slug> [--by=<name>] [--status=open|parked|decision] [--worked] [--force --note=<why>]
+                                          give it back (a doing task goes to open, --status is written, --worked
+                                          writes the machine of the claim into worked_on; else no task file is
+                                          written); `done` releases by itself
+  machines [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--format=tsv|json]
+                                          what each machine did and does: tasks finished in the window (default: last
+                                          90 days), those of them known only by where they were finished, those it
+                                          closed, valid claims, day and id of the last one; `none` names no machine
   busy <repo> [--since=2h] [--format=tsv|json] [--fetch] [--base=<ref>]
                                           who writes in $REPOS_DIR/<repo> (or a path) now, read only: the tasks of
                                           the area of that name with a claim or status doing, the worktrees with
@@ -652,6 +664,7 @@ local SPECS = {
       "offset",
       "sheet",
       "claimed",
+      "machine",
       "due-before",
       "starts-after",
       "by",
@@ -977,7 +990,7 @@ local SPECS = {
     flag = { "renew", "force", "ip" },
   },
   busy = { value = { "since", "format", "base" }, flag = { "fetch" } },
-  unclaim = { value = { "by", "note", "status" }, flag = { "force" } },
+  unclaim = { value = { "by", "note", "status" }, flag = { "force", "worked" } },
   intent = { value = { "lang" }, flag = { "yes" } },
   waits = { value = { "format" }, flag = {} },
   releases = { value = { "format", "repos-dir" }, flag = {} },
@@ -1002,6 +1015,8 @@ local SPECS = {
       "note",
       "outcome",
       "reason",
+      "worked-on",
+      "finished-on",
       "commit-message",
     },
     flag = { "no-index", "no-next", "unblock", "last", "force", "ack", "commit", "no-plan-close" },
@@ -1280,6 +1295,10 @@ function commands.list(ctx)
       return 1
     end
     area = args.pos[1]
+  end
+  if args.opt.machine ~= nil and not args.opt.done then
+    ctx.warn("error: --machine goes with --done (an open task was finished nowhere)")
+    return 2
   end
   if args.opt.done then
     return contract_cli.list_done(ctx, filter, area, format, contract_helpers)
@@ -5488,7 +5507,7 @@ local function done_command(ctx)
   local id = args.pos[1]
   if not id or #args.pos > 1 then
     ctx.warn(
-      "error: usage: done <area>/<slug> [--commits=repo@sha,...] [--done-in=text] [--date=YYYY-MM-DD] [--remind=7d|YYYY-MM-DD] [--outcome=learned|seen|not-applicable] [--reason=text] [--ci=pending|green|red] [--no-plan-close] [--commit] [--commit-message=text]"
+      "error: usage: done <area>/<slug> [--commits=repo@sha,...] [--done-in=text] [--date=YYYY-MM-DD] [--remind=7d|YYYY-MM-DD] [--outcome=learned|seen|not-applicable] [--reason=text] [--ci=pending|green|red] [--worked-on=a,b] [--finished-on=name] [--no-plan-close] [--commit] [--commit-message=text]"
     )
     return 2
   end
@@ -5500,6 +5519,8 @@ local function done_command(ctx)
     outcome = args.opt.outcome --[[@as string|nil]],
     outcome_reason = args.opt.reason --[[@as string|nil]],
     ci = args.opt.ci --[[@as string|nil]],
+    worked_on = args.opt["worked-on"] --[[@as string|nil]],
+    finished_on = args.opt["finished-on"] --[[@as string|nil]],
     ack = args.opt.ack == true,
     remind = args.opt.remind
         and (args.opt.remind:match("^%d+[dw]$") and "+" .. args.opt.remind or args.opt.remind)
@@ -6063,7 +6084,7 @@ function commands.unclaim(ctx)
   local id = args.pos[1]
   if not id or #args.pos > 1 then
     ctx.warn(
-      "error: usage: unclaim <area>/<slug> [--by=<name>] [--status=open|parked|decision] [--force --note=<why>]"
+      "error: usage: unclaim <area>/<slug> [--by=<name>] [--status=open|parked|decision] [--worked] [--force --note=<why>]"
     )
     return 2
   end
@@ -6074,6 +6095,7 @@ function commands.unclaim(ctx)
     force = args.opt.force == true,
     note = args.opt.note --[[@as string|nil]],
     status = args.opt.status --[[@as string|nil]],
+    worked = args.opt.worked == true,
   })
   if not res then
     ctx.warn("error: " .. tostring(err))
@@ -6970,6 +6992,9 @@ require("tasks_nvim.cli_learn").register(commands, SPECS)
 ---@type table<string, boolean>
 local READS_CLAIMS = { list = true, next = true, show = true }
 
+---The commands that write or show the name of this machine: a `$TASKS_MACHINE` that is no name is said there.
+local NAMES_MACHINE = { claim = true, done = true, machines = true, unclaim = true }
+
 function M.run(argv, io)
   io = io or M.stdio
   local function say(line)
@@ -7057,6 +7082,10 @@ function M.run(argv, io)
     if root then
       claim_refs.refresh(root, { max_age = claim_refs.MAX_AGE })
     end
+  end
+  local unnamed = NAMES_MACHINE[name] and claims.machine_problem()
+  if unnamed then
+    warn("note: " .. unnamed)
   end
   local ok, code = pcall(handler, ctx)
   local problem = claim_refs.take_problem()

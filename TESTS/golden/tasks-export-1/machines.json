@@ -1,0 +1,118 @@
+{
+  "claims_shared": false,
+  "digest": "sha256:bcbcb94d774837b9",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "kind": "tasks.machines",
+  "machines": [
+    {
+      "areas": [
+        {
+          "area": "lib.nvim",
+          "count": 2
+        }
+      ],
+      "by_finish": 1,
+      "claims": [],
+      "closed": 3,
+      "days": [
+        {
+          "count": 1,
+          "day": "2026-01-09"
+        },
+        {
+          "count": 1,
+          "day": "2026-01-10"
+        }
+      ],
+      "finished": 2,
+      "last": {
+        "done": "2026-01-10",
+        "id": "lib.nvim/closed",
+        "title": "closed"
+      },
+      "name": "alpha-pc"
+    },
+    {
+      "areas": [
+        {
+          "area": "lib.nvim",
+          "count": 2
+        }
+      ],
+      "by_finish": 0,
+      "claims": [
+        {
+          "by": "x",
+          "id": "lib.nvim/alpha",
+          "since": "2025-12-31T23:00:00Z",
+          "title": "Alpha \u003cscript>alert(1)\u003c/script> & \"quotes\" \\ slash",
+          "until": "2099-01-01T00:00:00Z"
+        }
+      ],
+      "closed": 0,
+      "days": [
+        {
+          "count": 1,
+          "day": "2026-01-09"
+        },
+        {
+          "count": 1,
+          "day": "2026-01-10"
+        }
+      ],
+      "finished": 2,
+      "last": {
+        "done": "2026-01-10",
+        "id": "lib.nvim/there",
+        "title": "there"
+      },
+      "name": "pool-1"
+    }
+  ],
+  "plugin": "tasks.nvim",
+  "schema": 1,
+  "since": "2026-01-01",
+  "total": 6,
+  "undated": 1,
+  "unknown": {
+    "areas": [
+      {
+        "area": "lib.nvim",
+        "count": 2
+      },
+      {
+        "area": "cascade.nvim",
+        "count": 1
+      }
+    ],
+    "by_finish": 0,
+    "claims": [],
+    "closed": 0,
+    "days": [
+      {
+        "count": 2,
+        "day": "2026-01-02"
+      },
+      {
+        "count": 1,
+        "day": "2026-01-10"
+      }
+    ],
+    "finished": 3,
+    "last": {
+      "done": "2026-01-10",
+      "id": "lib.nvim/nowhere",
+      "title": "nowhere"
+    }
+  },
+  "until": "2026-01-31",
+  "vault": {
+    "id": "vault"
+  }
+}

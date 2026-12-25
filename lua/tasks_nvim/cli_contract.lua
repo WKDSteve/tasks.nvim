@@ -257,6 +257,8 @@ local function run_show(ctx)
   field("cover", t.cover)
   field("commits", t.commits)
   field("ci", t.ci)
+  field("worked_on", t.worked_on)
+  field("finished_on", t.finished_on)
   field("open_questions", t.open_questions)
   if t.sheets then
     field("sheets", require("tasks_nvim.sheets").describe(t.sheets))
@@ -646,6 +648,18 @@ function M.list_done(ctx, filter, area, format, helpers)
   if next(filter) ~= nil then
     done = (model.filter(done, filter))
   end
+  if ctx.args.opt.machine ~= nil then
+    local machines = require("tasks_nvim.machines")
+    local set, merr =
+      machines.filter(vim.split(tostring(ctx.args.opt.machine), ",", { plain = true }))
+    if not set then
+      ctx.warn("error: --" .. tostring(merr))
+      return 2
+    end
+    done = vim.tbl_filter(function(t)
+      return machines.matches(t, set)
+    end, done)
+  end
   table.sort(done, function(a, b)
     local fa, fb = vim.fs.basename(a.path), vim.fs.basename(b.path)
     if fa ~= fb then
@@ -829,6 +843,55 @@ local ACTIVITY_COLUMNS = {
   "done_without_effort",
 }
 
+---`machines [<area>]`: what each machine did and does as lines (`none` last), or the `tasks.machines` document.
+---@param ctx Tasks.CliCtx
+---@return integer
+local function run_machines(ctx)
+  local opt = ctx.args.opt
+  local format = opt.format or "tsv"
+  if format ~= "tsv" and format ~= "json" then
+    ctx.warn("error: --format must be tsv or json")
+    return 2
+  end
+  if #ctx.args.pos > 1 then
+    ctx.warn("error: machines takes at most one area")
+    return 2
+  end
+  local doc, err = contract.machines({
+    area = ctx.args.pos[1],
+    since = opt.since,
+    ["until"] = opt["until"],
+  }, { root = ctx.eo.root, today = ctx.eo.today })
+  if format == "json" then
+    return emit(ctx, doc, err)
+  end
+  if not doc then
+    local e = type(err) == "table" and err or { message = tostring(err) }
+    ctx.warn("error: " .. tostring(e.message))
+    return exit_code(e.code)
+  end
+  ctx.say("# machine\tfinished\tby_finish\tclosed\tclaims\tlast\tlast_id")
+  local function line(m, name)
+    ctx.say(table.concat({
+      fsio.clean(name),
+      m.finished,
+      m.by_finish,
+      m.closed,
+      #m.claims,
+      m.last and m.last.done or "-",
+      m.last and fsio.clean(m.last.id) or "-",
+    }, "\t"))
+  end
+  for _, m in ipairs(doc.machines) do
+    line(m, m.name)
+  end
+  line(doc.unknown, "none")
+  for _, e in ipairs(doc.incomplete) do
+    ctx.warn("warn: skipped " .. fsio.clean(e))
+  end
+  return 0
+end
+
 ---`activity [<area>]`: what happened per day or week as lines (the sum last, `total`), or the `tasks.activity`
 ---document.
 ---@param ctx Tasks.CliCtx
@@ -856,6 +919,7 @@ local function run_activity(ctx)
     ["until"] = opt["until"],
     by = opt.by,
     commits = opt.commits,
+    machine = opt.machine and vim.split(tostring(opt.machine), ",", { plain = true }) or nil,
   }, { root = ctx.eo.root, today = ctx.eo.today })
   if format == "json" then
     return emit(ctx, doc, err)
@@ -973,8 +1037,11 @@ function M.register(commands, specs, helpers)
   commands.call = run_call
   specs.history = { value = { "since", "until", "resolution", "format" }, flag = { "dry-run" } }
   commands.history = run_history
-  specs.activity = { value = { "since", "until", "by", "gap", "format" }, flag = { "commits" } }
+  specs.activity =
+    { value = { "since", "until", "by", "gap", "machine", "format" }, flag = { "commits" } }
   commands.activity = run_activity
+  specs.machines = { value = { "since", "until", "format" }, flag = {} }
+  commands.machines = run_machines
   specs.show = { value = { "format" }, flag = {} }
   commands.show = run_show
   specs.plans = { value = {}, flag = { "tree" } }

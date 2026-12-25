@@ -41,6 +41,8 @@ return function(H)
     "hook",
     "import",
     "init-vault",
+    -- `machines` prints what each machine did, for a script or a hub; tasks-desktop draws the page of it
+    "machines",
     -- `meetings` lists a window of meetings for a script or a hub; the editor picks one with `:Tasks meeting list`
     "meetings",
     -- `merge` folds acceptance tasks into a collection round from a shell (the vault's hand-acceptance campaign); the
@@ -131,7 +133,10 @@ return function(H)
     -- the float takes its period as words (`week`, `month`, a first and a last day) and the area as an option, and shows
     -- the days and the sessions together
     -- `--commits` is asked for, as it costs a `git log`; the float lists the runs of commits with their numbers anyway
-    ["activity"] = { composer = { "area" }, cli = { "by", "commits", "format", "since", "until" } },
+    ["activity"] = {
+      composer = { "area" },
+      cli = { "by", "commits", "format", "machine", "since", "until" },
+    },
     -- the editor shows the order in a float; `--format=json` is for a script
     ["order"] = { composer = {}, cli = { "format" } },
     ["answer"] = { composer = {}, cli = { "no-index" } },
@@ -161,6 +166,8 @@ return function(H)
         "commits",
         "date",
         "done-in",
+        -- where it was finished and worked on: the engine knows it by itself, a script may say otherwise
+        "finished-on",
         "force",
         "last",
         "no-index",
@@ -173,6 +180,7 @@ return function(H)
         "reason",
         "remind",
         "unblock",
+        "worked-on",
       },
     },
     ["estimate"] = { composer = { "list", "walk" }, cli = { "stale-refs" } },
@@ -199,6 +207,8 @@ return function(H)
         "done",
         "due-before",
         "limit",
+        -- goes with `--done`, which only the CLI lists
+        "machine",
         "offset",
         -- goes with `--done`, which only the CLI lists
         "outcome",
@@ -392,7 +402,8 @@ return function(H)
         "tz",
       },
     },
-    ["unclaim"] = { composer = {}, cli = { "by", "note", "status" } },
+    -- `--worked` writes the machine for a task that goes on elsewhere: for scripts and agents, as `--worked-on` of `done`
+    ["unclaim"] = { composer = {}, cli = { "by", "note", "status", "worked" } },
     ["template"] = {
       composer = { "force", "to" },
       cli = { "effort", "kind", "lang", "prio", "tags", "title" },

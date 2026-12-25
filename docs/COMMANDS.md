@@ -1094,6 +1094,20 @@ claim is taken over. `--force --note=<why>` passes a claim of somebody else. `se
 their claim, and the dashboard marks a claimed line (`[claim: mine]`, `[claim: <who>]`). A vault with a `claims.json`
 (`{ "schema": 1, "share": "origin" }`) shares its claims with other machines through git. Details: [ENGINE.md](ENGINE.md#claims).
 
+### Headless: `machines` (what each machine did)
+
+```
+nvim --headless -u NONE -l scripts/tasks.lua machines [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--format=tsv|json]
+nvim --headless -u NONE -l scripts/tasks.lua list --done --machine=ohana,none
+```
+
+`done` notes on which machine a task was worked on (`worked_on`) and on which it was finished (`finished_on`); the name is
+`$TASKS_MACHINE`, else the host name, never an address. `machines` prints one line per machine,
+`<machine>  <finished>  <by_finish>  <closed>  <claims>  <last day>  <last id>`: the finished tasks that count for it in the
+window (default: the last 90 days), those of them known only by where they were finished, those finished on it, its valid
+claims and its last task. The line `none` holds the tasks that name no machine. `list --done --machine=` and
+`activity --machine=` take the same names. Details: [ENGINE.md](ENGINE.md#machines).
+
 ### Headless: `busy` (who writes in a repository now)
 
 ```
