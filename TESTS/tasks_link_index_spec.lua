@@ -152,6 +152,19 @@ return function(H)
     H.write(root .. "/.git/tasks-nvim", "a file where the folder should be")
     eq(move(root, "a/ROADMAP/tasks/ziel.md", "a/ROADMAP/tasks/neu.md").links, 3, "not writable")
 
+    -- a host without mpack (the web variant) keeps no index: the links follow as without git, and nothing is written
+    -- into the git folder
+    root = make(true)
+    local mpack = vim.mpack
+    vim.mpack = nil
+    local without, res = pcall(move, root, "a/ROADMAP/tasks/ziel.md", "a/ROADMAP/tasks/neu.md")
+    local no_path = index.path(root)
+    vim.mpack = mpack
+    ok(without, "no mpack is no error: " .. tostring(res))
+    eq(res.links, 3, "no mpack")
+    eq(no_path, nil, "no mpack, no index")
+    eq(vim.fn.glob(root .. "/.git/*", true, true), {}, "nothing is written into the git folder")
+
     if is_windows then
       root = make(true)
       H.write(root .. "/b/MEETINGS/m.md", "[z](../../A/roadmap/tasks/ZIEL.md)\n")

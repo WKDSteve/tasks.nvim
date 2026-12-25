@@ -67,10 +67,14 @@ local function code_stamp()
   return vim.fn.sha256(table.concat(parts, "\n"))
 end
 
----Where the index of the vault `root` lies, `nil` for a vault without git.
+---Where the index of the vault `root` lies, `nil` for a vault without git and for a host that cannot keep one (no
+---`vim.mpack`: the web variant, which also writes nothing into a git folder).
 ---@param root string
 ---@return string|nil
 function M.path(root)
+  if not vim.mpack then
+    return nil
+  end
   local dir = gitbusy.git_dir(root)
   return dir and ("%s/tasks-nvim/links-%s.mpack"):format(dir, vim.fn.sha256(fold(root)):sub(1, 16))
 end
