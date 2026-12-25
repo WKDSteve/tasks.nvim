@@ -63,7 +63,7 @@ local active_name
 ---
 ---`vault_rules = { { match = "<dir>", vault = "<name>" } }` picks the vault by the working directory:
 ---the first rule whose `match` is the cwd or a folder above it wins over `vault` (the cwd is read once, here).
----@param opts? { vault?: string, vaults?: table<string, string>, vault_rules?: Tasks.VaultRule[], extra_areas?: string[], cwd?: string }
+---@param opts? { vault?: string, vaults?: table<string, string>, vault_rules?: Tasks.VaultRule[], extra_areas?: string[], cwd?: string, new?: { private_vaults?: string[] } }
 ---@return nil
 function M.configure(opts)
   opts = opts or {}
@@ -96,7 +96,11 @@ function M.configure(opts)
     end
   end
   if type(opts.vault_rules) == "table" and #opts.vault_rules > 0 then
-    local picked = M.for_cwd(opts.cwd or vim.uv.cwd(), opts.vault_rules)
+    local picked = M.for_cwd(
+      opts.cwd or vim.uv.cwd(),
+      opts.vault_rules,
+      type(opts.new) == "table" and opts.new.private_vaults or nil
+    )
     if picked then
       active_name, configured_root = picked, named[picked]
     end
@@ -110,15 +114,36 @@ end
 ---@field match string  A folder; the rule applies when the working directory is that folder or lies below it.
 ---@field vault string  The name of a vault of `vaults`.
 
+---Whether the folder of the named vault, as it is spelled or where it really is, has one of the `private` names.
+---@param name string
+---@param private string[]|nil
+---@return boolean
+local function is_private_vault(name, private)
+  if type(private) ~= "table" then
+    return false
+  end
+  for _, path in ipairs({ named[name], fsio.real_dir(named[name]) }) do
+    if vim.tbl_contains(private, vim.fs.basename(path)) then
+      return true
+    end
+  end
+  return false
+end
+
 ---The named vault a working directory selects: the first rule whose folder contains `cwd` and whose vault is
----named. A rule for a name `vaults` does not have is skipped (the next rule may still match).
+---named. A rule for a name `vaults` does not have is skipped (the next rule may still match). The working directory
+---comes with its links resolved, a rule as it was written: a folder contains it when it does so as spelled or where
+---both really are. A rule that only matches through a link never takes the directory away from a private vault that a
+---later rule names as spelled.
 ---@param cwd? string
 ---@param rules Tasks.VaultRule[]
+---@param private? string[]  The folder names of private vaults (`new.private_vaults`).
 ---@return string|nil name
-function M.for_cwd(cwd, rules)
+function M.for_cwd(cwd, rules, private)
   if type(cwd) ~= "string" or cwd == "" or type(rules) ~= "table" then
     return nil
   end
+  local linked, real_cwd
   for _, rule in ipairs(rules) do
     if
       type(rule) == "table"
@@ -126,12 +151,22 @@ function M.for_cwd(cwd, rules)
       and rule.match ~= ""
       and type(rule.vault) == "string"
       and named[rule.vault]
-      and fsio.is_inside(rule.match, cwd)
     then
-      return rule.vault
+      if fsio.is_inside(rule.match, cwd) then
+        if linked and not is_private_vault(rule.vault, private) then
+          return linked
+        end
+        return rule.vault
+      end
+      if not linked then
+        real_cwd = real_cwd or fsio.real_dir(cwd)
+        if fsio.is_inside(fsio.real_dir(rule.match), real_cwd) then
+          linked = rule.vault
+        end
+      end
     end
   end
-  return nil
+  return linked
 end
 
 ---The names of the configured vaults, sorted.
