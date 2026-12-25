@@ -209,6 +209,30 @@ return function(H)
     eq(kept_ok, false, "without a copy nothing is recorded")
     eq(H.read(bad), "{ broken once more", "and the file stays as it is")
   end
+  -- a stat that fails for another reason than "not there" is not a missing file
+  do
+    local path = H.tmpdir() .. "/denied.json"
+    H.write(path, '{"version":1,"entries":{}}')
+    local luv = vim.uv or vim.loop
+    local real_stat = luv.fs_stat
+    luv.fs_stat = function(p, ...)
+      if p == path then
+        return nil, "EACCES: permission denied", "EACCES"
+      end
+      return real_stat(p, ...)
+    end
+    local recorded = fr.record("a/new", { path = path, now = opts().now })
+    luv.fs_stat = real_stat
+    eq(recorded, false, "nothing is recorded")
+    eq(H.read(path), '{"version":1,"entries":{}}', "and the file stays as it is")
+  end
+  -- an empty file has nothing to keep
+  do
+    local path = H.tmpdir() .. "/empty.json"
+    H.write(path, "")
+    eq({ fr.record("a/new", { path = path, now = opts().now }) }, { true })
+    eq(vim.uv.fs_stat(path .. ".corrupt"), nil, "no copy of an empty file")
+  end
   -- a file full of valid JSON of the wrong shape is corrupt too
   H.write(bad, "[1,2,3]")
   eq(select(2, fr.load({ path = bad })), "corrupt")
