@@ -391,8 +391,10 @@ function M.visit(ids, warn, opts)
   if ran then
     reason = tostring(err)
   end
-  if not told[reason] then
-    told[reason] = true
+  -- A temp file in the message carries `<pid>.<hrtime>`, another one with each try: still the same reason.
+  local key = (reason:gsub("%.%d+%.%d+", ""))
+  if not told[key] then
+    told[key] = true
     warn("visit not recorded: " .. reason)
   end
   return false
