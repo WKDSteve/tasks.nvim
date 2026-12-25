@@ -18,7 +18,9 @@
 ---  - `prune`: drop entries that faded below `MIN_SCORE`, keep at most `MAX_ENTRIES`
 ---  - `decode` / `encode`: the file format; entries that do not validate are dropped
 ---  - `load` / `save` / `record`: persistence; a corrupt file starts empty (the old
----    bytes are kept as `<file>.corrupt`, `.corrupt.2`, ...), an unreadable one is never overwritten
+---    bytes are kept as `<file>.corrupt`, `.corrupt.2`, ...), an unreadable one and one of a newer format
+---    version are never overwritten
+---  - `visit`: `record` for the UI, which says why a visit was not counted
 ---
 --- Not its job: windows, keys, which action counts as a visit (`tasks_dash`), or
 --- how the score orders a list (`model.sort`).
@@ -175,9 +177,11 @@ local MAX_ID_LENGTH = 200
 
 ---Parse the file text. `nil, err` when it is not a frecency file at all; single
 ---entries that do not validate are skipped, so one bad row never costs the rest.
+---A file of a later `VERSION` is not corrupt: a newer plugin wrote it, and `newer` says so.
 ---@param text string|nil
 ---@return Tasks.FrecencyEntries|nil entries
 ---@return string|nil err
+---@return boolean|nil newer
 function M.decode(text)
   if type(text) ~= "string" or vim.trim(text) == "" then
     return nil, "empty file"
@@ -185,6 +189,12 @@ function M.decode(text)
   local ok, data = pcall(vim.json.decode, text)
   if not ok or type(data) ~= "table" then
     return nil, "not valid JSON"
+  end
+  local version = data.version
+  if version ~= nil and version ~= vim.NIL then
+    if type(version) ~= "number" or version > M.VERSION then
+      return nil, "format version " .. tostring(version) .. " is newer than " .. M.VERSION, true
+    end
   end
   local rows = data.entries
   if type(rows) ~= "table" then
@@ -250,10 +260,10 @@ function M.path()
   return fsio.norm(vim.fn.stdpath("state")) .. "/tasks/frecency.json"
 end
 
----@alias Tasks.FrecencyStatus "ok"|"missing"|"corrupt"|"unreadable"
+---@alias Tasks.FrecencyStatus "ok"|"missing"|"corrupt"|"unreadable"|"newer"
 
----Read the file. Never raises and never returns nil entries: a missing, corrupt
----or unreadable file is an empty table, with the reason in `status`.
+---Read the file. Never raises and never returns nil entries: a missing, corrupt,
+---unreadable or newer file is an empty table, with the reason in `status`.
 ---@param opts? Tasks.FrecencyOpts
 ---@return Tasks.FrecencyEntries entries
 ---@return Tasks.FrecencyStatus status
@@ -274,9 +284,9 @@ function M.load(opts)
   if not text then
     return {}, "unreadable", tostring(rerr)
   end
-  local entries, derr = M.decode(text)
+  local entries, derr, newer = M.decode(text)
   if not entries then
-    return {}, "corrupt", derr
+    return {}, newer and "newer" or "corrupt", derr
   end
   return entries, "ok", nil
 end
@@ -320,8 +330,9 @@ local function keep_aside(path)
 end
 
 ---Count one visit for each id and write the result. A file that could not be
----read is left alone (its content may be fine, only this read failed); a
----corrupt one is replaced, once the old bytes are kept as `<file>.corrupt` (`.corrupt.2`, ...).
+---read is left alone (its content may be fine, only this read failed), and so is one of
+---a newer format version; a corrupt one is replaced, once the old bytes are kept as
+---`<file>.corrupt` (`.corrupt.2`, ...).
 ---@param ids string|string[]
 ---@param opts? Tasks.FrecencyOpts
 ---@return boolean ok
@@ -337,6 +348,9 @@ function M.record(ids, opts)
   local entries, status, lerr = M.load(opts)
   if status == "unreadable" then
     return false, "frecency file not readable: " .. tostring(lerr)
+  end
+  if status == "newer" then
+    return false, "frecency file left as it is: " .. tostring(lerr)
   end
   if status == "corrupt" then
     -- When the bytes cannot be kept, nothing is overwritten.
@@ -356,6 +370,32 @@ function M.record(ids, opts)
   end
   M.prune(entries, now, opts)
   return M.save(entries, opts)
+end
+
+---@type table<string, true> # reasons `visit` has already told
+local told = {}
+
+---`record` for the UI: never raises, and a visit that was not counted is said
+---through `warn`, once per reason.
+---@param ids string|string[]
+---@param warn fun(message: string)
+---@param opts? Tasks.FrecencyOpts
+---@return boolean recorded
+function M.visit(ids, warn, opts)
+  local ran, ok, err = pcall(M.record, ids, opts)
+  if ran and ok then
+    return true
+  end
+  -- `ok` is the error when `record` raised
+  local reason = tostring(ok)
+  if ran then
+    reason = tostring(err)
+  end
+  if not told[reason] then
+    told[reason] = true
+    warn("visit not recorded: " .. reason)
+  end
+  return false
 end
 
 ---The current scores from the file (empty when there is none). What

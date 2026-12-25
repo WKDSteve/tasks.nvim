@@ -343,4 +343,81 @@ return function(H)
     "a corrupt file: the default order, no error"
   )
   fr.set_path(nil)
+
+  -- ── a file of a newer format version is left alone ──────────────────────
+  for name, content in pairs({
+    later = '{"version":2,"entries":{"a/x":{"score":1,"last":1800000000}},"pinned":["a/x"]}',
+    reshaped = '{"version":2,"visits":[]}',
+    text = '{"version":"2.1","entries":{}}',
+  }) do
+    local path = H.tmpdir() .. "/" .. name .. ".json"
+    H.write(path, content)
+    local got, state = fr.load({ path = path })
+    eq(got, {}, name .. ": nothing is taken from it")
+    eq(state, "newer", name)
+    local done, why = fr.record("a/new", { path = path, now = T0 })
+    eq(done, false, name .. ": not recorded")
+    has(why, "newer")
+    eq(H.read(path), content, name .. ": the file stays as it is")
+    eq(vim.uv.fs_stat(path .. ".corrupt"), nil, name .. ": it is not corrupt")
+  end
+
+  -- ── the UI says so when a visit is not recorded ─────────────────────────
+  local F = require("fixture")
+  local root = F.vault(H)
+  F.task(H, root, "lib.nvim", "one", F.meta("Task one", "open", {}))
+  local one = assert(require("tasks_nvim.scan").find("lib.nvim/one", { root = root }))
+
+  local said = {}
+  local real_notify = vim.notify
+  vim.notify = function(msg)
+    said[#said + 1] = tostring(msg)
+  end
+  local function warnings()
+    vim.wait(100)
+    local n = 0
+    for _, msg in ipairs(said) do
+      if msg:find("visit not recorded", 1, true) then
+        n = n + 1
+      end
+    end
+    return n
+  end
+  local ran, raised = pcall(function()
+    local later = H.tmpdir() .. "/ui.json"
+    H.write(later, '{"version":7,"entries":{}}')
+    fr.set_path(later)
+    require("tasks_nvim.ui.dash").cycle({ root = root }, { one }, "prio")
+    eq(warnings(), 1, "dashboard: the refused visit is reported")
+    local again = assert(require("tasks_nvim.scan").find("lib.nvim/one", { root = root }))
+    local res = require("tasks_nvim.ui.dash").cycle({ root = root }, { again }, "prio")
+    eq(#res.changed, 1, "a second change, so a second visit")
+    eq(warnings(), 1, "once per reason")
+
+    H.write(later, '{"version":8,"entries":{}}')
+    local popup = require("tasks_nvim.ui.next_popup")
+    local cmd = require("tasks_nvim.ui.cmd")
+    local chooser, open_file = popup.chooser, cmd.open_file
+    popup.chooser = function(_, _, cb)
+      cb(2)
+    end
+    cmd.open_file = function() end
+    local shown, popup_err = pcall(popup.show, {
+      task = one,
+      alternatives = {},
+      cdx = {},
+      freed = {},
+      freed_blocked = {},
+      ready = 1,
+      open = 1,
+    })
+    popup.chooser, cmd.open_file = chooser, open_file
+    ok(shown, tostring(popup_err))
+    eq(warnings(), 2, "popup: the refused visit is reported")
+  end)
+  vim.notify = real_notify
+  fr.set_path(nil)
+  if not ran then
+    error(raised, 0)
+  end
 end
