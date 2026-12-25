@@ -420,4 +420,31 @@ return function(H)
   if not ran then
     error(raised, 0)
   end
+
+  -- ── once per reason, also when the message names a temp file ────────────
+  -- `lib.nvim.fs.write.atomic` puts `<pid>.<hrtime>` into the name of the file it could not write
+  local fsio = require("tasks_nvim.fsio")
+  local real_write = fsio.write_atomic
+  local attempt = 0
+  fsio.write_atomic = function(target)
+    attempt = attempt + 1
+    return false,
+      ("open failed: EPERM: operation not permitted: %s.tasks-tmp.4711.%d"):format(target, attempt)
+  end
+  local heard = {}
+  local function hear(message)
+    heard[#heard + 1] = message
+  end
+  local refused = H.tmpdir() .. "/refused.json"
+  local twice, twice_err = pcall(function()
+    eq(fr.visit("a/x", hear, { path = refused, now = T0 }), false)
+    eq(fr.visit("a/x", hear, { path = refused, now = T0 }), false)
+  end)
+  fsio.write_atomic = real_write
+  if not twice then
+    error(twice_err, 0)
+  end
+  eq(attempt, 2, "both visits were tried")
+  eq(#heard, 1, "one warning for the one reason")
+  has(heard[1], "tasks-tmp.4711.1", "the message keeps the full name")
 end
