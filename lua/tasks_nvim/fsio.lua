@@ -324,6 +324,29 @@ function M.is_inside(parent, child)
   return child:sub(1, #prefix) == prefix
 end
 
+---`path` relative to the folder `root` when it lies below it, as spelled on its own side (the casing on disk stays);
+---`nil` when it does not, and for `root` itself. By the text first; when that says no, both are compared where they
+---really are (`root` resolved, `path` with its folder resolved), so a linked root and a buffer's name fit together.
+---@param root string
+---@param path string
+---@return string|nil
+function M.rel_below(root, path)
+  local function cut(parent, child)
+    if not M.is_inside(parent, child) then
+      return nil
+    end
+    local rel = child:sub(#parent + (parent:sub(-1) == "/" and 1 or 2))
+    return rel ~= "" and rel or nil
+  end
+  root, path = M.norm(root), M.norm(path)
+  local rel = cut(root, path)
+  if rel or root == path or not (uv and uv.fs_realpath) then
+    return rel
+  end
+  local real_root = M.realpath(root)
+  return real_root and cut(M.norm(real_root), M.real_folder(path)) or nil
+end
+
 ---@param path string
 ---@return boolean
 function M.is_file(path)

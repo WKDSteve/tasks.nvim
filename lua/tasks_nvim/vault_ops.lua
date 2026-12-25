@@ -102,8 +102,10 @@ function M.area_of_path(root, path)
     return nil
   end
   local p = fsio.norm(vim.fn.fnamemodify(path, ":p"))
-  if fsio.is_inside(root, p) and p ~= root then
-    local first = p:sub(#root + 2):match("^([^/]+)")
+  -- (the current buffer and the working directory come with links resolved, the root as it was given)
+  local rel = fsio.rel_below(root, p)
+  if rel then
+    local first = rel:match("^([^/]+)")
     if first and vault.has_area(root, first) then
       return first
     end
