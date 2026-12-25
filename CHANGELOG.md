@@ -24,6 +24,13 @@ the version is not tagged yet (the repository is not published).
   writes it when a task goes on elsewhere. A machine is a name (`$TASKS_MACHINE`, else the host name), never an address.
   `list --done --machine=`, `activity --machine=`, `tasks machines` and the contract (capability `machines`: the method
   `machines`, the parameter `machine` of `finished` and `activity`) count by one rule. Spec `tasks_machines_spec`.
+- A vault in the folder of a sync service (OneDrive, Dropbox, Syncthing, ...): the conflict copy of a file is no task any more
+  (it was one of its own, also in `next`), `check` names it (`sync-conflict`). `alpha (1).md` and `alpha-<COMPUTER>.md` count as
+  copies only beside the original and with the same title and `created`. While a copy lies beside a task, `set` and notes work
+  with a warning; `done`, moving, renaming, reopening, deleting and attaching the first file are refused. A task file that is
+  only online is not read, not downloaded and not written (`file-online-only`), and `list` gives that reason. `check` warns about
+  a Git folder in such a folder (`sync-git`). Limits: `docs/ENGINE.md`, "A vault in the folder of a sync service". Spec
+  `tasks_sync_guard_spec`.
 
 ### Changed
 
@@ -32,6 +39,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- A Markdown file with NUL bytes (half written by a crash or a sync) was changed and finished like any other, which sealed the
+  loss. `check` names it (`file-damaged`) and nothing writes over it.
+- A file that changes between the reading and the writing of `set` or a text edit (a sync service holds no lock of ours) is no
+  longer overwritten: the write is refused as a conflict.
+- `list` gave a task file that could not be read (in use by another program, too large) the reason "missing or unknown status".
 - A move in the working order (`:Tasks order`, `reorder` with `basis: "work_order"`) no longer writes tasks of other areas, and as
   a rule it writes the moved task alone. It was judged in the group of the plan, over the whole vault: moving one task numbered
   up to 50 others, or was refused because the neighbour had another status or stage. The operation takes the `area` (capability

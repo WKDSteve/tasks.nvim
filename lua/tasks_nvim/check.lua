@@ -104,6 +104,10 @@
 ---  - `duplicate-id`: an open task and a finished one share an id
 ---  - `unreadable`, `index-error`: something could not be read at all
 ---  - `symlink-task` (error): the task file is a symbolic link or a junction; it is not read (the vault must not point outside itself)
+---  - a vault in the folder of a sync service (`tasks_nvim.sync_guard`): `sync-conflict` (error): a conflict copy of a
+---    file lies in the vault, it is no task; `file-damaged` (error): a file holds NUL bytes, as a half-written one
+---    does; `file-online-only` (error): the service holds the task file only online, it is not read; `sync-git`
+---    (warning): the Git folder of the vault lies in the folder of a sync service (whole-vault runs only, area `""`)
 ---  - `frontmatter-warning` (warning): a frontmatter line was kept but not understood
 ---  - `title-comment` (warning): the title has a trailing YAML comment (` #...`)
 ---  - `area-groups-invalid` (error): `<vault>/area-groups.json` or one of its groups cannot be used;
@@ -188,6 +192,8 @@
 ---
 --- Not its job: fixing anything (`index.write_area` regenerates an index).
 
+local collect = require("lib.nvim.fs.collect_recursive")
+
 local code_places = require("tasks_nvim.code_places")
 local contacts = require("tasks_nvim.contacts")
 local exercise = require("tasks_nvim.exercise")
@@ -209,6 +215,7 @@ local index = require("tasks_nvim.index")
 local scan = require("tasks_nvim.scan")
 local staleness = require("tasks_nvim.staleness")
 local steps = require("tasks_nvim.steps")
+local sync_guard = require("tasks_nvim.sync_guard")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
 
@@ -2678,6 +2685,99 @@ local function repeat_after_findings(findings, root, t, today)
   end
 end
 
+---What a sync service left in the areas: the conflict copies of any Markdown file, and files with NUL bytes. A copy is
+---only named: which text is the right one is for a person to say.
+---@param findings Tasks.Finding[]
+---@param root string
+---@param names string[]
+---@param by_area table<string, { tasks: Tasks.Task[] }>
+---@param finished_by_area table<string, Tasks.Task[]>
+local function sync_findings(findings, root, names, by_area, finished_by_area)
+  for _, name in ipairs(names) do
+    local tasks = {}
+    for _, list in ipairs({ (by_area[name] or {}).tasks or {}, finished_by_area[name] or {} }) do
+      for _, t in ipairs(list) do
+        tasks[fsio.norm(t.path)] = t
+      end
+    end
+    local paths = {}
+    for _, p in ipairs((collect.files(root .. "/" .. name))) do
+      if p:sub(-3) == ".md" then
+        paths[#paths + 1] = fsio.norm(p)
+      end
+    end
+    table.sort(paths)
+    local kept, copies = sync_guard.split(paths)
+    for _, c in ipairs(copies) do
+      local file, original = vim.fs.basename(c.path), vim.fs.basename(c.original)
+      local message
+      if not c.original_there then
+        message = ("%s is the conflict copy of a sync service, and %s is not there any more: rename the copy to it, or delete the copy"):format(
+          file,
+          original
+        )
+      else
+        local a, b = fsio.read(c.path), fsio.read(c.original)
+        if a and b and fsio.lf(a) == fsio.lf(b) then
+          message = ("%s is the conflict copy of a sync service of %s, with the same text: delete the copy"):format(
+            file,
+            original
+          )
+        else
+          message = ("%s is the conflict copy of a sync service: it holds a change %s does not have; compare the two, take over what is missing, then delete the copy"):format(
+            file,
+            original
+          )
+        end
+      end
+      local owner = tasks[c.original]
+      add(
+        findings,
+        "error",
+        "sync-conflict",
+        { area = name, path = c.path, id = owner and owner.id },
+        message
+      )
+    end
+    for _, p in ipairs(kept) do
+      local t = tasks[p]
+      -- a task was read already, its text with it; anything else is read here
+      local damaged = t and t.damaged
+      if not t then
+        local text = fsio.read(p)
+        damaged = text and fsio.is_damaged(text)
+      end
+      if damaged then
+        add(
+          findings,
+          "error",
+          "file-damaged",
+          t or { area = name, path = p },
+          fsio.damaged_message(vim.fs.basename(p))
+        )
+      end
+    end
+  end
+end
+
+---A Git folder that a sync service copies along breaks sooner or later (two devices write its index and its refs).
+---@param findings Tasks.Finding[]
+---@param root string
+local function sync_git_findings(findings, root)
+  local git, service = sync_guard.synced_git(root)
+  if git then
+    add(
+      findings,
+      "warn",
+      "sync-git",
+      { area = "", path = git },
+      ("the Git folder of the vault lies in the folder of a sync service (%s), which can break it: let Git or the service carry the vault, not both"):format(
+        service
+      )
+    )
+  end
+end
+
 ---Run the checks (the body of `M.run`, outside the read scope).
 ---@param opts? Tasks.CheckOpts
 ---@return Tasks.CheckResult|nil result
@@ -3081,8 +3181,10 @@ local function run_checks(opts)
   competence_findings(findings, names, scan_opts)
   milestone_findings(findings, open_ids, names, scan_opts, is_finished, today)
   promote_findings(findings, open_ids, names, scan_opts, is_finished, finished_by_area)
+  sync_findings(findings, root, names, by_area, finished_by_area)
   view_findings(findings, root, names)
   if not opts.area then
+    sync_git_findings(findings, root)
     area_group_findings(findings, root)
     checklist_class_findings(findings, root)
     commit_link_findings(findings, root)

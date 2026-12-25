@@ -1671,7 +1671,7 @@ function M.board_save(id, opts)
   if not ok then
     return nil, werr, winfo
   end
-  fm.update(result.path, { { "updated", opts.today or model.today() } })
+  fsio.update_frontmatter(result.path, { { "updated", opts.today or model.today() } })
   return result, nil
 end
 

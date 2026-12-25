@@ -371,6 +371,10 @@ function M.rename(id, slug, opts)
   if fsio.is_link(file.path) then
     return nil, id .. " is a symbolic link: it is not renamed", { code = "forbidden" }
   end
+  local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(file.path, id)
+  if not may then
+    return nil, may_err, may_info
+  end
   local old_text = fsio.read(file.path)
   if not old_text then
     return nil, "cannot read " .. file.path, { code = "io" }
@@ -451,7 +455,7 @@ function M.rename(id, slug, opts)
       end
       patch[#patch + 1] = { "updated", today }
       local ok, uerr = fsio.with_lock(path, function()
-        return fm.update(path, patch)
+        return fsio.update_frontmatter(path, patch)
       end)
       if not ok then
         return nil, "cannot rewrite " .. path .. ": " .. tostring(uerr)

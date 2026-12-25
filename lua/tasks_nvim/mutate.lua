@@ -1947,6 +1947,9 @@ local function precondition(task, text, opts)
       return gerr, ginfo
     end
   end
+  if fsio.is_damaged(text) then
+    return fsio.damaged_message(task.path), { code = "forbidden" }
+  end
   if opts.if_match ~= nil then
     local etag = fsio.etag(text)
     if etag ~= opts.if_match then
@@ -1986,6 +1989,20 @@ local function precondition(task, text, opts)
     end
   end
   return nil, nil
+end
+
+---The conflict copies beside a file that was just written, for the warning of the caller: what the other device wrote is
+---only in them. Nil when there is none.
+---@param path string
+---@return string[]|nil names
+local function sync_copies_of(path)
+  local copies = require("tasks_nvim.sync_guard").copies_of(path)
+  if #copies == 0 then
+    return nil
+  end
+  return vim.tbl_map(function(c)
+    return vim.fs.basename(c.path)
+  end, copies)
 end
 
 ---The keys `set` may change on a finished task in `Backlog/` (when no open task has the id): bookkeeping about the
@@ -2055,7 +2072,7 @@ end
 ---already names keeps its form, a value given as a wikilink is written as given, any other id in the form
 ---`opts.links` / `setup({ links })` / `$TASKS_LINKS` asks for (`plain` ids by default).
 ---@param opts? { root?: string, today?: string, index?: boolean, allow_unknown?: boolean, if_match?: string, expect?: { key: string, value: any }, dry_run?: boolean, links?: "plain"|"wikilink", link_resolver?: Tasks.LinkResolver, drafts?: table<string, Tasks.DraftTask> }
----@return { id: string, path: string, changed: boolean, etag_before?: string, etag_after?: string, before?: table<string, any>, index?: Tasks.IndexResult, index_err?: string, point?: { container: string, key: string, state: string, changed: boolean }, point_err?: string }|nil result
+---@return { id: string, path: string, changed: boolean, etag_before?: string, etag_after?: string, before?: table<string, any>, sync_copies?: string[], index?: Tasks.IndexResult, index_err?: string, point?: { container: string, key: string, state: string, changed: boolean }, point_err?: string }|nil result
 ---@return string|nil err
 ---@return table|nil info  # `{ code = "conflict"|"locked"|"lock_stuck"|"forbidden"|"io", ... }` when there is a reason to name
 function M.set(id, patch, opts)
@@ -2259,9 +2276,15 @@ function M.set(id, patch, opts)
       }),
       keys
     )
-    local wrote, wr_err = fm.update(task.path, written(cur))
-    if not wrote then
-      return nil, wr_err
+    local fresh, up_err = fm.update_text(cur, written(cur))
+    if not fresh then
+      return nil, up_err
+    end
+    if fresh ~= cur then
+      local wrote, wr_err, wr_info = fsio.write_atomic(task.path, fresh, { expect = cur })
+      if not wrote then
+        return nil, wr_err, wr_info
+      end
     end
     local after = fsio.read(task.path)
     result.etag_after = after and fsio.etag(after) or nil
@@ -2289,7 +2312,7 @@ function M.set(id, patch, opts)
     local file = require("tasks_nvim.plans").find(eff_plan, { root = root })
     if file and file.status == "planning" then
       fsio.with_lock(file.path, function()
-        return fm.update(file.path, { { "status", "doing" }, { "updated", today } })
+        return fsio.update_frontmatter(file.path, { { "status", "doing" }, { "updated", today } })
       end)
     end
   end
@@ -2305,6 +2328,7 @@ function M.set(id, patch, opts)
     result.point, result.point_err =
       mirror_point(task.id, task.point, eff_status, { root = root, today = today })
   end
+  result.sync_copies = sync_copies_of(task.path)
   if opts.index ~= false and task.location ~= "backlog" then
     result.index, result.index_err = index.write_area(task.area, { root = root })
   end
@@ -2324,7 +2348,7 @@ end
 ---@param id string
 ---@param transform fun(text: string): string|nil, string|nil, E|nil
 ---@param opts? { root?: string, today?: string, index?: boolean, if_match?: string, dry_run?: boolean, drafts?: table<string, Tasks.DraftTask>, allow_done?: boolean }
----@return { id: string, area: string, path: string, location: string, changed: boolean, etag_before: string, etag_after: string, extra?: any }|nil result
+---@return { id: string, area: string, path: string, location: string, changed: boolean, etag_before: string, etag_after: string, extra?: any, sync_copies?: string[] }|nil result
 ---@return string|nil err
 ---@return table|nil info  # `{ code = "conflict"|"locked"|"lock_stuck"|"forbidden"|"io", ... }` when there is a reason to name
 function M.edit_text(id, transform, opts)
@@ -2423,9 +2447,9 @@ function M.edit_text(id, transform, opts)
       result.etag_after = result.etag_before
       return true
     end
-    local wrote, wr_err = fsio.write_atomic(task.path, fresh)
+    local wrote, wr_err, wr_info = fsio.write_atomic(task.path, fresh, { expect = cur })
     if not wrote then
-      return nil, wr_err
+      return nil, wr_err, wr_info
     end
     result.etag_after = fsio.etag(fresh)
     return true
@@ -2439,6 +2463,7 @@ function M.edit_text(id, transform, opts)
     end
     return nil, "cannot write " .. task.path .. ": " .. tostring(werr), winfo
   end
+  result.sync_copies = sync_copies_of(task.path)
   if opts.index ~= false and task.location ~= "backlog" then
     result.index, result.index_err = index.write_area(task.area, { root = root })
   end
@@ -3091,6 +3116,10 @@ local function reopen_file(finished, kind, opts, root, area, slug)
       ("%s is a symbolic link or junction: it is not moved"):format(id),
       { code = "forbidden" }
   end
+  local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(finished.path, id)
+  if not may then
+    return nil, may_err, may_info
+  end
   local old_text, rd_err = fsio.read(finished.path)
   if not old_text then
     return nil, "cannot read " .. finished.path .. ": " .. tostring(rd_err)
@@ -3264,6 +3293,10 @@ function M.reopen(id, opts)
     return nil,
       ("%s is a symbolic link or junction: it is not moved"):format(id),
       { code = "forbidden" }
+  end
+  local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(finished.path, id)
+  if not may then
+    return nil, may_err, may_info
   end
   local status = opts.status or "open"
   if not model.is_open_status(status) then
@@ -3701,6 +3734,12 @@ local function plan_done(id, opts)
   end
   patch[#patch + 1] = { "updated", today }
 
+  if not (opts.drafts and opts.drafts[task.id]) then
+    local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(task.path, id)
+    if not may then
+      return nil, may_err, may_info
+    end
+  end
   local old_text, rd_err = read_open(task, opts.drafts)
   if not old_text then
     return nil, "cannot read " .. task.path .. ": " .. tostring(rd_err)
@@ -4304,6 +4343,11 @@ local function to_folder(root, task)
     dest = vault.folder_task_path(root, task.area, task.slug)
   end
   local dir = fsio.dirname(dest)
+  local may, may_err =
+    require("tasks_nvim.sync_guard").may_move(task.path, task.area .. "/" .. task.slug)
+  if not may then
+    return nil, may_err
+  end
   return fsio.with_lock(task.path, function()
     if fsio.is_dir(dir) then
       return nil, "folder already exists: " .. dir
@@ -4538,7 +4582,7 @@ function M.attach(id, src, opts)
     end
     copied, cerr = fsio.copy_whole(src, asset)
     if copied then
-      bumped, bump_err = fm.update(path, today_patch)
+      bumped, bump_err = fsio.update_frontmatter(path, today_patch)
     end
     return true
   end)
@@ -4642,6 +4686,12 @@ function M.delete(id, opts)
     return nil,
       ("the folder of %s is a link: it is not deleted"):format(task.id),
       { code = "forbidden" }
+  end
+  if not draft then
+    local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(task.path, task.id)
+    if not may then
+      return nil, may_err, may_info
+    end
   end
   local text, rd_err = read_open(task, opts.drafts)
   if not text then

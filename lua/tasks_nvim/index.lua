@@ -559,7 +559,13 @@ function M.write_area(area, opts)
   -- A task file that could not be read has no status here: it would silently drop out of the index (or the index
   -- would be deleted as "no open task"), a locked or oversized file costing the area its overview.
   for _, t in ipairs(tasks) do
-    if t.error_codes and vim.tbl_contains(t.error_codes, "unreadable") then
+    if
+      t.error_codes
+      and (
+        vim.tbl_contains(t.error_codes, "unreadable")
+        or vim.tbl_contains(t.error_codes, "file-online-only")
+      )
+    then
       return nil, ("cannot read %s: %s"):format(t.path, tostring(t.errors and t.errors[1]))
     end
   end

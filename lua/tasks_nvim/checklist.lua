@@ -1917,6 +1917,10 @@ function M.delete(id, opts)
   end
   local result
   local ok, err, info = locked(id, root, opts.if_match, function(entry)
+    local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(entry.path, entry.id)
+    if not may then
+      return nil, may_err, may_info
+    end
     local tree = {}
     if entry.folder then
       local t, terr = tree_of(fsio.dirname(entry.path), vim.fs.basename(entry.path))
@@ -2381,6 +2385,10 @@ function M.promote(id, area, opts)
   local folder_of_entry
   local parent_slug
   local ok, err, info = locked(id, root, opts.if_match, function(entry)
+    local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(entry.path, entry.id)
+    if not may then
+      return nil, may_err, may_info
+    end
     parent_slug = entry.parent
     local body = entry.body
     if opts.children == "take" and #below > 0 then
@@ -2543,6 +2551,10 @@ function M.relist(id, to, opts)
         { code = "payload_too_large" }
     end
     return locked(id, root, opts.if_match, function(entry, cur)
+      local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(entry.path, entry.id)
+      if not may then
+        return nil, may_err, may_info
+      end
       local dest_dir = l.dir .. "/" .. slug
       local dest_file = l.dir .. "/" .. slug .. ".md"
       if fsio.is_file(dest_file) or fsio.is_dir(dest_dir) then

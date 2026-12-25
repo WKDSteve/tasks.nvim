@@ -59,6 +59,7 @@ local fm = require("lib.nvim.markdown.frontmatter")
 local fsio = require("tasks_nvim.fsio")
 local meetings = require("tasks_nvim.meetings")
 local model = require("tasks_nvim.model")
+local sync_guard = require("tasks_nvim.sync_guard")
 local vault = require("tasks_nvim.vault")
 
 local M = {}
@@ -1617,7 +1618,11 @@ function M.area(area, opts)
   local names = {}
   for name, kind in fsio.dir(dir) do
     local date = name:match("^(.+)%.md$")
-    if kind == "file" and date then
+    if
+      kind == "file"
+      and date
+      and (model.is_date(date) or not sync_guard.copy_at(dir .. "/" .. name))
+    then
       names[#names + 1] = date
     end
   end

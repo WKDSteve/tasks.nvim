@@ -45,12 +45,14 @@ return function(H)
   eq(temps(dir .. "/sub"), {}, "still no temp file left behind")
 
   -- Binary content of some size (NUL, CR LF, high bytes, no final newline) is
-  -- written byte for byte, and an empty string writes an empty file.
+  -- written byte for byte (a Markdown file takes no NUL: `tasks_sync_guard_spec`), and an empty string writes an
+  -- empty file.
+  local binary = dir .. "/sub/blob.bin"
   local blob = ("a\0b\r\n\255\128"):rep(700000)
-  ok(fsio.write_atomic(target, blob), "a 5 MB blob")
-  eq(H.read(target), blob, "blob read back byte-exact")
-  ok(fsio.write_atomic(target, ""), "empty content")
-  eq(H.read(target), "", "an empty file")
+  ok(fsio.write_atomic(binary, blob), "a 5 MB blob")
+  eq(H.read(binary), blob, "blob read back byte-exact")
+  ok(fsio.write_atomic(binary, ""), "empty content")
+  eq(H.read(binary), "", "an empty file")
   eq(temps(dir .. "/sub"), {}, "no temp file left behind by the big writes either")
 
   -- A failing rename (the target is a directory) reports the error and leaves no temp file.

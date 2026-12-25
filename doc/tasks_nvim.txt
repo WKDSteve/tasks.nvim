@@ -425,6 +425,10 @@ it is refused unless you pass `--trust-vault-lint` (or `--md-lint=<own copy>`).
 A task file that is a symbolic link or a junction is not read (`check` reports
 `symlink-task`), and a folder of the vault that leads out of it is not scanned.
 
+In a vault inside the folder of a sync service a conflict copy is no task
+(`sync-conflict`), a file that is only online is not read (`file-online-only`)
+and one with NUL bytes is not written over (`file-damaged`).
+
 ==============================================================================
 8. HEALTH                                                     *tasks_nvim-health*
 

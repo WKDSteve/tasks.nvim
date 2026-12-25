@@ -10,6 +10,7 @@
 local fm = require("lib.nvim.markdown.frontmatter")
 local fsio = require("tasks_nvim.fsio")
 local scan = require("tasks_nvim.scan")
+local sync_guard = require("tasks_nvim.sync_guard")
 local vault = require("tasks_nvim.vault")
 
 local M = {}
@@ -100,7 +101,12 @@ local function listing(dir)
     return md, folders
   end
   for name, kind in fsio.dir(dir) do
-    if kind == "file" and name:match("%.md$") and not is_readme(name) then
+    if
+      kind == "file"
+      and name:match("%.md$")
+      and not is_readme(name)
+      and not sync_guard.copy_at(dir .. "/" .. name)
+    then
       md[#md + 1] = name
     elseif kind == "directory" and not name:match("^%.") then
       folders[#folders + 1] = name

@@ -853,7 +853,22 @@ function M.plan_files(dir)
   table.sort(out, function(a, b)
     return a.slug < b.slug
   end)
-  return out
+  -- the conflict copy of a sync service is no plan; `check` tells it (`sync-conflict`)
+  local paths = {}
+  for _, e in ipairs(out) do
+    paths[#paths + 1] = e.path
+  end
+  local _, copies = require("tasks_nvim.sync_guard").split(paths)
+  if #copies == 0 then
+    return out
+  end
+  local is_copy = {}
+  for _, c in ipairs(copies) do
+    is_copy[c.path] = true
+  end
+  return vim.tbl_filter(function(e)
+    return not is_copy[e.path]
+  end, out)
 end
 
 ---`<area>/ROADMAP/TASKS.md`, the generated index.

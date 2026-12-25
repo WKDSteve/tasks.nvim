@@ -1677,6 +1677,10 @@ file that is there (also not a refused one). Nobody else writes it: a person edi
 |---|---|
 | `frontmatter-missing`, `frontmatter-invalid`, `title-missing`, `status-missing`, `field-type`, `unreadable` | the file cannot be read as a task |
 | `symlink-task` (error) | the task file is a symbolic link or a junction: it is not read (the vault must not point outside itself); the task is invalid and has no `etag` |
+| `sync-conflict` (error) | the file is the conflict copy a sync service made of another one: it is no task (nor plan, meeting, report, ...). The finding names the original, and says whether the text is the same or the original is gone. Nothing merges or deletes a copy |
+| `file-damaged` (error) | a Markdown file of the area holds NUL bytes, as a half-written one does: it stays listed but is not changed until it is restored |
+| `file-online-only` (error) | a sync service holds the task file only online: it is not read (that would download it) nor written, and the index of the area is not rewritten without it |
+| `sync-git` (warning) | the Git folder of the vault lies in the folder of a sync service (whole-vault runs only) |
 | `unknown-status`, `unknown-kind`, `unknown-category`, `unknown-severity`, `bad-prio`, `bad-effort`, `bad-value`, `bad-actor`, `bad-date`, `bad-link`, `bad-code` | a field has a value outside its enum / format (`bad-link`: a `links` entry that is no `http://` / `https://` address; `bad-code`: a `code` place that breaks a rule of `tasks_nvim.code_places`, or more than 50) |
 | `start-after-due` | the `start` date is later than the `due` date |
 | `bad-time` | `remind_at` is not a time of day (`HH:MM`, 00:00 to 23:59) |
@@ -1899,6 +1903,42 @@ The vault is `--vault=<dir>`, else `$TASKS_VAULT` (no built-in default path); `$
 extra areas. Area groups come from `<vault>/area-groups.json` (no environment variable: the file is shared). lib.nvim is looked up in `$LIB_NVIM_DIR`, `$LIB_NVIM_PATH`, `$REPOS_DIR/lib.nvim`,
 `.deps/lib.nvim`, a sibling checkout, then lazy.nvim's data folder.
 
+## A vault in the folder of a sync service
+
+OneDrive, Dropbox, Syncthing and the like may carry the vault between devices. No service runs in the specs: the rules
+below are proven with made-up folders (`tasks_sync_guard_spec`), and with a service the last word is its own version
+history.
+
+**Conflict copies.** When two devices change one file, the service keeps both and gives one another name.
+
+| Name | Counts as a copy |
+|---|---|
+| `x (Ann's conflicted copy 2026-12-25).md`, `x (In Konflikt stehende Kopie ...).md`, `x.sync-conflict-20261225-101500-ABCDEF1.md`, `x_conf(1).md` | always |
+| `x (1).md`, `x-STEVESPC.md` (the part behind the `-` has a capital letter) | only beside `x.md`, and only when both files name the same `title` and the same `created` |
+
+Whatever is not certain stays the task it was. A copy is in no list, no `next`, no index and no count; `check` names it. As
+long as it lies beside `x.md`, `set`, notes and steps still work on `x` (the CLI prints a warning), while `done`, moving, renaming,
+reopening, deleting and attaching the first file (which moves the task into a folder) are refused: the copy would stay
+behind alone with what the other device wrote. The way out: compare the two, take over what is missing, delete the copy.
+
+**Files only online.** A placeholder is recognised by its attributes: `OFFLINE`, `RECALL_ON_OPEN` or `RECALL_ON_DATA_ACCESS`
+on Windows, `SF_DATALESS` on macOS (asked only when less of the file is on the disk than it is long). It is neither read nor written, so nothing is downloaded unasked; `list` says how many
+are missing. Mark the vault as "always keep on this device".
+
+**Writing.** The file is read again right before it is replaced; when it says something else than what the change was made
+from, the change is refused as a conflict.
+
+What this does not catch:
+
+- a file cut off without NUL bytes: it looks like a shorter text (one cut inside the frontmatter is invalid);
+- a change that arrives in the moment between that last reading and the replacing (a few milliseconds);
+- the same task changed on two devices before they have met: that is what makes a conflict copy;
+- a placeholder on Linux, or on a drive a service mounts itself without setting one of the attributes above;
+- conflict copies of attachments and of anything else that is not Markdown;
+- for `sync-git`: a sync folder with a name of its own (known are the names the services give and Syncthing's `.stfolder`).
+
+Claims are not carried by a sync service (see the claims above). Let Git or the service carry the vault, not both.
+
 ## Limits and what is refused
 
 A vault is data that other people and tools write, so the engine is strict about what it will load:
@@ -1910,6 +1950,8 @@ A vault is data that other people and tools write, so the engine is strict about
   of the vault whose real path leaves the vault (`vault.leaves`) is not scanned and is reported, and a folder of the
   vault root that is a link is no area. A vault that itself lies below a link is fine. A task file that points
   elsewhere would otherwise be read, and written, as if it lived in the vault. See [CONTRACT.md](CONTRACT.md).
+- A Markdown file with NUL bytes is not written over, nor is one with NUL bytes written (`fsio.write_atomic`,
+  `fsio.create_exclusive`).
 - A frontmatter line, a title or a summary is never matched with a pattern that backtracks on whitespace or
   backslashes; table cells are escaped in one linear pass (`fsio.md_cell`). The checkbox line of `## Plan`, the asset
   links of a folder task and the marker lines of a document are read with linear scans too.
