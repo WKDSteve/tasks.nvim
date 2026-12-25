@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `vault_rules` with a folder that is a symbolic link apply in it (the working directory comes resolved, the rule as it was written);
+  a rule that only matches through a link does not take a folder from a private vault (`new.private_vaults`). Spec
+  `tasks_linked_rules_spec`.
 - With `$TASKS_VAULT` or `setup({ vault })` on a symbolic link the question after the last ticked step, the actions of a tree view and
   the area of the current buffer or working directory (`:TasksVault`) know the task and the area again. Spec `tasks_linked_ids_spec`.
 - In a vault reached over a symbolic link (or a junction) a window follows its task when the file moves, an open buffer is read

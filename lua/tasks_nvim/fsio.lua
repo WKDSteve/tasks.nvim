@@ -282,6 +282,15 @@ function M.real_folder(path)
   return (real:gsub("/$", "")) .. "/" .. name
 end
 
+---The folder `dir` where it really is, itself resolved too (for a folder that is asked as a place, not as an entry). One
+---that is not there, and any on a host without `fs_realpath`, comes back normalised only.
+---@param dir string
+---@return string
+function M.real_dir(dir)
+  local real = uv and uv.fs_realpath and M.realpath(dir)
+  return M.norm(real or dir)
+end
+
 ---Whether two paths name the same entry, also when one of them goes over a linked folder: a buffer's name has its folder
 ---resolved, a path of the engine is spelled as the vault was given. The disk is asked only when the last names agree and
 ---the texts do not.
