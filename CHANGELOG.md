@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Two chats of the same name on two machines no longer renew, give back and pass each other's claims: a claim whose machine and
+  chat both differ from the caller's is somebody else's, and the refusal names its machine and its end. A chat started again on
+  its machine keeps its claim. Spec `tasks_claim_same_name_spec`.
 - A tree view shows the counts of open tasks in a vault behind a symbolic link however it was opened: in the working directory (which
   comes with its links resolved) they were missing. Spec `tasks_linked_badges_spec`.
 - A vault or an area that is a symbolic link to a private one (`new.private_vaults`, `new.private_areas`) is private too: the code

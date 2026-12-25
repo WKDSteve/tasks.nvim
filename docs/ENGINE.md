@@ -360,6 +360,10 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
   `cdx:<8 characters of $CLAUDE_CODE_SESSION_ID>` inside a Claude Code session, else `<user>@<host>`; an agent should name
   itself. The same name claiming again renews (the start stays); `--renew` insists on that and refuses a name that holds no
   claim.
+  Two chats of one name on two machines are two holders: when a claim and the one who asks both say their machine and
+  their chat, and both differ, the claim is somebody else's, and the refusal names its machine and its end. One of the
+  two alone is no sign (a chat started again has a new session id, a chat that goes on elsewhere keeps its id), and where
+  one is not known (an older claim, a person's) the name decides alone.
 - **Where, on which machine, from which chat.** A claim made with the CLI also says, each only when there is a value
   (since 2026-12-15, `tasks.nvim/claim-nennt-maschine-rolle-arbeitsort-chat-und-ausfuehrende`): `host` (the name of
   this machine), `role` (`workstation`, or `private` when `$NVIM_MACHINE_ROLE` is empty or `default`; another value

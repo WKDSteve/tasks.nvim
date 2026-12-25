@@ -822,7 +822,41 @@ end
 
 -- ── the rules ────────────────────────────────────────────────────────────────
 
----`free` (no claim), `own` (the caller's, valid), `foreign` (somebody else's, valid), `expired` (nobody's any more).
+---@class Tasks.ClaimHolder  # Who holds a claim or asks for one, as far as it is known.
+---@field by string
+---@field host? string
+---@field session? Tasks.ClaimSession
+
+---Is it the same holder? The same name, unless both say on which machine and from which chat they work and both differ:
+---two chats of one name on two machines are two. One of them alone is no sign: a chat gets a new session id when it is
+---started again, and a chat that goes on elsewhere keeps its id. What is not known (an older claim, a person's) counts
+---as the same.
+---@param a Tasks.ClaimHolder
+---@param b Tasks.ClaimHolder
+---@return boolean
+function M.same_holder(a, b)
+  if a.by ~= b.by then
+    return false
+  end
+  if not (a.host and b.host and a.session and b.session) then
+    return true
+  end
+  return a.host:lower() == b.host:lower() or a.session.id == b.session.id
+end
+
+---This process as the holder `by`: its machine and, inside a chat, the session.
+---@param by string
+---@return Tasks.ClaimHolder
+local function caller(by)
+  return {
+    by = by,
+    host = M.hostname(),
+    session = clean_field("session", { id = vim.env.CLAUDE_CODE_SESSION_ID }),
+  }
+end
+
+---`free` (no claim), `own` (the caller's, valid), `foreign` (somebody else's, valid; also of the same name from another
+---machine and chat, see `same_holder`), `expired` (nobody's any more).
 ---@param claim Tasks.Claim|nil
 ---@param by string
 ---@param now string
@@ -834,13 +868,27 @@ function M.state(claim, by, now)
   if claim.until_ <= now then
     return "expired"
   end
-  return claim.by == by and "own" or "foreign"
+  if claim.by ~= by then
+    return "foreign"
+  end
+  return M.same_holder(claim, caller(by)) and "own" or "foreign"
 end
 
 ---@param id string
 ---@param claim Tasks.Claim
+---@param by string  # Who asked.
 ---@return string
-local function held_message(id, claim)
+local function held_message(id, claim, by)
+  if claim.by == by then
+    -- the same name from another machine: `--by` would not help
+    return ("%s is claimed by another chat named %s (%s) since %s until %s: wait for the claim to run out, or --force --note=<why>"):format(
+      id,
+      claim.by,
+      M.summary(claim) or "?",
+      claim.since,
+      claim.until_
+    )
+  end
   -- the own claim first: a missing --by is the common case, --force there would record a wrong override
   local at = M.summary(claim)
   return ("%s is claimed by %s%s since %s until %s: your own claim? pass --by=%s; else ask them, wait for the claim to run out, or --force --note=<why>"):format(
@@ -886,12 +934,12 @@ function M.guard(root, id, opts)
   if opts.force then
     if type(opts.note) ~= "string" or vim.trim(opts.note) == "" then
       return nil,
-        held_message(id, claim) .. " (--force needs --note=<why>)",
+        held_message(id, claim, by) .. " (--force needs --note=<why>)",
         { code = "conflict", id = id }
     end
     return true, nil
   end
-  return nil, held_message(id, claim), { code = "conflict", id = id }
+  return nil, held_message(id, claim, by), { code = "conflict", id = id }
 end
 
 ---Who is acting, for the write paths that are not handed `by`, `force` and `note` one by one (the ops door sets it around
@@ -985,6 +1033,9 @@ function M.acquire(id, opts)
   local function take()
     local existing = M.read(root, id)
     local state = M.state(existing, by, now)
+    if opts.renew and state == "foreign" and existing and existing.by == by then
+      return nil, held_message(id, existing, by), { code = "conflict", id = id }
+    end
     if opts.renew and state ~= "own" then
       return nil, ("%s has no claim of yours to renew"):format(id)
     end
@@ -1049,7 +1100,7 @@ function M.acquire(id, opts)
     end
     if lost then
       -- another machine was faster: its claim is on origin, the one made here is gone
-      return nil, held_message(id, lost), { code = "conflict", id = id }
+      return nil, held_message(id, lost, by), { code = "conflict", id = id }
     end
   end
   return result, nil
@@ -1175,6 +1226,16 @@ function M.overridden(root, id, opts)
   return nil
 end
 
+---What the notes say about a claim that was passed (the same name on another machine is told apart).
+---@param before Tasks.Claim
+---@param by string
+---@param note string
+---@return string
+local function override_text(before, by, note)
+  local whose = before.by == by and before.by .. " (another machine)" or before.by
+  return ("claim of %s overridden by %s: %s"):format(whose, by, vim.trim(note))
+end
+
 ---After a finish that went past somebody's claim: the note goes into the finished file (`path`, in the Backlog), which
 ---`record_override` cannot reach (it edits open tasks).
 ---@param path string
@@ -1189,7 +1250,7 @@ function M.record_override_in_file(path, before, opts)
   if not text then
     return false
   end
-  local line = ("claim of %s overridden by %s: %s"):format(before.by, by, vim.trim(note))
+  local line = override_text(before, by, note)
   local new_text = require("tasks_nvim.steps").add_note(
     text,
     line,
@@ -1216,7 +1277,7 @@ function M.record_override(id, before, opts)
     return false
   end
   local mutate = require("tasks_nvim.mutate")
-  local text = ("claim of %s overridden by %s: %s"):format(before.by, by, vim.trim(opts.note))
+  local text = override_text(before, by, opts.note)
   local res = mutate.edit_text(id, function(current)
     return require("tasks_nvim.steps").add_note(
       current,

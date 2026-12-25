@@ -472,11 +472,16 @@ local function plan(root, remote, over, now, lost)
     local there = remote[id]
     if claim and claim.until_ > now and not (there and there.text == text) then
       local held = there and there.claim
-      if held and held.until_ > now and held.by ~= claim.by and over[id] ~= there.sha then
+      if
+        held
+        and held.until_ > now
+        and not claims.same_holder(held, claim)
+        and over[id] ~= there.sha
+      then
         -- somebody else has it on origin, and nobody here said to pass that claim
         lost[id] = held
         drop_local(root, id, text --[[@as string]])
-      elseif not (held and held.by == claim.by and claims.newer(held, claim)) then
+      elseif not (held and claims.same_holder(held, claim) and claims.newer(held, claim)) then
         items[#items + 1] = { id = id, old = there and there.sha, text = text }
         taken[id] = true
       end
