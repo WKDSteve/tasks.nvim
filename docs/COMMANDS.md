@@ -476,6 +476,8 @@ from the app, comes later:
 * `draft` puts a hand-over document into a scratch buffer of its own (`tasks://sheet-ai/draft/<id>`) and onto the
   clipboard: the task, the rules of the sheet format and the skeleton (testing.nvim's `testing sheets prompt draft`).
   Paste it into the AI of your choice and its answer below the marker line of the buffer.
+  When you went to another window or began to type meanwhile, the buffer opens below the window you asked in and the
+  focus stays where you are.
 * `accept` (in that buffer) shows the whole sheet of the answer (its last ```lua block, any case) and, after you
   confirm, hands exactly that to `testing sheets accept`, which writes `TESTS/sheets/<id>.sheet.lua` only when it
   loads, names the task and no such sheet exists. A second `draft` of the same task reuses its buffer; the buffer is

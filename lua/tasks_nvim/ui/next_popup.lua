@@ -14,6 +14,7 @@
 ---
 --- Not its job: picking the task (`next_pick`), finishing it (`done_flow`).
 
+local asked_in = require("tasks_nvim.ui.asked")
 local confirm = require("tasks_nvim.ui.confirm")
 local notify = require("lib.nvim.notify").create("[tasks]")
 local plan_view = require("tasks_nvim.plan_view")
@@ -32,17 +33,20 @@ end
 
 ---Open the task and count the visit, like the dashboard does.
 ---@param task Tasks.Task
-local function jump(task)
+---@param asked Tasks.Asked
+local function jump(task, asked)
   require("tasks_nvim.frecency").visit({ task.id }, notify.warn)
-  require("tasks_nvim.ui.cmd").open_file(task.path)
+  require("tasks_nvim.ui.cmd").open_file(task.path, asked)
 end
 
 ---Show the answer. Returns whether a dialog was opened (otherwise a message was shown).
 ---@param pick Tasks.NextPick
 ---@param done_id? string   # The finished task (a heading line); nil for a plain "what next?".
 ---@param flow? { plans_closed?: string[], plan_summaries?: table<string, table> }  # Plans the finish closed: a line each.
+---@param asked? Tasks.Asked  # The window the task opens in (default: the current one).
 ---@return boolean dialog
-function M.show(pick, done_id, flow)
+function M.show(pick, done_id, flow, asked)
+  asked = asked or asked_in.here()
   local cfg = require("tasks_nvim.config").get().next
   local lines = plan_view.next_message(pick, done_id, flow)
   if not cfg.cdx_hint then
@@ -68,7 +72,7 @@ function M.show(pick, done_id, flow)
   local ask = M.chooser or confirm.choose
   ask(text, choices, function(index)
     if index == 2 then
-      jump(task)
+      jump(task, asked)
     elseif index == 3 then
       M.show({
         task = pick.alternatives[1],
@@ -79,7 +83,7 @@ function M.show(pick, done_id, flow)
         freed_blocked = {},
         ready = pick.ready,
         open = pick.open,
-      }, nil)
+      }, nil, nil, asked)
     end
   end)
   return true
