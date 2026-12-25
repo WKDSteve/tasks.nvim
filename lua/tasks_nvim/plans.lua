@@ -1862,6 +1862,10 @@ local function close_impl(id, opts)
   if not (model.is_date(today) and model.is_date(date)) then
     return nil, "date must be YYYY-MM-DD"
   end
+  local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(plan.path, id)
+  if not may then
+    return nil, may_err, may_info
+  end
   local old_text, rd_err = fsio.read(plan.path)
   if not old_text then
     return nil, "cannot read " .. plan.path .. ": " .. tostring(rd_err)

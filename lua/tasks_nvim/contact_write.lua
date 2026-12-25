@@ -418,6 +418,10 @@ function M.delete(id, opts)
   if fsio.is_link(found.path) or vault.leaves(root, vim.fs.dirname(found.path)) then
     return nil, id .. " is a symbolic link or junction: it is not deleted", { code = "forbidden" }
   end
+  local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(found.path, id)
+  if not may then
+    return nil, may_err, may_info
+  end
   local result = { id = found.id, area = found.area, slug = found.slug, path = found.path }
   local ok, werr, winfo = fsio.with_lock(found.path, function()
     -- looked at under the lock `attach` copies under: an attachment that came a moment ago is seen

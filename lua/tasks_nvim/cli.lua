@@ -1312,7 +1312,8 @@ function commands.list(ctx)
   if format == "json" then
     return contract_cli.list_json(ctx, filter, area, contract_helpers)
   end
-  local open, skipped, errors = scan.open_tasks(vim.tbl_extend("force", eo, { area = area }))
+  local open, skipped, errors, unread =
+    scan.open_tasks(vim.tbl_extend("force", eo, { area = area }))
   if not open then
     ctx.warn("error: " .. tostring(skipped))
     return 1
@@ -1415,6 +1416,22 @@ function commands.list(ctx)
       )
     )
   end
+  unread = unread or { online_only = 0, unreadable = 0 }
+  if unread.online_only > 0 then
+    ctx.warn(
+      ("warn: %d task file(s) not listed: the sync service holds them only online, they are not downloaded unasked"):format(
+        unread.online_only
+      )
+    )
+  end
+  if unread.unreadable > 0 then
+    ctx.warn(
+      ("warn: %d task file(s) not listed: they cannot be read now (in use by another program, or too large); run `check`"):format(
+        unread.unreadable
+      )
+    )
+  end
+  skipped = skipped - unread.online_only - unread.unreadable
   if skipped > 0 then
     ctx.warn(
       ("note: %d task file(s) not listed (missing or unknown status, or done); run `check`"):format(
@@ -4839,6 +4856,13 @@ end
 ---@param ctx Tasks.CliCtx
 ---@param res table
 local function report_index(ctx, res)
+  if res.sync_copies then
+    ctx.warn(
+      ("warn: a sync service left a conflict copy beside this file (%s): what is only there is not in the task; run `check`"):format(
+        fsio.clean(table.concat(res.sync_copies, ", "))
+      )
+    )
+  end
   if res.index_err then
     ctx.warn("warn: index not updated: " .. res.index_err)
   elseif res.index and res.index.action ~= "unchanged" then

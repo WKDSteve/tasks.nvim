@@ -395,6 +395,10 @@ function M.move(id, to_area, opts)
   if fsio.is_link(task.path) then
     return nil, id .. " is a symbolic link: it is not moved", { code = "forbidden" }
   end
+  local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(task.path, id)
+  if not may then
+    return nil, may_err, may_info
+  end
   local free, gerr, ginfo = require("tasks_nvim.claims").guard(root, id, opts)
   if not free then
     return nil, gerr, ginfo
@@ -597,7 +601,7 @@ function M.move(id, to_area, opts)
         local parsed = text and fm.parse(text)
         local current = parsed and parsed.meta and parsed.meta.target
         local value = wikilinks.forms(current, mode, resolver)(report.new_id)
-        return fm.update(file.path, { { "target", value }, { "updated", today } })
+        return fsio.update_frontmatter(file.path, { { "target", value }, { "updated", today } })
       end)
       if not wrote then
         return nil, "cannot rewrite " .. file.path .. ": " .. tostring(werr)

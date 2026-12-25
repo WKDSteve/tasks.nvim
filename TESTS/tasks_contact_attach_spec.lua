@@ -292,13 +292,12 @@ return function(H)
   eq(noted.ok, true, vim.inspect(noted))
   has(noted.notes[1], "updated was not set")
   has(H.read(find(bad).path), MAIL, "the line stays in the file")
-  local fm = require("lib.nvim.markdown.frontmatter")
-  local real_update = fm.update
-  fm.update = function()
+  local real_update = fsio.update_frontmatter
+  fsio.update_frontmatter = function()
     return false, "cannot read the line " .. MAIL
   end
   local ran, quoted = pcall(attach, bad, "card.png")
-  fm.update = real_update
+  fsio.update_frontmatter = real_update
   assert(ran, quoted)
   has(quoted.notes[1], "cannot read the line")
 

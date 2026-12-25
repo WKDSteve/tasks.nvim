@@ -274,14 +274,16 @@ return function(H)
     local locked_task =
       assert(mutate.new("lib.nvim", vim.tbl_extend("force", o, { title = "Lock me" })))
     local task_lock = fsio.dirname(locked_task.path) .. "/.lock-me.md.lock"
-    local real_update = require("lib.nvim.markdown.frontmatter").update
+    local real_write = fsio.write_atomic
     local seen_lock
-    require("lib.nvim.markdown.frontmatter").update = function(...)
-      seen_lock = H.exists(task_lock)
-      return real_update(...)
+    fsio.write_atomic = function(path, ...)
+      if fsio.same_path(path, locked_task.path) then
+        seen_lock = H.exists(task_lock)
+      end
+      return real_write(path, ...)
     end
     local set_res = mutate.set(locked_task.id, { effort = "S" }, o)
-    require("lib.nvim.markdown.frontmatter").update = real_update
+    fsio.write_atomic = real_write
     ok(set_res and set_res.changed)
     eq(seen_lock, true, "the frontmatter is rewritten under the lock")
     ok(not H.exists(task_lock))

@@ -480,6 +480,10 @@ function M.unpromote(container, ref, opts)
         ("%s was promoted from %s, not from this point"):format(task.id, task.point),
         { code = "invalid_argument" }
     end
+    local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(task.path, task.id)
+    if not may then
+      return nil, may_err, may_info
+    end
     local ttext, terr = fsio.read(task.path)
     if not ttext then
       return nil, "cannot read " .. task.path .. ": " .. tostring(terr)

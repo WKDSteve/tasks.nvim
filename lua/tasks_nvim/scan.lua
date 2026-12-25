@@ -23,6 +23,7 @@ local scan_cached = require("lib.nvim.fs.scan_cached")
 
 local fsio = require("tasks_nvim.fsio")
 local model = require("tasks_nvim.model")
+local sync_guard = require("tasks_nvim.sync_guard")
 local vault = require("tasks_nvim.vault")
 local wikilinks = require("tasks_nvim.wikilinks")
 
@@ -81,7 +82,8 @@ local function markdown_files(dir, opts, root)
     end
   end
   table.sort(out)
-  return out, errors or {}
+  -- the conflict copy of a sync service is no task; `check` tells it (`sync-conflict`)
+  return (sync_guard.split(out)), errors or {}
 end
 
 ---Sort the markdown files below `dir` (a `tasks` or a `Backlog/<bucket>` folder) into task files and the rest.
@@ -228,6 +230,7 @@ M.area_set = area_set
 ---@return Tasks.Task[]|nil open
 ---@return integer|string skipped_or_err  the number of tasks left out, or the error when `open` is nil
 ---@return string[]|nil errors  directories that could not be listed (the result is then incomplete)
+---@return { online_only: integer, unreadable: integer }|nil unread  of the tasks left out: files that could not be read
 function M.open_tasks(opts)
   opts = opts or {}
   local tasks, errors
@@ -244,14 +247,21 @@ function M.open_tasks(opts)
     return nil, tostring(errors), nil
   end
   local open, skipped = {}, 0
+  local unread = { online_only = 0, unreadable = 0 }
   for _, t in ipairs(tasks) do
     if model.is_open_status(t.status) then
       open[#open + 1] = t
     else
       skipped = skipped + 1
+      local code = (t.error_codes or {})[1]
+      if code == "file-online-only" then
+        unread.online_only = unread.online_only + 1
+      elseif code == "unreadable" then
+        unread.unreadable = unread.unreadable + 1
+      end
     end
   end
-  return open, skipped, type(errors) == "table" and errors or {}
+  return open, skipped, type(errors) == "table" and errors or {}, unread
 end
 
 ---Backlog files of one area that are task files (frontmatter with `status`).
@@ -420,7 +430,9 @@ local function bucket_files(dir)
       break
     end
     if kind == "file" and name:match("%.md$") and name ~= "README.md" then
-      out[#out + 1] = { path = dir .. "/" .. name, folder = false }
+      if not sync_guard.copy_at(dir .. "/" .. name) then
+        out[#out + 1] = { path = dir .. "/" .. name, folder = false }
+      end
     elseif kind == "directory" and not name:match("^%.") then
       out[#out + 1] = { path = dir .. "/" .. name .. "/" .. name .. ".md", folder = true }
     end

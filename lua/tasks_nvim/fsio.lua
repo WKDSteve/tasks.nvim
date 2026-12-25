@@ -369,11 +369,61 @@ end
 ---`/dev/zero` symlink named `x.md` on POSIX).
 M.MAX_READ_BYTES = 2 * 1024 * 1024
 
----Read a regular file of at most `MAX_READ_BYTES`; anything else is `nil, err`.
+---The third answer of `read` for a file a sync service keeps only online.
+M.ONLINE_ONLY = "online-only"
+
+---The attributes of a file as Windows has them, or nil (another system, a path it cannot ask for). A field, so that a
+---spec can stand in for a sync service.
+---@type fun(path: string): integer|nil
+M.attributes = require("tasks_nvim.file_attributes")
+
+---Whether a sync service holds the content of a file only online: opening it would download it (and block until that is
+---done, or fail without a network). Windows says it in the attributes (`OFFLINE`, `RECALL_ON_OPEN`,
+---`RECALL_ON_DATA_ACCESS`), macOS in the flags of the file (`SF_DATALESS`). A service that mounts a drive of its own and
+---sets neither is not recognised, nor is one on Linux.
+---@param path string
+---@param st? table  # its stat, when the caller has it
+---@return boolean
+function M.online_only(path, st)
+  -- With every byte on the disk there is nothing to fetch. The question to Windows costs as much as reading a small
+  -- file, so it is asked only when less is there than the file is long.
+  if st and st.blocks and st.size and st.blocks * 512 >= st.size then
+    return false
+  end
+  local bits = M.attributes(path)
+  if bits then
+    -- 0x1000 + 0x40000 + 0x400000, bit by bit: the attributes are a plain number
+    return math.floor(bits / 0x1000) % 2 == 1
+      or math.floor(bits / 0x40000) % 2 == 1
+      or math.floor(bits / 0x400000) % 2 == 1
+  end
+  local flags = st and st.flags or 0
+  return math.floor(flags / 0x40000000) % 2 == 1 and vim.fn.has("mac") == 1
+end
+
+---Whether a text holds a NUL byte: no Markdown file has one, a file a sync or a crash left half written does (its end
+---is there as zeros).
+---@param text string
+---@return boolean
+function M.is_damaged(text)
+  return text:find("\0", 1, true) ~= nil
+end
+
+---@param path string
+---@return string
+function M.damaged_message(path)
+  return ("%s holds NUL bytes, as a half-written file does: it is not changed; restore it (version history of the sync service, git) first"):format(
+    path
+  )
+end
+
+---Read a regular file of at most `MAX_READ_BYTES`; anything else is `nil, err`. A file that is only online is not
+---read (nobody asked for the download).
 ---@param path string
 ---@param known? table  # a stat of `path` the caller just made (`model.from_file`): saves the second one
 ---@return string|nil content
 ---@return string|nil err
+---@return string|nil reason  `ONLINE_ONLY`
 function M.read(path, known)
   local st = known or uv.fs_stat(path)
   if st and st.type ~= "file" then
@@ -381,6 +431,11 @@ function M.read(path, known)
   end
   if st and st.size > M.MAX_READ_BYTES then
     return nil, ("file is larger than %d bytes (%d): %s"):format(M.MAX_READ_BYTES, st.size, path)
+  end
+  if st and M.online_only(path, st) then
+    return nil,
+      ("the sync service holds it only online, it is not downloaded unasked: %s"):format(path),
+      M.ONLINE_ONLY
   end
   return read_file(path)
 end
@@ -480,18 +535,67 @@ end
 ---A symlink at `path` is REPLACED by the new regular file (the safe default for files the vault owns: a link planted in
 ---a vault must not redirect a write outside it). `opts.follow_symlinks` writes through the link instead: for a document
 ---the USER named (`--write=<file>`, `chain.marker_docs`), which may well be a symlink to the original.
+---
+---A Markdown file is not written when the old or the new text is damaged (`is_damaged`), nor over one that is only
+---online: what a sync service has not finished must not be sealed as the new version. With `opts.expect` (the text the
+---change was made from) the file is read once more right before the write and must still say that; a sync service holds
+---no lock of ours.
 ---@param path string
 ---@param content string
----@param opts? { follow_symlinks?: boolean }
+---@param opts? { follow_symlinks?: boolean, expect?: string }
 ---@return boolean ok
 ---@return string|nil err
+---@return table|nil info  `{ code = "forbidden"|"conflict" }` for those refusals
 function M.write_atomic(path, content, opts)
   drop_cache()
   local target = path
   if opts and opts.follow_symlinks then
     target = (vim.uv or vim.loop).fs_realpath(path) or path
   end
+  if target:match("%.md$") then
+    if M.is_damaged(content) then
+      return false, M.damaged_message(path), { code = "forbidden" }
+    end
+    local st = uv.fs_lstat(target)
+    local old, rerr, reason
+    if st and st.type == "file" then
+      old, rerr, reason = M.read(target, st)
+      if reason == M.ONLINE_ONLY then
+        return false, rerr, { code = "forbidden" }
+      end
+      if old and M.is_damaged(old) then
+        return false, M.damaged_message(path), { code = "forbidden" }
+      end
+    end
+    if opts and opts.expect ~= nil and old ~= opts.expect then
+      return false,
+        ("%s changed while it was being written; nothing was changed, try again"):format(path),
+        { code = "conflict" }
+    end
+  end
   return require("lib.nvim.fs.write.atomic")(target, content, { mkdirp = true, tag = "tasks-tmp" })
+end
+
+---Patch the frontmatter of a file: the `update` of `lib.nvim.markdown.frontmatter`, read and written through this module
+---(so nothing damaged, only online or changed meanwhile is overwritten).
+---@param path string
+---@param patch table[]
+---@return boolean ok
+---@return string|nil err
+---@return table|nil info  as `write_atomic`
+function M.update_frontmatter(path, patch)
+  local text, rerr = M.read(path)
+  if not text then
+    return false, rerr
+  end
+  local new_text, err = require("lib.nvim.markdown.frontmatter").update_text(text, patch)
+  if not new_text then
+    return false, err
+  end
+  if new_text == text then
+    return true
+  end
+  return M.write_atomic(path, new_text, { expect = text })
 end
 
 ---A path the user typed (`--write=`, an entry of `chain.marker_docs`) as an absolute, forward-slash path: `~`, `$VAR`
@@ -519,6 +623,9 @@ M.is_exists = require("lib.nvim.fs.create_exclusive").is_exists
 ---@return string|nil err  `"exists"` when the file was already present
 function M.create_exclusive(path, content)
   drop_cache()
+  if path:match("%.md$") and M.is_damaged(content) then
+    return false, M.damaged_message(path)
+  end
   return require("lib.nvim.fs.create_exclusive")(path, content)
 end
 

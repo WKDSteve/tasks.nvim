@@ -75,6 +75,7 @@
 ---@field hints { code: string, msg: string }[]  # Non-fatal remarks (`title-comment`): the file reads, but not as written.
 ---@field valid boolean               # `#errors == 0`
 ---@field etag? string                # `sha256:` and 16 hex digits of the file's bytes as they were parsed (`fsio.etag`); nil when unreadable.
+---@field damaged? boolean            # The file holds NUL bytes, as a half-written one does (`fsio.is_damaged`): it is not written over.
 
 --- Filter for `model.filter`. Every set-like field matches any of its values.
 ---@class Tasks.Filter
