@@ -74,8 +74,6 @@ return function(H)
     TESTING_OUTER_REPOS_DIR = decoy .. "/repos",
     TESTING_OUTER_RULES_VAULT = decoy .. "/rules",
     TESTING_OUTER_NVIM_CONFIG_DIR = decoy .. "/nvim-config",
-    -- not a child of testing.nvim: nothing has given it folders of its own
-    TESTING_CHILD_JOB = "",
     LIB_NVIM_DIR = lib,
     TESTING_NVIM_DIR = testing,
   }

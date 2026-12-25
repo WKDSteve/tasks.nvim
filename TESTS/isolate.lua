@@ -40,8 +40,7 @@ local REDIRECTED = {
   APPKIT_FAMILY_DIR = "appkit-family",
 }
 
--- `stdpath()` follows these: the saved lists, the frecency file, the parse store and the salts. A child editor of
--- testing.nvim has its own already.
+-- `stdpath()` follows these: the saved lists, the frecency file, the parse store and the salts.
 local STATE = {
   XDG_STATE_HOME = "state",
   XDG_CACHE_HOME = "cache",
@@ -73,10 +72,8 @@ end
 for name, folder in pairs(REDIRECTED) do
   redirect(name, folder)
 end
-if (vim.env.TESTING_CHILD_JOB or "") == "" then
-  for name, folder in pairs(STATE) do
-    redirect(name, folder)
-  end
+for name, folder in pairs(STATE) do
+  redirect(name, folder)
 end
 
 -- The headless entry points a spec starts find lib.nvim through `$REPOS_DIR` too: where that was the only way to it,
