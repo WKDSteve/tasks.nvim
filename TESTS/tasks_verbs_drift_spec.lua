@@ -17,6 +17,8 @@ return function(H)
     -- `agent-brief` is read by another program (ai-desktop starting an agent), not by a person in the editor
     "agent-brief",
     "areas",
+    -- `badge-new` writes a standard set of badges into a learning path file, once, from a shell
+    "badge-new",
     "bootstrap",
     -- `busy` says, before a brief, who writes in a repository now (for an orchestrator in a shell or a script)
     "busy",
