@@ -204,6 +204,7 @@ return function(H)
     "task_assets",
     "activity_sessions",
     "board_external",
+    "reorder_basis",
     -- `code_places` is a method now (it also names the field `code:`): it comes with the methods
   }) do
     table.insert(expected_caps, feature)

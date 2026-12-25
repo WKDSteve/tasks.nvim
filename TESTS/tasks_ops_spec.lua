@@ -918,6 +918,53 @@ return function(H)
   )
   eq(one({ { op = "reorder", id = "lib.nvim/ghost" } }).error.code, "not_found")
 
+  -- `basis`: the list the caller moved in (capability `reorder_basis`). Three tasks without an `order`: the plan lists
+  -- them by id (w1, w2, w3), the working order by due date (w3, w2, w1). w1 is dragged in front of w2 in the working
+  -- order: w3 stays first, so it is w3 that gets the first number, not nothing (which would put w1 before w3).
+  F.task(H, root, "lib.nvim", "w1", F.meta("w1", "parked", { { "prio", "1" } }))
+  F.task(
+    H,
+    root,
+    "lib.nvim",
+    "w2",
+    F.meta("w2", "parked", { { "prio", "1" }, { "due", "2026-12-02" } })
+  )
+  F.task(
+    H,
+    root,
+    "lib.nvim",
+    "w3",
+    F.meta("w3", "parked", { { "prio", "1" }, { "due", "2026-12-01" } })
+  )
+  local drag = { op = "reorder", id = "lib.nvim/w1", before = "lib.nvim/w2", basis = "work_order" }
+  local seen = one({ drag }, { dry_run = true })
+  eq({ seen.ok, seen.outcome, seen.writes }, { true, "would_change", 2 }, vim.inspect(seen))
+  local wo = one({ drag })
+  eq({ wo.ok, wo.outcome, wo.group }, { true, "changed", "parked|1" }, vim.inspect(wo))
+  eq(wo.changed_ids, { "lib.nvim/w3", "lib.nvim/w1" }, "w3 is numbered first: it stays in front")
+  eq(
+    { find("lib.nvim/w3").order, find("lib.nvim/w1").order, find("lib.nvim/w2").order },
+    { 1, 2, nil },
+    "w3, w1, w2: the list the caller saw with one task moved"
+  )
+  for _, step in ipairs(wo.restore) do
+    eq(one({ step }).outcome, "changed", vim.inspect(step))
+  end
+  eq({ find("lib.nvim/w3").order, find("lib.nvim/w1").order }, { nil, nil }, "taken back")
+  -- without it (and with `plan`, the default by name) the move is judged in the plan's list, where w1 already stands in
+  -- front of w2: nothing to do
+  for _, basis in ipairs({ "plan", false }) do
+    local in_plan = one({
+      { op = "reorder", id = "lib.nvim/w1", before = "lib.nvim/w2", basis = basis or nil },
+    })
+    eq({ in_plan.ok, in_plan.outcome }, { true, "unchanged" }, vim.inspect(in_plan))
+  end
+  local odd_basis =
+    one({ { op = "reorder", id = "lib.nvim/w1", before = "lib.nvim/w2", basis = "mine" } })
+  eq(odd_basis.error.code, "invalid_argument", vim.inspect(odd_basis))
+  has(odd_basis.error.message, "work_order")
+  eq(find("lib.nvim/w1").order, nil, "a refused basis writes nothing")
+
   -- ── done: a preview first, then the token ───────────────────────────────────
   local ptext = api.call(
     "done_preview",

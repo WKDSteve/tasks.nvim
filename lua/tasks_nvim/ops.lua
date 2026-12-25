@@ -17,7 +17,8 @@
 ---    sections of the file; `fields` are the keys (kind, prio, effort, tags, category, severity, value, actor, due, start, repeat, repeat_from, repeat_after, summary,
 ---    refs, links, code, status, slug, after, plan, phase); `after`, `plan` and `phase` are judged as `set` judges them
 ---    (`tasks_nvim.edges`: a target that exists nowhere, a plan that is no plan file, a phase not in its `phase_order`)
----  - `reorder` { id, after?, before?, group?, if_match? }: move a task inside its group (`batch.reorder`)
+---  - `reorder` { id, after?, before?, group?, basis?, if_match? }: move a task inside its group (`batch.reorder`);
+---    `basis = "work_order"` numbers the tasks the move has to number as `tasks.work_order` lists them
 ---  - `done` { id, confirm, done_in?, commits?, remind?, keep_plan? }: finish a task (`commits`: `repo@sha` entries added to the task's own; `keep_plan` true: do not finish the plan or project it was the last open member of, `plans_kept` names the plan). `confirm` is the token of `done_preview` for the version of the
 ---    file that was shown; a task that changed since is a `conflict`
 ---  - `tick_step` { id, n, done?, if_match? }: tick (`done` true, the default) or untick step `n` of the `## Plan` section of an
@@ -296,6 +297,7 @@ local FIELDS = {
     after = "string",
     before = "string",
     group = "string",
+    basis = "string",
     if_match = "string",
   },
   done = {
@@ -1805,6 +1807,17 @@ local function do_reorder(op, ctx)
   if op.id == nil then
     return refuse("invalid_argument", "reorder needs id")
   end
+  -- Which list the caller dragged in: where no `order` decides yet, the tasks the move numbers get their numbers in
+  -- the order of that list, so the first move leaves everything else where the caller saw it.
+  local before
+  if op.basis == "work_order" then
+    before = require("tasks_nvim.impl_order").before
+  elseif op.basis ~= nil and op.basis ~= "plan" then
+    return refuse(
+      "invalid_argument",
+      ("reorder: basis is `plan` or `work_order`, not %s"):format(tostring(op.basis))
+    )
+  end
   local r, err, info = batch.reorder(op.id, {
     after = op.after,
     before = op.before,
@@ -1816,6 +1829,7 @@ local function do_reorder(op, ctx)
     index = false,
     dry_run = ctx.dry,
     drafts = drafts_of(ctx),
+    before = before,
   })
   if not r then
     return fail(ctx, err, info)

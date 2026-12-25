@@ -5383,6 +5383,10 @@ export interface Inverse {
    */
   before?: string;
   /**
+   * `reorder`: the list the caller moved in, for the tasks the move has to number (capability `reorder_basis`). `plan` (the default): the order of the plan; `work_order`: the order `tasks.work_order` lists them.
+   */
+  basis?: "plan" | "work_order";
+  /**
    * `time_remove` as the inverse of `time_log`: the entry that `time_log` ended (its place in the day) and the end it had, or `open` (capability `time_log`). Send it back as it is.
    */
   previous?: {
