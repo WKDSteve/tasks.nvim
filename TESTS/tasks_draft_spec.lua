@@ -105,6 +105,11 @@ return function(H)
   has(prompt, "- plan: ALL/ki-plan")
   has(prompt, draft.BEGIN)
   has(prompt, "~~~~text\nDer Knopf soll blau sein.\n~~~~")
+  -- a line of tildes in the text does not close the fence
+  has(
+    draft.prompt("a\n~~~~\nb\n~~~~~~\nc", choices),
+    "\n~~~~~~~text\na\n~~~~\nb\n~~~~~~\nc\n~~~~~~~\n"
+  )
 
   local given = draft.given(d)
   eq(given.title, "Knopf blau machen")
@@ -328,6 +333,24 @@ return function(H)
       deps({ state = { on = false, setting = false } })
     )
     has(last(), "the AI functions are off")
+
+    -- Every early end calls the caller's own way (`none`), once.
+    for name, extra in pairs({
+      ["no text"] = { text = "" },
+      ["too large"] = { text = ("x"):rep(draft.MAX_TEXT + 1) },
+      off = { text = "x", state = { on = false, setting = false } },
+      ["no areas"] = {
+        text = "x",
+        choices = { areas = {}, kinds = {}, tags = {}, categories = {}, plans = {} },
+      },
+    }) do
+      local none = 0
+      extra.none = function()
+        none = none + 1
+      end
+      cmd.task_new_draft({}, deps(extra))
+      eq(none, 1, name)
+    end
 
     -- A selection is the text (and its ref goes with the form).
     local buf = vim.api.nvim_create_buf(true, false)

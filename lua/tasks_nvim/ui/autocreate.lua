@@ -180,7 +180,8 @@ end
 ---@field drafted fun(proposed: table)  A draft came: its values for the form.
 
 ---Offers a draft of the fields by a model (`ui.cmd.task_new_draft`), always after a question. Exactly one of `plain` and
----`drafted` is called later, unless there is no model to ask: then none is, and the answer says why.
+---`drafted` is called, now or when the answer is there, unless there is no model to ask (then none is, and the answer says
+---why) or the person closes a question without an answer.
 ---@param offer Tasks.DraftOffer
 ---@param deps table  Stand-ins for the specs (see `run`).
 ---@return boolean offered
@@ -264,6 +265,7 @@ function M.run(ctx, deps)
 
   local cmd = require("tasks_nvim.ui.cmd")
   local base = M.given(ctx, areas)
+  base.root = root
   local open = deps.form or cmd.task_new_form
   ---@param given table
   local function form(given)

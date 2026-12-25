@@ -301,8 +301,8 @@ modes `ai-draft` and `agent` too (below).
 - the intent is **untrusted input**, checked on tasks' side whatever way it came (`tasks_nvim.intent.check`, a port of
   `tools/check-wkd-intent.py`): at most 64 KiB measured before parsing, one JSON object of the schema, an offered action and
   mode, `class` `public` or `internal`, no absolute path or way out of the repository in `where.file`, `repro` and `target.id`
-  (also not behind a quote or `=`), the lengths (title 120, excerpt 4096, repro 1000, file and id 300, in characters), no control
-  character, a run url on `https://github.com/`. Every problem is named (`intent refused: a; b`), nothing is written.
+  (also not behind a quote or `=`), the lengths (title 120, excerpt 4096, repro 1000, file and id 300, in characters), no control,
+  zero-width or bidirectional character, a run url on `https://github.com/`. Every problem is named (`intent refused: a; b`), nothing is written.
 - `tasks.new`: the finding's `area` has to be an area of the vault. The key is the ref `testing-finding:<fp>`: a task (open or
   finished) that holds it makes the answer `exists` (with `matches`), never a second task. Else `would_create`, or with `yes`
   `created`: a `bug` task tagged `testing`, refs `testing-finding:<fp>`, `<file>:<line>` and `<repo>@<sha>`, the excerpt, the

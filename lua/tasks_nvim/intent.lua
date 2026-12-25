@@ -11,7 +11,8 @@
 ---  3. an action tasks did not offer in the handshake (`hello.intents`);
 ---  4. a `class` other than `public` or `internal`;
 ---  5. an absolute path or a way out of the repository in `finding.where.file`, `finding.repro` or `target.id`;
----  6. lengths (title 120, excerpt 4096, repro 1000, file and id 300) and control characters in any field;
+---  6. lengths (title 120, excerpt 4096, repro 1000, file and id 300) and control characters in any field, also the
+---     invisible ones a draft may not hold (zero-width, bidirectional, `draft.text_error`): stricter than the reference;
 ---  7. a `finding.run.url` that does not start with `https://github.com/`.
 --- `check` names every problem, nothing is written when there is one. The Lua is a port of `tools/check-wkd-intent.py`
 --- of appkit, the reference; `TESTS/intent/` holds copies of its golden examples.
@@ -327,6 +328,11 @@ function M.check(input, modes)
   for text in strings_of(doc) do
     if has_control(text) then
       out[#out + 1] = "a field holds a control character"
+      break
+    end
+    local bad = require("tasks_nvim.draft").text_error(text, true)
+    if bad then
+      out[#out + 1] = "a field " .. bad
       break
     end
   end
