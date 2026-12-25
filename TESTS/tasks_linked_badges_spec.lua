@@ -112,6 +112,37 @@ return function(H)
     vault.set_root(second)
     counts.refresh()
     eq(vim.tbl_count(decorator.all()), 3, "three paths for the area")
+
+    -- a tree opened through a link of its own (Windows keeps it in the working directory): the vault has no such name
+    local own = H.tmpdir() .. "/own"
+    assert(vim.uv.fs_symlink(second, own, as_link))
+    vim.uv.fs_realpath = function(...)
+      asked = asked + 1
+      return realpath(...)
+    end
+    asked = 0
+    eq(badges(own), { "1", "1", "1" }, "a tree through a link nobody gave")
+    eq(asked, 1, "the folder is looked up once, not per node")
+    eq(badges(real), { "none", "none", "none" }, "another folder with an area of that name")
+    eq(badges(real), { "none", "none", "none" }, "... asked again")
+    eq(asked, 2, "it is looked up once, too")
+    eq(decorator.get("//tasks-spec.invalid/share/lib.nvim"), nil, "a share has none")
+    eq(decorator.get(counts.norm(real) .. "/src"), nil, "nor has a folder no area is named after")
+    eq(asked, 2, "neither is looked at")
+    emitted = {}
+    H.write(
+      second .. "/lib.nvim/ROADMAP/TASKS.md",
+      index.GENERATED_MARK .. "\n# lib.nvim — offene Tasks (4)\n"
+    )
+    ok(counts.refresh_area("lib.nvim"), "another count")
+    eq(badges(own), { "4", "4", "4" }, "a change reaches that tree")
+    ok(
+      vim.tbl_contains(emitted[1], counts.norm(own) .. "/lib.nvim/ROADMAP"),
+      "... and it is told the key it draws"
+    )
+    eq(asked, 2, "without another look")
+    vim.uv.fs_realpath = realpath
+    vim.uv.fs_unlink(own)
   end)
   vim.uv.fs_realpath = realpath
   pcall(vim.cmd.cd, vim.fn.fnameescape(cwd))
