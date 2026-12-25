@@ -13,9 +13,10 @@ return {
   sizes = { { rows = 40, cols = 120 } },
   requires = {
     {
-      -- not a dependency of the specs: only this sheet puts it on the runtimepath (CI: .deps/, a checkout: next to it)
+      -- not a dependency of the specs: only this sheet puts it on the runtimepath (CI: .deps/, a checkout: next to it;
+      -- `$REPOS_DIR` of the machine does not reach a spec, TESTS/isolate.lua)
       lua = [[(function()
-        local places = { vim.fn.getcwd() .. "/.deps", vim.env.REPOS_DIR }
+        local places = { vim.fn.getcwd() .. "/.deps", vim.fs.dirname(vim.fn.getcwd()), vim.env.REPOS_DIR }
         for _, place in pairs(places) do
           local dir = vim.fs.normalize(place) .. "/emojis.nvim"
           if vim.uv.fs_stat(dir .. "/lua/emojis") then

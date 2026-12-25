@@ -4,6 +4,9 @@
 
 local uv = vim.uv or vim.loop
 
+-- No spec reads or writes the data of this machine (vault, marker documents, repos, state): see TESTS/isolate.lua.
+dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/isolate.lua")
+
 -- The repositories a spec makes do not read the global git config of the machine: its `core.hooksPath` ran a chain of
 -- shell hooks at every commit, push and cherry-pick (a spec of `tasks push` took twice as long on Windows), and a hook
 -- or a setting there could decide a test. A spec that needs hooks sets `core.hooksPath` in its own repository.

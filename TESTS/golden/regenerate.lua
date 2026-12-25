@@ -21,6 +21,9 @@ for _, dir in ipairs({
   end
 end
 
+-- as for the specs: no variable of this machine reaches a golden, and no finish of a case writes outside the fixture
+dofile(here .. "/../isolate.lua")
+
 -- the little of the spec harness the fixture builders use
 local base = vim.fn.tempname()
 vim.fn.mkdir(base, "p")
