@@ -388,7 +388,7 @@ Optional text under the question.
 - The key is the engine's: the number is never reused, a question written without one gets the next free number when it is answered.
 - The section is prose, as `## Plan` is: a task without it is complete and valid. The engine reads, ticks and unticks; it never changes `status` or `actor` when
   the last question is answered (that is for the person).
-- Write: the operation `answer` above, `answer <id> <q1|#n> <n|clear>` on the command line, `:Tasks task answer <id> [question= option=]` in the editor (without
+- Write: the operation `answer` above, `answer <id> <q1|#n> <n|clear>` on the command line, `:Tasks answer <id> [question= option=]` in the editor (without
   `question=` it asks the open questions one after the other and marks the recommended option).
 
 **Finishing a task takes two steps** on purpose. `done_preview` (a read method, `{"id": ...}`) answers `tasks.donepreview`:
