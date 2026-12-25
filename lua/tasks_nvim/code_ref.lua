@@ -697,21 +697,32 @@ end
 
 ---Is `area` of the vault at `root` private: named in `new.private_areas`, or the vault folder is named in
 ---`new.private_vaults` (default `tricentis-vault`)? The excerpt of a private area is written only after a yes.
+---A link has two names, its own and that of the folder behind it: either one makes it private.
 ---@param area string
 ---@param root string|nil
 ---@return boolean
 function M.is_private(area, root)
   local cfg = require("tasks_nvim.config").get().new or {}
-  if vim.tbl_contains(cfg.private_areas or {}, area) then
-    return true
-  end
+  local areas, vaults = { area }, {}
   if root then
-    local folder = fsio.norm(root):match("([^/]+)$")
-    if folder and vim.tbl_contains(cfg.private_vaults or {}, folder) then
-      return true
-    end
+    local real_area = fsio.real_dir(fsio.norm(root) .. "/" .. area)
+    areas[2] = vim.fs.basename(real_area)
+    vaults = {
+      vim.fs.basename(fsio.norm(root)),
+      vim.fs.basename(fsio.real_dir(root)),
+      -- (an area that is a link into another vault)
+      vim.fs.basename(fsio.dirname(real_area)),
+    }
   end
-  return false
+  local function any(names, list)
+    for _, name in ipairs(names) do
+      if vim.tbl_contains(list or {}, name) then
+        return true
+      end
+    end
+    return false
+  end
+  return any(areas, cfg.private_areas) or any(vaults, cfg.private_vaults)
 end
 
 -- ── into the task ────────────────────────────────────────────────────────────

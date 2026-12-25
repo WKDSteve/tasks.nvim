@@ -399,6 +399,29 @@ return function(H)
     config.merge({ new = { private_areas = {}, private_vaults = { "tricentis-vault" } } })
     ok(code_ref.is_private("any", "C:/x/tricentis-vault"), "a private vault folder")
     ok(not code_ref.is_private("any", "C:/x/tasks-vault"), "another folder is not")
+    -- a link into something private is private, by the name of the link and by the one of the folder behind it
+    do
+      local top = H.tmpdir()
+      vim.fn.mkdir(top .. "/tricentis-vault/inner", "p")
+      vim.fn.mkdir(top .. "/plain/diary", "p")
+      local link_dir = { dir = true, junction = true }
+      if vim.uv.fs_symlink(top .. "/tricentis-vault", top .. "/work", link_dir) then
+        assert(vim.uv.fs_symlink(top .. "/tricentis-vault/inner", top .. "/plain/in", link_dir))
+        assert(vim.uv.fs_symlink(top .. "/plain/diary", top .. "/plain/open", link_dir))
+        assert(vim.uv.fs_symlink(top .. "/plain", top .. "/tricentis-link", link_dir))
+        ok(code_ref.is_private("inner", top .. "/work"), "a vault link to a private vault")
+        ok(code_ref.is_private("in", top .. "/plain"), "an area link into a private vault")
+        ok(not code_ref.is_private("diary", top .. "/plain"), "a plain area stays public")
+        config.merge({
+          new = { private_areas = { "diary" }, private_vaults = { "tricentis-link" } },
+        })
+        ok(code_ref.is_private("open", top .. "/plain"), "an area link to a private area")
+        ok(code_ref.is_private("any", top .. "/tricentis-link"), "the name of the link counts too")
+        ok(not code_ref.is_private("in", top .. "/plain"), "another area is not")
+      else
+        print("n/a  no symbolic link or junction can be made here")
+      end
+    end
 
     -- an invalid document is never written: the task stays, a warning says why
     config.merge({ new = { private_areas = {}, private_vaults = { "nothing" } } })

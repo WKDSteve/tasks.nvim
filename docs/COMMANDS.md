@@ -349,7 +349,7 @@ tasks-desktop and an agent read the code from the task file alone:
 - `excerpt` is the text of the buffer, at most 4096 UTF-8 bytes, cut on a whole character (`truncated: true`); `lines`
   stays the whole marked range.
 - **Private areas**: in an area named in `new.private_areas`, or in any area of a vault whose folder is named in
-  `new.private_vaults` (default `tricentis-vault`), the excerpt is written only after a yes (`Write the code excerpt ...?`);
+  `new.private_vaults` (default `tricentis-vault`), also when it is reached over a link, the excerpt is written only after a yes (`Write the code excerpt ...?`);
   a no writes the reference without it.
 - The block is written before `new.open_after` asks, and the same for the form (no area) and `:'<,'>Tasks new <area>`.
   It is checked with the Lua port of the reader's check (`tasks_nvim.code_ref.problems`, the goldens of appkit are in
