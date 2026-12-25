@@ -3359,6 +3359,15 @@ local function do_attach(op, ctx)
   if not asset_dir then
     return refuse("invalid_argument", "attach: kind must be " .. mutate.ASSET_KINDS_TEXT)
   end
+  -- A badge is a picture a level names: only a file the caller hands over, and only one a level may name.
+  if kind == "badge" then
+    if op.from ~= "upload" then
+      return refuse("invalid_argument", "attach: a badge is an upload (from: 'upload')")
+    end
+    if not mutate.is_badge_name(op.name) then
+      return refuse("invalid_argument", "attach: a badge is a png, jpg, jpeg, webp or svg file")
+    end
+  end
   -- The caller named the folders, and none: only the clipboard (the folders of the system are not looked into).
   if
     op.from == "latest"

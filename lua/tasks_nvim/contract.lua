@@ -71,6 +71,7 @@ M.CAPABILITIES = {
   "append_note",
   "areas",
   "attach",
+  "attach_badge",
   "board_external",
   "bodies",
   "chapters",

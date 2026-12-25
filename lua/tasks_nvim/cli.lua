@@ -522,10 +522,11 @@ commands:
                                           the area of that name with a claim or status doing, the worktrees with
                                           changes or commits not on the base, the commits on the base since then;
                                           last line `busy` (exit 1) or `free` (exit 0)
-  attach <area>/<slug> <file> [--name=n] [--kind=video|image|screenshot] [--by=<name>] [--force --note=<why>]
+  attach <area>/<slug> <file> [--name=n] [--kind=video|image|screenshot|badge] [--by=<name>] [--force --note=<why>]
                                           copy a file to <slug>/assets/ (a plain task becomes a folder task; a plan
                                           or project id too) and print the Markdown link
-                                          --kind: into assets/videos/, assets/images/ or assets/screenshots/
+                                          --kind: into assets/videos/, assets/images/, assets/screenshots/ or
+                                          assets/badges/ (the picture of a level of a learning path)
                                           (--clipboard and --latest are screenshots without it)
   attach <area>/<slug> --clipboard [--name=n] [--by=<name>]
                                           the image on the clipboard, saved as a PNG named <slug>-<date>-<HHMM>.png

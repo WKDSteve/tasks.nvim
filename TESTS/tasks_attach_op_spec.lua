@@ -278,6 +278,66 @@ return function(H)
       "and not in assets/ itself"
     )
   end
+  -- A badge (capability `attach_badge`): a picture below `assets/badges/`, where a level of a learning path names it.
+  ok(
+    vim.tbl_contains(require("tasks_nvim.contract").CAPABILITIES, "attach_badge"),
+    "the capability is told"
+  )
+  local badge = one({
+    {
+      op = "attach",
+      id = kd.id,
+      from = "upload",
+      upload = "abc123",
+      name = "Roter Stern.SVG",
+      kind = "badge",
+    },
+  }, nil, { upload_dir = inbox })
+  eq(badge.ok, true, vim.inspect(badge))
+  eq(
+    badge.asset,
+    "assets/badges/Roter-Stern.SVG",
+    "no blank in the name: a level could not name it"
+  )
+  ok(
+    fsio.is_file(
+      vim.fs.dirname(assert(scan.find(kd.id, { root = root })).path)
+        .. "/assets/badges/Roter-Stern.SVG"
+    ),
+    "the badge is there"
+  )
+  -- Only a picture a level may name, and only a file the caller hands over; a dry run says so too.
+  for _, case in ipairs({
+    {
+      op = { from = "upload", upload = "abc123", name = "stern.gif" },
+      says = "png, jpg, jpeg, webp or svg",
+    },
+    {
+      op = { from = "upload", upload = "abc123", name = "stern" },
+      says = "png, jpg, jpeg, webp or svg",
+    },
+    {
+      op = { from = "upload", upload = "abc123", name = "stern.svg.html" },
+      says = "png, jpg, jpeg, webp or svg",
+    },
+    { op = { from = "clipboard", name = "stern.png" }, says = "a badge is an upload" },
+  }) do
+    for _, as_dry in ipairs({ false, true }) do
+      local no_badge = one(
+        { vim.tbl_extend("force", { op = "attach", id = kd.id, kind = "badge" }, case.op) },
+        { dry_run = as_dry },
+        { upload_dir = inbox, clipboard = clipboard(PNG) }
+      )
+      eq((no_badge.error or {}).code, "invalid_argument", vim.inspect(no_badge))
+      ok(tostring((no_badge.error or {}).message):find(case.says, 1, true), vim.inspect(no_badge))
+    end
+  end
+  ok(
+    not fsio.is_file(
+      vim.fs.dirname(assert(scan.find(kd.id, { root = root })).path) .. "/assets/badges/stern.gif"
+    ),
+    "a refused badge left no file"
+  )
   -- A taken name gets its counter inside the folder of the kind; the same name in another folder is another asset.
   local counted = one({
     {

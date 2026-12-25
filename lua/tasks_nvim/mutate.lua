@@ -4146,9 +4146,11 @@ local IMAGE_EXT =
 M.ASSETS_DIR = "assets"
 
 ---The folder below `assets/` for each kind of asset: a video, an image, a screenshot. An asset without a kind lies in
----`assets/` itself.
+---`assets/` itself. A `badge` is the picture of a level of a learning path (`tasks_nvim.lernlevel` reads it from
+---`assets/badges/` only).
 ---@type table<string, string>
 M.ASSET_KIND_DIRS = {
+  badge = "badges",
   video = "videos",
   image = "images",
   screenshot = "screenshots",
@@ -4158,7 +4160,19 @@ M.ASSET_KIND_DIRS = {
 }
 
 ---What `kind` may be, for a message.
-M.ASSET_KINDS_TEXT = "'video', 'image', 'screenshot', 'audio', 'board' or 'transcript'"
+M.ASSET_KINDS_TEXT = "'video', 'image', 'screenshot', 'audio', 'board', 'transcript' or 'badge'"
+
+---The extensions a badge may have: the pictures `tasks_nvim.lernlevel` takes as the badge of a level.
+---@type table<string, true>
+M.BADGE_EXT = { png = true, jpg = true, jpeg = true, webp = true, svg = true }
+
+---Whether `name` may be the file of a badge: a picture by its extension (`M.BADGE_EXT`, any case).
+---@param name any
+---@return boolean
+function M.is_badge_name(name)
+  local ext = type(name) == "string" and name:match("%.(%w+)$") or nil
+  return ext ~= nil and M.BADGE_EXT[ext:lower()] == true
+end
 
 ---The folder of an asset below the task folder: `assets`, or `assets/<folder of the kind>`.
 ---@param kind any  # nil: no kind
