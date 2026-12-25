@@ -1,7 +1,7 @@
 ---@module 'tasks_nvim.ui.order_cmd'
 ---@brief `:Tasks order <area>`: the open tasks in the order to work through them, in a float to open and move them from.
 ---@description
---- A thin layer over `tasks_nvim.impl_order` (what `tasks order` prints); a move is `batch.reorder`, the drag of the apps.
+--- A thin layer over `tasks_nvim.impl_order` (what `tasks order` prints); a move is `batch.reorder_in_order`, the drag of the apps.
 --- After every move the order is reckoned again, so the float shows where the task really stands.
 
 local batch = require("tasks_nvim.batch")
@@ -161,12 +161,12 @@ function M.open(root, ask)
       return
     end
     local done, rerr, info =
-      batch.reorder(id, dir > 0 and { after = beside } or { before = beside }, {
+      batch.reorder_in_order(id, dir > 0 and { after = beside } or { before = beside }, {
         root = root,
-        before = impl.before,
+        area = ask.area,
       })
     if not done then
-      -- another priority, status or stage, a claim of somebody else, a file that changed: the engine says which
+      -- another priority, what it waits for, a claim of somebody else, a file that changed: the engine says which
       notify.warn("not moved: " .. fsio.clean(tostring(rerr)))
       if info and info.written and #info.written > 0 then
         again(id) -- it stopped on the way: some neighbours have a number now

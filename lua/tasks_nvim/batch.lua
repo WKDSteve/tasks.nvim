@@ -235,15 +235,16 @@ function M.plan_reorder(seq, moved, pos)
   return writes, renumbered == true
 end
 
----`order` as it is written: a whole number plainly, a fraction with twelve significant digits (two values at least
----`MIN_ORDER_GAP` apart stay apart, and so does their midpoint).
+---`order` as it is written: a whole number plainly, a fraction with fifteen significant digits (two values at least
+---`MIN_ORDER_GAP` apart stay apart, and so does their midpoint; so do two places of the working order,
+---`impl_order.MIN_GAP`).
 ---@param n number
 ---@return string
 function M.order_text(n)
   if n == math.floor(n) and math.abs(n) < 1e15 then
     return ("%d"):format(n)
   end
-  return ("%.12g"):format(n)
+  return ("%.15g"):format(n)
 end
 
 ---@class Tasks.ReorderSpec
@@ -267,6 +268,61 @@ end
 ---@field areas string[]
 ---@field index_errors string[]
 
+---Write the places of a move, or say what they would be (`dry_run`); more files than `max_writes` are refused.
+---@param result Tasks.ReorderResult  # Of a move that changes nothing yet; filled and given back.
+---@param writes Tasks.ReorderWrite[]  # The moved task last.
+---@param spec Tasks.ReorderSpec
+---@param opts table
+---@return Tasks.ReorderResult|nil result
+---@return string|nil err
+---@return table|nil info
+local function write_places(result, writes, spec, opts)
+  result.writes = writes
+  local cap = opts.max_writes or M.MAX_REORDER_WRITES
+  if #writes > cap then
+    return nil,
+      ("this move would write %d files (at most %d): give the tasks around it an order or a priority first"):format(
+        #writes,
+        cap
+      ),
+      { code = "invalid_argument", writes = #writes }
+  end
+  result.changed = true
+  if opts.dry_run then
+    return result, nil
+  end
+
+  local touched = {}
+  for i, w in ipairs(writes) do
+    local is_moved = i == #writes
+    local r, err, info = mutate.set(w.id, { order = M.order_text(w.order) }, {
+      root = opts.root,
+      today = opts.today,
+      index = false,
+      expect = { key = "order", value = w.was },
+      if_match = is_moved and spec.if_match or nil,
+    })
+    if not r then
+      -- what was written stays; say how far it got
+      info = info or { code = "io" }
+      info.written = vim.deepcopy(result.changed_ids)
+      return nil, tostring(err), info
+    end
+    touched[#touched + 1] = w.id
+    result.changed_ids[#result.changed_ids + 1] = w.id
+    result.restore[#result.restore + 1] = { id = w.id, was = w.was, etag_after = r.etag_after }
+    if is_moved then
+      result.etag_before = r.etag_before
+      result.etag_after = r.etag_after
+    end
+  end
+  result.areas = areas_of(touched)
+  if opts.index ~= false then
+    result.index_errors = reindex(result.areas, opts.root)
+  end
+  return result, nil
+end
+
 ---Move a task inside its group: the same stage, the same status and effective priority. The spot is named by the
 ---neighbour it goes behind (`after`) or in front of (`before`); none of the two is the front, `before` alone with
 ---nothing behind is the front, `after` alone at the last task is the end. A neighbour from another group, a group the
@@ -276,11 +332,10 @@ end
 ---overwritten. Not all-or-nothing: what was written stays (the numbers keep the relative order of the tasks they were
 ---given to, so a half-finished move does not scramble the list).
 ---
----A list sorted otherwise than the plan where no `order` decides (`impl_order`) passes its comparison as `opts.before`:
----the tasks the move has to number get their numbers in the order that list shows.
+---This is a move in the list of the plan, over the whole vault. A move in the working order is `reorder_in_order`.
 ---@param id string
 ---@param spec Tasks.ReorderSpec
----@param opts { root: string, today?: string, index?: boolean, dry_run?: boolean, max_writes?: integer, drafts?: table<string, Tasks.DraftTask>, before?: fun(a: Tasks.PlanNode, b: Tasks.PlanNode): boolean }  # `drafts`: a dry run's tasks that earlier `new` operations would create
+---@param opts { root: string, today?: string, index?: boolean, dry_run?: boolean, max_writes?: integer, drafts?: table<string, Tasks.DraftTask> }  # `drafts`: a dry run's tasks that earlier `new` operations would create
 ---@return Tasks.ReorderResult|nil result
 ---@return string|nil err
 ---@return table|nil info
@@ -338,11 +393,6 @@ function M.reorder(id, spec, opts)
   local members = vim.tbl_filter(function(other_id)
     return planner.group_key(built.nodes[other_id]) == group
   end, built.stages[node.stage + 1] or {})
-  if opts.before then
-    table.sort(members, function(a, b)
-      return opts.before(built.nodes[a], built.nodes[b])
-    end)
-  end
   for _, other_id in ipairs(members) do
     if other_id == id then
       current = #seq + 1
@@ -409,51 +459,94 @@ function M.reorder(id, spec, opts)
   end
 
   local writes, renumbered = M.plan_reorder(seq, moved, pos)
-  result.writes = writes
   result.renumbered = renumbered
-  local cap = opts.max_writes or M.MAX_REORDER_WRITES
-  if #writes > cap then
-    return nil,
-      ("this move would write %d files (at most %d): give the tasks around it an order or a priority first"):format(
-        #writes,
-        cap
-      ),
-      { code = "invalid_argument", writes = #writes }
+  return write_places(result, writes, spec, opts)
+end
+
+---Move a task in the working order (`impl_order`): the order of the area `opts.area` (an area or a group; nil: of the
+---whole vault, as `:Tasks order all` lists it). The group is what that list shows of the same effective priority, whatever
+---their stage and status; only tasks of it are written, as few as the spot allows. A neighbour the list shows apart, one of
+---another priority and a spot against what a task waits for are refused. A claim of somebody else stands in the way only on
+---a task that would be written.
+---@param id string
+---@param spec Tasks.ReorderSpec
+---@param opts { root: string, area?: string, today?: string, index?: boolean, dry_run?: boolean, max_writes?: integer, drafts?: table<string, Tasks.DraftTask>, by?: string, force?: boolean, note?: string, now?: string }
+---@return Tasks.ReorderResult|nil result
+---@return string|nil err
+---@return table|nil info
+function M.reorder_in_order(id, spec, opts)
+  spec = spec or {}
+  local shared, scanned, serr
+  if opts.drafts then
+    scanned, serr = plan_scope.scanned_with(opts.root, opts.drafts)
   end
-  result.changed = true
-  if opts.dry_run then
+  if not serr then
+    shared, serr = plan_scope.shared(opts.root, scanned)
+  end
+  local scope
+  if shared then
+    scope, serr = plan_scope.load({ root = opts.root, area = opts.area }, shared)
+  end
+  if not scope then
+    return nil, tostring(serr), { code = "io" }
+  end
+  local node = scope.plan.nodes[id]
+  if not node then
+    return nil,
+      ("no such open task%s: %s"):format(opts.area and " in " .. opts.area or "", id),
+      { code = "not_found" }
+  end
+  local claims = require("tasks_nvim.claims")
+  local move, err, info =
+    require("tasks_nvim.impl_order").plan_move(scope.plan, scope.index, id, spec, {
+      today = opts.today,
+      max_writes = opts.max_writes or M.MAX_REORDER_WRITES,
+      locked = function(other)
+        local free, why = claims.guard(opts.root or "", other, opts)
+        return not free and (why or other .. " is claimed") or nil
+      end,
+    })
+  if not move then
+    return nil, err, info
+  end
+  local group = "work_order|" .. (move.prio < 4 and move.prio or "-")
+  if spec.group ~= nil and spec.group ~= group then
+    return nil,
+      ("%s is in the group %s now, not %s"):format(id, group, tostring(spec.group)),
+      { code = "conflict", id = id, key = "group", expected = spec.group, actual = group }
+  end
+  local etag = node.task.etag
+  if spec.if_match ~= nil and etag ~= spec.if_match then
+    return nil,
+      ("%s changed since it was read (its version is %s, not %s)"):format(
+        id,
+        tostring(etag),
+        tostring(spec.if_match)
+      ),
+      { code = "conflict", id = id, expected = spec.if_match, actual = etag }
+  end
+  ---@type Tasks.ReorderResult
+  local result = {
+    id = id,
+    changed = false,
+    group = group,
+    renumbered = false,
+    writes = {},
+    restore = {},
+    changed_ids = {},
+    etag_before = etag,
+    etag_after = etag,
+    areas = {},
+    index_errors = {},
+    inverse = { after = move.after, before = move.before },
+  }
+  if #move.writes == 0 then
     return result, nil
   end
-
-  local touched = {}
-  for i, w in ipairs(writes) do
-    local is_moved = i == #writes
-    local r, err, info = mutate.set(w.id, { order = M.order_text(w.order) }, {
-      root = opts.root,
-      today = opts.today,
-      index = false,
-      expect = { key = "order", value = w.was },
-      if_match = is_moved and spec.if_match or nil,
-    })
-    if not r then
-      -- what was written stays; say how far it got
-      info = info or { code = "io" }
-      info.written = vim.deepcopy(result.changed_ids)
-      return nil, tostring(err), info
-    end
-    touched[#touched + 1] = w.id
-    result.changed_ids[#result.changed_ids + 1] = w.id
-    result.restore[#result.restore + 1] = { id = w.id, was = w.was, etag_after = r.etag_after }
-    if is_moved then
-      result.etag_before = r.etag_before
-      result.etag_after = r.etag_after
-    end
+  for _, w in ipairs(move.writes) do
+    result.renumbered = result.renumbered or (w.id ~= id and w.was ~= nil)
   end
-  result.areas = areas_of(touched)
-  if opts.index ~= false then
-    result.index_errors = reindex(result.areas, opts.root)
-  end
-  return result, nil
+  return write_places(result, move.writes, spec, opts)
 end
 
 ---@class Tasks.BatchSetResult

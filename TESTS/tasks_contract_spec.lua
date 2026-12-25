@@ -207,6 +207,7 @@ return function(H)
     "activity_session_ids",
     "activity_sessions",
     "board_external",
+    "reorder_area",
     "reorder_basis",
     "attach_badge",
     -- `code_places` is a method now (it also names the field `code:`): it comes with the methods

@@ -7,6 +7,12 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- A move in the working order (`:Tasks order`, `reorder` with `basis: "work_order"`) no longer writes tasks of other areas, and as
+  a rule it writes the moved task alone. It was judged in the group of the plan, over the whole vault: moving one task numbered
+  up to 50 others, or was refused because the neighbour had another status or stage. The operation takes the `area` (capability
+  `reorder_area`) and refuses that basis without it; `basis: "plan"` is as before. A task without an `order` has a place reckoned
+  from due date, value per effort, effort and name, so a number fits between two of them. A claim of somebody else is in the way
+  only on a task that would be written. Spec `tasks_reorder_area_spec`.
 - Two chats of the same name on two machines no longer renew, give back and pass each other's claims: a claim whose machine and
   chat both differ from the caller's is somebody else's, and the refusal names its machine and its end. A chat started again on
   its machine keeps its claim. Spec `tasks_claim_same_name_spec`.

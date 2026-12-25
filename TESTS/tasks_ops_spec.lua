@@ -918,54 +918,48 @@ return function(H)
   )
   eq(one({ { op = "reorder", id = "lib.nvim/ghost" } }).error.code, "not_found")
 
-  -- `basis`: the list the caller moved in (capability `reorder_basis`). Three tasks without an `order`: the plan lists
-  -- them by id (w1, w2, w3), the working order by due date (w3, w2, w1). w1 is dragged in front of w2 in the working
-  -- order: w3 stays first, so it is w3 that gets the first number, not nothing (which would put w1 before w3).
-  F.task(H, root, "lib.nvim", "w1", F.meta("w1", "parked", { { "prio", "1" } }))
+  -- `basis` and `area`: the list the caller moved in (capability `reorder_area`). Three tasks without an `order`: the plan
+  -- lists them by id (w1, w2, w3), the working order of the area by due date (w3, w2, w1).
+  F.task(H, root, "lib.nvim", "w1", F.meta("w1", "open", { { "prio", "1" } }))
   F.task(
     H,
     root,
     "lib.nvim",
     "w2",
-    F.meta("w2", "parked", { { "prio", "1" }, { "due", "2026-12-02" } })
+    F.meta("w2", "open", { { "prio", "1" }, { "due", "2026-12-02" } })
   )
   F.task(
     H,
     root,
     "lib.nvim",
     "w3",
-    F.meta("w3", "parked", { { "prio", "1" }, { "due", "2026-12-01" } })
+    F.meta("w3", "open", { { "prio", "1" }, { "due", "2026-12-01" } })
   )
-  local drag = { op = "reorder", id = "lib.nvim/w1", before = "lib.nvim/w2", basis = "work_order" }
-  local seen = one({ drag }, { dry_run = true })
-  eq({ seen.ok, seen.outcome, seen.writes }, { true, "would_change", 2 }, vim.inspect(seen))
-  local wo = one({ drag })
-  eq({ wo.ok, wo.outcome, wo.group }, { true, "changed", "parked|1" }, vim.inspect(wo))
-  eq(wo.changed_ids, { "lib.nvim/w3", "lib.nvim/w1" }, "w3 is numbered first: it stays in front")
-  eq(
-    { find("lib.nvim/w3").order, find("lib.nvim/w1").order, find("lib.nvim/w2").order },
-    { 1, 2, nil },
-    "w3, w1, w2: the list the caller saw with one task moved"
-  )
-  -- the way back names the neighbours of the working order (w1 stood behind w2), so it says which list they are of:
-  -- judged in the plan's list, where w1 is the first, "behind w2" would be another place
-  eq(wo.inverse, {
+  local drag = {
     op = "reorder",
     id = "lib.nvim/w1",
-    after = "lib.nvim/w2",
+    before = "lib.nvim/w2",
     basis = "work_order",
-    if_match = wo.etag_after,
-  })
+    area = "lib.nvim",
+  }
+  local seen = one({ drag }, { dry_run = true })
+  eq({ seen.ok, seen.outcome, seen.writes }, { true, "would_change", 1 }, vim.inspect(seen))
+  local wo = one({ drag })
+  eq({ wo.ok, wo.outcome, wo.group }, { true, "changed", "work_order|1" }, vim.inspect(wo))
+  eq(wo.changed_ids, { "lib.nvim/w1" }, "between w3 and w2, and neither of them is written")
+  eq({ find("lib.nvim/w3").order, find("lib.nvim/w2").order }, {})
+  ok(find("lib.nvim/w1").order, "the moved task has the number")
+  -- the way back names the neighbours of the working order, so it says which list of which area they are of
+  eq(wo.inverse.basis, "work_order")
+  eq(wo.inverse.area, "lib.nvim")
+  eq(wo.inverse.after, "lib.nvim/gamma", "the last of its priority before the move")
+  eq(wo.inverse.if_match, wo.etag_after)
   local home = one({ wo.inverse })
   eq({ home.ok, home.outcome }, { true, "changed" }, vim.inspect(home))
-  for _, step in ipairs(home.restore) do
-    eq(one({ step }).outcome, "changed", vim.inspect(step))
-  end
-  for _, step in ipairs(wo.restore) do
-    step.if_match = nil -- the way back wrote w1 again; the old values are what this is about
-    eq(one({ step }).outcome, "changed", vim.inspect(step))
-  end
-  eq({ find("lib.nvim/w3").order, find("lib.nvim/w1").order }, { nil, nil }, "taken back")
+  eq(#wo.restore, 1)
+  wo.restore[1].if_match = nil -- the way back wrote w1 again; the old value is what this is about
+  eq(one({ wo.restore[1] }).outcome, "changed")
+  eq(find("lib.nvim/w1").order, nil, "taken back")
   -- without it (and with `plan`, the default by name) the move is judged in the plan's list, where w1 already stands in
   -- front of w2: nothing to do
   for _, basis in ipairs({ "plan", false }) do

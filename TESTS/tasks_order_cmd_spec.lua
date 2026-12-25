@@ -142,21 +142,22 @@ return function(H)
   cmd.run({ args = { area = "lib.nvim" }, flags = {} })
   eq(shown(), "four five one two three last")
   press("J")
-  ok(last_said() ~= "", "it says that nothing moved")
+  has(last_said(), "lib.nvim/five comes after lib.nvim/four, which it waits for")
   eq(shown(), "four five one two three last")
   press("q")
   ok(not is_open(), "q closes")
 
   -- a move that stops on the way says so and shows what the files hold now
   local batch = require("tasks_nvim.batch")
-  local reorder_was = batch.reorder
-  batch.reorder = function()
+  local reorder_was = batch.reorder_in_order
+  batch.reorder_in_order = function()
     H.write(file("three"), (H.read(file("three")):gsub("prio: 2", "prio: 1")))
     return nil, "disk full", { code = "io", written = { "lib.nvim/three" } }
   end
   cmd.run({ args = { area = "lib.nvim" }, flags = {} })
+  vim.api.nvim_win_set_cursor(0, { 3, 0 })
   press("J")
-  batch.reorder = reorder_was
+  batch.reorder_in_order = reorder_was
   has(last_said(), "disk full")
   eq(shown(), printed(), "read again")
   ok(shown() ~= "four five one two three last")

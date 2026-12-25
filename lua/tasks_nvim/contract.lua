@@ -196,6 +196,7 @@ M.CAPABILITIES = {
   "reminders",
   "reopen",
   "reorder",
+  "reorder_area",
   "reorder_basis",
   "repeat",
   "repeat_steps",

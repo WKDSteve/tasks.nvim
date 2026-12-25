@@ -4,8 +4,9 @@
 --- A task never comes before one it waits for (`blocked_by`, a hard plan gate) or should come after (`after`, the stage
 --- before of a plan). Among the tasks that can be next, the variant decides:
 ---
----  * `default`: priority (the best of its own and of what depends on it), the place set by hand (`order`, written by
----    `reorder`), due date, value per effort, effort. So a move by hand outlives every new reckoning;
+---  * `default`: priority (the best of its own and of what depends on it), then due date, value per effort, effort. These
+---    are one number, the place of the task (`place_of`); a place set by hand (`order`, written by `reorder`) stands for
+---    it. So a move writes one number between two places, and it outlives every new reckoning;
 ---  * `quick`: value per effort, effort, priority;
 ---  * with `first_plan`: the tasks of that plan and everything they wait for, before all others.
 ---
@@ -76,18 +77,84 @@ local function why(node, variant, claimed)
   return table.concat(out, ", ")
 end
 
+---A name as a fraction below 1 that keeps the order of the names (its first three characters).
+---@param slug string
+---@return number
+local function name_part(slug)
+  local out, unit = 0, 1
+  for i = 1, 3 do
+    local b = slug:byte(i)
+    local rank = 0
+    if b then
+      if b < 48 then
+        rank = 1
+      elseif b <= 57 then
+        rank = b - 46
+      elseif b < 97 then
+        rank = 12
+      elseif b <= 122 then
+        rank = b - 84
+      else
+        rank = 39
+      end
+    end
+    unit = unit / 40
+    out = out + rank * unit
+  end
+  return out
+end
+
+---The place of a task that has none by hand: its due day, value per effort, effort and name as one number that grows as
+---they sort. Two tasks may share it; then the parts themselves decide. Value per effort counts in steps of under 2 %, the
+---day of a due date from 2000 to 2099. Every such place is above `FIRST_PLACE`, so a small `order` (1, 2, 3) goes first.
+local FIRST_PLACE = 1e8
+---@param t Tasks.Task
+---@return number
+local function natural_place(t)
+  local day = 37200
+  local y, m, d = (t.due or ""):match("^(%d%d%d%d)%-(%d%d)%-(%d%d)")
+  if y then
+    day = (tonumber(y) - 2000) * 372 + (tonumber(m) - 1) * 31 + tonumber(d) - 1
+    day = math.max(0, math.min(day, 37199))
+  end
+  local roi = model.roi(t)
+  local worth = 999
+  if roi and roi > 0 then
+    worth = math.max(0, math.min(math.floor(500 - 40 * math.log(roi) / math.log(2)), 998))
+  end
+  local days = model.effort_days(t.effort)
+  local size = 39
+  if days and days > 0 then
+    size = math.max(0, math.min(math.floor(8 + 3 * math.log(days) / math.log(2)), 38))
+  end
+  return FIRST_PLACE + (day * 1000 + worth) * 40 + size + name_part(t.id:match("[^/]+$") or "")
+end
+
+---The place of a task among those of its priority: the one set by hand, or its natural one.
+---@param t Tasks.Task
+---@return number
+local function place_of(t)
+  return t.order or natural_place(t)
+end
+
+---@param node Tasks.PlanNode
+---@return integer
+local function prio_of(node)
+  return node.eff_prio or node.task.prio or 4
+end
+
 ---@param node Tasks.PlanNode
 ---@return number[]|string[] parts
 local function key_of(node, variant)
   local t = node.task
-  local prio = node.eff_prio or t.prio or 4
+  local prio = prio_of(node)
   local roi = -(model.roi(t) or -1)
   local days = model.effort_days(t.effort) or EFFORT_UNKNOWN
   local due = t.due or "9999-99-99"
   if variant == "quick" then
     return { roi, days, prio, due, t.id }
   end
-  return { prio, t.order or math.huge, due, roi, days, t.id }
+  return { prio, place_of(t), due, roi, days, t.id:match("[^/]+$") or "", t.id }
 end
 
 ---@return boolean
@@ -98,14 +165,6 @@ local function less(a, b)
     end
   end
   return false
-end
-
----Which of two tasks that could both be next the default order takes first.
----@param a Tasks.PlanNode
----@param b Tasks.PlanNode
----@return boolean
-function M.before(a, b)
-  return less(key_of(a), key_of(b))
 end
 
 ---Why a task is not ordered by itself; nil when it can be.
@@ -143,6 +202,7 @@ end
 ---@param opts? { variant?: string, first_plan?: string, today?: string, claimed?: table<string, string> }
 ---  `claimed`: who holds a claim, by task id.
 ---@return Tasks.Order
+---@return table<string, string[]> before  # What each task must follow, within the scope.
 function M.build(plan, index, opts)
   opts = opts or {}
   local claimed = opts.claimed or {}
@@ -267,7 +327,216 @@ function M.build(plan, index, opts)
   table.sort(held_list, function(a, b)
     return a.id < b.id
   end)
-  return { entries = entries, held = held_list }
+  return { entries = entries, held = held_list }, before
+end
+
+---The least two places may lie apart: below it `order` as it is written (`batch.order_text`) no longer tells them apart.
+M.MIN_GAP = 1e-5
+
+---The number with the fewest decimals within a quarter of `room` of `mid`.
+---@param mid number
+---@param room number
+---@return number
+local function plain_near(mid, room)
+  for decimals = 0, 5 do
+    local unit = 10 ^ decimals
+    local n = math.floor(mid * unit + 0.5) / unit
+    if math.abs(n - mid) <= room / 4 then
+      return n
+    end
+  end
+  return mid
+end
+
+---@class Tasks.OrderMove
+---@field writes Tasks.ReorderWrite[]  # The others first, the moved task last; empty: it stands there already.
+---@field prio integer
+---@field after? string   # Its neighbours before the move, among the ordered tasks of its priority.
+---@field before? string
+
+---Where a task goes in the working order (the `default` variant without a plan first), as the fewest places to write.
+---Pure. A place is taken between two others; only where there is none (the neighbours share a place, or what a task
+---waits for keeps it back) a run of neighbours gets new ones too.
+---@param plan Tasks.Plan
+---@param index Tasks.PlanIndex
+---@param id string
+---@param spec { after?: string, before?: string }  # None: the front of its priority.
+---@param opts { today?: string, max_writes: integer, locked?: fun(id: string): string|nil }  # `locked`: why a task may not be written.
+---@return Tasks.OrderMove|nil move
+---@return string|nil err
+---@return table|nil info
+function M.plan_move(plan, index, id, spec, opts)
+  local nodes = plan.nodes
+  local order, edges = M.build(plan, index, { today = opts.today })
+  local at, held = {}, {}
+  for i, e in ipairs(order.entries) do
+    at[e.id] = i
+  end
+  for _, h in ipairs(order.held) do
+    held[h.id] = h.why
+  end
+  local function no_place(name)
+    if held[name] then
+      return ("%s has no place in the working order: %s"):format(name, held[name])
+    end
+    return ("%s is no open task of this order"):format(name)
+  end
+  if not at[id] then
+    return nil, no_place(id), { code = nodes[id] and "invalid_argument" or "not_found" }
+  end
+  local prio = prio_of(nodes[id])
+  for _, name in ipairs({ "after", "before" }) do
+    local other = spec[name]
+    if other == id then
+      return nil, "a task cannot go next to itself", { code = "invalid_argument" }
+    elseif other and not at[other] then
+      return nil, no_place(other), { code = "conflict", id = id, key = name, expected = other }
+    elseif other and prio_of(nodes[other]) ~= prio then
+      return nil,
+        ("%s has another priority than %s: change the priority to move it there"):format(other, id),
+        { code = "conflict", id = id, key = name, expected = other }
+    end
+  end
+
+  -- the tasks of its priority as listed, without it; `pos` of them come before it
+  local list, now, slot = {}, 0, {}
+  for _, e in ipairs(order.entries) do
+    if e.id == id then
+      now = #list
+    elseif prio_of(nodes[e.id]) == prio then
+      list[#list + 1] = e.id
+      slot[e.id] = #list
+    end
+  end
+  local pos = spec.after and slot[spec.after] or spec.before and slot[spec.before] - 1 or 0
+  if spec.after and spec.before and slot[spec.before] ~= pos + 1 then
+    return nil,
+      ("%s and %s are no longer next to each other"):format(spec.after, spec.before),
+      {
+        code = "conflict",
+        id = id,
+        key = "neighbours",
+        expected = spec.after .. " | " .. spec.before,
+      }
+  end
+  ---@type Tasks.OrderMove
+  local move = { writes = {}, prio = prio, after = list[now], before = list[now + 1] }
+  if pos == now then
+    return move
+  end
+
+  -- the whole order as asked: beside the neighbour, else in front of its priority
+  local beside = spec.after or spec.before or list[1]
+  local target, step = {}, {}
+  for _, e in ipairs(order.entries) do
+    if e.id ~= id then
+      if e.id == beside and not spec.after then
+        target[#target + 1] = id
+      end
+      target[#target + 1] = e.id
+      if e.id == beside and spec.after then
+        target[#target + 1] = id
+      end
+    end
+  end
+  for i, other in ipairs(target) do
+    step[other] = i
+  end
+  -- from which step on a task can be next: behind the last one it waits for
+  local free = {}
+  for _, other in ipairs(target) do
+    free[other] = 0
+    for _, b in ipairs(edges[other]) do
+      if step[b] then
+        if step[b] > step[other] then
+          return nil,
+            ("%s comes after %s, which it waits for"):format(other, b),
+            { code = "conflict", id = id, key = "waits_for", expected = b }
+        end
+        free[other] = math.max(free[other], step[b])
+      end
+    end
+  end
+
+  table.insert(list, pos + 1, id)
+  local me, n = pos + 1, #list
+  local place, asked = {}, {}
+  for i, other in ipairs(list) do
+    place[i] = place_of(nodes[other].task)
+  end
+  ---@return string|false
+  local function locked(other)
+    if asked[other] == nil then
+      asked[other] = opts.locked and opts.locked(other) or false
+    end
+    return asked[other]
+  end
+  if locked(id) then
+    return nil,
+      locked(id), --[[@as string]]
+      { code = "conflict", id = id }
+  end
+
+  ---The room for new places of the run `i..j`: above every task taken before it while one of the run could be next, below
+  ---every task that could be next instead of its last one.
+  local function room(i, j)
+    local since = math.huge
+    for k = i, j do
+      since = math.min(since, free[list[k]])
+    end
+    local lo, hi = -math.huge, math.huge
+    for k = 1, i - 1 do
+      if step[list[k]] > since then
+        lo = math.max(lo, place[k])
+      end
+    end
+    for k = j + 1, n do
+      if free[list[k]] < step[list[j]] then
+        hi = math.min(hi, place[k])
+      end
+    end
+    return lo, hi
+  end
+  local stopped_by
+  for size = 1, math.min(n, opts.max_writes) do
+    for i = math.max(1, me - size + 1), math.min(me, n - size + 1) do
+      local lo, hi = room(i, i + size - 1)
+      if hi - lo >= M.MIN_GAP * (size + 1) then
+        if lo == -math.huge and hi == math.huge then
+          lo = FIRST_PLACE
+        end
+        if lo == -math.huge then
+          lo = hi - size - 1
+        elseif hi == math.huge then
+          hi = lo + size + 1
+        end
+        local gap = (hi - lo) / (size + 1)
+        local writes, mine, taken = {}, nil, nil
+        for k = i, i + size - 1 do
+          local t = nodes[list[k]].task
+          local value = plain_near(lo + gap * (k - i + 1), gap)
+          if k == me then
+            mine = { id = id, order = value, was = t.order }
+          elseif value ~= t.order then
+            taken = taken or locked(t.id) or nil
+            writes[#writes + 1] = { id = t.id, order = value, was = t.order }
+          end
+        end
+        if not taken then
+          writes[#writes + 1] = mine
+          move.writes = writes
+          return move
+        end
+        stopped_by = stopped_by or taken
+      end
+    end
+  end
+  if stopped_by then
+    return nil, stopped_by, { code = "conflict", id = id }
+  end
+  return nil,
+    ("there is no place there without writing more than %d files"):format(opts.max_writes),
+    { code = "invalid_argument" }
 end
 
 ---The words of a request, before the vault is read.

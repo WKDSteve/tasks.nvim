@@ -1903,11 +1903,17 @@ One spec per module (`tasks_<module>_spec.lua`) plus the CLI and CI end-to-end s
 The open tasks of an area in the order to work through them, computed on each call and stored nowhere. Edges first:
 a task never comes before one it waits for (`blocked_by`, a hard gate) or should come after (`after`, the stage before
 of a plan). Among what can be next, `default` orders by priority (the best of its own and of what depends on it), the
-place set by hand, due date, value per effort, effort; `--variant=quick` by value per effort, effort, priority.
+due date, value per effort, effort, unless a place is set by hand; `--variant=quick` by value per effort, effort, priority.
 `--first-plan=<id>` puts the tasks of that plan and what they wait for first (exit 2 when no open task of the area has it).
 
 - **A move by hand stays.** It is the field `order` of the task, written by the operation `reorder` (a drag in the apps) or
   `tasks set <id> order=<n>`; `default` reads it on every call, among tasks of the same priority. `quick` leaves it out.
+  A task without the field has a place on the same scale, a number above 100 million reckoned from due date, value per
+  effort, effort and name. So a move writes one number between its two neighbours, usually in one file, and only in the
+  area whose order is shown; a small number (1, 2, 3) goes to the front.
+- **The plan reads the same field.** A number given here also moves the task in the order of the plan (`tasks plan`,
+  the stage view, `tasks.order`), over the whole vault: among tasks of the same stage, status and priority those with an `order` go before
+  those without. The other way round a number set in the stage view (1, 2, 3) puts the task in front of its priority here.
   In the editor `:Tasks order <area>` shows the order in a float where `J` and `K` move a task ([COMMANDS.md](COMMANDS.md)).
 - **Apart, with the reason:** parked tasks, decisions, a `start` day still to come, blockers outside the area, cycles, and
   whatever is blocked by one of those. An `after` (or a stage without a gate) to such a task holds nothing back.

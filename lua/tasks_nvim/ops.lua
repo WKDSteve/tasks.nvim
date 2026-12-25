@@ -17,7 +17,7 @@
 ---    sections of the file; `fields` are the keys (kind, prio, effort, tags, category, severity, value, actor, due, start, repeat, repeat_from, repeat_after, summary,
 ---    refs, links, code, status, slug, after, plan, phase); `after`, `plan` and `phase` are judged as `set` judges them
 ---    (`tasks_nvim.edges`: a target that exists nowhere, a plan that is no plan file, a phase not in its `phase_order`)
----  - `reorder` { id, after?, before?, group?, basis?, if_match? }: move a task inside its group (`batch.reorder`);
+---  - `reorder` { id, after?, before?, group?, basis?, area?, if_match? }: move a task inside its group (`batch.reorder`);
 ---    `basis = "work_order"` numbers the tasks the move has to number as `tasks.work_order` lists them
 ---  - `done` { id, confirm, done_in?, commits?, remind?, keep_plan? }: finish a task (`commits`: `repo@sha` entries added to the task's own; `keep_plan` true: do not finish the plan or project it was the last open member of, `plans_kept` names the plan). `confirm` is the token of `done_preview` for the version of the
 ---    file that was shown; a task that changed since is a `conflict`
@@ -298,6 +298,7 @@ local FIELDS = {
     before = "string",
     group = "string",
     basis = "string",
+    area = "string",
     if_match = "string",
   },
   done = {
@@ -1809,18 +1810,27 @@ local function do_reorder(op, ctx)
   if op.id == nil then
     return refuse("invalid_argument", "reorder needs id")
   end
-  -- Which list the caller dragged in: where no `order` decides yet, the tasks the move numbers get their numbers in
-  -- the order of that list, so the first move leaves everything else where the caller saw it.
-  local before
-  if op.basis == "work_order" then
-    before = require("tasks_nvim.impl_order").before
+  -- Which list the caller dragged in: the plan's, or the working order of an area. The working order is one per area, so
+  -- it is named: a move over the whole vault would write tasks of areas the caller did not see.
+  local in_order = op.basis == "work_order"
+  if in_order then
+    if op.area == nil then
+      return refuse(
+        "invalid_argument",
+        "reorder: basis work_order needs the area whose working order the task is moved in"
+      )
+    elseif not vault.area_scope(ctx.root, op.area) then
+      return refuse("not_found", "unknown area: " .. op.area)
+    end
+  elseif op.area ~= nil then
+    return refuse("invalid_argument", "reorder: area goes with the basis work_order only")
   elseif op.basis ~= nil and op.basis ~= "plan" then
     return refuse(
       "invalid_argument",
       ("reorder: basis is `plan` or `work_order`, not %s"):format(tostring(op.basis))
     )
   end
-  local r, err, info = batch.reorder(op.id, {
+  local r, err, info = (in_order and batch.reorder_in_order or batch.reorder)(op.id, {
     after = op.after,
     before = op.before,
     group = op.group,
@@ -1831,7 +1841,7 @@ local function do_reorder(op, ctx)
     index = false,
     dry_run = ctx.dry,
     drafts = drafts_of(ctx),
-    before = before,
+    area = op.area,
   })
   if not r then
     return fail(ctx, err, info)
@@ -1857,7 +1867,8 @@ local function do_reorder(op, ctx)
       after = r.inverse and r.inverse.after,
       before = r.inverse and r.inverse.before,
       -- the neighbours are those of the list the move was made in: the way back is judged in the same list
-      basis = before and op.basis or nil,
+      basis = in_order and op.basis or nil,
+      area = op.area,
       if_match = r.etag_after,
     })
     -- The way back that puts the moved task behind its old neighbour restores the place, not the numbers: a task

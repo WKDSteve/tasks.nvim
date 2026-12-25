@@ -1500,9 +1500,9 @@ is not ordered and why. It is the order of `tasks order` ([the rules](ENGINE.md#
 from the files each time and stored nowhere.
 
 - `<CR>` opens the task under the cursor.
-- `J` and `K` move it down and up by one line. That writes the field `order` (the first move among tasks without one also
-  numbers those before it), so the place stays in every later order. A move past a task of another priority, status or
-  stage is refused with the reason: change the priority or the dependency instead.
+- `J` and `K` move it down and up by one line. That writes the field `order` of the task (of a neighbour only where there is
+  no room between two), so the place stays in every later order. A move past a task of another priority or past what a
+  task waits for is refused with the reason: change the priority or the dependency instead.
 - `v` switches between `default` and `quick` (value per effort first, without the places set by hand), `r` reads the files
   again; `q`, `<Esc>` or leaving the window closes it.
 - `--variant=quick`, `--first-plan=<area>/<plan>` (that plan and what it waits for first) and `--actor=cdx|me|pair|none`
