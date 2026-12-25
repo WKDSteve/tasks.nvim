@@ -44,7 +44,8 @@ local HEAD_BYTES = 2048
 ---@field counts boolean    # Whether a count changed (false: the same number of tasks, other rows).
 ---@field paths? string[]   # The badge keys that changed; nil: all of them.
 
----@type { root: string|nil, counts: table<string, integer>, badges: table<string, table> }
+---`real` is where the vault really is when `root` goes over a link (else nil): resolved once per `refresh()`.
+---@type { root: string|nil, real: string|nil, counts: table<string, integer>, badges: table<string, table> }
 local state = { root = nil, counts = {}, badges = {} }
 
 ---@type table<integer, fun(event: Tasks.TreeCounts.Event)>
@@ -87,13 +88,19 @@ function M.read_count(path)
   return type(head) == "string" and M.parse_count(head) or 0
 end
 
----The paths that carry the badge of an area: the area folder, `ROADMAP` and `ROADMAP/tasks`.
+---The paths that carry the badge of an area: the area folder, `ROADMAP` and `ROADMAP/tasks`. For the vault of the last
+---`refresh()` behind a link each of them twice, as the vault is spelled and where it really is: which of the two a tree
+---has for its nodes depends on how it was opened (the working directory comes resolved).
 ---@param root string
 ---@param area string
 ---@return string[]
 function M.badge_paths(root, area)
-  local dir = M.norm(root) .. "/" .. area
-  return { dir, dir .. "/ROADMAP", dir .. "/ROADMAP/tasks" }
+  local out = {}
+  for _, base in ipairs({ M.norm(root), root == state.root and state.real or nil }) do
+    local dir = base .. "/" .. area
+    vim.list_extend(out, { dir, dir .. "/ROADMAP", dir .. "/ROADMAP/tasks" })
+  end
+  return out
 end
 
 ---@param root string
@@ -185,8 +192,12 @@ end
 ---@return boolean changed  whether anything differs from before
 function M.refresh(silent)
   local root = vault.root()
-  local counts = {}
+  local counts, real = {}, nil
   if root then
+    real = M.norm(fsio.real_dir(root))
+    if real == M.norm(root) then
+      real = nil
+    end
     for _, area in ipairs(vault.areas(root)) do
       local count = M.read_count(vault.index_path(root, area.name))
       if count > 0 then
@@ -194,11 +205,11 @@ function M.refresh(silent)
       end
     end
   end
-  local same = root == state.root and vim.deep_equal(counts, state.counts)
+  local same = root == state.root and real == state.real and vim.deep_equal(counts, state.counts)
   if same then
     return false
   end
-  state = { root = root, counts = {}, badges = {} }
+  state = { root = root, real = real, counts = {}, badges = {} }
   if root then
     for area, count in pairs(counts) do
       set_count(root, area, count)

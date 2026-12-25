@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- A tree view shows the counts of open tasks in a vault behind a symbolic link however it was opened: in the working directory (which
+  comes with its links resolved) they were missing. Spec `tasks_linked_badges_spec`.
 - A vault or an area that is a symbolic link to a private one (`new.private_vaults`, `new.private_areas`) is private too: the code
   excerpt of `:'<,'>Tasks new` was written there without the question.
 - `vault_rules` with a folder that is a symbolic link apply in it (the working directory comes resolved, the rule as it was written);
