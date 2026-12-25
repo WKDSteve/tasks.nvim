@@ -439,7 +439,7 @@ already names stays ticked in the list. Without an id it is the task of the curr
 things as `set` does (the own plan, a plan twice, a plan that is none). `tasks show <id>` prints the field as `touches:`,
 and the command line sets it with `set <id> touches=...`.
 
-### `:Tasks task answer <id> [question=<q1|#n> option=<n|clear>]`
+### `:Tasks answer <id> [question=<q1|#n> option=<n|clear>]`
 
 Answers a question of the `## Offene Fragen` section of an open task ([the format](CONTRACT.md#the-questions-of-a-task)). With `question=` and `option=` the answer is written
 (`option=clear` takes it back). Without them the open questions are asked one after the other, with the options as a choice list; the recommended option is
@@ -568,7 +568,7 @@ the task as one prompt in the scratch buffer `tasks://agent/<id>`; `mode=run` se
 answer below it (one answer, no tools). A message says that ai.nvim stands in. Without either: a message that names
 what is missing (`ai-desktop is installed but not running: start it`).
 
-### `:Tasks attach <id> <file> [name=<file name>] [kind=video|image|screenshot]` / `attach <id> from=clipboard|latest [dir=<folder>]` / `task folderize <id>`
+### `:Tasks attach <id> <file> [name=<file name>] [kind=video|image|screenshot]` / `attach <id> from=clipboard|latest [dir=<folder>]` / `folderize <id>`
 
 A task may be a folder `tasks/<slug>/<slug>.md` that holds assets (concept section 12.2).
 `attach` copies the file into `<slug>/assets/` -- a plain task file becomes a folder task
@@ -582,7 +582,7 @@ name become hyphens, and names Windows treats as devices (`nul`, `con`, ...) are
 file argument is resolved once, by the composer (`~`, `$VAR`, `%VAR%`) and never expanded a second time,
 so `report[1].pdf` is that file, not `report1.pdf`, and a backtick in a name never reaches a shell.
 A contact takes files the same way (a business card, a photo): `attach <area>/<slug> <file>` turns `CONTACTS/<slug>.md`
-into `CONTACTS/<slug>/<slug>.md`, and `task folderize <id>` does it without a file.
+into `CONTACTS/<slug>/<slug>.md`, and `:Tasks folderize <id>` does it without a file.
 A failed copy
 leaves the task as it was (no half-made folder task). `folderize` converts a task without
 attaching anything. Windows showing

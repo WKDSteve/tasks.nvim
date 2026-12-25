@@ -237,6 +237,51 @@ A wrong key or value is ignored with a message and listed in
   :Tasks attach {id} {file} [name=]      Copy a file into `assets/`.
                                          `kind=video|image|screenshot`: into the
                                          folder of its kind below it.
+  :Tasks attach {id} from=clipboard|latest [dir=]
+                                         Attach the clipboard image or the
+                                         newest screenshot instead of a file.
+  :Tasks claim {id} [for=] [by=] [note=] [--renew] [--force]
+                                         Reserve an open task while you work on
+                                         it (the task file is not written).
+  :Tasks unclaim {id} [by=] [status=] [note=] [--force]
+                                         Give a reserved task back.
+  :Tasks touches [{id}]                  Tick the plans a task plays into.
+  :Tasks answer {id} [question= option=]
+                                         Answer a question of `## Offene Fragen`.
+  :Tasks sheet-run [{id}] [--dry-run]    Run the test sheets of a live-check
+                                         task (testing.nvim).
+  :Tasks sheet-ai draft|explain|ask|accept|bug [{id}]
+                                         The AI link for a live-check task;
+                                         only `ask` calls a model.
+  :Tasks order {area}|all [--variant=] [--first-plan=] [--actor=]
+                                         The open tasks in the order to work
+                                         through them; `J`/`K` move one.
+  :Tasks activity [week|month|{from} [{to}]] [--gap=] [--area=]
+                                         Tasks made and finished in a period,
+                                         and the sessions.
+  :Tasks time [{area}] [--since=] [--until=] [--type=] [--calendar=]
+                                         The calendar entries that are no
+                                         meetings, with the sums per type.
+  :Tasks time add {area} {time} [{type}] [{title}...] [--date=] [--tags=]
+                  [--calendar=]          Add one; `now` begins an open entry.
+  :Tasks time end [{area}] [--time=]     End the open entry.
+  :Tasks time types                      The types and categories of entries.
+  :Tasks path-new {area} {title...} [options]
+                                         Create a learning path under
+                                         `ROADMAP/paths/`.
+  :Tasks learn [toggle|on|off|image|follow]
+                                         The learning tree of this buffer.
+  :Tasks point [next|open|learned|seen|dropped|blocked]
+                                         Change the mark of the learning point
+                                         under the cursor.
+  :Tasks xp [{n}|clear]                  Set the XP of that point.
+  :Tasks reward {level}|done [--undo]    Mark a level's reward as granted.
+  :Tasks promote [{point}] [options]     Make a task of a learning point.
+  :Tasks unpromote [{point}]             Take that back.
+  :Tasks plan-close {id} [--yes]         Finish a plan by hand.
+  :Tasks project-close {id} [--yes]      Finish a project by hand.
+  :Tasks intent [{file}]                 Take a `wkd-intent/1` from a file or
+                                         the clipboard.
   :Tasks folderize {id}                  Make a plain task a folder task.
   :Tasks template [--to=]                The task file template.
   :Tasks open {id|part}                  Open the task file; a part of the name is
