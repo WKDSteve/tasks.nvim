@@ -41,11 +41,14 @@ blockers, plan or estimate is valid and stays visible everywhere.
 >lua
   require("tasks_nvim").setup({
     vault = "~/vault",
+    vaults = {},                        -- named vaults, e.g. { work = "~/work" }
+    vault_rules = {},                   -- { { match = "~/work", vault = "work" } }
     extra_areas = { "ALL" },
     links = "plain",                    -- "plain" | "wikilink"
     dashboard = { watch = true, debounce_ms = 250, backend = "auto" },
     staleness = { git_timeout_ms = 20000, budget_ms = 30000, repo_bases = {} },
-    ci = { lint_timeout_ms = 120000 },
+    ci = { lint_timeout_ms = 120000, trust_vault_lint = false },
+    check = { ui_words_off = {} },      -- vaults without the UI-word hint
     next = { popup = true, cdx_hint = true },
     chain = { marker_docs = {} },
     steps = { ask_finish = false },
@@ -53,6 +56,12 @@ blockers, plan or estimate is valid and stays visible everywhere.
     completion = { finished = true },   -- true, false or N days
     quick_wins = { min_value = 4, max_effort = "S" },
     lists = {},
+    area_groups = {},                   -- groups on top of area-groups.json
+    sheet_run = { testing_cli = nil },  -- testing.nvim's scripts/testing.lua
+    attach = { screenshot_dirs = {}, max_age_s = 300 },
+    form = { mode = "float" },
+    learning = { auto = false },        -- the learning tree view by itself
+    gamification = true,                -- XP, level, rewards in that view
     tree = true,                        -- true, false or { keys = { done =, claim = } }
     integrations = { ui_menu = true },  -- entries in ui.nvim's context menu
     ai = "auto",                        -- false, true or "auto"
@@ -67,6 +76,10 @@ blockers, plan or estimate is valid and stays visible everywhere.
 
   vault                    The vault folder (one folder per area). When unset
                            `$TASKS_VAULT` is read. There is no built-in path.
+  vaults                   Named vaults; `:TasksVault switch {name}` changes to
+                           one, `vault` may name one.
+  vault_rules              Vault by the working directory at `setup()`; the first
+                           matching rule wins over `vault`.
   extra_areas              Folders that are areas although they hold neither
                            `ROADMAP/` nor `Backlog/`. The headless CLI reads
                            `$TASKS_EXTRA_AREAS` (comma separated) for the same.
@@ -332,11 +345,14 @@ No global key is mapped. In the dashboard list (`g?` shows this):
   o sort      e export     gp preview  r rescan  gb backlog  gr roadmap
   ga attach a screenshot (clipboard image, else the newest screenshot)
   gl lists (apply, save the current view as a list, rename or delete one)
+  v list / stage view      P give a plan and a stage
+  J / K  stage view: move the task down / up in its stage
   gh / gH hand the task to an agent (|:Tasks| agent, prefill / run); only
        while the AI functions are on (`ai`), else no key and no help line
 
 In the input window the same actions are on `<M-s> <M-p> <M-d> <M-f> <M-l> <M-o>
-<M-e> <M-r> <M-i> <M-b> <M-m> <M-v> <M-?>` (and `<M-h> <M-H>` for the agent) (they shadow some snacks defaults).
+<M-e> <M-r> <M-i> <M-b> <M-m> <M-v> <M-?> <M-g> <M-a> <M-j> <M-k>` (and
+`<M-h> <M-H>` for the agent); they shadow some snacks defaults.
 
 In the task form: `<Space>`/`<CR>` tick a line, `<C-s>` submit, `q`/`<C-q>`
 cancel (asks when text was typed), `g?` help, `<C-e>` pick the icon with
@@ -430,8 +446,10 @@ shapes, rules and errors are in docs/CONTRACT.md; the JSON Schemas are in
   nvim --headless -u NONE -l scripts/tasks.lua call task --params='{"id":"area/slug"}'
 <
 
-Methods: `hello`, `snapshot`, `list`, `task`, `next`, `areas`, `done_preview`
-and `ops`, the write door (`set`, `new`, `reorder`, `done`, `move_area`). Exit codes: 0 an answer, 2 `invalid_argument`, 1 any other error (a
+The read methods (`hello`, `snapshot`, `list`, `task`, `next`, `areas` and many
+more) are listed in docs/CONTRACT.md; `ops` is the write door, with the
+operations listed there too. Exit codes: 0 an answer, 2 `invalid_argument`,
+1 any other error (a
 `tasks.error` document, also on stdout; for `ops`: any operation failed).
 `--params=-` reads the JSON from stdin. From Lua: `require("tasks_nvim.api").call()`,
 which never throws. A document has no path of this machine, a missing
