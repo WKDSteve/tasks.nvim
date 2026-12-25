@@ -66,8 +66,9 @@ end
 ---What is wrong with a text of a model, or nil. `multiline` allows line feed, carriage return and tab.
 ---@param text string
 ---@param multiline boolean
+---@param joiner? boolean  allows U+200D, the zero-width joiner inside many emoji (a text of a person or a tool)
 ---@return string|nil
-function M.text_error(text, multiline)
+function M.text_error(text, multiline, joiner)
   local bad = multiline and "[%z\1-\8\11\12\14-\31\127]" or "[%z\1-\31\127]"
   if text:find(bad) then
     return "holds a control character"
@@ -99,7 +100,7 @@ function M.text_error(text, multiline)
       end
       cp = cp * 0x40 + c % 0x40
     end
-    if invisible(cp) then
+    if invisible(cp) and not (joiner and cp == 0x200D) then
       return ("holds the invisible character U+%04X"):format(cp)
     end
     i = i + len
