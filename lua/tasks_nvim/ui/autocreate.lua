@@ -172,6 +172,72 @@ function M.duplicates(given, tasks)
   return out
 end
 
+---@class Tasks.DraftOffer
+---@field from string  Who found it, for the question.
+---@field text string  What the model reads.
+---@field root string  The vault.
+---@field plain fun()  No draft came (a no, an error, no answer): the caller's own form.
+---@field drafted fun(proposed: table)  A draft came: its values for the form.
+
+---Offers a draft of the fields by a model (`ui.cmd.task_new_draft`), always after a question. Exactly one of `plain` and
+---`drafted` is called later, unless there is no model to ask: then none is, and the answer says why.
+---@param offer Tasks.DraftOffer
+---@param deps table  Stand-ins for the specs (see `run`).
+---@return boolean offered
+---@return string|nil why  # why nothing was offered
+function M.offer_draft(offer, deps)
+  local ai = require("tasks_nvim.ai")
+  local state = deps.state or ai.state()
+  if not state.on then
+    return false, "the AI functions are off or not installed"
+  end
+  local desktop = deps.ai_desktop or ai.ai_desktop()
+  local ai_nvim = deps.ai_nvim
+  if ai_nvim == nil then
+    ai_nvim = ai.ai_nvim()
+  end
+  if not desktop.running and not ai_nvim then
+    return false, "neither a running ai-desktop nor ai.nvim is there to draft"
+  end
+  local text = M.clean(offer.text)
+  local function draft()
+    require("tasks_nvim.ui.cmd").task_new_draft(
+      {},
+      vim.tbl_extend("force", deps, {
+        root = offer.root,
+        ai_desktop = desktop,
+        text = text,
+        none = offer.plain,
+        form = offer.drafted,
+      })
+    )
+  end
+  if not desktop.running then
+    -- the way through ai.nvim asks by itself, and says where the text may go
+    draft()
+    return true
+  end
+  local confirm = deps.confirm
+    or function(msg, label, cb)
+      require("tasks_nvim.ui.confirm").yesno(msg, label, cb)
+    end
+  confirm(
+    ("Let ai-desktop draft the new task from the text of %s (%d characters)?\n\nNo opens the form with the text as it is."):format(
+      offer.from,
+      vim.fn.strchars(text)
+    ),
+    "draft it",
+    function(yes)
+      if yes then
+        draft()
+      else
+        offer.plain()
+      end
+    end
+  )
+  return true
+end
+
 ---Opens the form of `:Tasks new` for something another plugin found. Nothing is written before `<C-s>`.
 ---@param ctx Tasks.AutocreateCtx
 ---@param deps? table  Stand-ins for the specs: those of `ui.cmd.task_new_draft`, and `tasks` (the open tasks).
@@ -218,66 +284,26 @@ function M.run(ctx, deps)
     form(base)
   end
 
-  local ai = require("tasks_nvim.ai")
-  local state = deps.state or ai.state()
-  if ctx.ai == false or not state.on then
+  local offered = ctx.ai ~= false
+    and M.offer_draft({
+      from = ctx.plugin,
+      text = ctx.text,
+      root = root,
+      plain = plain,
+      drafted = function(proposed)
+        -- the caller's own words last: a model does not move the task to another area or kind
+        form(vim.tbl_extend("force", proposed, {
+          area = base.area,
+          kind = base.kind,
+          refs = base.refs,
+          ref_list = base.ref_list,
+          context = base.context,
+        }))
+      end,
+    }, deps)
+  if not offered then
     plain()
-    return true
   end
-  local desktop = deps.ai_desktop or ai.ai_desktop()
-  local ai_nvim = deps.ai_nvim
-  if ai_nvim == nil then
-    ai_nvim = ai.ai_nvim()
-  end
-  if not desktop.running and not ai_nvim then
-    plain()
-    return true
-  end
-  local text = M.clean(ctx.text)
-  local function draft()
-    cmd.task_new_draft(
-      {},
-      vim.tbl_extend("force", deps, {
-        root = root,
-        ai_desktop = desktop,
-        text = text,
-        none = plain,
-        form = function(proposed)
-          -- the caller's own words last: a model does not move the task to another area or kind
-          form(vim.tbl_extend("force", proposed, {
-            area = base.area,
-            kind = base.kind,
-            refs = base.refs,
-            ref_list = base.ref_list,
-            context = base.context,
-          }))
-        end,
-      })
-    )
-  end
-  if not desktop.running then
-    -- the way through ai.nvim asks by itself, and says where the text may go
-    draft()
-    return true
-  end
-  local confirm = deps.confirm
-    or function(msg, label, cb)
-      require("tasks_nvim.ui.confirm").yesno(msg, label, cb)
-    end
-  confirm(
-    ("Let ai-desktop draft the new task from the text of %s (%d characters)?\n\nNo opens the form with the text as it is."):format(
-      ctx.plugin,
-      vim.fn.strchars(text)
-    ),
-    "draft it",
-    function(yes)
-      if yes then
-        draft()
-      else
-        plain()
-      end
-    end
-  )
   return true
 end
 

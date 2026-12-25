@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `:Tasks intent` takes the modes `ai-draft` and `agent` of `wkd-intent/1`. `ai-draft`: a model drafts title, summary, acceptance
+  and estimates after a question, area, kind, tags, refs and context stay the finding's; without a draft the plain form opens.
+  `agent`: the task, once created in the form, goes to `:Tasks agent` with `mode=prefill`. The command line, the API and the
+  handshake stay at `form`. Spec `tasks_intent_modes_spec`.
 - Optional field `model` on a task: the recommended model family (`fable`, `opus`, `sonnet`, `haiku`, `gpt`, `gemini`, `local`;
   another single word is kept and `check` hints `unknown-model`). `new --model=`, `set <id> model=`, `show`, the write door.
   `list --model=a,none` matches exactly, `next --model=m` offers the tasks recommended for `m` or without a recommendation.

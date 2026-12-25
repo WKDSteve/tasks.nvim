@@ -1028,6 +1028,11 @@ Reads a `wkd-intent/1` from the file, else from the clipboard, and checks it as 
 form of `:Tasks new` filled in (nothing is written until it is submitted); `tasks.show`, or a finding that has a task
 already, opens that task.
 
+The mode of the intent decides what comes with the form: `form` nothing more; `ai-draft` offers a draft of title, summary,
+acceptance and estimates by a model first (asked before anything is sent; without a draft the form opens all the same);
+`agent` prepares the task for an agent once you created it, as `:Tasks agent <id> mode=prefill` does (nothing runs).
+Details: [ENGINE.md](ENGINE.md#taking-an-intent-wkd-intent1).
+
 ### Headless: `intent` (an intent from another app)
 
 ```
