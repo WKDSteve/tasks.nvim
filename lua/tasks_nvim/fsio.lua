@@ -539,10 +539,11 @@ end
 ---A Markdown file is not written when the old or the new text is damaged (`is_damaged`), nor over one that is only
 ---online: what a sync service has not finished must not be sealed as the new version. With `opts.expect` (the text the
 ---change was made from) the file is read once more right before the write and must still say that; a sync service holds
----no lock of ours.
+---no lock of ours. `opts.generated` is for a file the caller has recognised as generated: a damaged one is replaced, its
+---text comes from other files.
 ---@param path string
 ---@param content string
----@param opts? { follow_symlinks?: boolean, expect?: string }
+---@param opts? { follow_symlinks?: boolean, expect?: string, generated?: boolean }
 ---@return boolean ok
 ---@return string|nil err
 ---@return table|nil info  `{ code = "forbidden"|"conflict" }` for those refusals
@@ -563,7 +564,7 @@ function M.write_atomic(path, content, opts)
       if reason == M.ONLINE_ONLY then
         return false, rerr, { code = "forbidden" }
       end
-      if old and M.is_damaged(old) then
+      if old and M.is_damaged(old) and not (opts and opts.generated) then
         return false, M.damaged_message(path), { code = "forbidden" }
       end
     end

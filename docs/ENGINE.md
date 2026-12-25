@@ -1678,7 +1678,7 @@ file that is there (also not a refused one). Nobody else writes it: a person edi
 | `frontmatter-missing`, `frontmatter-invalid`, `title-missing`, `status-missing`, `field-type`, `unreadable` | the file cannot be read as a task |
 | `symlink-task` (error) | the task file is a symbolic link or a junction: it is not read (the vault must not point outside itself); the task is invalid and has no `etag` |
 | `sync-conflict` (error) | the file is the conflict copy a sync service made of another one: it is no task (nor plan, meeting, report, ...). The finding names the original, and says whether the text is the same or the original is gone. Nothing merges or deletes a copy |
-| `file-damaged` (error) | a Markdown file of the area holds NUL bytes, as a half-written one does: it stays listed but is not changed until it is restored |
+| `file-damaged` (error) | a Markdown file of the area holds NUL bytes, as a half-written one does: it stays listed but is not changed until it is restored (a generated `TASKS.md` is written anew by the next `index` or `set`) |
 | `file-online-only` (error) | a sync service holds the task file only online: it is not read (that would download it) nor written, and the index of the area is not rewritten without it |
 | `sync-git` (warning) | the Git folder of the vault lies in the folder of a sync service (whole-vault runs only) |
 | `unknown-status`, `unknown-kind`, `unknown-category`, `unknown-severity`, `bad-prio`, `bad-effort`, `bad-value`, `bad-actor`, `bad-date`, `bad-link`, `bad-code` | a field has a value outside its enum / format (`bad-link`: a `links` entry that is no `http://` / `https://` address; `bad-code`: a `code` place that breaks a rule of `tasks_nvim.code_places`, or more than 50) |
