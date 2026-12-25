@@ -6,11 +6,14 @@
 keymaps and no autocommands at load time (the browser preview adds a short-lived `TasksPreviewTemp` group while a temporary file exists; the learning tree view adds buffer-local ones in the group `TasksLearn` while it is on, and `learning = { auto = true }` the group `TasksLearnAuto`; a checklist buffer redraws itself on entering it, group `TasksChecklist<buf>`, gone with the buffer). Set `vim.g.tasks_nvim_no_command = true` to register your own verb from
 `tasks_nvim.ui.routes` instead.
 
+The second command, `:TasksVault <verb>` (`open clipboard paste link find grep tree cdx new create switch status`),
+works on the folders of the vault: [COMMANDS.md](COMMANDS.md).
+
 | Verb | Arguments | Does |
 | --- | --- | --- |
 | `list` | `[<area>\|all]` + filters (`--status= --prio= --effort= --kind= --category= --severity= --tag= --no-tag= --stale= --blocked`), `--sort=`, `--to=`, `--format=` | open tasks as a table, or the dashboard when nothing is delivered elsewhere |
 | `index` | `[<area>] [--all] [--check]` | (re)write `ROADMAP/TASKS.md`; `--check` writes nothing |
-| `new` | `[<area> [title...]] [kind= prio= effort= tags= category= severity= status=] [--folder]` | create a task (without arguments: the Markdown form) |
+| `new` | `[<area> [title...]] [kind= prio= effort= value= actor= tags= category= severity= status=] [--folder] [--draft]` | create a task (without arguments: the Markdown form) |
 | `set` | `<id> key=value ...` | change frontmatter |
 | `touches` | `[<id>]` | tick the plans a task plays into and write them (no id: the task of the buffer) |
 | `done` | `<id> [done_in= commits= date=] [--yes]` | finish after confirmation, move to `Backlog/` |
@@ -71,7 +74,9 @@ Details of every verb: [COMMANDS.md](COMMANDS.md).
 A count works on the cycling keys: `3p` advances the priority three steps, `2s` the status, `3o` the sort order. The other keys ignore a count (mark several tasks with `<Tab>` instead).
 
 In the input window the same actions are on Alt (these shadow snacks.nvim's own `<M-d>` inspect, `<M-f>` follow,
-`<M-r>` regex, `<M-m>` maximize and `<M-p>` preview toggles there; turn any of them off or move it with `keys`, below): `<M-s> <M-p> <M-d> <M-f> <M-l> <M-o> <M-e> <M-r> <M-i> <M-b> <M-m> <M-v> <M-?>` (`<M-l>` is the lists menu, `<M-i>` attaches a screenshot).
+`<M-r>` regex, `<M-m>` maximize and `<M-p>` preview toggles there; turn any of them off or move it with `keys`, below): `<M-s> <M-p> <M-d> <M-f> <M-l> <M-o> <M-e> <M-r> <M-i> <M-b> <M-m> <M-v> <M-?> <M-g> <M-a> <M-j> <M-k>` (`<M-l>` is the lists menu, `<M-i>` attaches a screenshot,
+`<M-g>` switches list and stage view, `<M-a>` gives a plan and stage, `<M-j>` / `<M-k>` move within a stage; `<M-h>` /
+`<M-H>` hand the task to an agent while the AI functions are on).
 
 ## Changing or switching off keys
 
@@ -88,8 +93,8 @@ require("tasks_nvim").setup({
 })
 ```
 
-An action that is not named keeps its default. Dashboard actions: `status prio done filter sort export rescan
-backlog roadmap preview view assign move_down move_up help`, and while the AI functions are on `agent agent_run` (`gh` / `gH`:
+An action that is not named keeps its default. Dashboard actions: `status prio done filter lists sort export
+rescan attach backlog roadmap preview view assign move_down move_up help`, and while the AI functions are on `agent agent_run` (`gh` / `gH`:
 the task under the cursor to `:Tasks agent`, prefill / run). Form actions: `tick_space tick_enter submit cancel cancel_ctrl help icon`. Learning tree actions: `cycle promote unpromote image follow xp`. Checklist actions: `add toggle open delete promote
 indent outdent split join filter clear state refresh lists close help`. Plan view action: `follow`. An unknown
 action name is reported (and listed in `:checkhealth`), never bound. The help (`g?`) lists the default keys.
