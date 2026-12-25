@@ -124,6 +124,6 @@ return {
   judge = {},
   manual = {
     ":Tasks learn image on a point with an image shows it in the terminal through images.nvim (WezTerm), and in mdview.nvim's browser preview where images.nvim is missing",
-    "the progress after a parent and the [image] line below a point read well in the real colour scheme; zc / zo fold a parent",
+    "the progress after a parent and the [image] line below a point read well in the real colour scheme",
   },
 }
