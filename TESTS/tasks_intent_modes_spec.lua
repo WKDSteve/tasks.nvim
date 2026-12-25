@@ -44,6 +44,7 @@ return function(H)
 
   -- ── characters nobody sees are refused, as in the answer of a model ────────
   for name, bytes in pairs({
+    ["U+200C"] = "\226\128\140", -- zero width non-joiner, the neighbour of the joiner
     ["U+200B"] = "\226\128\139", -- zero width space
     ["U+202E"] = "\226\128\174", -- right-to-left override
     ["U+2066"] = "\226\129\166", -- left-to-right isolate
@@ -60,6 +61,25 @@ return function(H)
     d.finding.excerpt = "gr\195\188n \226\156\147\n\tzweite Zeile"
   end)
   eq((intent.check(vim.json.encode(umlaut))), {}, "other characters stay")
+  -- U+200D passes wherever it stands, as in the reference of appkit: as text (command line, hub, editor) and decoded (API)
+  local joiner = "\226\128\141"
+  for _, words in ipairs({
+    "\240\159\145\169" .. joiner .. "\240\159\146\187 fails",
+    "a" .. joiner .. "b",
+  }) do
+    local joined = doc_of("form", function(d)
+      d.finding.title = words
+      d.finding.excerpt = words
+    end)
+    eq((intent.check(vim.json.encode(joined))), {}, "U+200D in a text")
+    eq((intent.check(joined)), {}, "U+200D in a decoded document")
+  end
+  local draft = require("tasks_nvim.draft")
+  has(
+    draft.text_error("a" .. joiner .. "b", true),
+    "U+200D",
+    "the answer of a model is held as before"
+  )
 
   -- ── the text for the model ─────────────────────────────────────────────────
   local text = intent.draft_text(doc_of("ai-draft").finding)
