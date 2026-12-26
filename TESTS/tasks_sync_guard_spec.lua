@@ -298,26 +298,40 @@ return function(H)
     eq(#got, 2, "the day and the name that is no day, not the copy")
   end
 
-  -- copies of files without frontmatter are seen by their heading, a UTF-16 attachment is not damaged
+  -- the generated files have no frontmatter and are seen by their heading, two reports are only a suspicion, other
+  -- files stay what they are; a UTF-16 attachment is not damaged
   do
     local root = F.vault(H)
     local dir = root .. "/" .. AREA .. "/ROADMAP/"
-    H.write(dir .. "TASKS.md", "# Tasks (1)\n\none\n")
-    H.write(dir .. "TASKS-OHANA.md", "# Tasks (2)\n\ntwo\n")
+    local index = "<!-- GENERATED -->\n# Tasks (%d)\n\nrows\n"
+    H.write(dir .. "TASKS.md", index:format(1))
+    H.write(dir .. "TASKS-OHANA.md", index:format(2))
+    H.write(root .. "/" .. AREA .. "/Backlog/README.md", "# Backlog\n")
+    H.write(root .. "/" .. AREA .. "/Backlog/README-OHANA.md", "# Backlog\n\nmore\n")
     H.write(dir .. "reports/2026-10-01_look.md", "# Look\n")
     H.write(dir .. "reports/2026-10-01_look-OHANA.md", "# Look\n\nmore\n")
     H.write(dir .. "reports/2026-10-02_run.md", "---\ntitle: Run\n---\n")
     H.write(dir .. "reports/2026-10-02_run-OHANA.md", "---\ntitle: Run\n---\nmore\n")
-    H.write(dir .. "reports/notes.md", "# Notes\n")
-    H.write(dir .. "reports/notes-DE.md", "# Notizen\n")
+    -- somebody's own files: a translation, a page whose only same heading is a comment in a code block
+    H.write(dir .. "notes/README.md", "# Demo\n")
+    H.write(dir .. "notes/README-DE.md", "# Demo\n\nDeutsch\n")
+    H.write(dir .. "reports/setup.md", "Intro.\n\n```sh\n# install it\n```\n")
+    H.write(dir .. "reports/setup-Arch.md", "Intro for Arch.\n\n```sh\n# install it\n```\n")
     H.write(dir .. "reports/2026-10-01_look/out.md", "\255\254a\0b\0\n\0")
-    local found = findings(root, "sync-conflict")
-    local named = {}
-    for _, f in ipairs(found) do
-      named[#named + 1] = f.message:match("^(.-) is the conflict copy")
+    local named, suspected = {}, {}
+    for _, f in ipairs(findings(root, "sync-conflict")) do
+      if f.severity == "error" then
+        named[#named + 1] = f.message:match("^(.-) is the conflict copy")
+      else
+        suspected[#suspected + 1] = f.message:match("^(.-) may be the conflict copy")
+      end
     end
     table.sort(named)
-    eq(named, { "2026-10-01_look-OHANA.md", "2026-10-02_run-OHANA.md", "TASKS-OHANA.md" })
+    table.sort(suspected)
+    eq(named, { "README-OHANA.md", "TASKS-OHANA.md" })
+    eq(suspected, { "2026-10-01_look-OHANA.md", "2026-10-02_run-OHANA.md" })
+    -- a suspected report stays in the list
+    eq(#require("tasks_nvim.reports").all(root, { [AREA] = true }), 6)
     eq(findings(root, "file-damaged"), {})
   end
 

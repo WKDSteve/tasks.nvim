@@ -60,8 +60,8 @@ the version is not tagged yet (the repository is not published).
   loss. `check` names it (`file-damaged`) and nothing writes over it.
 - `merge-driver install` took a `.gitattributes` it could not read (only online) for empty and wrote over the lines of the
   vault; no file that is only online is written over now. `merge` refuses a member with a conflict copy beside it before it
-  writes anything, instead of stopping half way. The copies `TASKS-<COMPUTER>.md`, `README-<COMPUTER>.md` and those of
-  reports are seen, and `check` no longer calls a UTF-16 attachment damaged.
+  writes anything, instead of stopping half way. The copies of the generated `TASKS-<COMPUTER>.md` and
+  `README-<COMPUTER>.md` are seen, `check` warns about a report that may be one, and `check` no longer calls a UTF-16 attachment damaged.
 - A file that changes between the reading and the writing of `set` or a text edit (a sync service holds no lock of ours) is no
   longer overwritten: the write is refused as a conflict.
 - `list` gave a task file that could not be read (in use by another program, too large) the reason "missing or unknown status".

@@ -10,8 +10,9 @@
 ---  - clear ones, which nobody gives a task: `x (Ann's conflicted copy 2026-12-25).md`, `x.sync-conflict-….md`,
 ---    `x_conf(1).md`, `x (In Konflikt stehende Kopie …).md`. They count alone, also when the original is gone.
 ---  - ambiguous ones: `x (1).md` and `x-<COMPUTER>.md`. They count only when `x.md` lies beside them AND both files name
----    the same `title` and the same `created` (without frontmatter: the same first heading; a report needs no
----    `created`). Whatever is not sure (another title, no title, a file that cannot be read) stays the file it was.
+---    the same `title` and the same `created`; the generated `ROADMAP/TASKS.md` and `Backlog/README.md` have no
+---    frontmatter and count by their first line, a heading. Two reports with one title and no `created` are only a
+---    suspicion. Whatever is not sure (another title, no title, a file that cannot be read) stays the file it was.
 ---
 --- What cannot be read safely (`fsio.online_only`) or was cut in half by a sync (`fsio.is_damaged`) is `fsio`'s part.
 
@@ -79,33 +80,75 @@ local function possible_originals(stem)
   return out
 end
 
----What a file says it is: the `title` and `created` lines of its frontmatter as they stand in it, or, in a file without
----frontmatter (the generated `TASKS.md` and `README.md`, a report), its first heading. A report needs no `created`.
----nil when that is missing.
 ---@param path string
----@return string|nil
-local function identity(path)
+---@return string|nil  its text, LF only and without a BOM
+local function read_text(path)
   local text = fsio.read(path)
+  return text and (fsio.lf(text):gsub("^\239\187\191", ""))
+end
+
+---@param text string
+---@return string|nil  the frontmatter block, a newline in front
+local function frontmatter(text)
+  local block = text:match("^%-%-%-\n(.-\n)%-%-%-")
+  return block and "\n" .. block
+end
+
+---The heading the first content line is (blank lines and comment lines aside), without the count of the generated
+---index: `# Area (12)` and `# Area (13)` are one heading.
+---@param text string
+---@return string|nil
+local function first_heading(text)
+  for line in text:gmatch("[^\n]+") do
+    if line:find("%S") and not line:match("^%s*<!%-%-.*%-%->%s*$") then
+      local heading = line:match("^# (.+)$")
+      return heading and fsio.trim((heading:gsub("%(%d+%)%s*$", ""))) or nil
+    end
+  end
+  return nil
+end
+
+---What a file says it is: the `title` and `created` lines of its frontmatter as they stand in it; for the two
+---generated files, which have none, their heading. nil when that is missing.
+---@param path string
+---@param original string  # the file `path` may be a copy of, or `path` itself
+---@return string|nil
+local function identity(path, original)
+  local text = read_text(path)
   if not text then
     return nil
   end
-  text = fsio.lf(text):gsub("^\239\187\191", "")
-  local block = text:match("^%-%-%-\n(.-\n)%-%-%-")
+  local block = frontmatter(text)
   if not block then
-    if text:match("^%-%-%-\n") then
-      return nil
-    end
-    -- the count of the generated index differs between two devices: `# Area (12)` and `# Area (13)` are one heading
-    local heading = fsio.trim((("\n" .. text):match("\n# ([^\n]*)") or ""):gsub("%(%d+%)%s*$", ""))
-    return heading ~= "" and "# " .. heading or nil
+    local generated = original:match("/ROADMAP/TASKS%.md$")
+      or original:match("/Backlog/README%.md$")
+    return generated and first_heading(text) or nil
   end
-  block = "\n" .. block
   local title = fsio.trim(block:match("\ntitle:([^\n]*)"))
   local created = fsio.trim(block:match("\ncreated:([^\n]*)"))
-  if title == "" or (created == "" and not path:find("/ROADMAP/reports/", 1, true)) then
+  if title == "" or created == "" then
     return nil
   end
   return title .. "\n" .. created
+end
+
+---The title of a report: that of its frontmatter, else its heading.
+---@param path string
+---@return string|nil
+local function report_title(path)
+  local text = read_text(path)
+  if not text then
+    return nil
+  end
+  local block = frontmatter(text)
+  local title = block and fsio.trim(block:match("\ntitle:([^\n]*)")) or ""
+  if title ~= "" then
+    return title
+  end
+  if block then
+    text = text:gsub("^%-%-%-\n.-\n%-%-%-[^\n]*", "")
+  end
+  return first_heading(text)
 end
 
 ---The conflict copy the file `path` is, or nil. `there(name)` says whether a file of that name lies in the same folder.
@@ -128,9 +171,17 @@ local function judge(path, there)
   for _, name in ipairs(possible_originals(stem)) do
     if there(name .. ".md") then
       local original = dir .. "/" .. name .. ".md"
-      local own = identity(path)
-      if own and own == identity(original) then
+      local own = identity(path, original)
+      if own and own == identity(original, original) then
         return { path = path, original = original, original_there = true }
+      end
+      -- a report needs no `created`, so a title is all there is: two machines may well each write one, hence only a
+      -- suspicion
+      if original:find("/ROADMAP/reports/", 1, true) then
+        local title = report_title(path)
+        if title and title == report_title(original) then
+          return nil, { path = path, original = original, original_there = true }
+        end
       end
       return nil
     end
@@ -143,17 +194,19 @@ end
 ---@return Tasks.SyncCopy|nil
 function M.copy_at(path)
   path = fsio.norm(path)
-  return judge(path, function(name)
+  local copy = judge(path, function(name)
     return fsio.is_file(fsio.dirname(path) .. "/" .. name)
   end)
+  return copy
 end
 
 ---Take the conflict copies out of a list of files.
 ---@param paths string[]  normalised; every file of the folders they lie in (the original is looked up among them)
 ---@return string[] kept  in the same order; the list itself when there is no copy
 ---@return Tasks.SyncCopy[] copies
+---@return Tasks.SyncCopy[] suspects  reports that may be one (they stay in `kept`)
 function M.split(paths)
-  local copies, is_copy, set = {}, {}, nil
+  local copies, suspects, is_copy, set = {}, {}, {}, nil
   for _, path in ipairs(paths) do
     -- a slug has neither a capital nor a bracket: nearly every name is settled here
     local stem = path:match("([^/]+)%.md$")
@@ -165,9 +218,10 @@ function M.split(paths)
         end
       end
       local dir = fsio.dirname(path)
-      local copy = judge(path, function(name)
+      local copy, suspect = judge(path, function(name)
         return set[dir .. "/" .. name] == true
       end)
+      suspects[#suspects + 1] = suspect
       if copy then
         copies[#copies + 1] = copy
         is_copy[path] = true
@@ -175,7 +229,7 @@ function M.split(paths)
     end
   end
   if #copies == 0 then
-    return paths, copies
+    return paths, copies, suspects
   end
   local kept = {}
   for _, path in ipairs(paths) do
@@ -183,7 +237,7 @@ function M.split(paths)
       kept[#kept + 1] = path
     end
   end
-  return kept, copies
+  return kept, copies, suspects
 end
 
 ---The conflict copies that lie beside the file `path`.

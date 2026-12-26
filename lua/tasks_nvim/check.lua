@@ -2707,7 +2707,19 @@ local function sync_findings(findings, root, names, by_area, finished_by_area)
       end
     end
     table.sort(paths)
-    local kept, copies = sync_guard.split(paths)
+    local kept, copies, suspects = sync_guard.split(paths)
+    for _, c in ipairs(suspects) do
+      add(
+        findings,
+        "warn",
+        "sync-conflict",
+        { area = name, path = c.path },
+        ("%s may be the conflict copy of a sync service of %s (the same title): compare the two"):format(
+          vim.fs.basename(c.path),
+          vim.fs.basename(c.original)
+        )
+      )
+    end
     for _, c in ipairs(copies) do
       local file, original = vim.fs.basename(c.path), vim.fs.basename(c.original)
       local a = fsio.read(c.path)
