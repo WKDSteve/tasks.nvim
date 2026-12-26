@@ -10,9 +10,10 @@
 ---  - clear ones, which nobody gives a task: `x (Ann's conflicted copy 2026-12-25).md`, `x.sync-conflict-….md`,
 ---    `x_conf(1).md`, `x (In Konflikt stehende Kopie …).md`. They count alone, also when the original is gone.
 ---  - ambiguous ones: `x (1).md` and `x-<COMPUTER>.md`. They count only when `x.md` lies beside them AND both files name
----    the same `title` and the same `created`; the generated `ROADMAP/TASKS.md` and `Backlog/README.md` have no
----    frontmatter and count by their first line, a heading. Two reports with one title and no `created` are only a
----    suspicion. Whatever is not sure (another title, no title, a file that cannot be read) stays the file it was.
+---    the same `title` and the same `created`; the generated `ROADMAP/TASKS.md` has no frontmatter and counts by its
+---    heading. Two files that only open alike (one title and no `created`, or without frontmatter the same first line)
+---    are only a suspicion. Whatever is not sure (another title, no title, a file that cannot be read) stays the file
+---    it was.
 ---
 --- What cannot be read safely (`fsio.online_only`) or was cut in half by a sync (`fsio.is_damaged`) is `fsio`'s part.
 
@@ -94,22 +95,24 @@ local function frontmatter(text)
   return block and "\n" .. block
 end
 
----The heading the first content line is (blank lines and comment lines aside), without the count of the generated
+---The first content line (blank lines and comment lines aside), of a heading without the count of the generated
 ---index: `# Area (12)` and `# Area (13)` are one heading.
 ---@param text string
 ---@return string|nil
-local function first_heading(text)
+local function first_line(text)
   for line in text:gmatch("[^\n]+") do
     if line:find("%S") and not line:match("^%s*<!%-%-.*%-%->%s*$") then
-      local heading = line:match("^# (.+)$")
-      return heading and fsio.trim((heading:gsub("%(%d+%)%s*$", ""))) or nil
+      if line:match("^# ") then
+        line = line:gsub("%(%d+%)%s*$", "")
+      end
+      return fsio.trim(line)
     end
   end
   return nil
 end
 
----What a file says it is: the `title` and `created` lines of its frontmatter as they stand in it; for the two
----generated files, which have none, their heading. nil when that is missing.
+---What a file says it is: the `title` and `created` lines of its frontmatter as they stand in it; for the generated
+---index, which has none, its heading. nil when that is missing.
 ---@param path string
 ---@param original string  # the file `path` may be a copy of, or `path` itself
 ---@return string|nil
@@ -121,8 +124,8 @@ local function identity(path, original)
   local block = frontmatter(text)
   if not block then
     local generated = original:match("/ROADMAP/TASKS%.md$")
-      or original:match("/Backlog/README%.md$")
-    return generated and first_heading(text) or nil
+      and require("tasks_nvim.index").is_generated(text)
+    return generated and first_line(text) or nil
   end
   local title = fsio.trim(block:match("\ntitle:([^\n]*)"))
   local created = fsio.trim(block:match("\ncreated:([^\n]*)"))
@@ -132,23 +135,24 @@ local function identity(path, original)
   return title .. "\n" .. created
 end
 
----The title of a report: that of its frontmatter, else its heading.
+---How a file without a `created` opens: the `title` of its frontmatter, or without one its first line. nil for a file
+---with a `created`, which `identity` judges.
 ---@param path string
 ---@return string|nil
-local function report_title(path)
+local function opening(path)
   local text = read_text(path)
   if not text then
     return nil
   end
   local block = frontmatter(text)
-  local title = block and fsio.trim(block:match("\ntitle:([^\n]*)")) or ""
-  if title ~= "" then
-    return title
+  if not block then
+    return first_line(text)
   end
-  if block then
-    text = text:gsub("^%-%-%-\n.-\n%-%-%-[^\n]*", "")
+  if fsio.trim(block:match("\ncreated:([^\n]*)")) ~= "" then
+    return nil
   end
-  return first_heading(text)
+  local title = fsio.trim(block:match("\ntitle:([^\n]*)"))
+  return title ~= "" and title or nil
 end
 
 ---The conflict copy the file `path` is, or nil. `there(name)` says whether a file of that name lies in the same folder.
@@ -175,13 +179,11 @@ local function judge(path, there)
       if own and own == identity(original, original) then
         return { path = path, original = original, original_there = true }
       end
-      -- a report needs no `created`, so a title is all there is: two machines may well each write one, hence only a
-      -- suspicion
-      if original:find("/ROADMAP/reports/", 1, true) then
-        local title = report_title(path)
-        if title and title == report_title(original) then
-          return nil, { path = path, original = original, original_there = true }
-        end
+      -- without a `created` there is less to go by: two machines may well each write a report, a `README-DE.md` is a
+      -- translation. So it is only a suspicion, and nothing advises to delete it
+      local line = opening(path)
+      if line and line == opening(original) then
+        return nil, { path = path, original = original, original_there = true }
       end
       return nil
     end

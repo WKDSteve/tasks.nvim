@@ -2714,7 +2714,7 @@ local function sync_findings(findings, root, names, by_area, finished_by_area)
         "warn",
         "sync-conflict",
         { area = name, path = c.path },
-        ("%s may be the conflict copy of a sync service of %s (the same title): compare the two"):format(
+        ("%s may be the conflict copy of a sync service of %s (both open alike): compare the two"):format(
           vim.fs.basename(c.path),
           vim.fs.basename(c.original)
         )

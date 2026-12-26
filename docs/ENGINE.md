@@ -1973,7 +1973,7 @@ history.
 | Name | Counts as a copy |
 |---|---|
 | `x (Ann's conflicted copy 2026-12-25).md`, `x (In Konflikt stehende Kopie ...).md`, `x.sync-conflict-20261225-101500-ABCDEF1.md`, `x_conf(1).md` | always |
-| `x (1).md`, `x-STEVESPC.md` (the part behind the `-` has a capital letter) | only beside `x.md`, and only when both files name the same `title` and the same `created` (the generated `ROADMAP/TASKS.md` and `Backlog/README.md`: the same heading in their first line). Two reports with one title and no `created` are only a suspicion: `check` warns, both stay |
+| `x (1).md`, `x-STEVESPC.md` (the part behind the `-` has a capital letter) | only beside `x.md`, and only when both files name the same `title` and the same `created` (the generated `ROADMAP/TASKS.md`: the same heading). Two files that only open alike (one title and no `created`, or without frontmatter the same first line) are only a suspicion: `check` warns, both stay |
 
 Whatever is not certain stays the task it was. A copy is in no list, no `next`, no index and no count; `check` names it. As
 long as it lies beside `x.md`, `set`, notes and steps still work on `x` (the CLI prints a warning), while `done`, moving, renaming,
