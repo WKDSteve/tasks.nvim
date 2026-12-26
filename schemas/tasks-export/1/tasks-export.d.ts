@@ -3110,7 +3110,7 @@ export type LearnNotes = Head & {
   incomplete: string[];
 };
 /**
- * tasks.learn_evidence: the evidence of all learning paths: the points whose label starts with `Nachweis:`, `Aufgabe:` or `Ergebnis:` (`Evidence:`, `Result:`), each with its path, the competences the path serves, its stage, state, link and the stage of the competence scale it proves (`{for=t4}`). Narrowed to the paths that serve `competence`, to areas and paths; with `include_done` the finished paths too. Open paths by id, then the finished ones, each in document order. Capability `learn_evidence`.
+ * tasks.learn_evidence: the evidence of all learning paths: what a path delivers as a whole (`head`, the bullet `**Ergebnis-Artefakt:**` of its `## Ziel und Kompetenzstufe`, before its points) and the points whose label starts with `Nachweis:`, `Aufgabe:` or `Ergebnis:` (`Evidence:`, `Result:`), each with its path, the competences the path serves, its stage, state, link and the stage of the competence scale it proves (`{for=t4}`). Narrowed to the paths that serve `competence`, to areas and paths; with `include_done` the finished paths too. Open paths by id, then the finished ones, each in document order. Capability `learn_evidence`.
  */
 export type LearnEvidence = Head & {
   kind: "tasks.learn_evidence";
@@ -3120,7 +3120,24 @@ export type LearnEvidence = Head & {
    * The competence asked for.
    */
   competence?: string;
-  items: {
+  items: ((
+    | {
+        head?: never;
+        index: unknown;
+        stage_index: unknown;
+        stage_label: unknown;
+      }
+    | {
+        head: unknown;
+        index?: never;
+        stage_index?: never;
+        stage_label?: never;
+      }
+  ) & {
+    /**
+     * What the path delivers as a whole, from its head: no point, so without `index`, `key` and stage.
+     */
+    head?: true;
     path: string;
     area: string;
     title: string;
@@ -3134,14 +3151,14 @@ export type LearnEvidence = Head & {
      * @minItems 1
      */
     competence?: [string, ...string[]];
-    index: number;
+    index?: number;
     key?: string;
     /**
      * As written (Markdown, untrusted), the word `Nachweis:` and the like included.
      */
     label: string;
-    stage_index: number;
-    stage_label: string;
+    stage_index?: number;
+    stage_label?: string;
     /**
      * The state shown (`PathNode.derived`): `learned` is evidence given.
      */
@@ -3157,7 +3174,7 @@ export type LearnEvidence = Head & {
       axis: "t" | "p";
       level: CompetenceLevel;
     };
-  }[];
+  })[];
   incomplete: string[];
 };
 /**

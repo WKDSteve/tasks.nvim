@@ -11,6 +11,7 @@
 ---  - `notes`: the points with a note, a link or an image, searched without case.
 ---  - `evidence`: the points whose label starts with `Nachweis:`, `Aufgabe:` or `Ergebnis:` (`{for=t4}` names the
 ---    stage they prove).
+---  - `head_artifacts`: what a path delivers as a whole, from the bullet of its `## Ziel und Kompetenzstufe`.
 ---
 --- Pure Lua, no I/O: `contract_learn` reads the paths.
 
@@ -203,6 +204,106 @@ function M.evidence(tree)
       out[#out + 1] = node
     end
   end
+  return out
+end
+
+---The labels of the bullet that names what a path delivers, and the section it stands in.
+local ARTIFACT_LABELS = {
+  ["ergebnis-artefakt"] = true,
+  ["ergebnis-artefakte"] = true,
+  ["result artifact"] = true,
+  ["result artifacts"] = true,
+}
+local HEAD_SECTION = "ziel und kompetenzstufe"
+
+---@class Tasks.LernArtifact
+---@field label string  # The text after the label, continuation lines included, without `{for=...}`.
+---@field link? string
+---@field for_axis? "t"|"p"
+---@field for_level? number
+
+---What a path delivers as a whole: the bullets `- **Ergebnis-Artefakt:** <text>` (or `Result artifact:`, plural too) of
+---its section `## Ziel und Kompetenzstufe`. Indented lines below a bullet belong to its text. Code blocks and HTML
+---comments are never read, and a bullet without text is none.
+---@param text string  # the path's file
+---@return Tasks.LernArtifact[]
+function M.head_artifacts(text)
+  local out = {}
+  local inside, fence, comment = false, nil, false
+  ---@type string[]|nil
+  local open
+  local function close()
+    if not open then
+      return
+    end
+    local joined = vim.trim(table.concat(open, " "))
+    open = nil
+    local axis, level
+    joined = vim.trim((joined:gsub("%s*{for=([^{}]*)}", function(v)
+      local a, l = lernbaum.to_for(v)
+      if a then
+        axis, level = a, l
+        return ""
+      end
+    end)))
+    if joined ~= "" then
+      out[#out + 1] = {
+        label = joined,
+        link = lernbaum.first_link(joined),
+        for_axis = axis,
+        for_level = level,
+      }
+    end
+  end
+  for _, raw in ipairs(vim.split(text or "", "\n", { plain = true })) do
+    local line = raw:gsub("\r$", "")
+    if fence then
+      if line:match("^%s*" .. fence) then
+        fence = nil
+      end
+    else
+      if not comment and (line:match("^%s*```") or line:match("^%s*~~~")) then
+        close()
+        fence = line:match("^%s*(```)") or "~~~"
+      else
+        -- comments out of the line, one that goes on over lines included
+        local kept, at = {}, 1
+        while at <= #line do
+          if comment then
+            local _, stop = line:find("-->", at, true)
+            if not stop then
+              break
+            end
+            comment, at = false, stop + 1
+          else
+            local start = line:find("<!--", at, true)
+            kept[#kept + 1] = line:sub(at, start and start - 1 or #line)
+            if not start then
+              break
+            end
+            comment, at = true, start + 4
+          end
+        end
+        line = table.concat(kept)
+        local hashes, name = line:match("^(#+)%s+(.-)%s*$")
+        if hashes and #hashes <= 2 then
+          close()
+          inside = #hashes == 2 and name:lower() == HEAD_SECTION
+        elseif inside then
+          local label, rest = line:match("^[-*+]%s+%*%*(.-):%*%*(.*)$")
+          if label and ARTIFACT_LABELS[vim.trim(label):lower()] then
+            close()
+            open = { vim.trim(rest) }
+          elseif open and line:match("^%s+%S") and not line:match("^%s+[-*+]%s") then
+            open[#open + 1] = vim.trim(line)
+          else
+            close()
+          end
+        end
+      end
+    end
+  end
+  close()
   return out
 end
 

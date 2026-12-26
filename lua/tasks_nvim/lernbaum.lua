@@ -618,6 +618,13 @@ local function links_of(text)
   return nil, image
 end
 
+---The first link (not an image) of a text, read as the tree reads the link of a point; nil without one.
+---@param text string
+---@return string|nil
+function M.first_link(text)
+  return (links_of(text))
+end
+
 ---@return Tasks.LernProgress
 local function zero()
   return { learned = 0, seen = 0, dropped = 0, open = 0, blocked = 0, total = 0 }

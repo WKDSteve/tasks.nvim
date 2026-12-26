@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:da9d3237cccf7f49",
+  "digest": "sha256:9dd9ed15217c5fe9",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -8,6 +8,22 @@
   "generated_at": "2026-01-01T00:00:00Z",
   "incomplete": [],
   "items": [
+    {
+      "area": "lib.nvim",
+      "competence": [
+        "lib.nvim/betriebssysteme"
+      ],
+      "for": {
+        "axis": "p",
+        "level": 3
+      },
+      "head": true,
+      "label": "eine [Shell](https://example.org/shell) mit Jobs und Signalen",
+      "link": "https://example.org/shell",
+      "path": "lib.nvim/prozesse",
+      "state": "open",
+      "title": "Prozesse"
+    },
     {
       "area": "lib.nvim",
       "competence": [
@@ -60,7 +76,7 @@
   ],
   "kind": "tasks.learn_evidence",
   "plugin": "tasks.nvim",
-  "rev": "rev:cb8268",
+  "rev": "rev:b69244",
   "schema": 1,
   "vault": {
     "id": "vault"

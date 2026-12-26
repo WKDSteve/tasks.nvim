@@ -767,7 +767,7 @@
       "unevaluatedProperties": false
     },
     "LearnEvidence": {
-      "description": "tasks.learn_evidence: the evidence of all learning paths: the points whose label starts with `Nachweis:`, `Aufgabe:` or `Ergebnis:` (`Evidence:`, `Result:`), each with its path, the competences the path serves, its stage, state, link and the stage of the competence scale it proves (`{for=t4}`). Narrowed to the paths that serve `competence`, to areas and paths; with `include_done` the finished paths too. Open paths by id, then the finished ones, each in document order. Capability `learn_evidence`.",
+      "description": "tasks.learn_evidence: the evidence of all learning paths: what a path delivers as a whole (`head`, the bullet `**Ergebnis-Artefakt:**` of its `## Ziel und Kompetenzstufe`, before its points) and the points whose label starts with `Nachweis:`, `Aufgabe:` or `Ergebnis:` (`Evidence:`, `Result:`), each with its path, the competences the path serves, its stage, state, link and the stage of the competence scale it proves (`{for=t4}`). Narrowed to the paths that serve `competence`, to areas and paths; with `include_done` the finished paths too. Open paths by id, then the finished ones, each in document order. Capability `learn_evidence`.",
       "allOf": [{ "$ref": "#/$defs/Head" }],
       "type": "object",
       "required": ["kind", "rev", "digest", "items", "incomplete"],
@@ -780,9 +780,17 @@
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["path", "area", "title", "index", "label", "stage_index", "stage_label", "state"],
+            "required": ["path", "area", "title", "label", "state"],
+          "oneOf": [
+            { "required": ["index", "stage_index", "stage_label"], "properties": { "head": false, "index": true, "stage_index": true, "stage_label": true } },
+            { "required": ["head"], "properties": { "head": true, "index": false, "stage_index": false, "stage_label": false } }
+          ],
             "properties": {
-              "path": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
+              "head": {
+              "const": true,
+              "description": "What the path delivers as a whole, from its head: no point, so without `index`, `key` and stage."
+            },
+            "path": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
               "area": { "type": "string" },
               "title": { "type": "string" },
               "path_done": { "const": true, "description": "The path is finished (from a Backlog, `include_done`)." },

@@ -473,6 +473,23 @@ function M.evidence(params, opts)
         if done then
           lines[#lines + 1] = "done:" .. f.id
         end
+        -- what the path delivers as a whole, from its head: no point, so no `index` and no stage
+        for _, artifact in ipairs(learn.head_artifacts(text or "")) do
+          items[#items + 1] = json.object({
+            head = true,
+            path = f.id,
+            area = f.area,
+            title = f.title,
+            path_done = done or nil,
+            competence = f.competence and vim.list_slice(f.competence, 1) or nil,
+            label = artifact.label,
+            state = done and "learned" or "open",
+            link = artifact.link,
+            ["for"] = artifact.for_axis
+                and json.object({ axis = artifact.for_axis, level = artifact.for_level })
+              or nil,
+          })
+        end
         for _, node in ipairs(learn.evidence(f.tree)) do
           local stage = learn.stage_of(node)
           items[#items + 1] = json.object({

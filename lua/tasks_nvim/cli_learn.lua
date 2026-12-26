@@ -290,7 +290,7 @@ local function learn_evidence(ctx)
     local f = it["for"]
     ctx.say(table.concat({
       fsio.clean(it.path),
-      it.key and ("#" .. fsio.clean(it.key)) or ("#" .. it.index),
+      it.head and "#head" or it.key and ("#" .. fsio.clean(it.key)) or ("#" .. it.index),
       it.state,
       f and (f.axis:upper() .. ("%g"):format(f.level)) or "-",
       fsio.clean(it.label),

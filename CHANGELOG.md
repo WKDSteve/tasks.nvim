@@ -10,6 +10,8 @@ the version is not tagged yet (the repository is not published).
 - `tasks.activity` with `by: session` takes `commit_times` (capability `activity_extra_commits`): commit times of the
   caller, of the code repositories say, count in the sessions beside the commits of the vault; made and finished stay
   what the vault says. Spec `tasks_activity_sessions_spec`.
+- `tasks.learn_evidence` also gives what a path delivers as a whole, the bullet `**Ergebnis-Artefakt:**` of its
+  `## Ziel und Kompetenzstufe`, as an item with `head: true` (no `index`, no stage).
 - A task of the contract names the machines its commits were checked on (`checked_on`, capability `checked_on`), read from the
   run history of testing.nvim; `show` prints it. Spec `tasks_checked_on_spec`.
 - Decisions of AI sessions, to be gone through later: `tasks decision add|list|show|answer`, one file per decision under

@@ -1959,6 +1959,17 @@ G.cases = {
     fresh = true,
     request = function(root)
       G.write_learn_paths(root)
+      -- what a path delivers as a whole, from its head
+      local fh = assert(io.open(root .. "/lib.nvim/ROADMAP/paths/prozesse.md", "ab"))
+      fh:write(table.concat({
+        "",
+        "## Ziel und Kompetenzstufe",
+        "",
+        "- **Ergebnis-Artefakt:** eine [Shell](https://example.org/shell) mit Jobs",
+        "  und Signalen {for=p3}",
+        "",
+      }, "\n"))
+      fh:close()
       return '{"params":{"include_done":true}}'
     end,
   },

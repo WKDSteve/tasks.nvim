@@ -130,4 +130,69 @@ return function(H)
   eq(c, 0)
   eq(#vim.json.decode(out).items, 3)
   eq((run({ "learn", "evidence", "--competence=x" })), 2)
+
+  -- ── what a path delivers as a whole ───────────────────────────────────────
+  local head = table.concat({
+    "---",
+    "title: Kopf",
+    "---",
+    "- **Ergebnis-Artefakt:** vor jedem Abschnitt",
+    "## Ziel und Kompetenzstufe",
+    "",
+    "<!-- Ziel; Ergebnis-Artefakt. -->",
+    "<!--",
+    "- **Ergebnis-Artefakt:** im Kommentar",
+    "-->",
+    "```md",
+    "- **Ergebnis-Artefakt:** im Codeblock",
+    "```",
+    "- **Kompetenzziel:** T4",
+    "- **Ergebnis-Artefakt:** eine Shell mit Jobs <!-- nebenbei -->",
+    "  und [Signalen](https://example.org/s) {for=p4}",
+    "- **Ergebnis-Artefakte:** ein Bericht, eine Messreihe",
+    "- **Result artifact:** a kernel module",
+    "* **result artifacts:** notes {for=zz}",
+    "- **Ergebnis-Artefakt:**",
+    "- **Ergebnis:** kein Artefakt",
+    "### Unterabschnitt",
+    "- **Ergebnis-Artefakt:** im Unterabschnitt",
+    "## Lernpunkte",
+    "- **Ergebnis-Artefakt:** nach dem Abschnitt",
+  }, "\n")
+  local artifacts = learn.head_artifacts(head)
+  eq(
+    vim.tbl_map(function(a)
+      return a.label
+    end, artifacts),
+    {
+      "eine Shell mit Jobs und [Signalen](https://example.org/s)",
+      "ein Bericht, eine Messreihe",
+      "a kernel module",
+      "notes {for=zz}",
+      "im Unterabschnitt",
+    },
+    "continuation, plural, English, a sub-heading stays inside; not outside, in code, comments or without text"
+  )
+  eq(artifacts[1].link, "https://example.org/s")
+  eq({ artifacts[1].for_axis, artifacts[1].for_level }, { "p", 4 })
+  eq(artifacts[4].for_axis, nil, "a stage that is none stays in the text")
+  eq(#learn.head_artifacts((head:gsub("\n", "\r\n"))), 5, "CRLF")
+  eq(learn.head_artifacts("## Ziel und Kompetenzstufe\n"), {})
+
+  -- in the document it comes before the points of its path, without index and stage, and done with its path
+  local path = root .. "/lib.nvim/ROADMAP/paths/signale.md"
+  H.write(
+    path,
+    H.read(path) .. "\n## Ziel und Kompetenzstufe\n\n- **Ergebnis-Artefakt:** ein Werkzeug\n"
+  )
+  local doc = call({ paths = { "lib.nvim/signale" } })
+  eq(doc.items[1].head, true)
+  eq(
+    { doc.items[1].label, doc.items[1].state, doc.items[1].index, doc.items[1].stage_index },
+    { "ein Werkzeug", "open" }
+  )
+  eq(doc.items[2].key, "handler")
+  c, out = run({ "learn", "evidence", "--paths=lib.nvim/signale" })
+  eq(c, 0)
+  has(out, "lib.nvim/signale\t#head\topen\t-\tein Werkzeug")
 end

@@ -280,6 +280,8 @@ mutate("a follow-up task that is no id", "meeting", (d) => (d.followups[0].task 
 mutate("an occurrence that says it is not virtual", "meetings-series", (d) => (d.items[0].virtual = false));
 mutate("an occurrence on no day", "meeting-occurrence", (d) => (d.meeting.occurrence = "Monday"));
 mutate("a contact with an unknown field", "contacts", (d) => (d.items[0].surprise = 1));
+mutate("an artifact of a head with an index", "learn-evidence", (d) => (d.items.find((i) => i.head).index = 1));
+mutate("a point of evidence without its index", "learn-evidence", (d) => delete d.items.find((i) => !i.head).index);
 mutate("a contact without a name", "contacts", (d) => delete d.items[0].name);
 mutate("a contact whose mails are one text", "contacts", (d) => (d.items[0].emails = "a@example.org"));
 mutate("a contact whose id is no id", "contacts", (d) => (d.items[0].id = "anna"));
