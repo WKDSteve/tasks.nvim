@@ -1594,7 +1594,8 @@ function M.task_new_form(given)
           local with_assets = picked == 2 or with_screenshot
           -- order= is no field of the form: it goes on as it was typed on the command line (after, plan, phase, due
           -- and start are in the form, typed there or put in by the command line)
-          local carried = { order = given.order, model = given.model, root = given.root }
+          -- `root`, not `given.root`: the form showed the areas of this vault, whatever is current at the submit
+          local carried = { order = given.order, model = given.model, root = root }
           local opts = vim.tbl_extend("force", carried, values.opts, { folder = with_assets })
           -- The range ref is typed into the form as text, and a text field cannot hold a comma (`a,b.lua:5`): when the
           -- user left the line alone, the ref goes on as the list it is.
@@ -1721,7 +1722,7 @@ function M.task_new_form(given)
             if with_screenshot then
               -- After the task is open: the link lands in it, at the cursor. A task without a screenshot stays
               -- (it is made, only the attachment failed, and `M.attach_screenshot` says so).
-              M.attach_screenshot(res.id)
+              M.attach_screenshot(res.id, { root = root })
             elseif with_assets then
               local assets = vim.fs.dirname(res.path) .. "/" .. mutate.ASSETS_DIR
               local made, merr = fsio.mkdirp(assets)
@@ -1736,7 +1737,7 @@ function M.task_new_form(given)
             if given.on_created then
               given.on_created(ids)
             end
-          end)
+          end, { root = root })
         end
       )
     end,
@@ -1750,14 +1751,15 @@ end
 ---@param doc table|nil  the document of `code_ref.capture`
 ---@param items { area: string, id: string, path: string }[]
 ---@param done fun()
----@param deps? { confirm?: fun(msg: string, label: string, cb: fun(yes: boolean)) }
+---`deps.root`: the vault the tasks were created in (a form filled from a draft may outlive a vault switch).
+---@param deps? { confirm?: fun(msg: string, label: string, cb: fun(yes: boolean)), root?: string }
 function M.write_code_refs(doc, items, done, deps)
   if not doc or #items == 0 then
     done()
     return
   end
   local code_ref = require("tasks_nvim.code_ref")
-  local root = vault.root()
+  local root = deps and deps.root or vault.root()
   local private = {}
   local any_private = false
   for i, item in ipairs(items) do
@@ -3212,7 +3214,7 @@ end
 ---has answered. A newer clipboard attach to the same task drops an older one still waiting, before it wrote anything;
 ---`opts.cancelled` drops it too (a dashboard that was closed). The vault is the one of the call.
 ---@param id string  # `<area>/<slug>`
----@param opts? { cancelled?: fun(): boolean, hold?: fun(write: fun()) }  # as in `attach_source`
+---@param opts? { cancelled?: fun(): boolean, hold?: fun(write: fun()), root?: string }  # as in `attach_source`
 ---@param on_done? fun(res: table|nil, dropped: boolean)  # the result of `attach_source.attach`; nil: nothing attached
 function M.attach_screenshot(id, opts, on_done)
   opts = opts or {}
@@ -3220,10 +3222,11 @@ function M.attach_screenshot(id, opts, on_done)
   local source = require("tasks_nvim.attach_source")
   -- `M.attach_opts`: the seam of the specs (a fake clipboard, a folder, the clock).
   local base = M.attach_opts or {}
-  local before = scan.find(id)
+  local root = base.root or opts.root or vault.root()
+  local before = scan.find(id, { root = root })
   local superseded = next_clipboard_attach(id)
   local asked = vim.tbl_extend("force", base, {
-    root = base.root or vault.root(),
+    root = root,
     hold = opts.hold,
     cancelled = function()
       return superseded() or (opts.cancelled ~= nil and opts.cancelled())
@@ -4156,8 +4159,9 @@ end
 ---@param job table The job of ai-desktop (`GET /jobs/<id>`).
 ---@param confirm_fn Tasks.AgentConfirm
 ---@param asked Tasks.Asked
+---@param root string The vault the job was asked in: the answer is written there, whatever is current by then.
 ---@param create? fun(area: string, opts: table): table|nil, string|nil A stand-in for `mutate.new` (specs).
-local function review_came_back(task, job, confirm_fn, asked, create)
+local function review_came_back(task, job, confirm_fn, asked, root, create)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4191,7 +4195,7 @@ local function review_came_back(task, job, confirm_fn, asked, create)
         return
       end
       write_door_prewarm()
-      local ok, err = review.adopt(task.id, block)
+      local ok, err = review.adopt(task.id, block, { root = root })
       if not ok then
         notify.error("agent: " .. tostring(err))
         return
@@ -4216,6 +4220,7 @@ local function review_came_back(task, job, confirm_fn, asked, create)
             title = follow.title,
             summary = follow.summary,
             kind = "task",
+            root = root,
           })
           if not made then
             notify.error("agent: the follow-up task was not created: " .. tostring(merr))
@@ -4237,7 +4242,8 @@ end
 ---@param job table The job of ai-desktop (`GET /jobs/<id>`).
 ---@param confirm_fn Tasks.AgentConfirm
 ---@param asked Tasks.Asked
-local function handoff_came_back(task, job, confirm_fn, asked)
+---@param root string The vault the job was asked in.
+local function handoff_came_back(task, job, confirm_fn, asked, root)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4273,7 +4279,7 @@ local function handoff_came_back(task, job, confirm_fn, asked)
         return
       end
       write_door_prewarm()
-      local ok, err = review.write(task.id, { block })
+      local ok, err = review.write(task.id, { block }, { root = root })
       if not ok then
         notify.error("agent: " .. tostring(err))
         return
@@ -4291,7 +4297,8 @@ end
 ---@param job table The job of ai-desktop.
 ---@param confirm_fn Tasks.AgentConfirm
 ---@param asked Tasks.Asked
-local function decision_came_back(task, job, confirm_fn, asked)
+---@param root string The vault the job was asked in.
+local function decision_came_back(task, job, confirm_fn, asked, root)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4330,7 +4337,7 @@ local function decision_came_back(task, job, confirm_fn, asked)
       end
       local blocks, added = review.decision_blocks(fsio.read(task.path) or "", parts)
       write_door_prewarm()
-      local wrote, err = review.write(task.id, blocks)
+      local wrote, err = review.write(task.id, blocks, { root = root })
       if not wrote then
         notify.error("agent: " .. tostring(err))
         return
@@ -4516,7 +4523,7 @@ local function split_create(buf, confirm_fn, deps)
     return
   end
   table.sort(ticked)
-  local plan = plans.find(state.plan)
+  local plan = plans.find(state.plan, { root = state.root })
   if not plan then
     notify.error("agent: the plan " .. state.plan .. " is gone")
     return
@@ -4584,6 +4591,7 @@ local function split_create(buf, confirm_fn, deps)
           summary = d.summary,
           after = #after > 0 and after or nil,
           body = draft_body(d, state.plan, state.job, state.german),
+          root = state.root,
         })
         if not res then
           refused[#refused + 1] = ("draft %d (%s): %s"):format(n, d.title, tostring(err))
@@ -4592,7 +4600,11 @@ local function split_create(buf, confirm_fn, deps)
           created[#created + 1] = res.id
           local blocked = draft_ids(d.blocked_by, n, "blocked_by")
           if #blocked > 0 then
-            local ok, serr = (deps.set or mutate.set)(res.id, { blocked_by = blocked })
+            local ok, serr = (deps.set or mutate.set)(
+              res.id,
+              { blocked_by = blocked },
+              { root = state.root }
+            )
             if not ok then
               refused[#refused + 1] = ("draft %d: created as %s, but its blocked_by was refused: %s"):format(
                 n,
@@ -4647,7 +4659,11 @@ local function split_create(buf, confirm_fn, deps)
           if add then
             local order = vim.deepcopy(plan.phase_order or {})
             vim.list_extend(order, new_phases)
-            local ok, perr = (deps.plan_set or plans.set)(state.plan, { phase_order = order })
+            local ok, perr = (deps.plan_set or plans.set)(
+              state.plan,
+              { phase_order = order },
+              { root = state.root }
+            )
             if not ok then
               notify.error("agent: the phases were not added: " .. tostring(perr))
               create_all(false)
@@ -4668,7 +4684,7 @@ end
 ---@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
 ---@param asked Tasks.Asked
 ---@param deps table
-local function split_came_back(plan, job, confirm_fn, asked, deps)
+local function split_came_back(plan, job, confirm_fn, asked, root, deps)
   local review = require("tasks_nvim.review")
   if job.status ~= "done" then
     notify.error(
@@ -4699,6 +4715,7 @@ local function split_came_back(plan, job, confirm_fn, asked, deps)
     plan = plan.id,
     job = job.id,
     drafts = parsed.drafts,
+    root = root,
     german = text:find("## Ziel", 1, true) ~= nil or text:find("## Leitlinien", 1, true) ~= nil,
   }
   local group = vim.api.nvim_create_augroup("tasks_split_" .. buf, { clear = true })
@@ -4881,13 +4898,13 @@ function M.task_agent(ctx, deps)
             confirm.yesno(msg, label, cb, not (is_split or picked) and { unprompted = true } or nil)
           end
         if is_split then
-          split_came_back(task, job, confirm_fn, asked, deps)
+          split_came_back(task, job, confirm_fn, asked, root, deps)
         elseif is_decision then
-          decision_came_back(task, job, confirm_fn, asked)
+          decision_came_back(task, job, confirm_fn, asked, root)
         elseif is_run then
-          handoff_came_back(task, job, confirm_fn, asked)
+          handoff_came_back(task, job, confirm_fn, asked, root)
         else
-          review_came_back(task, job, confirm_fn, asked, deps.create)
+          review_came_back(task, job, confirm_fn, asked, root, deps.create)
         end
       end)
     end)

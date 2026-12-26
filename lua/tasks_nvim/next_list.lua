@@ -137,11 +137,11 @@ function M.lines(pick)
       "a list to send needs a pick made for sending"
     )
     local facts = {}
-    if t.effort then
-      facts[#facts + 1] = t.effort
-    end
-    if t.model then
-      facts[#facts + 1] = t.model
+    for _, value in ipairs({ t.effort or false, t.model or false }) do
+      -- `model:` is any one word: it may name a private area or a machine as a title does
+      if value and not machine.private_text(value, plain(value)) then
+        facts[#facts + 1] = value
+      end
     end
     for _, system in ipairs(require("tasks_nvim.machine_rights").needs(t)) do
       facts[#facts + 1] = "needs " .. system

@@ -353,6 +353,8 @@ return function(H)
   -- without its link the title reads as the private name
   task("takt/split-by-a-link", { title = "'Like sec[ret](x) does'" })
   task("takt/body-names-it", { title = "Harmless body" }, "Seen in secret.nvim/hidden.")
+  -- `model:` is any one word, so it is asked about like a title
+  task("takt/model-names-it", { title = "Harmless model", model = "secret.nvim", effort = "XS" })
   task("takt/all-of-it", { title = "Do it for ALL plugins", summary = "All of them" })
   for _, machine in ipairs({ "box1", "desk", "office" }) do
     local list = run("next", "--machine=" .. machine, "--format=list", "--n=50")
@@ -380,6 +382,11 @@ return function(H)
     has(list.err, "private_text")
     lacks(list.out, "left out")
   end
+  has(
+    run("next", "--machine=desk", "--format=list", "--n=50").out,
+    "`takt/model-names-it` Harmless model (XS)",
+    "the task stays, its model does not"
+  )
   local list = run("next", "--machine=box1", "--format=list", "--n=50").out
   eq(vim.split(list, "\n")[1], "# Next tasks for Testbox")
   has(list, "1. `takt/for-linux` Task for-linux (XS, sonnet, needs linux)")

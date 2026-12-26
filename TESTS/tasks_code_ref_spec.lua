@@ -471,6 +471,41 @@ return function(H)
     local fc = vim.fn.glob(vault.root() .. "/lib.nvim/ROADMAP/tasks/form-cleared*.md", false, true)
     eq(#fc, 1)
     ok(not slurp(fc[1]):find("code-ref", 1, true), "a cleared ref line: no block")
+
+    -- the vault is switched between the form and its submit: the task, the private question and the screenshot stay
+    -- with the vault of the form
+    local home = vault.root()
+    local other = H.tmpdir() .. "/other-vault"
+    vim.fn.mkdir(other .. "/lib.nvim/ROADMAP/tasks", "p")
+    config.merge({ new = { private_areas = {}, private_vaults = { vim.fs.basename(home) } } })
+    captured = nil
+    cmd.form_open = function(spec)
+      captured = spec
+    end
+    select_task(nil, nil)
+    cmd.form_open = nil
+    app.after_new = function() end
+    local shot
+    local attach = cmd.attach_screenshot
+    cmd.attach_screenshot = function(id, opts)
+      shot = { id = id, root = opts and opts.root }
+    end
+    confirm.choose = function(_, _, cb)
+      cb(3)
+    end
+    asked, answer = nil, false
+    vault.set_root(other)
+    captured.on_submit(
+      { area = "lib.nvim", opts = { title = "Form switched", refs = "lua/a.lua:2-3" } },
+      nil
+    )
+    vault.set_root(home)
+    cmd.attach_screenshot = attach
+    ok(asked, "the vault of the form is private: asked")
+    local sw = vim.fn.glob(home .. "/lib.nvim/ROADMAP/tasks/form-switched/*.md", false, true)
+    eq(#sw, 1, "created in the vault of the form")
+    eq(vim.json.decode(code_ref.blocks(slurp(sw[1]))[1]).excerpt, nil, "a no writes no excerpt")
+    eq(shot, { id = "lib.nvim/form-switched", root = home }, "the screenshot goes there too")
   end)
 
   confirm.yesno, confirm.choose, app.after_new, vim.notify =

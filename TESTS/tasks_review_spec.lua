@@ -211,8 +211,28 @@ return function(H)
     eq(count, 1, "one section")
     eq(created, {
       area = "lib.nvim",
-      opts = { title = "Document it", summary = "The README names it.", kind = "task" },
+      opts = { title = "Document it", summary = "The README names it.", kind = "task", root = root },
     })
+
+    -- The vault is switched while the job runs: the answer is still written into the vault it was asked in.
+    do
+      H.write(backlog, before)
+      local d = deps({ true, true })
+      local elsewhere = H.tmpdir() .. "/elsewhere"
+      vim.fn.mkdir(elsewhere, "p")
+      local watched = d.watch
+      d.watch = function(port, job_id, on_end)
+        require("tasks_nvim.vault").set_root(elsewhere)
+        watched(port, job_id, on_end)
+      end
+      cmd.task_agent(
+        { args = { id = "lib.nvim/old" }, kv = { kind = "review-done" }, flags = {}, rest = {} },
+        d
+      )
+      require("tasks_nvim.vault").set_root(root)
+      has(H.read(backlog), "\n## Prüfung\n", "written into the vault of the request")
+      eq(created.opts.root, root, "the follow-up too")
+    end
     ok(said("created lib.nvim/document-it"))
 
     -- A finished task is only reviewed.

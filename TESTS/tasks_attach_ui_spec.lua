@@ -89,6 +89,26 @@ return function(H)
   end
 
   local ok_run, err = pcall(function()
+    -- ── `opts.root` names the vault, not the current one ──
+    do
+      local t = new_task("Root of the draft")
+      seam(PNG)
+      cmd.attach_opts.root = nil
+      local elsewhere = H.tmpdir() .. "/elsewhere"
+      vim.fn.mkdir(elsewhere, "p")
+      local before_root = require("tasks_nvim.vault").root()
+      require("tasks_nvim.vault").set_root(elsewhere)
+      local got, answers = nil, 0
+      cmd.attach_screenshot(t.id, { root = root }, function(r)
+        got, answers = r, answers + 1
+      end)
+      vim.wait(2000, function()
+        return answers > 0
+      end, 5)
+      require("tasks_nvim.vault").set_root(before_root)
+      ok(got, "attached in the named vault")
+    end
+
     -- ── the clipboard image is attached, and the task becomes a folder task ──
     local t1 = new_task("From the clipboard")
     seam(PNG)

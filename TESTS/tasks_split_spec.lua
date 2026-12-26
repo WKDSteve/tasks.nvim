@@ -241,6 +241,27 @@ return function(H)
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
     vim.cmd("write")
     eq(require("tasks_nvim.scan").find("lib.nvim/declined"), nil)
+
+    -- The vault is switched before :w: the drafts are created in the vault the split was asked in.
+    pcall(vim.cmd, "silent! %bwipeout!")
+    split(deps({ true, true }, { tasks = { draft({ title = "Stays home", phase = "later" }) } }))
+    buf = vim.api.nvim_get_current_buf()
+    lines = vim.api.nvim_buf_get_lines(buf, 0, -1, false)
+    for i, line in ipairs(lines) do
+      lines[i] = line:gsub("^%- %[ %]", "- [x]", 1)
+    end
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+    local elsewhere = H.tmpdir() .. "/elsewhere"
+    vim.fn.mkdir(elsewhere, "p")
+    require("tasks_nvim.vault").set_root(elsewhere)
+    vim.cmd("write")
+    require("tasks_nvim.vault").set_root(root)
+    ok(require("tasks_nvim.scan").find("lib.nvim/stays-home"), "created where it was asked")
+    has(
+      table.concat(require("tasks_nvim.plans").find(plan_id).phase_order, ","),
+      "later",
+      "the phase too"
+    )
   end)
   vim.notify = orig_notify
   pcall(vim.cmd, "silent! %bwipeout!")

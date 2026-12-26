@@ -52,8 +52,9 @@ M.MAX_TEXT = 64 * 1024
 ---@field dropped string[]
 
 -- Code points refused besides C0 and DEL (the rule of ai-desktop's tools/check-control-chars.py): C1, soft hyphen,
--- zero-width and bidirectional controls, line and paragraph separators, word joiners, the byte order mark. Not U+200D:
--- it joins emoji, and one of them must not cost the whole draft.
+-- zero-width and bidirectional controls, line and paragraph separators, word joiners, the byte order mark, the
+-- Arabic letter mark, the Mongolian vowel separator and the tag characters (they spell text nobody sees; the price is
+-- that a subdivision flag emoji is refused). Not U+200D: it joins emoji, and one of them must not cost the whole draft.
 local function invisible(cp)
   return (cp >= 0x80 and cp <= 0x9F)
     or cp == 0xAD
@@ -62,6 +63,9 @@ local function invisible(cp)
     or (cp >= 0x2060 and cp <= 0x2064)
     or (cp >= 0x2066 and cp <= 0x2069)
     or cp == 0xFEFF
+    or cp == 0x061C
+    or cp == 0x180E
+    or (cp >= 0xE0000 and cp <= 0xE007F)
 end
 
 ---What is wrong with a text of a model, or nil. `multiline` allows line feed, carriage return and tab.
