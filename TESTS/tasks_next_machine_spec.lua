@@ -345,6 +345,11 @@ return function(H)
   task("takt/summary-names-it", { title = "Harmless too", summary = "As in secret.nvim/hidden" })
   task("takt/has-an-address", { title = "Reach 192.0.2.7:5555 over adb" })
   task("takt/summary-has-one", { title = "Harmless number", summary = "The box is 192.0.2.7" })
+  task("takt/has-a-drive-path", { title = "'Look into C:\\Users\\someone\\notes'" })
+  task("takt/has-a-drive-slash", { title = "'Clone to e:/repos/thing'" })
+  task("takt/has-a-share", { title = "'Copy from \\\\filer\\team\\x'" })
+  task("takt/has-a-home", { title = "'Read /home/someone/.profile'" })
+  task("takt/has-a-mac-home", { title = "'Read /Users/someone/Library'" })
   -- without its link the title reads as the private name
   task("takt/split-by-a-link", { title = "'Like sec[ret](x) does'" })
   task("takt/body-names-it", { title = "Harmless body" }, "Seen in secret.nvim/hidden.")
@@ -362,6 +367,9 @@ return function(H)
       "192%.0",
       "https?:",
       "%]%(",
+      "someone",
+      "repos/thing",
+      "filer",
     }) do
       eq(low:find(word), nil, machine .. " may not get: " .. word .. "\n" .. list.out)
     end

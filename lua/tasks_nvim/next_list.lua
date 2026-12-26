@@ -7,6 +7,7 @@
 ---  - a summary that names one is left out, the task stays;
 ---  - the host names of your machines (`names` in the file) are kept back the same way: the list says labels only;
 ---  - so is an IPv4 address (a version number of four parts counts as one);
+---  - and a path of a machine: a drive letter, a UNC share, `/home/<name>` or `/Users/<name>`;
 ---  - no body, no path, no link, no other id, and not how many tasks are missing or why.
 ---
 --- "Names an area" is asked generously: the words of the name in any case and with any punctuation between them
@@ -33,7 +34,27 @@ local function words(text)
   return " " .. text:lower():gsub("[^%w]+", " ") .. " "
 end
 
----Whether a text names an area that is not public, one of the machines by its host name, or an IPv4 address.
+-- What a path of a machine looks like: it names the account or the layout of the disks.
+local LOCAL_PATHS = {
+  "%f[%a]%a:[\\/]", -- C:\ and e:/, not the ':/' of a URL scheme
+  "\\\\[%w_.$-]+\\", -- \\server\
+  "/home/[^/%s]",
+  "/Users/[^/%s]",
+}
+
+---@param text string
+---@return boolean
+local function local_path(text)
+  for _, pattern in ipairs(LOCAL_PATHS) do
+    if text:find(pattern) then
+      return true
+    end
+  end
+  return false
+end
+
+---Whether a text names an area that is not public, one of the machines by its host name, an IPv4 address or a path of a
+---machine.
 ---@param file Tasks.MachineFile
 ---@param areas string[]  # The areas of the vault.
 ---@return fun(...: string|nil): boolean
@@ -69,7 +90,11 @@ function M.private_text(file, areas)
     for i = 1, select("#", ...) do
       local text = select(i, ...)
       if type(text) == "string" then
-        if text:find("%d+%.%d+%.%d+%.%d+") or shared and text:find(M.SHARED .. "/", 1, true) then
+        if
+          text:find("%d+%.%d+%.%d+%.%d+")
+          or local_path(text)
+          or shared and text:find(M.SHARED .. "/", 1, true)
+        then
           return true
         end
         local folded = words(text)

@@ -1668,7 +1668,8 @@ into a file of your own, outside the vault: `$TASKS_MACHINES_FILE`, else `$XDG_C
 
 **A list to send: `--format=list`.** Markdown for a machine without the vault: id, title, effort, model and summary of each
 task, no body, no link. Nothing private is in it, whatever the machine may have: no task of a private area, none whose title
-or slug names a private area, a machine by its host name or an IPv4 address (`private_text`), no summary that does. Such
+or slug names a private area, a machine by its host name, an IPv4 address or a local path (a drive letter,
+a UNC share, `/home/`, `/Users/`; `private_text`), no summary that does. Such
 names are looked for in any case and spelling, so an area called like a common word costs harmless tasks until it is public.
 What was left out is said on stderr only, and `--why` is refused here.
 
