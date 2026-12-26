@@ -4397,7 +4397,7 @@ export interface ActivityRow {
   effort_days_new: number;
   new_without_effort: number;
   /**
-   * The commits of the vault in the row, by the day of each commit on the clock of the machine of the engine (capability `activity_commits`): in every row and `total` with `commits: true`, in `total` with `by: session`; absent otherwise and when there is no history to read.
+   * The commits of the vault in the row, by the day of each commit on the clock of the machine of the engine (capability `activity_commits`): in every row and `total` with `commits: true`, in `total` with `by: session` (with the `commit_times` of the caller); absent otherwise and when there is no history to read.
    */
   commits?: number;
   /**

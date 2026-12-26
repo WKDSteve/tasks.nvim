@@ -67,6 +67,7 @@ M.ENGINE_VERSION = "0.1.0-dev"
 M.CAPABILITIES = {
   "activity",
   "activity_commits",
+  "activity_extra_commits",
   "activity_session_ids",
   "activity_sessions",
   "add_steps",
@@ -3695,7 +3696,10 @@ end
 ---made and finished (`created_ids`, `finished_ids`, capability `activity_session_ids`).
 ---`commits` (capability `activity_commits`): the commits of the vault per row and in `total`, by the day of each commit.
 ---With `by = "session"` `total` has them anyway; for days and weeks they are asked for, as they cost a `git log`.
----@param params? { area?: string, since?: string, until?: string, by?: string, gap?: integer, commits?: boolean }
+---`commit_times` (capability `activity_extra_commits`, `by = "session"` only): commit times of the caller, epoch
+---seconds, of the code repositories say. They count in `sessions` and `total.commits` like commits of the vault, but
+---name no task, and `area` does not narrow them: the caller hands in those that belong to what it asks for.
+---@param params? { area?: string, since?: string, until?: string, by?: string, gap?: integer, commits?: boolean, commit_times?: integer[] }
 ---@param opts? { root?: string, today?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -3728,6 +3732,26 @@ function M.activity(params, opts)
         ),
         retryable = false,
       }
+  end
+  local times = params.commit_times
+  if times ~= nil then
+    local bad = by ~= "session" or type(times) ~= "table" or #times > sessions.MAX_COMMITS
+    for _, at in ipairs(bad and {} or times) do
+      if type(at) ~= "number" or at % 1 ~= 0 or at < 0 or at > sessions.MAX_TIME then
+        bad = true
+        break
+      end
+    end
+    if bad then
+      return nil,
+        {
+          code = "invalid_argument",
+          message = ("commit_times is for by=session: at most %d times in epoch seconds"):format(
+            sessions.MAX_COMMITS
+          ),
+          retryable = false,
+        }
+    end
   end
   local on, on_err = machine_set(params.machine)
   if on and by == "session" then
@@ -3796,8 +3820,9 @@ function M.activity(params, opts)
       local commits, info =
         sessions.read(root, since, { times_only = by ~= "session" and area_set == nil })
       doc.truncated = commits ~= nil and info
+      local extra = times and sessions.extra(times, since)
       if commits then
-        sessions.by_rows(commits, vim.list_extend({ result.total }, rows), area_set)
+        sessions.by_rows(commits, vim.list_extend({ result.total }, rows), area_set, extra)
       else
         doc.unavailable = info
       end
@@ -3806,7 +3831,7 @@ function M.activity(params, opts)
         local list = commits
             and sessions.group(
               commits,
-              { gap = doc.gap, since = since, ["until"] = until_, areas = area_set }
+              { gap = doc.gap, since = since, ["until"] = until_, areas = area_set, extra = extra }
             )
           or {}
         doc.sessions = json.memo(vim.tbl_map(json.object, list))

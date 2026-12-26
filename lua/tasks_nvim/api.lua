@@ -238,6 +238,7 @@ local methods = {
       by = "string",
       gap = "integer",
       commits = "boolean",
+      commit_times = "integer_list",
       machine = "string_list",
     },
     run = function(params, opts)
@@ -626,6 +627,19 @@ local methods = {
 local api = api_mod.make({
   doc = contract.doc,
   methods = methods,
+  types = {
+    integer_list = function(value)
+      if type(value) ~= "table" or not vim.islist(value) then
+        return false
+      end
+      for _, v in ipairs(value) do
+        if type(v) ~= "number" or v % 1 ~= 0 then
+          return false
+        end
+      end
+      return true
+    end,
+  },
   engine_opts = { "root", "today", "time", "repos_dir" },
   patterns = contract.ERROR_PATTERNS,
   root_of = function(engine_opts, opts)

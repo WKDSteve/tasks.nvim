@@ -122,6 +122,48 @@ return function(H)
     }, "\n"),
     "an area: only the commits that touch it"
   )
+  -- commit times of the caller (the code repositories): they make and lengthen sessions, and name no task
+  local function epoch(minutes)
+    return base + minutes * 60
+  end
+  -- at 100 it closes the gap between 80 and 141; at 1500 it is a session of its own; the last is long before
+  local given = { epoch(100), epoch(1500), epoch(-30 * 24 * 60) }
+  local more = call(vim.tbl_extend("force", window, { commit_times = given }))
+  eq(
+    rows(more),
+    table.concat({
+      ("%s %s 5 2 1"):format(at(0), at(141)),
+      ("%s %s 1 1 0"):format(at(1000), at(1000)),
+      ("%s %s 1 0 0"):format(at(1500), at(1500)),
+    }, "\n"),
+    "given times join the sessions of the vault; made and finished stay the vault's"
+  )
+  eq(more.total.commits, 7, "they are counted, the one before the window is not")
+  eq(more.total.created, doc.total.created, "the sum of the files is untouched")
+  eq(
+    rows(call(vim.tbl_extend("force", window, { area = "other", commit_times = { epoch(1500) } }))),
+    table.concat({
+      ("%s %s 1 0 0"):format(at(141), at(141)),
+      ("%s %s 1 1 0"):format(at(1000), at(1000)),
+      ("%s %s 1 0 0"):format(at(1500), at(1500)),
+    }, "\n"),
+    "an area does not narrow them: the caller chose them"
+  )
+  eq(
+    #call(vim.tbl_extend("force", window, { commit_times = {} })).sessions,
+    #doc.sessions,
+    "an empty list changes nothing"
+  )
+  for what, params in pairs({
+    ["only by=session"] = { since = "2026-03-01", commit_times = { epoch(0) } },
+    ["not a fraction"] = vim.tbl_extend("force", window, { commit_times = { 1.5 } }),
+    ["not a text"] = vim.tbl_extend("force", window, { commit_times = { "1" } }),
+    ["not negative"] = vim.tbl_extend("force", window, { commit_times = { -1 } }),
+    ["not beyond the calendar"] = vim.tbl_extend("force", window, { commit_times = { 1e15 } }),
+  }) do
+    local _, refused = call(params)
+    has(refused, "invalid_argument", what)
+  end
   -- commits per day: by the day of the commit, also where a session runs over midnight
   local days = { since = "2026-03-01", ["until"] = "2026-03-04", commits = true }
   local function per_row(params)

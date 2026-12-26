@@ -2,6 +2,7 @@
   "capabilities": [
     "activity",
     "activity_commits",
+    "activity_extra_commits",
     "activity_session_ids",
     "activity_sessions",
     "add_steps",

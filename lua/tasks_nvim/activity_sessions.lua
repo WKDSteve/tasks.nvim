@@ -8,7 +8,11 @@
 --- no file of the vault is read. The commits of a day or a week (`by_rows`) are counted by the day of each commit, so
 --- they add up over midnight, where a session does not.
 ---
---- Not its job: the figures per day (`activity`), the code repositories, the contract document (`contract.activity`).
+--- A caller may hand in further commit times (those of the code repositories, say): they make and lengthen sessions and
+--- are counted, but name no task, so what was made and finished stays what the vault says.
+---
+--- Not its job: the figures per day (`activity`), reading the code repositories, the contract document
+--- (`contract.activity`).
 
 local git_cmd = require("tasks_nvim.git_cmd")
 local proc = require("tasks_nvim.proc")
@@ -21,6 +25,8 @@ M.GAP_MIN = 30
 M.GAP_MAX = 240
 ---The most commits read; the newest are kept.
 M.MAX_COMMITS = 20000
+---The largest commit time taken from a caller (the year 9999): `os.date` refuses what is far beyond.
+M.MAX_TIME = 253402214400
 M.TIMEOUT_MS = 20000
 ---The most ids a session names in each of its two lists; its counts are never cut.
 M.MAX_IDS = 200
@@ -195,13 +201,29 @@ local function within(commits, areas)
   return list
 end
 
+---The commit times of a caller as commits without files, from the same day on as the history of the vault is read.
+---@param times integer[]
+---@param since string
+---@return Tasks.SessionCommit[]
+function M.extra(times, since)
+  local from = require("tasks_nvim.model").add_days(since, -LEAD_DAYS) or since
+  local out = {}
+  for _, at in ipairs(times) do
+    if os.date("%Y-%m-%d", at) >= from then
+      out[#out + 1] = { at = at, files = {} }
+    end
+  end
+  return out
+end
+
 ---Write into each row (`start`, `end`: days, both included) how many commits its days have (the clock of this machine).
 ---@param commits Tasks.SessionCommit[]
 ---@param rows table[]
 ---@param areas? table<string, boolean>
-function M.by_rows(commits, rows, areas)
+---@param extra? Tasks.SessionCommit[]  # of a caller (`extra`): counted whatever `areas` says, they have no files
+function M.by_rows(commits, rows, areas, extra)
   local per_day = {}
-  for _, c in ipairs(within(commits, areas)) do
+  for _, c in ipairs(vim.list_extend(within(commits, areas), extra or {})) do
     local day = os.date("%Y-%m-%d", c.at) --[[@as string]]
     per_day[day] = (per_day[day] or 0) + 1
   end
@@ -217,10 +239,10 @@ end
 
 ---The sessions of the commits that began between `since` and `until`, oldest first.
 ---@param commits Tasks.SessionCommit[]
----@param opts { gap: integer, since: string, ["until"]: string, areas?: table<string, boolean> }
+---@param opts { gap: integer, since: string, ["until"]: string, areas?: table<string, boolean>, extra?: Tasks.SessionCommit[] }
 ---@return Tasks.Session[]
 function M.group(commits, opts)
-  local list = within(commits, opts.areas)
+  local list = vim.list_extend(within(commits, opts.areas), opts.extra or {})
   table.sort(list, function(a, b)
     return a.at < b.at
   end)

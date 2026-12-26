@@ -206,6 +206,7 @@ return function(H)
     "relinked",
     "task_assets",
     "activity_commits",
+    "activity_extra_commits",
     "activity_session_ids",
     "activity_sessions",
     "board_external",
