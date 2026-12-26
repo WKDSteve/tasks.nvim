@@ -50,6 +50,11 @@ return function(H)
 
   eq(entry().checked_on, nil, "without a history nothing is said")
 
+  local function rev()
+    return vim.json.decode(doc("snapshot", vim.empty_dict())).rev
+  end
+  local before = rev()
+
   write("metrics.1.jsonl", { line({ sha = A, host = "alpha-pc" }) })
   write("metrics.jsonl", {
     "not json ci-commit",
@@ -63,7 +68,10 @@ return function(H)
     line({ sha = C, host = "other-sha-pc" }),
     line({ sha = B, host = "192.168.1.5" }),
   })
+  eq(entry().checked_on, nil, "the files are looked at once a second at most")
+  checked.reset()
   eq(entry().checked_on, { "alpha-pc", "pool-pi", "quick-pc" })
+  ok(rev() ~= before, "a new check is a new revision, though the vault is the same")
   eq(checked.of({ "lib.nvim@" .. C:sub(1, 6) }), nil, "six digits name no commit")
 
   local out = {}

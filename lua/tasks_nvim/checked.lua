@@ -19,7 +19,13 @@ M.FILE_ENV = "TESTING_METRICS_FILE"
 local KINDS = { ["ci-commit"] = true, ["ci-commit-quick"] = true }
 local VERDICTS = { clean = true, ["known-red"] = true, flaky = true, regression = true }
 
----@type { stamp: string, index: table<string, { sha: string, name: string }[]> }|nil
+---How long a read history is taken as current without looking at its files: a document asks for every task.
+local FRESH_MS = 1000
+
+---`index[repo][first seven digits]` are the checked commits that begin so.
+---@alias Tasks.CheckedIndex table<string, table<string, { sha: string, name: string }[]>>
+
+---@type { stamp: string, looked: number, index: Tasks.CheckedIndex }|nil
 local cache
 
 ---@param getenv fun(name: string): string|nil
@@ -42,7 +48,7 @@ local function history_file(getenv)
   return nil
 end
 
----@param index table<string, { sha: string, name: string }[]>
+---@param index Tasks.CheckedIndex
 ---@param path string
 local function read(index, path)
   local fh = io.open(path, "rb")
@@ -62,9 +68,12 @@ local function read(index, path)
       then
         local name = machines.name(e.machine) or machines.name(e.host)
         if name then
-          local repo = e.repo:lower()
-          index[repo] = index[repo] or {}
-          table.insert(index[repo], { sha = e.sha:lower(), name = name })
+          local repo, sha = e.repo:lower(), e.sha:lower()
+          local by_start = index[repo] or {}
+          index[repo] = by_start
+          local start = sha:sub(1, 7)
+          by_start[start] = by_start[start] or {}
+          table.insert(by_start[start], { sha = sha, name = name })
         end
       end
     end
@@ -72,10 +81,19 @@ local function read(index, path)
   fh:close()
 end
 
----The checked commits by repository, read again only when a file changed.
+---Forget what was read: the next call looks at the files again.
+function M.reset()
+  cache = nil
+end
+
+---The checked commits, read again only when a file changed; the files are looked at once a second at most.
 ---@param getenv? fun(name: string): string|nil
----@return table<string, { sha: string, name: string }[]>
+---@return Tasks.CheckedIndex
 function M.history(getenv)
+  local now = (vim.uv or vim.loop).hrtime() / 1e6
+  if cache and not getenv and now - cache.looked < FRESH_MS then
+    return cache.index
+  end
   local file = history_file(getenv or os.getenv)
   if not file then
     return {}
@@ -93,8 +111,9 @@ function M.history(getenv)
     if paths[2] ~= paths[1] then
       read(index, paths[2])
     end
-    cache = { stamp = key, index = index }
+    cache = { stamp = key, looked = now, index = index }
   end
+  cache.looked = now
   return cache.index
 end
 
@@ -112,7 +131,8 @@ function M.of(commits)
     local repo, sha = tostring(entry):match("^([^@]+)@(%x+)$")
     if repo and #sha >= 7 then
       sha = sha:lower()
-      for _, run in ipairs(history[repo:lower()] or {}) do
+      local by_start = history[repo:lower()] or {}
+      for _, run in ipairs(by_start[sha:sub(1, 7)] or {}) do
         if run.sha:sub(1, #sha) == sha then
           names[#names + 1] = run.name
         end

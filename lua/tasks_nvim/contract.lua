@@ -1245,6 +1245,10 @@ local function rev_of(view, entries)
   local lines = {}
   for _, e in ipairs(entries) do
     lines[#lines + 1] = e.id .. "\t" .. (e.etag or "")
+    -- not from the vault: a run of testing.nvim that adds a machine is a new revision too
+    if e.checked_on then
+      lines[#lines + 1] = "checked:" .. e.id .. "\t" .. table.concat(e.checked_on, ",")
+    end
   end
   for _, f in ipairs(view.files) do
     lines[#lines + 1] = "plan:" .. f.id .. "\t" .. (file_etag(view, f.path) or "")

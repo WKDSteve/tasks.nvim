@@ -1625,7 +1625,9 @@ contract reads the run history of testing.nvim (`$TESTING_METRICS_FILE`, else `t
 folder, and the `metrics.1.jsonl` it was cut to) on the machine of the engine. A `testing ci commit` run, quick or full,
 counts when it came to a judgement (clean, known-red, flaky, regression); the name is the pool id of a run with `--on`,
 else the host name. A commit rebased after its check has another id and is not found, and what testing.nvim has cut away
-is gone: without a matching line the field is absent.
+is gone: without a matching line the field is absent. The history is looked at once a second at most. A new machine is part
+of the revision (`rev`) of the next document that is built; a reader that only watches the vault for changes shows it after
+the next change there.
 
 <a id="next-machine"></a>
 
