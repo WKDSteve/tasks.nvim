@@ -50,6 +50,8 @@ the version is not tagged yet (the repository is not published).
 
 - `:Tasks new` from a draft or a form and the answers of `:Tasks agent` write into the vault they were asked in, also when
   another vault is current by then; a private vault asks before the excerpt of marked code goes in.
+- `chapters_set` keeps a chapter title longer than 300 characters when its cut form of `tasks.chapters` comes back
+  unchanged; before, the rest of the title was lost.
 - `next --format=list` asks about `effort` and `model` as it asks about a title.
 - A draft of a model may not hold the Arabic letter mark, the Mongolian vowel separator or tag characters.
 - A Markdown file with NUL bytes (half written by a crash or a sync) was changed and finished like any other, which sealed the

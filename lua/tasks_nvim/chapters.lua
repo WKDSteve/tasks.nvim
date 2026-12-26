@@ -363,6 +363,24 @@ end
 
 ---Write the chapters of a recording that is there; an empty list takes the file away (one with notes keeps them). A
 ---chapters file that is there is replaced only on the version read (`if_match`).
+---A title longer than `MAX_TITLE` (a file written by another program) reaches a caller cut (`tasks.chapters`, the same
+---cut as here). Sent back unchanged, the cut stands for the whole title: nobody asked to lose the rest of it.
+---@param list Tasks.Chapter[] The checked chapters of the caller; changed in place.
+---@param before Tasks.Chapter[] What the file holds.
+local function keep_long_titles(list, before)
+  local at, any = {}, {}
+  for _, c in ipairs(before) do
+    if vim.fn.strchars(c.title) > M.MAX_TITLE then
+      local cut = vim.fn.strcharpart(c.title, 0, M.MAX_TITLE - 1) .. "\226\128\166"
+      at[c.start_ms .. " " .. cut] = c.title
+      any[cut] = c.title
+    end
+  end
+  for _, c in ipairs(list) do
+    c.title = at[c.start_ms .. " " .. c.title] or any[c.title] or c.title
+  end
+end
+
 ---@param id string
 ---@param opts { root?: string, asset: string, chapters: any, if_match?: string, dry_run?: boolean }
 ---@return Tasks.ChaptersWritten|nil
@@ -423,6 +441,7 @@ function M.set(id, opts)
         { code = "conflict", actual = actual, expected = opts.if_match }
     end
     local parsed = old and M.parse(old) or { chapters = {}, problems = {}, notes = {} }
+    keep_long_titles(chapters, parsed.chapters)
     result.etag_before = actual
     result.created = old == nil and #chapters > 0
     result.before = #parsed.problems == 0 and parsed.chapters or nil
