@@ -48,6 +48,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `:Tasks new` from a draft or a form and the answers of `:Tasks agent` write into the vault they were asked in, also when
+  another vault is current by then; a private vault asks before the excerpt of marked code goes in.
+- `next --format=list` asks about `effort` and `model` as it asks about a title.
+- A draft of a model may not hold the Arabic letter mark, the Mongolian vowel separator or tag characters.
 - A Markdown file with NUL bytes (half written by a crash or a sync) was changed and finished like any other, which sealed the
   loss. `check` names it (`file-damaged`) and nothing writes over it.
 - A file that changes between the reading and the writing of `set` or a text edit (a sync service holds no lock of ours) is no
