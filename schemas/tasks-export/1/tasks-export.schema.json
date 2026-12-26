@@ -3339,7 +3339,7 @@
         "model": { "$ref": "#/$defs/ModelWord", "description": "`model:` of the file, absent when it has none. Capability `task_model`." },
         "worked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines the task was worked on, oldest first. Absent when nobody wrote it. Capability `machines`." },
         "finished_on": { "$ref": "#/$defs/MachineName", "description": "The machine `done` ran on, which need not be one of `worked_on`. Capability `machines`." },
-        "checked_on": { "$ref": "#/$defs/MachineNames", "description": "Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it." },
+        "checked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines its commits were checked on, from the run history of testing.nvim where the engine reads it; absent without one. Capability `checked_on`." },
         "point": { "$ref": "#/$defs/Point" },
         "xp": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "The XP of a learning task, as written; its learning point counts them after the outcome. Capability `xp`." },
         "id": {
@@ -5989,7 +5989,7 @@
         "model": { "$ref": "#/$defs/ModelWord", "description": "`model:` of the file, absent when it has none. Capability `task_model`." },
         "worked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines the task was worked on, oldest first. Absent when nobody wrote it. Capability `machines`." },
         "finished_on": { "$ref": "#/$defs/MachineName", "description": "The machine `done` ran on, which need not be one of `worked_on`. Capability `machines`." },
-        "checked_on": { "$ref": "#/$defs/MachineNames", "description": "Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it." },
+        "checked_on": { "$ref": "#/$defs/MachineNames", "description": "The machines its commits were checked on, from the run history of testing.nvim where the engine reads it; absent without one. Capability `checked_on`." },
         "point": { "$ref": "#/$defs/Point" },
         "xp": { "type": "integer", "minimum": 0, "maximum": 100000, "description": "The XP of a learning task, as written; its learning point counts them after the outcome. Capability `xp`." },
         "file": { "type": "string" }

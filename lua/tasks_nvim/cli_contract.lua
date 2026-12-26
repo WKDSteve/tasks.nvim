@@ -260,6 +260,7 @@ local function run_show(ctx)
   field("ci", t.ci)
   field("worked_on", t.worked_on)
   field("finished_on", t.finished_on)
+  field("checked_on", t.checked_on)
   field("open_questions", t.open_questions)
   if t.sheets then
     field("sheets", require("tasks_nvim.sheets").describe(t.sheets))

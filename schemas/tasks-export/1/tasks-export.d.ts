@@ -761,7 +761,7 @@ export type MachineNames =
  */
 export type MachineName = string;
 /**
- * Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it.
+ * The machines its commits were checked on, from the run history of testing.nvim where the engine reads it; absent without one. Capability `checked_on`.
  *
  * @minItems 1
  * @maxItems 20
@@ -1847,7 +1847,7 @@ export type MachineNames2 =
       MachineName
     ];
 /**
- * Reserved: the machines its commits were tested on. This engine never writes it; a reader takes it as absent until a capability of its own names it.
+ * The machines its commits were checked on, from the run history of testing.nvim where the engine reads it; absent without one. Capability `checked_on`.
  *
  * @minItems 1
  * @maxItems 20

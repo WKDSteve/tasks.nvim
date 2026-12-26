@@ -1618,7 +1618,14 @@ name, like `none`, is said by `claim`, `done`, `unclaim` and `machines`). It is 
 A finished task counts for every machine of its `worked_on`; without any, for its `finished_on`; without both, it belongs to an
 unknown machine (`none`). `list --done --machine=a,none`, `activity --machine=a` and `tasks machines` follow this rule, as do
 `finished`, `activity` and `machines` of the contract. A task made belongs to no machine: the balance of `activity` stays that
-of all. On which machines the commits were tested is not known here; the contract keeps the name `checked_on` for it.
+of all.
+
+`checked_on` says on which machines the commits of a task (`commits`) were checked. It is never written into a task: the
+contract reads the run history of testing.nvim (`$TESTING_METRICS_FILE`, else `testing/metrics.jsonl` under the user's data
+folder, and the `metrics.1.jsonl` it was cut to) on the machine of the engine. A `testing ci commit` run, quick or full,
+counts when it came to a judgement (clean, known-red, flaky, regression); the name is the pool id of a run with `--on`,
+else the host name. A commit rebased after its check has another id and is not found, and what testing.nvim has cut away
+is gone: without a matching line the field is absent.
 
 <a id="next-machine"></a>
 

@@ -37,6 +37,7 @@ local links = require("tasks_nvim.links")
 local code_places = require("tasks_nvim.code_places")
 local contacts = require("tasks_nvim.contacts")
 local machines = require("tasks_nvim.machines")
+local checked = require("tasks_nvim.checked")
 local meetings = require("tasks_nvim.meetings")
 local model = require("tasks_nvim.model")
 local next_pick = require("tasks_nvim.next_pick")
@@ -80,6 +81,7 @@ M.CAPABILITIES = {
   "chapters",
   "check",
   "check_etag",
+  "checked_on",
   "checklist",
   "checklist_class",
   "checklists",
@@ -600,6 +602,8 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
     -- where it was worked on and finished (capability `machines`); only names, only when the file has them
     worked_on = worked_on(task),
     finished_on = machines.name(task.finished_on),
+    -- where its commits were checked (capability `checked_on`): from the history of testing.nvim, never written
+    checked_on = checked.of(task.commits),
     point = task.point,
     -- the XP of a learning task; only when the file has them (capability `xp`)
     xp = task.xp,
@@ -3385,6 +3389,7 @@ function M.finished(params, opts)
       outcome_reason = t.outcome_reason,
       worked_on = worked_on(t),
       finished_on = machines.name(t.finished_on),
+      checked_on = checked.of(t.commits),
       point = t.point,
       xp = t.xp,
       file = relative(root, t.path) or vim.fs.basename(t.path),
