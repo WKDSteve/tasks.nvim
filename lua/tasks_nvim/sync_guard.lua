@@ -10,8 +10,8 @@
 ---  - clear ones, which nobody gives a task: `x (Ann's conflicted copy 2026-12-25).md`, `x.sync-conflict-….md`,
 ---    `x_conf(1).md`, `x (In Konflikt stehende Kopie …).md`. They count alone, also when the original is gone.
 ---  - ambiguous ones: `x (1).md` and `x-<COMPUTER>.md`. They count only when `x.md` lies beside them AND both files name
----    the same `title` and the same `created`. Whatever is not sure (another title, no title, a file that cannot be
----    read) stays the task it was.
+---    the same `title` and the same `created` (without frontmatter: the same first heading; a report needs no
+---    `created`). Whatever is not sure (another title, no title, a file that cannot be read) stays the file it was.
 ---
 --- What cannot be read safely (`fsio.online_only`) or was cut in half by a sync (`fsio.is_damaged`) is `fsio`'s part.
 
@@ -79,19 +79,29 @@ local function possible_originals(stem)
   return out
 end
 
----The `title` and `created` lines of the frontmatter, as they stand in the file; nil when one is missing.
+---What a file says it is: the `title` and `created` lines of its frontmatter as they stand in it, or, in a file without
+---frontmatter (the generated `TASKS.md` and `README.md`, a report), its first heading. A report needs no `created`.
+---nil when that is missing.
 ---@param path string
 ---@return string|nil
 local function identity(path)
   local text = fsio.read(path)
-  local block = text and fsio.lf(text):match("^\239?\187?\191?%-%-%-\n(.-\n)%-%-%-")
-  if not block then
+  if not text then
     return nil
+  end
+  text = fsio.lf(text):gsub("^\239\187\191", "")
+  local block = text:match("^%-%-%-\n(.-\n)%-%-%-")
+  if not block then
+    if text:match("^%-%-%-\n") then
+      return nil
+    end
+    local heading = fsio.trim(("\n" .. text):match("\n# ([^\n]*)"))
+    return heading ~= "" and "# " .. heading or nil
   end
   block = "\n" .. block
   local title = fsio.trim(block:match("\ntitle:([^\n]*)"))
   local created = fsio.trim(block:match("\ncreated:([^\n]*)"))
-  if title == "" or created == "" then
+  if title == "" or (created == "" and not path:find("/ROADMAP/reports/", 1, true)) then
     return nil
   end
   return title .. "\n" .. created

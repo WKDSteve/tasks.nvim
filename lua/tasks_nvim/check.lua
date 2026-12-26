@@ -2751,7 +2751,10 @@ local function sync_findings(findings, root, names, by_area, finished_by_area)
       local damaged, text = t and t.damaged, nil
       if not t then
         text = fsio.read(p)
-        damaged = text and fsio.is_damaged(text)
+        -- a file that begins with a UTF-16 byte order mark (an attachment) has NUL bytes by its encoding
+        damaged = text
+          and fsio.is_damaged(text)
+          and not (text:match("^\255\254") or text:match("^\254\255"))
       end
       if damaged then
         add(

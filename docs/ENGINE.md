@@ -1973,11 +1973,12 @@ history.
 | Name | Counts as a copy |
 |---|---|
 | `x (Ann's conflicted copy 2026-12-25).md`, `x (In Konflikt stehende Kopie ...).md`, `x.sync-conflict-20261225-101500-ABCDEF1.md`, `x_conf(1).md` | always |
-| `x (1).md`, `x-STEVESPC.md` (the part behind the `-` has a capital letter) | only beside `x.md`, and only when both files name the same `title` and the same `created` |
+| `x (1).md`, `x-STEVESPC.md` (the part behind the `-` has a capital letter) | only beside `x.md`, and only when both files name the same `title` and the same `created` (a file without frontmatter, such as `TASKS.md` or a report: the same first heading; a report needs no `created`) |
 
 Whatever is not certain stays the task it was. A copy is in no list, no `next`, no index and no count; `check` names it. As
 long as it lies beside `x.md`, `set`, notes and steps still work on `x` (the CLI prints a warning), while `done`, moving, renaming,
-reopening, deleting and attaching the first file (which moves the task into a folder) are refused: the copy would stay
+reopening, deleting and attaching the first file (which moves the task into a folder) are refused, and `merge` refuses such
+a member before it writes anything: the copy would stay
 behind alone with what the other device wrote. The way out: compare the two, take over what is missing, delete the copy.
 
 **Files only online.** A placeholder is recognised by its attributes: `OFFLINE`, `RECALL_ON_OPEN` or `RECALL_ON_DATA_ACCESS`
@@ -2012,7 +2013,8 @@ A vault is data that other people and tools write, so the engine is strict about
   vault root that is a link is no area. A vault that itself lies below a link is fine. A task file that points
   elsewhere would otherwise be read, and written, as if it lived in the vault. See [CONTRACT.md](CONTRACT.md).
 - A Markdown file with NUL bytes is not written over, nor is one with NUL bytes written (`fsio.write_atomic`,
-  `fsio.create_exclusive`).
+  `fsio.create_exclusive`). A file of any kind that is only online is not written over, and `merge-driver install` stops
+  at a `.gitattributes` it cannot read.
 - A frontmatter line, a title or a summary is never matched with a pattern that backtracks on whitespace or
   backslashes; table cells are escaped in one linear pass (`fsio.md_cell`). The checkbox line of `## Plan`, the asset
   links of a folder task and the marker lines of a document are read with linear scans too.
