@@ -332,16 +332,19 @@ return function(H)
   do
     local long = string.rep("a", 400)
     H.write(file, vtt({ "WEBVTT", "", "00:00:00.000 --> 00:00:05.000", long }))
-    local held = read().recordings[2]
-    local cut = held.chapters[1].title
-    ok(cut ~= long and vim.fn.strchars(cut) == chapters.MAX_TITLE, "the document carries it cut")
-    local back = write({
-      { start_ms = 1000, title = cut },
+    local kept = read().recordings[2]
+    local shown = kept.chapters[1].title
+    ok(
+      shown ~= long and vim.fn.strchars(shown) == chapters.MAX_TITLE,
+      "the document carries it cut"
+    )
+    local sent = write({
+      { start_ms = 1000, title = shown },
       { start_ms = 9000, title = "New" },
-    }, { if_match = held.etag })
-    eq(back.outcome, "changed", vim.inspect(back))
+    }, { if_match = kept.etag })
+    eq(sent.outcome, "changed", vim.inspect(sent))
     ok(H.read(file):find(long, 1, true), "sent back unchanged: the whole title stays")
-    local renamed = write({ { start_ms = 0, title = "Short" } }, { if_match = back.etag })
+    local renamed = write({ { start_ms = 0, title = "Short" } }, { if_match = sent.etag })
     eq(renamed.outcome, "changed")
     ok(not H.read(file):find(long, 1, true), "another title replaces it")
   end
