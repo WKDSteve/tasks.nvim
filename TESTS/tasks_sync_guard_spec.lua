@@ -454,6 +454,18 @@ return function(H)
     fsio.attributes = function(p)
       return fsio.norm(p) == fsio.norm(path) and bits or 0x20
     end
+    -- a placeholder has no byte on the disk; with all of them there the system is not asked for the attributes
+    local real_stat, real_lstat = vim.uv.fs_stat, vim.uv.fs_lstat
+    local function placeholder(stat)
+      return function(p, ...)
+        local st, err = stat(p, ...)
+        if st and fsio.norm(p) == fsio.norm(path) then
+          st.blocks = 0
+        end
+        return st, err
+      end
+    end
+    vim.uv.fs_stat, vim.uv.fs_lstat = placeholder(real_stat), placeholder(real_lstat)
     local pass, msg = pcall(function()
       for _, b in ipairs({ 0x20 + 0x400000, 0x40000, 0x1000 }) do
         bits = b
@@ -482,6 +494,7 @@ return function(H)
       eq(wrote, nil, "the index is not rewritten without the task")
     end)
     fsio.attributes = real
+    vim.uv.fs_stat, vim.uv.fs_lstat = real_stat, real_lstat
     ok(pass, tostring(msg))
     eq(fsio.read(vault.index_path(root, AREA)), index)
     eq(ids(root), { "alpha", "beta" }, "it is there again once it is on this device")
