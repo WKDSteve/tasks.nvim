@@ -1428,7 +1428,8 @@ state (`open` -> `doing`) reads no container. In `tasks-ops/1` the container is 
 `--dry-run` names the task and the lines that would move; the result carries its `inverse`. `tasks unpromote
 <area>/<slug>#<key>` takes it back while the task holds no work of its own (status `open`, no commits, no assets): the
 task's tree as it is now goes back below the point, the arrow goes, the task file is removed. A task that was worked
-on is taken back by hand.
+on is taken back by hand. The removal happens under the task file's lock, and a file that was
+written to while it was being taken back (an editor, which takes no lock) stays, with a `conflict`.
 
 `check` (warnings): `promote-point-dangling` (`point:` names no open path or task, or no point there whose arrow names
 the task), `promote-state-drift` (the mark of the point disagrees with the task: closed while the task is open, `[!]`

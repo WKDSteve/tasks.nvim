@@ -411,7 +411,8 @@ function M.section_text(body)
 end
 
 ---Take back the promotion of the learning point `ref` of `container`: its task's tree comes back below the node, the
----arrow goes, the task file is removed. Refused when the task holds work of its own (not open, commits, a folder).
+---arrow goes, the task file is removed. Refused when the task holds work of its own (not open, commits, a folder),
+---and when its file changes while it is being taken back.
 ---@param container string
 ---@param ref string|integer
 ---@param opts? { root?: string, today?: string, if_match?: string, dry_run?: boolean, index?: boolean }
@@ -459,68 +460,96 @@ function M.unpromote(container, ref, opts)
         ("learning point %s of %s is not promoted"):format(tostring(ref), c.id),
         { code = "invalid_argument" }
     end
-    local task = mutate.find_open(node.promoted, root)
-    if not task then
-      return nil,
-        node.promoted .. " is not open (finished or gone): its work stays where it is",
-        { code = "invalid_argument" }
-    end
-    if task.status ~= "open" then
-      return nil,
-        ("%s is %s: it holds work of its own, take it back by hand"):format(task.id, task.status),
-        { code = "invalid_argument" }
-    end
-    if #(task.commits or {}) > 0 or task.folder then
-      return nil,
-        task.id .. " has commits or assets of its own: take it back by hand",
-        { code = "invalid_argument" }
-    end
-    if task.point and task.point ~= c.id .. "#" .. (node.key or "") then
-      return nil,
-        ("%s was promoted from %s, not from this point"):format(task.id, task.point),
-        { code = "invalid_argument" }
-    end
-    local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(task.path, task.id)
-    if not may then
-      return nil, may_err, may_info
-    end
-    local ttext, terr = fsio.read(task.path)
-    if not ttext then
-      return nil, "cannot read " .. task.path .. ": " .. tostring(terr)
-    end
-    local _, tbody = split_body(ttext, task.path)
-    local back, uerr = lernbaum.unpromote(tree, node.index, M.section_text(tbody or ""))
-    -- the points the task promoted itself go back with its tree: their tasks name the container again
+    local found = mutate.find_open(node.promoted, root)
     local below = {}
-    do
-      local ttree = lernbaum.parse(tbody or "")
-      for _, n in ipairs(ttree.nodes) do
-        if n.promoted and n.key then
-          below[#below + 1] = { id = n.promoted, key = n.key }
+    local area
+    -- the container lock does not keep `tasks set` off the task: its own lock does, and everything that decides
+    -- about the removal is read under it
+    local function take_back(task)
+      if not task then
+        return nil,
+          node.promoted .. " is not open (finished or gone): its work stays where it is",
+          { code = "invalid_argument" }
+      end
+      if task.status ~= "open" then
+        return nil,
+          ("%s is %s: it holds work of its own, take it back by hand"):format(task.id, task.status),
+          { code = "invalid_argument" }
+      end
+      if #(task.commits or {}) > 0 or task.folder then
+        return nil,
+          task.id .. " has commits or assets of its own: take it back by hand",
+          { code = "invalid_argument" }
+      end
+      if task.point and task.point ~= c.id .. "#" .. (node.key or "") then
+        return nil,
+          ("%s was promoted from %s, not from this point"):format(task.id, task.point),
+          { code = "invalid_argument" }
+      end
+      local may, may_err, may_info = require("tasks_nvim.sync_guard").may_move(task.path, task.id)
+      if not may then
+        return nil, may_err, may_info
+      end
+      local ttext, terr = fsio.read(task.path)
+      if not ttext then
+        return nil, "cannot read " .. task.path .. ": " .. tostring(terr)
+      end
+      local _, tbody = split_body(ttext, task.path)
+      local back, uerr = lernbaum.unpromote(tree, node.index, M.section_text(tbody or ""))
+      -- the points the task promoted itself go back with its tree: their tasks name the container again
+      do
+        local ttree = lernbaum.parse(tbody or "")
+        for _, n in ipairs(ttree.nodes) do
+          if n.promoted and n.key then
+            below[#below + 1] = { id = n.promoted, key = n.key }
+          end
         end
       end
-    end
-    if not back then
-      return nil, uerr, { code = "invalid_argument" }
-    end
-    result = { id = task.id, container = c.id, key = node.key }
-    if opts.dry_run then
-      result.dry_run = true
+      if not back then
+        return nil, uerr, { code = "invalid_argument" }
+      end
+      result = { id = task.id, container = c.id, key = node.key }
+      if opts.dry_run then
+        result.dry_run = true
+        return true
+      end
+      local text = head .. back
+      text = fm.update_text(text, { { "updated", today } }) or text
+      local wrote, wr_err = fsio.write_atomic(c.path, text)
+      if not wrote then
+        return nil, "cannot write " .. c.path .. ": " .. tostring(wr_err)
+      end
+      -- an editor saves without a lock: what goes is only the text that was taken back
+      if fsio.read(task.path) ~= ttext then
+        fsio.write_atomic(c.path, cur)
+        return nil,
+          task.path .. " changed while it was being taken back; it was kept, try again",
+          { code = "conflict", id = task.id }
+      end
+      local removed, rm_err = os.remove(task.path)
+      if not removed then
+        -- the tree is back in the container: put the old text back so nothing is there twice
+        fsio.write_atomic(c.path, cur)
+        return nil, "cannot remove " .. task.path .. ": " .. tostring(rm_err)
+      end
+      area = task.area
       return true
     end
-    local text = head .. back
-    text = fm.update_text(text, { { "updated", today } }) or text
-    local wrote, wr_err = fsio.write_atomic(c.path, text)
-    if not wrote then
-      return nil, "cannot write " .. c.path .. ": " .. tostring(wr_err)
+    local done, derr, dinfo
+    if found then
+      done, derr, dinfo = fsio.with_lock(found.path, function()
+        return take_back(mutate.find_open(node.promoted, root))
+      end)
+    else
+      done, derr, dinfo = take_back(nil)
     end
-    local removed, rm_err = os.remove(task.path)
-    if not removed then
-      -- the tree is back in the container: put the old text back so nothing is there twice
-      fsio.write_atomic(c.path, cur)
-      return nil, "cannot remove " .. task.path .. ": " .. tostring(rm_err)
+    if not done then
+      return nil, derr, dinfo
     end
-    result.area = task.area
+    if opts.dry_run then
+      return true
+    end
+    result.area = area
     result.repointed = repoint(below, c.id, root, today)
     return true
   end)

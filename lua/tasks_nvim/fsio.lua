@@ -718,9 +718,10 @@ function M.copy(from, to)
   return true, nil
 end
 
----Copy a file so that the target is whole or not there: first to `<to>.part`, then into place. A process killed during a
----large copy leaves the `.part` (the next copy of that name replaces it), never a target of the full size that holds
----only a part (a copy reserves the size first). Fails when the target exists, as `copy`.
+---Copy a file so that the target is whole or not there: first to a `.part` beside it, then into place. The `.part` has
+---the process and a time in its name, so two sessions that attach to one target never remove or fill each other's.
+---A process killed during a large copy leaves its `.part`, never a target of the full size that holds only a part (a
+---copy reserves the size first). Fails when the target exists, as `copy`.
 ---@param from string
 ---@param to string
 ---@return boolean ok
@@ -734,8 +735,7 @@ function M.copy_whole(from, to)
   if uv.fs_lstat(to) then
     return false, M.COPY_EXISTS
   end
-  local part = to .. ".part"
-  uv.fs_unlink(part)
+  local part = ("%s.%d-%x.part"):format(to, uv.os_getpid(), uv.hrtime())
   local copied, err = uv.fs_copyfile(from, part, { excl = true })
   if not copied then
     uv.fs_unlink(part)

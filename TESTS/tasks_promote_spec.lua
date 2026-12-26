@@ -149,6 +149,24 @@ return function(H)
     oben.id .. "#unten",
     "the inner task follows its point"
   )
+  -- the task is written to (an editor, another session) after it was read: it stays, and so does the point
+  local oben_file = scan.find(oben.id, { root = root }).path
+  local deep_file = root .. "/lib.nvim/ROADMAP/paths/deep.md"
+  local deep_before = H.read(deep_file)
+  local real_unpromote = lernbaum.unpromote
+  lernbaum.unpromote = function(...)
+    local handle = assert(io.open(oben_file, "ab"))
+    handle:write("\nA note added meanwhile.\n")
+    handle:close()
+    return real_unpromote(...)
+  end
+  local taken, terr, tinfo = promote.unpromote("lib.nvim/deep", "oben", o)
+  lernbaum.unpromote = real_unpromote
+  eq(taken, nil, "a task that changed meanwhile is not removed")
+  has(terr, "changed while it was being taken back")
+  eq(tinfo and tinfo.code, "conflict")
+  has(H.read(oben_file), "A note added meanwhile.")
+  eq(H.read(deep_file), deep_before, "and the container is as it was")
   assert(promote.unpromote("lib.nvim/deep", "oben", o))
   eq(scan.find(unten.id, { root = root }).point, "lib.nvim/deep#unten", "and comes back with it")
 

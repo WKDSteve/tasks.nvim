@@ -499,13 +499,30 @@ return function(H)
   -- ── a copy is whole or not there ────────────────────────────────────────────
   local target = inbox .. "/whole.bin"
   put("source", "the content")
-  -- What a killed copy left: it is not taken for the file, and the next copy goes over it.
+  -- What a killed copy (or another session) left: it is not taken for the file, and it is not ours to remove.
   put("whole.bin.part", "half")
   ok(fsio.copy_whole(inbox .. "/source", target))
   eq(vim.fn.readblob(target), "the content")
-  eq(vim.uv.fs_stat(target .. ".part"), nil, "no part stays")
+  local function parts()
+    return vim.fn.glob(inbox .. "/whole.bin*.part", true, true)
+  end
+  eq(#parts(), 1, "no part of this copy stays")
+  eq(vim.fn.readblob(target .. ".part"), "half")
   local copied, cerr = fsio.copy_whole(inbox .. "/source", target)
   eq(copied, false)
   ok(fsio.is_copy_exists(cerr), tostring(cerr))
-  eq(vim.uv.fs_stat(target .. ".part"), nil, "none from a copy that was refused")
+  eq(#parts(), 1, "none from a copy that was refused")
+
+  -- Another session fills its own `.part` of the same target between the copy and the move into place.
+  local shared = inbox .. "/shared.bin"
+  local real_link = vim.uv.fs_link
+  vim.uv.fs_link = function(from, to)
+    vim.uv.fs_unlink(shared .. ".part")
+    put("shared.bin.part", "of another session")
+    return real_link(from, to)
+  end
+  local done, derr = fsio.copy_whole(inbox .. "/source", shared)
+  vim.uv.fs_link = real_link
+  ok(done, tostring(derr))
+  eq(vim.fn.readblob(shared), "the content", "the target gets what this session copied")
 end
