@@ -417,6 +417,12 @@ function M.damaged_message(path)
   )
 end
 
+---@param path string
+---@return string
+function M.online_message(path)
+  return ("the sync service holds it only online, it is not downloaded unasked: %s"):format(path)
+end
+
 ---Read a regular file of at most `MAX_READ_BYTES`; anything else is `nil, err`. A file that is only online is not
 ---read (nobody asked for the download).
 ---@param path string
@@ -433,9 +439,7 @@ function M.read(path, known)
     return nil, ("file is larger than %d bytes (%d): %s"):format(M.MAX_READ_BYTES, st.size, path)
   end
   if st and M.online_only(path, st) then
-    return nil,
-      ("the sync service holds it only online, it is not downloaded unasked: %s"):format(path),
-      M.ONLINE_ONLY
+    return nil, M.online_message(path), M.ONLINE_ONLY
   end
   return read_file(path)
 end
@@ -536,8 +540,9 @@ end
 ---a vault must not redirect a write outside it). `opts.follow_symlinks` writes through the link instead: for a document
 ---the USER named (`--write=<file>`, `chain.marker_docs`), which may well be a symlink to the original.
 ---
----A Markdown file is not written when the old or the new text is damaged (`is_damaged`), nor over one that is only
----online: what a sync service has not finished must not be sealed as the new version. With `opts.expect` (the text the
+---No file that is only online is written over: what is in it is not known here. A Markdown file is not written when
+---the old or the new text is damaged (`is_damaged`): what a sync service has not finished must not be sealed as the
+---new version. With `opts.expect` (the text the
 ---change was made from) the file is read once more right before the write and must still say that; a sync service holds
 ---no lock of ours. `opts.generated` is for a file the caller has recognised as generated: a damaged one is replaced, its
 ---text comes from other files.
@@ -553,17 +558,17 @@ function M.write_atomic(path, content, opts)
   if opts and opts.follow_symlinks then
     target = (vim.uv or vim.loop).fs_realpath(path) or path
   end
+  local st = uv.fs_lstat(target)
+  if st and st.type == "file" and M.online_only(target, st) then
+    return false, M.online_message(path), { code = "forbidden" }
+  end
   if target:match("%.md$") then
     if M.is_damaged(content) then
       return false, M.damaged_message(path), { code = "forbidden" }
     end
-    local st = uv.fs_lstat(target)
-    local old, rerr, reason
+    local old
     if st and st.type == "file" then
-      old, rerr, reason = M.read(target, st)
-      if reason == M.ONLINE_ONLY then
-        return false, rerr, { code = "forbidden" }
-      end
+      old = M.read(target, st)
       if old and M.is_damaged(old) and not (opts and opts.generated) then
         return false, M.damaged_message(path), { code = "forbidden" }
       end

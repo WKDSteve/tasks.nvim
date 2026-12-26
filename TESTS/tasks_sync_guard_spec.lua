@@ -500,6 +500,40 @@ return function(H)
     eq(ids(root), { "alpha", "beta" }, "it is there again once it is on this device")
   end
 
+  -- a file that is only online is written over by no one, Markdown or not: the lines in it are not known here
+  do
+    local root = F.vault(H)
+    eq(vim.system({ "git", "-C", root, "init", "-q" }):wait().code, 0)
+    local path = root .. "/.gitattributes"
+    H.write(path, "*.png binary\n")
+    local real, real_stat, real_lstat = fsio.attributes, vim.uv.fs_stat, vim.uv.fs_lstat
+    local function placeholder(stat)
+      return function(p, ...)
+        local st, err = stat(p, ...)
+        if st and fsio.norm(p) == fsio.norm(path) then
+          st.blocks = 0
+        end
+        return st, err
+      end
+    end
+    fsio.attributes = function(p)
+      return fsio.norm(p) == fsio.norm(path) and 0x400000 or 0x20
+    end
+    vim.uv.fs_stat, vim.uv.fs_lstat = placeholder(real_stat), placeholder(real_lstat)
+    local pass, msg = pcall(function()
+      local wrote, werr = fsio.write_atomic(path, "new\n")
+      eq(wrote, false, "not a Markdown file, not written either")
+      has(werr, "online")
+      local res, err = require("tasks_nvim.vault_merge").install({ root = root })
+      eq(res, nil, "install does not take the file for empty")
+      has(err, "online")
+    end)
+    fsio.attributes = real
+    vim.uv.fs_stat, vim.uv.fs_lstat = real_stat, real_lstat
+    ok(pass, tostring(msg))
+    eq(fsio.read(path), "*.png binary\n")
+  end
+
   -- the real question to Windows: a file with OFFLINE set by hand, also with a name outside ASCII and a long path
   if require("lib.nvim.cross.platform.is_windows")() then
     local dir = H.tmpdir() .. "/größe"

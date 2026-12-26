@@ -142,6 +142,16 @@ function M.install(o)
     return nil, err
   end
   local root = vault.root(o or {}) --[[@as string]]
+  -- read before anything is set: a file that is there and cannot be read (only online, too large, locked) would
+  -- else count as empty, and the lines of the vault would be written over
+  local text = ""
+  if (vim.uv or vim.loop).fs_stat(st.file) then
+    local content, rerr = fsio.read(st.file)
+    if not content then
+      return nil, rerr or ("cannot read " .. st.file)
+    end
+    text = content
+  end
   local _, e1 = git(root, { "config", "merge." .. M.NAME .. ".driver", M.command() })
   if e1 then
     return nil, e1
@@ -150,7 +160,6 @@ function M.install(o)
   if e2 then
     return nil, e2
   end
-  local text = fsio.is_file(st.file) and fsio.read(st.file) or ""
   local missing = missing_lines(text)
   if #missing > 0 then
     local sep = (text == "" or text:sub(-1) == "\n") and "" or "\n"
