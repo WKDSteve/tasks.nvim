@@ -1,3 +1,4 @@
+---@module 'tasks_nvim.merge'
 -- lua/tasks_nvim/merge.lua -- `tasks merge`: fold several acceptance tasks into one collection round.
 --
 -- The rules are those of `TOOLS/abnahme-merge` of the tasks-vault (`lib.mjs`, tested by `lib.test.mjs`), applied to the
