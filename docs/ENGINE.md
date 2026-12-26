@@ -1984,8 +1984,10 @@ behind alone with what the other device wrote. The way out: compare the two, tak
 on Windows, `SF_DATALESS` on macOS (asked only when less of the file is on the disk than it is long). It is neither read nor written, so nothing is downloaded unasked; `list` says how many
 are missing. Mark the vault as "always keep on this device".
 
-**Writing.** The file is read again right before it is replaced; when it says something else than what the change was made
-from, the change is refused as a conflict.
+**Writing.** A change of a task through `mutate` (`set`, notes, steps) and a frontmatter patch read the file again right
+before replacing it; when it says something else than what the change was made from, the change is refused as a conflict.
+Not every writer does this yet: checklists, meetings, contacts, plan files, saved views and time entries replace the file
+with what they made from their own reading, so a change from elsewhere in between is overwritten there.
 
 What this does not catch:
 
