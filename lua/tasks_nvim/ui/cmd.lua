@@ -3520,8 +3520,9 @@ end
 ---vault reads its area again too: a claim writes only `.claims/` and no index, so no watcher sees it, and the view
 ---would keep showing the file's status (only when the tree integration is loaded; it is never loaded for this).
 ---@param id string
-local function refresh_task_buffers(id)
-  local task = scan.find(id)
+---@param root? string  the vault the task was written in, when it may not be the current one any more
+local function refresh_task_buffers(id, root)
+  local task = scan.find(id, root and { root = root } or nil)
   if task and task.path then
     refresh_buffers(task.path)
   end
@@ -4284,7 +4285,7 @@ local function handoff_came_back(task, job, confirm_fn, asked, root)
         notify.error("agent: " .. tostring(err))
         return
       end
-      refresh_task_buffers(task.id)
+      refresh_task_buffers(task.id, root)
       notify.info(("agent: the summary is in %s (%s)"):format(task.id, heading))
     end, picked)
   end)
@@ -4342,7 +4343,7 @@ local function decision_came_back(task, job, confirm_fn, asked, root)
         notify.error("agent: " .. tostring(err))
         return
       end
-      refresh_task_buffers(task.id)
+      refresh_task_buffers(task.id, root)
       notify.info(("agent: the proposal is in %s"):format(task.id))
       if parts.questions and added then
         notify.info(

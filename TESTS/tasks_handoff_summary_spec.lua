@@ -169,6 +169,27 @@ return function(H)
     local _, count = H.read(path):gsub("## Agent%-Verlauf", "")
     eq(count, 1, "one section")
 
+    -- The vault is switched while the job runs: the open buffer of the task is reloaded all the same.
+    vim.cmd("edit! " .. vim.fn.fnameescape(path))
+    local task_buf = vim.api.nvim_get_current_buf()
+    H.write(path, before)
+    vim.cmd("checktime " .. task_buf)
+    local switched = deps(true)
+    local watched_job = switched.watch
+    local elsewhere = H.tmpdir() .. "/elsewhere"
+    vim.fn.mkdir(elsewhere, "p")
+    switched.watch = function(...)
+      require("tasks_nvim.vault").set_root(elsewhere)
+      watched_job(...)
+    end
+    run(switched)
+    require("tasks_nvim.vault").set_root(root)
+    has(
+      table.concat(vim.api.nvim_buf_get_lines(task_buf, 0, -1, false), "\n"),
+      "## Agent-Verlauf",
+      "the buffer shows what was written"
+    )
+
     -- A summary that breaks a rule: said with the reason, nothing written, no question.
     before = H.read(path)
     told = {}

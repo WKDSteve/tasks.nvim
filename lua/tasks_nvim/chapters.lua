@@ -245,9 +245,10 @@ end
 
 ---Check chapters a caller sent: by start, no two overlap, every one with a title of one line.
 ---@param list any
+---@param restore? boolean  # Titles of any length: the list puts back what a file held (the `inverse` of a change).
 ---@return Tasks.Chapter[]|nil
 ---@return string|nil err
-function M.check(list)
+function M.check(list, restore)
   if type(list) ~= "table" or not vim.islist(list) then
     return nil, "chapters must be a list"
   end
@@ -274,7 +275,7 @@ function M.check(list)
     if type(c.title) ~= "string" or c.title:find("%c") or vim.trim(c.title) == "" then
       return nil, where .. "title must be one line of text"
     end
-    if vim.fn.strchars(c.title) > M.MAX_TITLE then
+    if not restore and vim.fn.strchars(c.title) > M.MAX_TITLE then
       return nil, where .. ("title is longer than %d characters"):format(M.MAX_TITLE)
     end
     local previous = out[n - 1]
@@ -382,7 +383,7 @@ local function keep_long_titles(list, before)
 end
 
 ---@param id string
----@param opts { root?: string, asset: string, chapters: any, if_match?: string, dry_run?: boolean }
+---@param opts { root?: string, asset: string, chapters: any, if_match?: string, dry_run?: boolean, restore?: boolean }
 ---@return Tasks.ChaptersWritten|nil
 ---@return string|nil err
 ---@return table|nil info
@@ -392,7 +393,7 @@ function M.set(id, opts)
     return nil, rerr
   end
   local bad = { code = "invalid_argument" }
-  local chapters, cerr = M.check(opts.chapters)
+  local chapters, cerr = M.check(opts.chapters, opts.restore)
   if not chapters then
     return nil, cerr, bad
   end

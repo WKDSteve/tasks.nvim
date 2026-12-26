@@ -347,5 +347,16 @@ return function(H)
     local renamed = write({ { start_ms = 0, title = "Short" } }, { if_match = sent.etag })
     eq(renamed.outcome, "changed")
     ok(not H.read(file):find(long, 1, true), "another title replaces it")
+    local restored = write(
+      renamed.inverse.chapters.list,
+      { if_match = renamed.etag, restore = renamed.inverse.restore }
+    )
+    eq(restored.outcome, "changed", vim.inspect(restored))
+    ok(H.read(file):find(long, 1, true), "the undo puts the whole title back")
+    eq(
+      write({ { start_ms = 0, title = long } }, { if_match = restored.etag }).error.code,
+      "invalid_argument",
+      "a caller still may not set one"
+    )
   end
 end

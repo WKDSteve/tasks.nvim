@@ -588,7 +588,13 @@ local FIELDS = {
     preview = "string",
     if_match = "string",
   },
-  chapters_set = { id = "string", asset = "string", chapters = "object", if_match = "string" },
+  chapters_set = {
+    id = "string",
+    asset = "string",
+    chapters = "object",
+    if_match = "string",
+    restore = "boolean",
+  },
 }
 
 for _, name in ipairs({
@@ -4007,7 +4013,7 @@ local function do_board_save(op, ctx)
   }
 end
 
----`chapters_set` { id, asset, chapters: { list }, if_match? }: write the chapters of a recording (`tasks_nvim.chapters`) into
+---`chapters_set` { id, asset, chapters: { list }, if_match?, restore? }: write the chapters of a recording (`tasks_nvim.chapters`) into
 ---`<name>.chapters.vtt` beside it; an empty list takes the file away. A file that is there is replaced only on the
 ---version read. The text of the task or meeting stays as it is, so its version does too.
 ---@param op table
@@ -4026,6 +4032,7 @@ local function do_chapters_set(op, ctx)
     root = ctx.root,
     asset = op.asset,
     chapters = op.chapters.list,
+    restore = op.restore,
     if_match = op.if_match,
     dry_run = ctx.dry,
   })
@@ -4055,6 +4062,14 @@ local function do_chapters_set(op, ctx)
       chapters = json.object({ list = vim.tbl_map(json.object, r.before) }),
       if_match = r.etag,
     })
+    -- a title from another program may be longer than a caller may set: the undo says that it puts it back
+    local limit = require("tasks_nvim.chapters").MAX_TITLE
+    for _, c in ipairs(r.before) do
+      if vim.fn.strchars(c.title) > limit then
+        entry.inverse.restore = true
+        break
+      end
+    end
   end
   return entry
 end
