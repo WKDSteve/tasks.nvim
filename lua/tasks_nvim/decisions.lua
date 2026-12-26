@@ -224,6 +224,21 @@ local function section_of(body, heading)
   return fsio.trim(table.concat(out, "\n"))
 end
 
+---`text` with `answer` as the content of its `## Antwort` section (made at the end when there is none); a section
+---below it stays.
+---@param text string
+---@param answer string
+---@return string
+local function with_answer(text, answer)
+  local block = "## Antwort\n" .. (answer ~= "" and ("\n" .. answer .. "\n") or "")
+  local at = text:find("\n## Antwort[ \t]*\n") or text:find("\n## Antwort[ \t]*$")
+  if not at then
+    return (text:gsub("%s*$", "\n\n")) .. block
+  end
+  local after = text:find("\n##?%s", at + 2)
+  return text:sub(1, at) .. block .. (after and ("\n" .. text:sub(after + 1)) or "")
+end
+
 ---A decision from its text, or what keeps it from being one.
 ---@param area string
 ---@param name string
@@ -308,8 +323,11 @@ function M.read(id, opts)
   if not area or not vault.has_area(root, area) then
     return nil, "no decision " .. fsio.clean(tostring(id)), { code = "not_found" }
   end
-  local path = folder_of(root, area) .. "/" .. name .. ".md"
-  local text = not fsio.is_link(path) and fsio.read(path) or nil
+  local dir = folder_of(root, area)
+  local path = dir .. "/" .. name .. ".md"
+  local text = not (fsio.is_link(path) or fsio.is_link(dir) or vault.leaves(root, dir))
+      and fsio.read(path)
+    or nil
   if not text then
     return nil, "no decision " .. id, { code = "not_found" }
   end
@@ -331,7 +349,7 @@ function M.all(root, area_set)
     local name_of_area = type(area) == "table" and area.name or area
     if not area_set or area_set[name_of_area] then
       local dir = folder_of(root, name_of_area)
-      if fsio.is_dir(dir) and not fsio.is_link(dir) then
+      if fsio.is_dir(dir) and not fsio.is_link(dir) and not vault.leaves(root, dir) then
         for file, kind in fsio.dir(dir) do
           if kind == "file" and file:match("%.md$") and file:lower() ~= "readme.md" then
             local path = dir .. "/" .. file
@@ -639,10 +657,7 @@ function M.answer(id, choice, opts)
     for i, o in ipairs(q.options) do
       lines[o.line] = lines[o.line]:gsub("%[.%]", i == tick and "[x]" or "[ ]", 1)
     end
-    local head = table.concat(lines, "\n")
-    local at = head:find("\n## Antwort[ \t]*\n")
-    head = at and head:sub(1, at) or (head:gsub("%s*$", "\n\n"))
-    local new_text = head .. "## Antwort\n" .. (answer ~= "" and ("\n" .. answer .. "\n") or "")
+    local new_text = with_answer(table.concat(lines, "\n"), answer)
     local patched, perr = fm.update_text(new_text, {
       { "status", status },
       { "answered", M.stamp(opts.now) },
@@ -667,17 +682,11 @@ function M.answer(id, choice, opts)
     end
     return true
   end
-  local done, werr, winfo
-  if opts.dry_run then
-    done, werr, winfo = write()
-  else
-    done, werr, winfo = fsio.with_lock(first.path, write)
-  end
-  if not done then
-    return nil, werr, winfo
-  end
-
-  if result.status == "other" and not result.follow and not opts.dry_run then
+  local function write_and_follow()
+    local ok, werr, winfo = write()
+    if not ok or opts.dry_run or result.status ~= "other" or result.follow then
+      return ok, werr, winfo
+    end
     local title
     if choice.follow ~= nil then
       title = text_of(choice.follow, "follow", M.LIMITS.title)
@@ -690,7 +699,18 @@ function M.answer(id, choice, opts)
     else
       info.follow_error = why
     end
+    return ok
   end
+  local done, werr, winfo
+  if opts.dry_run then
+    done, werr, winfo = write_and_follow()
+  else
+    done, werr, winfo = fsio.with_lock(first.path, write_and_follow)
+  end
+  if not done then
+    return nil, werr, winfo
+  end
+
   return result, nil, info
 end
 

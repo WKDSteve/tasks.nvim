@@ -114,6 +114,28 @@ return function(H)
   eq(made.meta.actor, "cdx")
   has(read(made.path), "Do C.")
 
+  -- what a person wrote below the answer stays
+  H.write(d.path, read(d.path) .. "\n## Nachtrag\n\nKept by hand.\n")
+  assert(decisions.answer(d.id, { other = "Again." }, opts))
+  has(read(d.path), "## Nachtrag\n\nKept by hand.")
+  eq(assert(decisions.read(d.id, opts)).answer, "Again.")
+
+  -- a folder that is a link out of the vault is not read
+  local outside = H.tmpdir() .. "/outside"
+  vim.fn.mkdir(outside, "p")
+  H.write(outside .. "/2026-01-01_x.md", read(d.path))
+  vim.fn.mkdir(root .. "/cascade.nvim/ROADMAP", "p")
+  local linked = (vim.uv or vim.loop).fs_symlink(
+    outside,
+    root .. "/cascade.nvim/ROADMAP/decisions",
+    { dir = true, junction = true }
+  )
+  if linked then
+    eq(#decisions.all(root, { ["cascade.nvim"] = true }), 0)
+    eq(decisions.read("cascade.nvim/dec/2026-01-01_x", opts), nil)
+    assert((vim.uv or vim.loop).fs_rmdir(root .. "/cascade.nvim/ROADMAP/decisions"))
+  end
+
   -- a dry run writes nothing
   local open = assert(decisions.add("lib.nvim", spec({ title = "Dry" }), opts))
   local before = read(open.path)
