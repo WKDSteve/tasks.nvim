@@ -71,6 +71,11 @@
 ---    `conflict`; a name that is free is made); the answer has an `inverse`
 ---  - `view_delete` { id, if_match }: delete a saved view, on the version read (a view is shared by every machine of the
 ---    vault: a delete without it could take away a change made elsewhere); the answer has an `inverse` (the view made again)
+---  - `decision_add` { area, title, question, options, effects?, chosen, why, task?, refs?, weight?, reversible?, by? }:
+---    record a decision a session made (`tasks_nvim.decisions`, one file under `<area>/ROADMAP/decisions/`)
+---  - `decision_answer` { id, choice, follow?, if_match }: the person's word on it; `choice` is `{ ok = true }`,
+---    `{ option, text? }` or `{ other }`. An answer that differs leaves a follow-up (`follow` in the entry), and nothing
+---    is undone; no `inverse` (the answer is given again to change it). It grants no permission, deletion or release
 ---  - `attach` { id, from, name? }: the clipboard image (`from` `clipboard`) or the newest screenshot of the configured folders
 ---    (`latest`) becomes an asset of the task (a plain task becomes a folder task); the answer has `asset`, `link` and no
 ---    `inverse`. A request names no path of this machine; a dry run reads neither the clipboard nor a folder.
@@ -199,6 +204,8 @@ M.OPS = {
   "view_save",
   "view_delete",
   "attach",
+  "decision_add",
+  "decision_answer",
   "claim",
   "release",
   "history_record",
@@ -343,6 +350,21 @@ local FIELDS = {
     if_match = "string",
   },
   view_delete = { id = "string", if_match = "string" },
+  decision_add = {
+    area = "string",
+    title = "string",
+    question = "string",
+    options = "strings",
+    effects = "strings",
+    chosen = "integer",
+    why = "string",
+    task = "string",
+    refs = "strings",
+    weight = "string",
+    reversible = "boolean",
+    by = "string",
+  },
+  decision_answer = { id = "string", choice = "object", follow = "string", if_match = "string" },
   attach = {
     id = "string",
     from = "string",
@@ -5546,6 +5568,95 @@ local function time_types_op(kind, remove)
   end
 end
 
+-- ── decisions (`tasks_nvim.decisions`) ───────────────────────────────────────
+
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_decision_add(op, ctx)
+  if op.area == nil or op.title == nil then
+    return refuse("invalid_argument", "decision_add needs area and title")
+  end
+  local r, err, info = require("tasks_nvim.decisions").add(op.area, {
+    title = op.title,
+    question = op.question,
+    options = op.options,
+    effects = op.effects,
+    chosen = op.chosen,
+    why = op.why,
+    task = op.task,
+    refs = op.refs,
+    weight = op.weight,
+    reversible = op.reversible,
+    by = op.by,
+  }, { root = ctx.root, dry_run = ctx.dry })
+  if not r then
+    return fail(ctx, err, info)
+  end
+  return {
+    ok = true,
+    id = r.id,
+    outcome = ctx.dry and "would_create" or "created",
+    file = rel(ctx, r.path),
+    etag_after = (not ctx.dry) and r.etag or nil,
+    changed_ids = {},
+  }
+end
+
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_decision_answer(op, ctx)
+  local choice = op.choice
+  if op.id == nil or choice == nil then
+    return refuse("invalid_argument", "decision_answer needs id and choice")
+  end
+  if op.if_match == nil then
+    return refuse(
+      "invalid_argument",
+      "decision_answer needs if_match (the version of the decision that was read)"
+    )
+  end
+  local known = { ok = "boolean", option = "number", text = "string", other = "string" }
+  for key, value in pairs(choice) do
+    if type(value) ~= known[key] then
+      return refuse("invalid_argument", "choice is { ok }, { option, text? } or { other }")
+    end
+  end
+  local r, err, info = require("tasks_nvim.decisions").answer(op.id, {
+    ok = choice.ok,
+    option = choice.option,
+    text = choice.text,
+    other = choice.other,
+    follow = op.follow,
+  }, { root = ctx.root, dry_run = ctx.dry, if_match = op.if_match })
+  if not r then
+    return fail(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = r.id,
+    outcome = ctx.dry and "would_change" or "changed",
+    file = rel(ctx, r.path),
+    etag_before = info.etag_before,
+    etag_after = (not ctx.dry) and r.etag or nil,
+    changed_ids = {},
+  }
+  if r.follow then
+    entry.follow = r.follow
+    local area = r.follow:match("^([^/]+)/")
+    if info.followed and area then
+      -- the task was written to: its area gets its index, like after every other write of a task
+      ctx.touched[area] = true
+      entry.changed_ids = { r.follow }
+    end
+  end
+  if info.follow_error then
+    entry.notes = { "the follow-up was not made: " .. contract.redact(ctx.root, info.follow_error) }
+  end
+  return entry
+end
+
 ---@type table<string, fun(op: table, ctx: Tasks.OpsCtx): table>
 local HANDLERS = {
   task_delete = do_task_delete,
@@ -5614,6 +5725,8 @@ local HANDLERS = {
   set_section = do_set_section,
   view_save = do_view_save,
   view_delete = do_view_delete,
+  decision_add = do_decision_add,
+  decision_answer = do_decision_answer,
   attach = do_attach,
   claim = do_claim,
   release = do_release,

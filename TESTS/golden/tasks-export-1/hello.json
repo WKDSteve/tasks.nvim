@@ -32,6 +32,7 @@
     "contacts_export",
     "contacts_export_skipped",
     "contacts_import",
+    "decisions",
     "done_preview",
     "done_preview_routines",
     "eff_prio",

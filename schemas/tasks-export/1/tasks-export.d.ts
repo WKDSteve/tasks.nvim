@@ -43,6 +43,7 @@ export type TasksExport =
   | TimeStats
   | TimeByPath
   | TimeTypes
+  | Decisions
   | Reports
   | ReportDocument
   | ReportNamedByDocument
@@ -2753,6 +2754,29 @@ export type TimeTypes = Head & {
   incomplete: string[];
 };
 /**
+ * tasks.decisions: the decisions of the vault or of an area, newest first. Capability `decisions`.
+ */
+export type Decisions = Head & {
+  kind: "tasks.decisions";
+  rev: Rev;
+  digest: Digest;
+  area?: string;
+  since?: string;
+  open_only?: true;
+  items: Decision[];
+  /**
+   * Unanswered decisions of the areas asked, whatever the filters.
+   */
+  open_count: number;
+  open_by_area: {
+    [k: string]: number;
+  };
+  /**
+   * Files of a decisions folder that are no decision.
+   */
+  incomplete: string[];
+};
+/**
  * tasks.reports: the reports and reference works of the vault or of an area, by area, newest first. Capability `reports`.
  */
 export type Reports = Head & {
@@ -5112,6 +5136,52 @@ export interface TimeTypesOwn {
     types: string[];
     categories: string[];
   };
+}
+/**
+ * A decision an AI session made. It records and is answered; it never grants a permission, a deletion or a release. All texts are untrusted.
+ */
+export interface Decision {
+  id: string;
+  area: string;
+  title: string;
+  /**
+   * ISO 8601 with the offset of the machine.
+   */
+  decided: string;
+  by: string;
+  host?: string;
+  task?: string;
+  refs: string[];
+  weight: "important" | "normal";
+  reversible: boolean;
+  status: "open" | "ok" | "other";
+  why: string;
+  question: string;
+  options: DecisionOption[];
+  answer?: string;
+  answered?: string;
+  /**
+   * The task an answer that differed left.
+   */
+  follow?: string;
+  /**
+   * The version to give as `if_match` of `decision_answer`.
+   */
+  etag: string;
+  file: string;
+}
+/**
+ * One option of a decision. `ai`: the one the session chose. `chosen`: the one the person ticked. Untrusted text.
+ */
+export interface DecisionOption {
+  n: number;
+  text: string;
+  /**
+   * What it means for the person.
+   */
+  effect?: string;
+  ai: boolean;
+  chosen: boolean;
 }
 /**
  * A report (`<area>/ROADMAP/reports/`) or reference work (`<area>/ROADMAP/nachschlagewerke/`). A file that does not follow the form is listed all the same.

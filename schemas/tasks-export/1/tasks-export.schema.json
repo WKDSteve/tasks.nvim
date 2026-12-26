@@ -122,6 +122,9 @@
       "$ref": "#/$defs/TimeTypes"
     },
     {
+      "$ref": "#/$defs/Decisions"
+    },
+    {
       "$ref": "#/$defs/Reports"
     },
     {
@@ -2541,6 +2544,65 @@
         "files_truncated": { "const": true }
       },
       "additionalProperties": false
+    },
+    "DecisionOption": {
+      "description": "One option of a decision. `ai`: the one the session chose. `chosen`: the one the person ticked. Untrusted text.",
+      "type": "object",
+      "required": ["n", "text", "ai", "chosen"],
+      "properties": {
+        "n": { "type": "integer", "minimum": 1 },
+        "text": { "type": "string" },
+        "effect": { "type": "string", "description": "What it means for the person." },
+        "ai": { "type": "boolean" },
+        "chosen": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "Decision": {
+      "description": "A decision an AI session made. It records and is answered; it never grants a permission, a deletion or a release. All texts are untrusted.",
+      "type": "object",
+      "required": ["id", "area", "title", "decided", "by", "refs", "weight", "reversible", "status", "why", "question", "options", "etag", "file"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[^/]+/dec/[A-Za-z0-9._-]+$" },
+        "area": { "type": "string" },
+        "title": { "type": "string" },
+        "decided": { "type": "string", "description": "ISO 8601 with the offset of the machine." },
+        "by": { "type": "string" },
+        "host": { "type": "string" },
+        "task": { "type": "string" },
+        "refs": { "type": "array", "items": { "type": "string" } },
+        "weight": { "enum": ["important", "normal"] },
+        "reversible": { "type": "boolean" },
+        "status": { "enum": ["open", "ok", "other"] },
+        "why": { "type": "string" },
+        "question": { "type": "string" },
+        "options": { "type": "array", "items": { "$ref": "#/$defs/DecisionOption" } },
+        "answer": { "type": "string" },
+        "answered": { "type": "string" },
+        "follow": { "type": "string", "description": "The task an answer that differed left." },
+        "etag": { "type": "string", "description": "The version to give as `if_match` of `decision_answer`." },
+        "file": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "Decisions": {
+      "description": "tasks.decisions: the decisions of the vault or of an area, newest first. Capability `decisions`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "items", "open_count", "open_by_area", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.decisions" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "area": { "type": "string" },
+        "since": { "type": "string" },
+        "open_only": { "const": true },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/Decision" } },
+        "open_count": { "type": "integer", "minimum": 0, "description": "Unanswered decisions of the areas asked, whatever the filters." },
+        "open_by_area": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } },
+        "incomplete": { "type": "array", "items": { "type": "string" }, "description": "Files of a decisions folder that are no decision." }
+      },
+      "unevaluatedProperties": false
     },
     "Reports": {
       "description": "tasks.reports: the reports and reference works of the vault or of an area, by area, newest first. Capability `reports`.",

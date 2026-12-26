@@ -425,6 +425,12 @@ local methods = {
       return contract.time_stats(params, opts)
     end,
   },
+  decisions = {
+    params = { area = "string", open = "boolean", since = "string" },
+    run = function(params, opts)
+      return contract.decisions(params, opts)
+    end,
+  },
   reports = {
     params = { area = "string", kind = "string" },
     run = function(params, opts)

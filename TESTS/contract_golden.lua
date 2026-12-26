@@ -1163,6 +1163,61 @@ function G.write_contacts(root)
   write(dir .. "/bad-zone.md", "---\nname: Bad Zone\ntz: Vienna\n---\n\nWrong zone.\n")
 end
 
+---Write the two decisions of the golden case `decisions` into `root` (fixed text: no clock, no machine).
+---@param root string
+function G.write_decisions(root)
+  local dir = root .. "/lib.nvim/ROADMAP/decisions"
+  vim.fn.mkdir(dir, "p")
+  local function write(name, head, answer, ticks)
+    local fh = assert(io.open(dir .. "/" .. name .. ".md", "wb"))
+    local lines = { "---" }
+    vim.list_extend(lines, head)
+    vim.list_extend(lines, {
+      "---",
+      "",
+      "## Kontext",
+      "",
+      "Both ways work; one had to be taken.",
+      "",
+      "## Offene Fragen",
+      "",
+      "### Which format? [q1]",
+      "- [" .. ticks[1] .. "] One file per decision",
+      "      No conflicts between sessions.",
+      "- [" .. ticks[2] .. "] One index file",
+      "",
+      "## Antwort",
+      "",
+      answer,
+    })
+    fh:write(table.concat(lines, "\n"))
+    fh:close()
+  end
+  write("2026-01-10_format", {
+    "title: Format of the decisions",
+    "decided: 2026-01-10T18:30:00+01:00",
+    "by: orch-engine",
+    "chosen: 1",
+    "weight: important",
+    "reversible: true",
+    "status: open",
+    "host: STEVESPC",
+    "task: lib.nvim/alpha",
+    "refs: [lib.nvim@abc1234]",
+  }, "", { " ", " " })
+  write("2026-01-09_index", {
+    "title: Where the list lives",
+    "decided: 2026-01-09T08:00:00+01:00",
+    "by: orch-engine",
+    "chosen: 1",
+    "weight: normal",
+    "reversible: false",
+    "status: other",
+    "answered: 2026-01-09T12:00:00+01:00",
+    "follow: lib.nvim/alpha",
+  }, "Both, please.\n", { " ", "x" })
+end
+
 ---Write the reports of the golden cases `reports` and `report` into `root`: a report with every kind of reference (a
 ---task open and finished, a typo, a reference work by its link and by its id, a file in its folder of data, a link out of the vault, a web
 ---address, a commit, a mail address that is no commit, another report by its id), an older one with a frontmatter
@@ -2430,6 +2485,16 @@ G.cases = {
     request = function(root)
       G.write_contacts(root)
       return '{"params":{"id":"lib.nvim/rick-beispiel"}}'
+    end,
+  },
+  {
+    -- the decisions of an area (capability `decisions`): an open one and one answered differently, with effects
+    name = "decisions",
+    method = "decisions",
+    fresh = true,
+    request = function(root)
+      G.write_decisions(root)
+      return '{"params":{"area":"lib.nvim"}}'
     end,
   },
   {

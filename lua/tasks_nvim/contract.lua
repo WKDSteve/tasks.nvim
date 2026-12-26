@@ -97,6 +97,7 @@ M.CAPABILITIES = {
   "contacts_export",
   "contacts_export_skipped",
   "contacts_import",
+  "decisions",
   "done_preview",
   "done_preview_routines",
   "eff_prio",
@@ -6417,6 +6418,95 @@ local function report_entry(root, r)
     files = r.files,
     files_truncated = r.files_truncated or nil,
   }
+end
+
+---`tasks.decisions`: the decisions AI sessions made (`tasks_nvim.decisions`), of the vault or of one area (a group
+---stands for its members), newest first. `open` keeps the ones nobody answered yet, `since` (`8h`, `2d`) the ones made
+---in that time; `open_count` and `open_by_area` count the unanswered ones of the areas asked, whatever the filters.
+---Capability `decisions`.
+---@param params? { area?: string, open?: boolean, since?: string }
+---@param opts? { root?: string, now?: integer }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.decisions(params, opts)
+  params = params or {}
+  local decisions = require("tasks_nvim.decisions")
+  local span
+  if params.since ~= nil then
+    span = decisions.span(params.since)
+    if not span then
+      return nil, bad_argument("since is a span like 30m, 8h or 2d")
+    end
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local area_set
+    if params.area ~= nil then
+      local scope = vault.area_scope(root, params.area)
+      if not scope then
+        return nil,
+          {
+            code = "not_found",
+            message = "unknown area: " .. fsio.clean(tostring(params.area)),
+            retryable = false,
+          }
+      end
+      area_set = scope.set
+    end
+    local list, errors = decisions.all(root, area_set)
+    local from = span and ((opts and opts.now or os.time()) - span) or nil
+    local doc = M.head("tasks.decisions", root)
+    doc.area, doc.since = params.area, params.since
+    doc.open_only = params.open and true or nil
+    local items, lines, by_area, open = {}, {}, {}, 0
+    for _, d in ipairs(list) do
+      if d.status == "open" then
+        open = open + 1
+        by_area[d.area] = (by_area[d.area] or 0) + 1
+      end
+      if
+        (not params.open or d.status == "open")
+        and (not from or (decisions.epoch(d.decided) or 0) >= from)
+      then
+        local options = {}
+        for i, o in ipairs(d.options) do
+          options[i] = { n = o.n, text = o.text, effect = o.effect, ai = o.ai, chosen = o.chosen }
+        end
+        items[#items + 1] = {
+          id = d.id,
+          area = d.area,
+          title = d.title,
+          decided = d.decided,
+          by = d.by,
+          host = d.host,
+          task = d.task,
+          refs = d.refs,
+          weight = d.weight,
+          reversible = d.reversible,
+          status = d.status,
+          why = d.why,
+          question = d.question,
+          options = options,
+          answer = d.answer ~= "" and d.answer or nil,
+          answered = d.answered,
+          follow = d.follow,
+          etag = d.etag,
+          file = relative(root, d.path),
+        }
+        lines[#lines + 1] = d.id .. "\t" .. d.etag
+      end
+    end
+    doc.items = items
+    doc.open_count = open
+    doc.open_by_area = json.object(by_area)
+    doc.incomplete = vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, errors)
+    return seal(doc, builder.rev_of(lines)), nil
+  end)
 end
 
 ---`tasks.reports`: the reports (`ROADMAP/reports/`) and reference works (`ROADMAP/nachschlagewerke/`) of the vault or

@@ -9,6 +9,10 @@ the version is not tagged yet (the repository is not published).
 
 - A task of the contract names the machines its commits were checked on (`checked_on`, capability `checked_on`), read from the
   run history of testing.nvim; `show` prints it. Spec `tasks_checked_on_spec`.
+- Decisions of AI sessions, to be gone through later: `tasks decision add|list|show|answer`, one file per decision under
+  `<area>/ROADMAP/decisions/`, the document `tasks.decisions` and the operations `decision_add` / `decision_answer`
+  (capability `decisions`). An answer that differs from what was done leaves a follow-up and undoes nothing; a decision
+  never grants a permission, a deletion or a release. Spec `tasks_decisions_spec`.
 - `:Tasks intent` takes the modes `ai-draft` and `agent` of `wkd-intent/1`. `ai-draft`: a model drafts title, summary, acceptance
   and estimates after a question, area, kind, tags, refs and context stay the finding's; without a draft the plain form opens.
   `agent`: the task, once created in the form, goes to `:Tasks agent` with `mode=prefill`. The command line, the API and the

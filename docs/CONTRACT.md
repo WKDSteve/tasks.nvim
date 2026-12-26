@@ -374,6 +374,33 @@ A task that waits for a decision may carry a section `## Offene Fragen` (`## Ope
 the questions with the options a person can choose, so that a front end can offer them and write the answer.
 
 ```
+## Decisions
+
+A session that decides something in a person's place records it (`tasks decision add`, `decision_add`), so the person can
+go through the list later. One file per decision, `<area>/ROADMAP/decisions/<day>_<slug>.md`, no index; id
+`<area>/dec/<name>`. No other view reads the folder: a decision is neither a task nor a report. **Recording or answering
+a decision grants nothing: permissions, deletions and releases are never approved this way.**
+
+The head holds `title`, `decided` (with the offset), `by`, `host`, `chosen` (the option that was done), `weight`
+(`important` | `normal`), `reversible`, `status` (`open` | `ok` | `other`), and where given `task`, `refs`, `answered`,
+`follow`. The body holds `## Kontext`, one question in the format below (an indented line under an option says what it
+means for the person) and `## Antwort`. The tick is the person's answer alone; what the session chose stands in `chosen`,
+never as a recommendation. Every text is foreign input: no control character; title 120, question 300, option and effect
+200, context and answer 2000 characters; 2 to 6 options; no line that reads as a heading, a checkbox or a fence.
+
+`tasks.decisions` (method `decisions`, params `area?`, `open?`, `since?` like `8h` or `2d`): `items` newest first, each
+with `id`, `area`, `title`, `decided`, `by`, `host?`, `task?`, `refs`, `weight`, `reversible`, `status`, `why`,
+`question`, `options` (`n`, `text`, `effect?`, `ai`, `chosen`), `answer?`, `answered?`, `follow?`, `etag`, `file`;
+beside them `open_count` and `open_by_area` (unanswered, whatever the filters) and `incomplete` (files that are no
+decision).
+
+`decision_add` { `area`, `title`, `question`, `options`, `effects?`, `chosen`, `why`, `task?`, `refs?`, `weight?`,
+`reversible?`, `by?` }. `decision_answer` { `id`, `choice`, `follow?`, `if_match` }, `choice` being `{ "ok": true }`,
+`{ "option": n, "text"?: "..." }` or `{ "other": "..." }`. "Later" is no operation: nothing is written. An answer can be
+changed (with the new `etag`). `status` is `ok` when the option done is ticked without a text, else `other`; the first
+`other` adds a dated note to the task in `task` while it is open, else makes a task for the agent, and names it in
+`follow`. A later change keeps that task.
+
 ## Offene Fragen
 
 ### Which format? [q1]

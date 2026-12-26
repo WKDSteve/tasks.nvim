@@ -287,6 +287,10 @@ mutate("a contact problem without a code", "contacts", (d) => delete d.items[1].
 mutate("a contacts page without a total", "contacts", (d) => delete d.total);
 mutate("a contact document without its notes", "contact", (d) => delete d.notes);
 mutate("a contact document that cuts nothing out", "contact", (d) => delete d.body_truncated);
+mutate("a decision without its options", "decisions", (d) => delete d.items[0].options);
+mutate("a decision of an unknown weight", "decisions", (d) => (d.items[0].weight = "high"));
+mutate("a decision option that does not say whether the session chose it", "decisions", (d) => delete d.items[0].options[0].ai);
+mutate("a decision list without the open count", "decisions", (d) => delete d.open_count);
 mutate("a report of an unknown kind", "reports", (d) => (d.items[0].kind = "memo"));
 mutate("a report without a title", "reports", (d) => delete d.items[0].title);
 mutate("a report whose id is no id", "reports", (d) => (d.items[0].id = "status"));

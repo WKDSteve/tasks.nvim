@@ -1,0 +1,91 @@
+{
+  "area": "lib.nvim",
+  "digest": "sha256:62f5b6cadc92a6c9",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "area": "lib.nvim",
+      "by": "orch-engine",
+      "decided": "2026-01-10T18:30:00+01:00",
+      "etag": "sha256:939976a3a41cdbcd",
+      "file": "lib.nvim/ROADMAP/decisions/2026-01-10_format.md",
+      "host": "STEVESPC",
+      "id": "lib.nvim/dec/2026-01-10_format",
+      "options": [
+        {
+          "ai": true,
+          "chosen": false,
+          "effect": "No conflicts between sessions.",
+          "n": 1,
+          "text": "One file per decision"
+        },
+        {
+          "ai": false,
+          "chosen": false,
+          "n": 2,
+          "text": "One index file"
+        }
+      ],
+      "question": "Which format?",
+      "refs": [
+        "lib.nvim@abc1234"
+      ],
+      "reversible": true,
+      "status": "open",
+      "task": "lib.nvim/alpha",
+      "title": "Format of the decisions",
+      "weight": "important",
+      "why": "Both ways work; one had to be taken."
+    },
+    {
+      "answer": "Both, please.",
+      "answered": "2026-01-09T12:00:00+01:00",
+      "area": "lib.nvim",
+      "by": "orch-engine",
+      "decided": "2026-01-09T08:00:00+01:00",
+      "etag": "sha256:86d706c60b941952",
+      "file": "lib.nvim/ROADMAP/decisions/2026-01-09_index.md",
+      "follow": "lib.nvim/alpha",
+      "id": "lib.nvim/dec/2026-01-09_index",
+      "options": [
+        {
+          "ai": true,
+          "chosen": false,
+          "effect": "No conflicts between sessions.",
+          "n": 1,
+          "text": "One file per decision"
+        },
+        {
+          "ai": false,
+          "chosen": true,
+          "n": 2,
+          "text": "One index file"
+        }
+      ],
+      "question": "Which format?",
+      "refs": [],
+      "reversible": false,
+      "status": "other",
+      "title": "Where the list lives",
+      "weight": "normal",
+      "why": "Both ways work; one had to be taken."
+    }
+  ],
+  "kind": "tasks.decisions",
+  "open_by_area": {
+    "lib.nvim": 1
+  },
+  "open_count": 1,
+  "plugin": "tasks.nvim",
+  "rev": "rev:d77b87",
+  "schema": 1,
+  "vault": {
+    "id": "vault"
+  }
+}

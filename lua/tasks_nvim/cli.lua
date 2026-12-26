@@ -304,6 +304,16 @@ commands:
   contacts export --format=vcf|csv [<area>] [--tag=] [--org=] [--version=3|4] [--delimiter=] [--bom] [--raw] [--out=<file>]
                                           the contacts as one vCard or CSV text (stdout, or the file); a CSV cell that
                                           starts like a spreadsheet formula gets a leading ' (--raw: written as is)
+  decision add <area> "<title>" --question=<q> --option=<a> --option=<b> --chosen=<n> --why=<text>
+      [--effect=<what it means> per option, same order] [--task=<area>/<slug>] [--ref=repo@sha ...]
+      [--weight=important|normal] [--irreversible] [--by=<name>] [--dry-run]
+                                          record what a session decided (2 to 6 options, --chosen is what was done)
+  decision list [area] [--open] [--since=8h|2d] [--format=json]
+                                          newest first; --open: nobody answered yet (tasks.decisions)
+  decision show <area>/dec/<name>         one decision with its options, the effects and the version (etag)
+  decision answer <id> --ok | --option=<n> [--text=] | --other=<text> [--follow="<title>"] [--if-match=] [--dry-run]
+                                          the word of the person; an answer that differs leaves a follow-up (a note
+                                          on the open task, else a new one) and undoes nothing; "later" is no answer
   reports [area] [--kind=report|reference] [--format=json]
                                           the reports (ROADMAP/reports) and reference works (ROADMAP/nachschlagewerke),
                                           by area, newest first: id, day, kind, title (tasks.reports)
@@ -955,6 +965,27 @@ local SPECS = {
     flag = { "dry-run" },
   },
   reports = { value = { "kind", "format" }, flag = {} },
+  decision = {
+    value = {
+      "question",
+      "option",
+      "effect",
+      "chosen",
+      "why",
+      "task",
+      "ref",
+      "weight",
+      "by",
+      "since",
+      "format",
+      "other",
+      "text",
+      "follow",
+      "if-match",
+    },
+    flag = { "irreversible", "open", "ok", "dry-run" },
+    many = { "option", "effect", "ref" },
+  },
   report = { value = { "format" }, flag = {} },
   ["report-named-by"] = { value = { "format" }, flag = {} },
   rule = { value = { "format" }, flag = {} },
@@ -1110,6 +1141,10 @@ local function parse_args(argv, spec)
   for _, k in ipairs(spec.flag) do
     flag[k] = true
   end
+  local many = {}
+  for _, k in ipairs(spec.many or {}) do
+    many[k] = true
+  end
   local pos, opt = {}, {}
   local options_done = false
   for _, token in ipairs(argv) do
@@ -1123,7 +1158,13 @@ local function parse_args(argv, spec)
         if not value[name] then
           return nil, "unknown or valueless option: --" .. name
         end
-        opt[name] = val
+        if many[name] then
+          -- given more than once: the values in the order they stand
+          opt[name] = opt[name] or {}
+          table.insert(opt[name], val)
+        else
+          opt[name] = val
+        end
       else
         name = token:sub(3)
         if flag[name] then
@@ -4382,6 +4423,151 @@ commands.time = function(ctx)
   end
   -- `time` and `time <area>` are `time list`
   return TIME_SUBS.list(ctx, ctx.args.pos)
+end
+
+---`tasks decision add|list|show|answer`: what AI sessions decided, to be gone through later (`tasks_nvim.decisions`).
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands.decision = function(ctx)
+  local decisions = require("tasks_nvim.decisions")
+  local opt, pos = ctx.args.opt, ctx.args.pos
+  local sub = pos[1]
+  local usage =
+    "error: usage: decision add <area> <title> | list [area] | show <id> | answer <id> (see --help)"
+  local function str(name)
+    local v = opt[name]
+    return type(v) == "string" and v or nil
+  end
+  local function failed(err, info)
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    local code = type(info) == "table" and info.code or type(err) == "table" and err.code
+    return code == "invalid_argument" and 2 or 1
+  end
+
+  if sub == "add" then
+    if not pos[2] or not pos[3] or #pos > 3 then
+      ctx.warn(usage)
+      return 2
+    end
+    local d, err, info = decisions.add(pos[2], {
+      title = pos[3],
+      question = str("question"),
+      options = opt.option or {},
+      effects = opt.effect,
+      chosen = tonumber(str("chosen")),
+      why = str("why"),
+      task = str("task"),
+      refs = opt.ref,
+      weight = str("weight"),
+      reversible = not opt.irreversible,
+      by = str("by"),
+    }, { root = ctx.eo.root, dry_run = opt["dry-run"] == true })
+    if not d then
+      return failed(err, info)
+    end
+    ctx.say(("%s\t%s"):format(opt["dry-run"] and "would-record" or "recorded", d.id))
+    return 0
+  end
+
+  if sub == "list" then
+    if #pos > 2 then
+      ctx.warn(usage)
+      return 2
+    end
+    local doc, err = contract.decisions({
+      area = pos[2],
+      open = opt.open == true or nil,
+      since = str("since"),
+    }, { root = ctx.eo.root })
+    if not doc then
+      return failed(err)
+    end
+    if opt.format == "json" then
+      ctx.out(vim.json.encode(doc) .. "\n")
+      return 0
+    end
+    for _, d in ipairs(doc.items or {}) do
+      local chose
+      for _, o in ipairs(d.options) do
+        chose = o.ai and o.text or chose
+      end
+      ctx.say(
+        ("%s\t%s\t%s\t%s\t%s\t-> %s"):format(d.id, d.decided, d.weight, d.status, d.title, chose)
+      )
+    end
+    ctx.say(("open\t%d"):format(doc.open_count))
+    return 0
+  end
+
+  local id = pos[2]
+  if (sub ~= "show" and sub ~= "answer") or not id or #pos > 2 then
+    ctx.warn(usage)
+    return 2
+  end
+
+  if sub == "show" then
+    local d, err, info = decisions.read(id, { root = ctx.eo.root })
+    if not d then
+      return failed(err, info)
+    end
+    ctx.say(("%s\t%s\t%s\t%s\t%s"):format(d.id, d.decided, d.weight, d.status, d.title))
+    ctx.say(
+      ("by\t%s\t%s\t%s"):format(d.by, d.host or "", d.reversible and "reversible" or "irreversible")
+    )
+    if d.task then
+      ctx.say("task\t" .. d.task)
+    end
+    for _, ref in ipairs(d.refs) do
+      ctx.say("ref\t" .. ref)
+    end
+    for line in (d.why .. "\n"):gmatch("([^\n]*)\n") do
+      ctx.say("why\t" .. line)
+    end
+    ctx.say("question\t" .. d.question)
+    for _, o in ipairs(d.options) do
+      local marks = (o.ai and " [chosen by the session]" or "")
+        .. (o.chosen and " [answered]" or "")
+      ctx.say(("option\t%d\t%s%s"):format(o.n, o.text, marks))
+      if o.effect then
+        ctx.say("effect\t" .. o.effect)
+      end
+    end
+    if d.answer ~= "" then
+      for line in (d.answer .. "\n"):gmatch("([^\n]*)\n") do
+        ctx.say("answer\t" .. line)
+      end
+    end
+    if d.follow then
+      ctx.say("follow\t" .. d.follow)
+    end
+    ctx.say("etag\t" .. d.etag)
+    return 0
+  end
+
+  local option = str("option") or (opt.option and opt.option[#opt.option])
+  local d, err, info = decisions.answer(id, {
+    ok = opt.ok == true or nil,
+    option = option and (tonumber(option) or option) or nil,
+    text = str("text"),
+    other = str("other"),
+    follow = str("follow"),
+  }, { root = ctx.eo.root, dry_run = opt["dry-run"] == true, if_match = str("if-match") })
+  if not d then
+    return failed(err, info)
+  end
+  ---@cast info table
+  ctx.say(("%s\t%s\t%s"):format(opt["dry-run"] and "would-answer" or "answered", d.id, d.status))
+  if d.follow then
+    ctx.say(("follow\t%s%s"):format(d.follow, info.followed and "" or "\t(made before, it stays)"))
+    local area = d.follow:match("^([^/]+)/")
+    if info.followed and area then
+      require("tasks_nvim.index").write_area(area, { root = ctx.eo.root })
+    end
+  end
+  if info.follow_error then
+    ctx.warn("warn: the follow-up was not made: " .. tostring(info.follow_error))
+  end
+  return 0
 end
 
 ---`tasks reports [area] [--kind=report|reference] [--format=json]`: the reports and reference works (`tasks.reports`).
