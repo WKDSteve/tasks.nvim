@@ -95,7 +95,8 @@ local function identity(path)
     if text:match("^%-%-%-\n") then
       return nil
     end
-    local heading = fsio.trim(("\n" .. text):match("\n# ([^\n]*)"))
+    -- the count of the generated index differs between two devices: `# Area (12)` and `# Area (13)` are one heading
+    local heading = fsio.trim((("\n" .. text):match("\n# ([^\n]*)") or ""):gsub("%(%d+%)%s*$", ""))
     return heading ~= "" and "# " .. heading or nil
   end
   block = "\n" .. block

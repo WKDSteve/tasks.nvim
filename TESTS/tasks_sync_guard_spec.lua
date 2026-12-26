@@ -302,8 +302,8 @@ return function(H)
   do
     local root = F.vault(H)
     local dir = root .. "/" .. AREA .. "/ROADMAP/"
-    H.write(dir .. "TASKS.md", "# Tasks\n\none\n")
-    H.write(dir .. "TASKS-OHANA.md", "# Tasks\n\ntwo\n")
+    H.write(dir .. "TASKS.md", "# Tasks (1)\n\none\n")
+    H.write(dir .. "TASKS-OHANA.md", "# Tasks (2)\n\ntwo\n")
     H.write(dir .. "reports/2026-10-01_look.md", "# Look\n")
     H.write(dir .. "reports/2026-10-01_look-OHANA.md", "# Look\n\nmore\n")
     H.write(dir .. "reports/2026-10-02_run.md", "---\ntitle: Run\n---\n")
