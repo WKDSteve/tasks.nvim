@@ -282,6 +282,7 @@ mutate("an occurrence on no day", "meeting-occurrence", (d) => (d.meeting.occurr
 mutate("a contact with an unknown field", "contacts", (d) => (d.items[0].surprise = 1));
 mutate("an artifact of a head with an index", "learn-evidence", (d) => (d.items.find((i) => i.head).index = 1));
 mutate("a point of evidence without its index", "learn-evidence", (d) => delete d.items.find((i) => !i.head).index);
+mutate("a finished task whose day is none", "report-named-by-finished", (d) => (d.items[1].date = "yesterday"));
 mutate("a contact without a name", "contacts", (d) => delete d.items[0].name);
 mutate("a contact whose mails are one text", "contacts", (d) => (d.items[0].emails = "a@example.org"));
 mutate("a contact whose id is no id", "contacts", (d) => (d.items[0].id = "anna"));

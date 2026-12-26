@@ -909,15 +909,94 @@ local function text_of(path, kept)
   return text
 end
 
+---What a finished task's text may name, by path, with the version (`etag`) of the bytes: a finished task hardly ever
+---changes and there are thousands, so the next question reads none of them. Not the text: only what `names` can find in
+---it (`candidates`). Only the files of the last question stay, for one vault and its areas.
+---@type table<string, { etag: string, text: string }>
+local done_seen = {}
+---The vault and areas `done_seen` was made for.
+local done_for = ""
+
+---How many finished tasks are remembered, and the bytes kept for them (for specs and measurements).
+---@return integer files
+---@return integer bytes
+function M.remembered()
+  local files, bytes = 0, 0
+  for _, had in pairs(done_seen) do
+    files, bytes = files + 1, bytes + #had.text
+  end
+  return files, bytes
+end
+
+---A text cut down to what `M.refs` can turn into a document for one `look`: every `<area>/<name>` (`<area>/ref/<name>`)
+---of an area of the vault, and every relative link to a `.md` file. Scanned with the same functions as the full text,
+---so both give the same answer. The `/` of a link is written `%2F` (`refs` decodes it): a link must not turn into an
+---id that the full text does not hold.
+---@param text string
+---@param is_area fun(name: string): boolean
+---@return string
+local function candidates(text, is_area)
+  local out, seen = {}, {}
+  local function add(s)
+    if not seen[s] then
+      seen[s] = true
+      out[#out + 1] = s
+    end
+  end
+  local ref_word = M.REFERENCE_PREFIX:sub(1, -2)
+  for _, area, word, after in word_then(text, "/", "[%w][%w_%.%-]*") do
+    if is_area(area) then
+      local rest = word == ref_word and text:match("^/([%w][%w_%.%-]*)", after)
+      add(area .. "/" .. (rest and (M.REFERENCE_PREFIX .. rest) or word))
+    end
+  end
+  for _, addr in ipairs(destinations(text)) do
+    if
+      not addr:match("^%a[%w+.-]*:")
+      and not addr:match("^#")
+      and not addr:match("^//")
+      and unescape((addr:gsub("[#?].*$", ""))):lower():find(".md", 1, true)
+    then
+      add("](<" .. addr:gsub("/", "%%2F") .. ">)")
+    end
+  end
+  return table.concat(out, "\n")
+end
+
+---The text to look through for a finished task: the whole file when it is read, its candidates from memory.
+---@param t Tasks.Task  # a finished task of `backlog_cache`: its `etag` follows the file, so no stat of its own
+---@param kept table<string, { etag: string, text: string }>
+---@param is_area fun(name: string): boolean
+---@return string|nil
+local function finished_text(t, kept, is_area)
+  local had = done_seen[t.path]
+  if had and had.etag == t.etag then
+    kept[t.path] = had
+    return had.text
+  end
+  local text = fsio.read(t.path)
+  M.counts.reads = M.counts.reads + 1
+  if not text then
+    return nil
+  end
+  text = fsio.lf(text)
+  if t.etag then
+    kept[t.path] = { etag = t.etag, text = candidates(text, is_area) }
+  end
+  return text
+end
+
 ---The documents and the open tasks whose text names the document `target`, by its id or by a link to its file: the other
----direction of `refs`, by the same rules. The document itself is none of them. The finished tasks are not read: they are
----many times as many files as everything else together.
+---direction of `refs`, by the same rules. The document itself is none of them. The finished tasks are only read with
+---`with_finished`: they are many times as many files as everything else together.
 ---@param root string
 ---@param target Tasks.Report
+---@param with_finished? boolean
 ---@return Tasks.Report[] documents  newest first, then by id (one without a day last)
 ---@return Tasks.Task[] tasks        by id
 ---@return string[] errors           folders that could not be read
-function M.naming(root, target)
+---@return Tasks.BacklogEntry[] finished  the finished tasks that name it, newest `done` first; empty unless asked for
+function M.naming(root, target, with_finished)
   local low = target.name:lower()
   local look =
     { id = target.id, file = low .. ".md", finished = scan.finished_lookup({ root = root }) }
@@ -975,7 +1054,50 @@ function M.naming(root, target)
   table.sort(tasks, function(x, y)
     return x.id < y.id
   end)
-  return documents, tasks, errors
+
+  local finished = {}
+  if with_finished then
+    local backlog_cache = require("tasks_nvim.backlog_cache")
+    local finished_kind = require("tasks_nvim.projects").finished_kind
+    local areas, list = {}, vault.areas(root)
+    for _, a in ipairs(list) do
+      areas[a.name] = true
+    end
+    local names_of = vim.tbl_keys(areas)
+    table.sort(names_of)
+    local key = root .. "\0" .. table.concat(names_of, "\0")
+    if key ~= done_for then
+      done_seen, done_for = {}, key
+    end
+    local function is_area(name)
+      return areas[name] == true
+    end
+    local remember = {}
+    for _, a in ipairs(list) do
+      local entries, problems = backlog_cache.entries(root, a.name)
+      if type(problems) ~= "table" then
+        problems = { problems }
+      end
+      vim.list_extend(errors, problems)
+      for _, entry in ipairs(entries or {}) do
+        local t = entry.task
+        if finished_kind(t) == "task" then
+          local text = finished_text(t, remember, is_area)
+          if text and names(fsio.dirname(t.path), text) then
+            finished[#finished + 1] = entry
+          end
+        end
+      end
+    end
+    done_seen = remember -- a file that is gone is forgotten
+    table.sort(finished, function(x, y)
+      if (x.done or "") ~= (y.done or "") then
+        return (x.done or "") > (y.done or "")
+      end
+      return x.task.id < y.task.id
+    end)
+  end
+  return documents, tasks, errors, finished
 end
 
 return M

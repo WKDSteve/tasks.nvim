@@ -319,7 +319,7 @@ commands:
                                           by area, newest first: id, day, kind, title (tasks.reports)
   report <area>/<name> [--format=json]    the text of a report and the references in it that lead somewhere: tasks
                                           (open or finished), reports, files of the vault, commits, rules (tasks.report)
-  report-named-by <area>/<name> [--format=json]
+  report-named-by <area>/<name> [--finished] [--format=json]
                                           the documents and open tasks whose text names a report: kind, id, day or
                                           status, title (tasks.report_named_by)
   rule <ID> [--format=json]               a rule of the rules-vault (setting reports.rules_vault or $RULES_VAULT) by
@@ -987,7 +987,7 @@ local SPECS = {
     many = { "option", "effect", "ref" },
   },
   report = { value = { "format" }, flag = {} },
-  ["report-named-by"] = { value = { "format" }, flag = {} },
+  ["report-named-by"] = { value = { "format" }, flag = { "finished" } },
   rule = { value = { "format" }, flag = {} },
   index = { value = {}, flag = { "check", "all", "staged", "no-history" } },
   hook = { value = {}, flag = {} },
@@ -4625,16 +4625,17 @@ commands.report = function(ctx)
   return 0
 end
 
----`tasks report-named-by <area>/<name> [--format=json]`: who names a report (`tasks.report_named_by`).
+---`tasks report-named-by <area>/<name> [--finished] [--format=json]`: who names a report (`tasks.report_named_by`).
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands["report-named-by"] = function(ctx)
   local id = ctx.args.pos[1]
   if not id or #ctx.args.pos > 1 then
-    ctx.warn("error: usage: report-named-by <area>/<name> [--format=json]")
+    ctx.warn("error: usage: report-named-by <area>/<name> [--finished] [--format=json]")
     return 2
   end
-  local doc, err = contract.report_named_by(id, { root = ctx.eo.root })
+  local doc, err =
+    contract.report_named_by(id, { root = ctx.eo.root, finished = ctx.args.opt.finished })
   if not doc then
     ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
     return type(err) == "table" and err.code == "invalid_argument" and 2 or 1

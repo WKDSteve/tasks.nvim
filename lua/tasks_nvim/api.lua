@@ -446,9 +446,10 @@ local methods = {
     end,
   },
   report_named_by = {
-    params = { id = "string" },
+    params = { id = "string", finished = "boolean" },
     required = { "id" },
     run = function(params, opts)
+      opts.finished = params.finished
       return contract.report_named_by(params.id, opts)
     end,
   },

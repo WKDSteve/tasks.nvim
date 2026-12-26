@@ -157,4 +157,112 @@ return function(H)
   has(shown.out, "task\tcascade.nvim/beta\tblocked\tBeta")
   eq(run({ "report-named-by" }).code, 2)
   eq(run({ "report-named-by", "lib.nvim/gone" }).code, 1)
+
+  -- ── finished tasks, only when asked for ──
+  local function asked(params)
+    local out = api.call("report_named_by", { params = params }, { root = root, today = F.TODAY })
+    return vim.json.decode(out), out
+  end
+  local _, plain = asked({ id = "lib.nvim/ref/target" })
+  local _, off = asked({ id = "lib.nvim/ref/target", finished = false })
+  eq(off, plain, "not set and false are the same answer, byte for byte")
+  H.write(
+    root .. "/cascade.nvim/Backlog/FEATURES/2026-01-08_done-two.md",
+    "---\ntitle: Done two\nstatus: done\n---\n\n[it](../../../lib.nvim/ROADMAP/nachschlagewerke/target.md)\n"
+  )
+  H.write(
+    root .. "/lib.nvim/Backlog/TASKS/2026-01-09_silent.md",
+    "---\ntitle: Silent\nstatus: done\n---\n\nNames nobody.\n"
+  )
+  local with = asked({ id = "lib.nvim/ref/target", finished = true })
+  local open = asked({ id = "lib.nvim/ref/target" })
+  eq(with.total, open.total + 2)
+  eq(vim.list_slice(with.items, 1, #open.items), open.items, "the open ones stay in front")
+  eq(
+    vim.tbl_map(function(i)
+      return { i.id, i.status, i.date }
+    end, vim.list_slice(with.items, #open.items + 1)),
+    {
+      { "cascade.nvim/done-two", "done", "2026-01-08" },
+      { "lib.nvim/done-one", "done", "2026-01-02" },
+    },
+    "newest done first, each marked"
+  )
+  ok(with.rev ~= open.rev)
+  eq(asked({ id = "lib.nvim/ref/target", finished = "yes" }).code, "invalid_argument")
+
+  -- a second question reads no finished task again, also for another document; a changed one is read again
+  reports.clock = function()
+    return clock() + 60
+  end
+  passed, err = pcall(function()
+    asked({ id = "lib.nvim/ref/target", finished = true })
+    reports.counts.reads = 0
+    asked({ id = "lib.nvim/target", finished = true })
+    eq(reports.counts.reads, 0, "another document: no file is opened")
+    H.write(
+      root .. "/lib.nvim/Backlog/TASKS/2026-01-02_done-one.md",
+      "---\ntitle: Done one\nstatus: done\n---\n\nNames nobody now.\n"
+    )
+    require("tasks_nvim.backlog_cache").reset()
+    eq(asked({ id = "lib.nvim/ref/target", finished = true }).total, open.total + 1)
+  end)
+  reports.clock = clock
+  ok(passed, tostring(err))
+
+  -- from memory only candidates are looked through: the same answer as from the full texts
+  local forms = {
+    angle = "[a](<../../ROADMAP/nachschlagewerke/target.md>)",
+    escaped = "[a](../../ROADMAP/nachschlagewerke/t\\arget.md) [b](../../ROADMAP/nachschlagewerke/target\\.md)",
+    percent = "[a](../../ROADMAP/nachschlagewerke/%74arget.md#part)",
+    sentence = "It is lib.nvim/ref/target.",
+    plain_md = "see lib.nvim/ref/target.md",
+    longer = "lib.nvim/ref/target-two only",
+    nested = "x/lib.nvim/ref/target is a path",
+    web = "[a](https://example.org/lib.nvim/ref/target.md)",
+    hidden_slash = "[a](lib\\.nvim/ref/target)",
+    none = "target and ref, apart",
+  }
+  for name, body in pairs(forms) do
+    H.write(
+      root .. "/lib.nvim/Backlog/TASKS/2026-02-01_form-" .. name:gsub("_", "-") .. ".md",
+      "---\ntitle: " .. name .. "\nstatus: done\n---\n\n" .. body .. "\n"
+    )
+  end
+  require("tasks_nvim.backlog_cache").reset()
+  reports.clock = function()
+    return clock() + 60
+  end
+  passed, err = pcall(function()
+    for _, id in ipairs({ "lib.nvim/ref/target", "lib.nvim/ref/target-two", "lib.nvim/target" }) do
+      asked({ id = "lib.nvim/ref/with (blank)", finished = true }) -- remember
+      reports.counts.reads = 0
+      local remembered = asked({ id = id, finished = true })
+      local read_again = reports.counts.reads
+      eq(read_again, 0, "from memory")
+      -- forget: another vault key does it, here by asking with a changed etag for every file
+      for name in pairs(forms) do
+        local path = root
+          .. "/lib.nvim/Backlog/TASKS/2026-02-01_form-"
+          .. name:gsub("_", "-")
+          .. ".md"
+        H.write(path, H.read(path) .. "\n")
+      end
+      require("tasks_nvim.backlog_cache").reset()
+      local fresh = asked({ id = id, finished = true })
+      ok(reports.counts.reads >= vim.tbl_count(forms), "read again")
+      eq(remembered.items, fresh.items, id)
+    end
+    local files = reports.remembered()
+    assert(os.remove(root .. "/lib.nvim/Backlog/TASKS/2026-02-01_form-none.md"))
+    require("tasks_nvim.backlog_cache").reset()
+    asked({ id = "lib.nvim/ref/target", finished = true })
+    eq((reports.remembered()), files - 1, "a file that is gone is forgotten")
+  end)
+  reports.clock = clock
+  ok(passed, tostring(err))
+
+  local listed = run({ "report-named-by", "lib.nvim/ref/target", "--finished" })
+  eq(listed.code, 0, listed.err)
+  has(listed.out, "task\tcascade.nvim/done-two\t2026-01-08\tDone two")
 end

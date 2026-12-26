@@ -214,6 +214,7 @@ return function(H)
     "reorder_basis",
     "attach_badge",
     "checked_on",
+    "report_named_by_finished",
     -- `code_places` is a method now (it also names the field `code:`): it comes with the methods
   }) do
     table.insert(expected_caps, feature)

@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks.report_named_by` takes `finished` (capability `report_named_by_finished`, `tasks report-named-by --finished`):
+  the finished tasks that name the document too, behind the open ones, each with `status: done`.
 - `tasks.activity` with `by: session` takes `commit_times` (capability `activity_extra_commits`): commit times of the
   caller, of the code repositories say, count in the sessions beside the commits of the vault; made and finished stay
   what the vault says. Spec `tasks_activity_sessions_spec`.

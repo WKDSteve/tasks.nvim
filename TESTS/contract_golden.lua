@@ -2541,6 +2541,31 @@ G.cases = {
     end,
   },
   {
+    -- the finished tasks that name it too, when asked for (capability `report_named_by_finished`)
+    name = "report-named-by-finished",
+    method = "report_named_by",
+    fresh = true,
+    request = function(root)
+      G.write_reports(root)
+      local dir = root .. "/lib.nvim/Backlog/TASKS"
+      vim.fn.mkdir(dir, "p")
+      local fh = assert(io.open(dir .. "/2026-01-07_looked-at-it.md", "wb"))
+      fh:write(table.concat({
+        "---",
+        "title: Looked at it",
+        "status: done",
+        "created: 2026-01-06",
+        "updated: 2026-01-07",
+        "---",
+        "",
+        "Followed lib.nvim/2026-01-05_older.",
+        "",
+      }, "\n"))
+      fh:close()
+      return '{"params":{"id":"lib.nvim/2026-01-05_older","finished":true}}'
+    end,
+  },
+  {
     -- a report that names rules, with a rules-vault (capability `rule`): the rule found once is a reference with its
     -- ruleset; a typo and an id of two rulesets are text
     name = "report-rules",

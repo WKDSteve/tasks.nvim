@@ -1597,7 +1597,8 @@ The reports and reference works of the vault ([Reports](ENGINE.md#reports-roadma
 `tasks reports [<area>] [--kind=report|reference] [--format=json]` lists them by area, newest first (id, day, kind,
 title; `tasks.reports`), `tasks report <area>/<name> [--format=json]` shows one with the references in it that lead
 somewhere, one line `ref <kind> <target>` each (`tasks.report`). `tasks report-named-by <area>/<name>
-[--format=json]` lists the documents and open tasks whose text names it (`tasks.report_named_by`). `tasks rule <ID> [--format=json]` shows a rule the
+[--finished] [--format=json]` lists the documents and open tasks whose text names it, with `--finished` also the finished
+tasks, behind the open ones (`tasks.report_named_by`). `tasks rule <ID> [--format=json]` shows a rule the
 reports name (`ABC-12`): its id, ruleset and title, then its text (`tasks.rule`), read from the rules-vault the setting
 `reports.rules_vault` or `$RULES_VAULT` names (`<rules-vault>/rulesets/<ruleset>/_rules/<FAMILY>/<ID>.md`).
 

@@ -209,6 +209,7 @@ M.CAPABILITIES = {
   "repeat_steps",
   "report",
   "report_named_by",
+  "report_named_by_finished",
   "reports",
   "requires",
   "rounds",
@@ -6640,9 +6641,11 @@ local MAX_NAMED_BY = 500
 
 ---`tasks.report_named_by`: the reports, reference works and open tasks whose text names one document, by its id or by a
 ---link to its file (the other direction of `refs` of `tasks.report`): the documents newest first, then the tasks by id.
----A call of its own, so that a text never waits for it. Finished tasks are not in it. Capability `report_named_by`.
+---A call of its own, so that a text never waits for it. Finished tasks are only in it with `opts.finished`, behind the
+---open ones, newest `done` first, with `status: done` and the day they were finished as `date` (capability
+---`report_named_by_finished`). Capability `report_named_by`.
 ---@param id string
----@param opts? { root?: string }
+---@param opts? { root?: string, finished?: boolean }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
 function M.report_named_by(id, opts)
@@ -6660,7 +6663,7 @@ function M.report_named_by(id, opts)
       return nil,
         { code = "not_found", message = redact(root, tostring(missing)), retryable = false }
     end
-    local documents, tasks, errors = reports.naming(root, target)
+    local documents, tasks, errors, finished = reports.naming(root, target, opts and opts.finished)
     local items, lines = {}, { target.id }
     local function add(item)
       if #items < MAX_NAMED_BY then
@@ -6675,10 +6678,20 @@ function M.report_named_by(id, opts)
     for _, t in ipairs(tasks) do
       add({ kind = "task", id = t.id, title = clip(t.title, M.LIMITS.title), status = t.status })
     end
+    for _, e in ipairs(finished) do
+      local t = e.task
+      add({
+        kind = "task",
+        id = t.id,
+        title = clip(t.title, M.LIMITS.title),
+        status = "done",
+        date = e.done,
+      })
+    end
     local doc = M.head("tasks.report_named_by", root)
     doc.id = target.id
     doc.items = json.array(items)
-    doc.total = #documents + #tasks
+    doc.total = #documents + #tasks + #finished
     doc.incomplete = json.array(vim.tbl_map(function(e)
       return redact(root, tostring(e))
     end, errors))

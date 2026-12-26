@@ -2814,7 +2814,7 @@ export type ReportDocument = Head & {
   refs_truncated?: true;
 };
 /**
- * tasks.report_named_by: the reports, reference works and open tasks whose text names one document (`id`), by its id or by a link to its file: the documents newest first, then the tasks by id. Finished tasks are not in it. Capability `report_named_by`.
+ * tasks.report_named_by: the reports, reference works and open tasks whose text names one document (`id`), by its id or by a link to its file: the documents newest first, then the open tasks by id. Finished tasks are only in it when asked for (`finished`, capability `report_named_by_finished`): behind the open ones, newest `done` day first, with `status` `done` and that day as `date`. Capability `report_named_by`.
  */
 export type ReportNamedByDocument = Head & {
   kind: "tasks.report_named_by";
@@ -5262,7 +5262,7 @@ export interface ReportRef {
   ruleset?: string;
 }
 /**
- * A document or an open task whose text names a report. Titles are untrusted text.
+ * A document or a task whose text names a report. Titles are untrusted text.
  */
 export interface ReportNamedByItem {
   kind: "report" | "reference" | "task";
@@ -5272,11 +5272,11 @@ export interface ReportNamedByItem {
   id: string;
   title: string;
   /**
-   * The day of a document.
+   * The day of a document, or the day a finished task was finished.
    */
   date?: string;
   /**
-   * The status of a task.
+   * The status of a task; `done`: a finished one.
    */
   status?: string;
 }
