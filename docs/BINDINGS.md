@@ -69,7 +69,7 @@ Details of every verb: [COMMANDS.md](COMMANDS.md).
 | `v` | switch between the list and the stage view |
 | `P` | give the marked (else current) tasks a plan and a stage |
 | `J` / `K` | stage view: move the task down / up among its stage's tasks (sets `order`) |
-| `g?` | help in a float; stays until `q` / `<Esc>` or leaving the window |
+| `g?` | help in a float; the next key closes it |
 
 A count works on the cycling keys: `3p` advances the priority three steps, `2s` the status, `3o` the sort order. The other keys ignore a count (mark several tasks with `<Tab>` instead).
 
@@ -97,7 +97,7 @@ An action that is not named keeps its default. Dashboard actions: `status prio d
 rescan attach backlog roadmap preview view assign move_down move_up help`, and while the AI functions are on `agent agent_run` (`gh` / `gH`:
 the task under the cursor to `:Tasks agent`, prefill / run). Form actions: `tick_space tick_enter submit cancel cancel_ctrl help icon`. Learning tree actions: `cycle promote unpromote image follow xp`. Checklist actions: `add toggle open delete promote
 indent outdent split join filter clear state refresh lists close help`. Plan view action: `follow`. An unknown
-action name is reported (and listed in `:checkhealth`), never bound. The help (`g?`) lists the default keys.
+action name is reported (and listed in `:checkhealth`), never bound. The help (`g?`) lists the keys in force.
 
 ## Plan view (`:Tasks plan`, buffer-local)
 
