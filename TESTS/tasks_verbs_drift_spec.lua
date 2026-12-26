@@ -33,6 +33,8 @@ return function(H)
     -- view of them (the desktop app has the Office tab)
     "contact",
     "contacts",
+    -- `decision` records and lists what AI sessions decided; the person goes through it in tasks-desktop
+    "decision",
     "export",
     -- `history` reads and writes the series of the figures for a hub, a script or a chart of tasks-desktop; the
     -- editor has no view of it
