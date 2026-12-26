@@ -133,7 +133,10 @@ return function(H)
   if linked then
     eq(#decisions.all(root, { ["cascade.nvim"] = true }), 0)
     eq(decisions.read("cascade.nvim/dec/2026-01-01_x", opts), nil)
-    assert((vim.uv or vim.loop).fs_rmdir(root .. "/cascade.nvim/ROADMAP/decisions"))
+    -- a link is removed as a file (POSIX), a junction as a folder (Windows)
+    local uv = vim.uv or vim.loop
+    local link = root .. "/cascade.nvim/ROADMAP/decisions"
+    assert(uv.fs_unlink(link) or uv.fs_rmdir(link))
   end
 
   -- the follow-up is made and the decision cannot name it: the answer says which task it is
