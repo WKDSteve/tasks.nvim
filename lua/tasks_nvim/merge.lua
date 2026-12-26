@@ -669,6 +669,13 @@ function M.plan(opts)
       elseif t.slug:match("^abnahme%-runde%-") then
         why = "it is a collection already"
       end
+      if not why then
+        -- what `done` would refuse half way through the merge: judged before anything is written
+        local may, may_err = require("tasks_nvim.sync_guard").may_move(t.path, id)
+        if not may then
+          why = tostring(may_err)
+        end
+      end
       if why then
         refuse(id, why)
       else

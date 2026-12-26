@@ -542,6 +542,24 @@ return function(H)
   local waits = assert(scan.find(rp_w, { root = root })).after
   eq(waits, { rp_t, rp_o }, "what was added meanwhile stays")
 
+  -- ── a conflict copy beside a member: refused before anything is written, not half way ──
+  do
+    local x = acceptance("copyfree", nil)
+    local y = acceptance("copied", nil)
+    local copy = root .. "/" .. AREA .. "/ROADMAP/tasks/copied_conf(1).md"
+    H.write(copy, read(y))
+    local whole = tree()
+    for _, dry in ipairs({ { "--dry-run" }, {} }) do
+      local argv = { "merge", "--new=" .. AREA, "Round copies", x, y }
+      vim.list_extend(argv, dry)
+      local res = run(argv)
+      ok(res.code ~= 0, "refused: " .. res.out)
+      has(res.out .. res.err, "conflict copy")
+      eq(tree(), whole, "nothing written")
+    end
+    os.remove(copy)
+  end
+
   -- ── what the command takes ──
   eq(run({ "merge" }).code, 2, "no arguments")
   eq(run({ "merge", "--new=" .. AREA, "Only one", good1 }).code, 2, "a new round needs two")
