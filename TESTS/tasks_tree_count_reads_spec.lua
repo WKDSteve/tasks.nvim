@@ -20,7 +20,13 @@ return function(H)
     H.write(path, index.GENERATED_MARK .. "\n# lib.nvim — offene Tasks (" .. n .. ")\n")
   end
 
-  local open, lstat = vim.uv.fs_open, vim.uv.fs_lstat
+  -- as if written a minute ago: only a file that has not just changed is remembered
+  local function age()
+    local past = os.time() - 60
+    assert(vim.uv.fs_utime(path, past, past))
+  end
+
+  local open, lstat, stat = vim.uv.fs_open, vim.uv.fs_lstat, vim.uv.fs_stat
   local fine, why = pcall(function()
     local opened = 0
     vim.uv.fs_open = function(p, ...)
@@ -31,6 +37,7 @@ return function(H)
     end
 
     announce(3)
+    age()
     eq(counts.read_count(path), 3)
     eq(counts.read_count(path), 3)
     eq(opened, 1, "an unchanged index is opened once")
@@ -45,6 +52,25 @@ return function(H)
     announce(5)
     eq(counts.read_count(path), 5, "and one that comes back is read")
 
+    -- two writes of the same length within one tick of the clock: the disk says nothing changed
+    announce(7)
+    local same = assert(stat(path))
+    same.mtime = { sec = os.time(), nsec = 0 }
+    vim.uv.fs_stat = function(p, ...)
+      if p == path then
+        return same
+      end
+      return stat(p, ...)
+    end
+    eq(counts.read_count(path), 7)
+    announce(0)
+    eq(
+      counts.read_count(path),
+      0,
+      "a file written just now is read, whatever the disk says about it"
+    )
+    vim.uv.fs_stat = stat
+
     local asked = {}
     vim.uv.fs_lstat = function(p, ...)
       if p:sub(-#"/lib.nvim") == "/lib.nvim" then
@@ -58,7 +84,7 @@ return function(H)
     eq(vim.tbl_contains(names, "lib.nvim"), true, "the area is found")
     eq(#asked, 0, "a folder the listing named is not asked again whether it is a link")
   end)
-  vim.uv.fs_open, vim.uv.fs_lstat = open, lstat
+  vim.uv.fs_open, vim.uv.fs_lstat, vim.uv.fs_stat = open, lstat, stat
   if not fine then
     error(why, 0)
   end

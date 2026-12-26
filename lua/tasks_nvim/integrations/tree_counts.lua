@@ -80,6 +80,9 @@ end
 -- next to an index, and a `stat` costs a fraction of opening the file (a virus scanner looks at every open).
 ---@type table<string, { key: string, count: integer }>
 local read = {}
+-- A file written this recently is not remembered: a second write of the same length within one tick of the file
+-- system's clock (some 15 ms under Windows) would leave every part of the key as it was.
+local RACY_SECONDS = 2
 
 ---The count in the index file at `path`: 0 when there is none (an area without open tasks has no
 ---index) or when it is somebody's own `TASKS.md`.
@@ -92,7 +95,14 @@ function M.read_count(path)
     return 0
   end
   -- Any write changes one of these: a new size, a new time, or (an atomic replace) a new file.
-  local key = ("%d:%d:%d:%d:%d"):format(st.ino, st.size, st.mtime.sec, st.mtime.nsec, st.ctime.nsec)
+  local key = ("%d:%d:%d:%d:%d:%d"):format(
+    st.ino,
+    st.size,
+    st.mtime.sec,
+    st.mtime.nsec,
+    st.ctime.sec,
+    st.ctime.nsec
+  )
   local hit = read[path]
   if hit and hit.key == key then
     return hit.count
@@ -104,7 +114,8 @@ function M.read_count(path)
   local head = uv.fs_read(fd, HEAD_BYTES, 0)
   uv.fs_close(fd)
   local count = type(head) == "string" and M.parse_count(head) or 0
-  read[path] = type(head) == "string" and { key = key, count = count } or nil
+  local settled = os.time() - st.mtime.sec >= RACY_SECONDS
+  read[path] = type(head) == "string" and settled and { key = key, count = count } or nil
   return count
 end
 
