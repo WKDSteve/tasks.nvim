@@ -4063,12 +4063,15 @@ local function do_chapters_set(op, ctx)
       if_match = r.etag,
     })
     -- a title from another program may be longer than a caller may set: the undo says that it puts it back
-    local limit = require("tasks_nvim.chapters").MAX_TITLE
+    local limits = require("tasks_nvim.chapters")
+    local longest = 0
     for _, c in ipairs(r.before) do
-      if vim.fn.strchars(c.title) > limit then
-        entry.inverse.restore = true
-        break
-      end
+      longest = math.max(longest, vim.fn.strchars(c.title))
+    end
+    if longest > limits.MAX_RESTORED_TITLE then
+      entry.inverse = nil -- an undo that would be refused is not offered
+    elseif longest > limits.MAX_TITLE then
+      entry.inverse.restore = true
     end
   end
   return entry

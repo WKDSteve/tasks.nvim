@@ -358,5 +358,16 @@ return function(H)
       "invalid_argument",
       "a caller still may not set one"
     )
+    local most = chapters.MAX_RESTORED_TITLE
+    for length, outcome in pairs({ [most] = true, [most + 1] = false }) do
+      local found = chapters.check({ { start_ms = 0, title = string.rep("b", length) } }, true)
+      eq(found ~= nil, outcome, "restore has a bound: " .. length)
+    end
+    H.write(file, vtt({ "WEBVTT", "", "00:00:00.000 --> 00:00:05.000", string.rep("c", most + 1) }))
+    local huge = write(
+      { { start_ms = 0, title = "Short" } },
+      { if_match = read().recordings[2].etag }
+    )
+    eq({ huge.outcome, huge.inverse }, { "changed" }, "no undo that would be refused")
   end
 end

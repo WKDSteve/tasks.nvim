@@ -27,6 +27,8 @@ M.MAX_CHAPTERS = 500
 
 ---Longest title of a chapter, in characters.
 M.MAX_TITLE = 300
+---Longest title `restore` takes: any caller may set it, so it has a bound of its own.
+M.MAX_RESTORED_TITLE = 4000
 
 ---The end of a last chapter that names none (WebVTT needs one): 99:59:59.999, also the latest moment there is.
 M.OPEN_END = 359999999
@@ -245,7 +247,8 @@ end
 
 ---Check chapters a caller sent: by start, no two overlap, every one with a title of one line.
 ---@param list any
----@param restore? boolean  # Titles of any length: the list puts back what a file held (the `inverse` of a change).
+---@param restore? boolean  # The list puts back what a file held (the `inverse` of a change): titles up to
+---`MAX_RESTORED_TITLE`.
 ---@return Tasks.Chapter[]|nil
 ---@return string|nil err
 function M.check(list, restore)
@@ -275,8 +278,9 @@ function M.check(list, restore)
     if type(c.title) ~= "string" or c.title:find("%c") or vim.trim(c.title) == "" then
       return nil, where .. "title must be one line of text"
     end
-    if not restore and vim.fn.strchars(c.title) > M.MAX_TITLE then
-      return nil, where .. ("title is longer than %d characters"):format(M.MAX_TITLE)
+    local limit = restore and M.MAX_RESTORED_TITLE or M.MAX_TITLE
+    if vim.fn.strchars(c.title) > limit then
+      return nil, where .. ("title is longer than %d characters"):format(limit)
     end
     local previous = out[n - 1]
     if previous and c.start_ms <= previous.start_ms then
