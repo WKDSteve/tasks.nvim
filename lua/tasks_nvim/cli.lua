@@ -4559,13 +4559,14 @@ commands.decision = function(ctx)
   ctx.say(("%s\t%s\t%s"):format(opt["dry-run"] and "would-answer" or "answered", d.id, d.status))
   if d.follow then
     ctx.say(("follow\t%s%s"):format(d.follow, info.followed and "" or "\t(made before, it stays)"))
-    local area = d.follow:match("^([^/]+)/")
-    if info.followed and area then
-      require("tasks_nvim.index").write_area(area, { root = ctx.eo.root })
-    end
+  end
+  -- the task written to is `followed`, also when the decision could not name it
+  local area = info.followed and info.followed:match("^([^/]+)/")
+  if area then
+    require("tasks_nvim.index").write_area(area, { root = ctx.eo.root })
   end
   if info.follow_error then
-    ctx.warn("warn: the follow-up was not made: " .. tostring(info.follow_error))
+    ctx.warn("warn: the follow-up: " .. tostring(info.follow_error))
   end
   return 0
 end

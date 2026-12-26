@@ -693,11 +693,18 @@ function M.answer(id, choice, opts)
     end
     local follow, why = follow_up(root, result, said, title, result.answered:sub(1, 10))
     if follow then
-      fsio.update_frontmatter(first.path, { { "follow", follow } })
+      local wrote, why_not = fsio.update_frontmatter(first.path, { { "follow", follow } })
       result = M.read(id, { root = root }) or result
       info.followed = follow
+      if not wrote then
+        -- the task is made: say which, or the next answer makes another one and nobody knows of this one
+        info.follow_error = ("it is in %s, but the decision does not name it: %s"):format(
+          follow,
+          tostring(why_not)
+        )
+      end
     else
-      info.follow_error = why
+      info.follow_error = "it was not made: " .. tostring(why)
     end
     return ok
   end

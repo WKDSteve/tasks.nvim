@@ -5642,17 +5642,15 @@ local function do_decision_answer(op, ctx)
     etag_after = (not ctx.dry) and r.etag or nil,
     changed_ids = {},
   }
-  if r.follow then
-    entry.follow = r.follow
-    local area = r.follow:match("^([^/]+)/")
-    if info.followed and area then
-      -- the task was written to: its area gets its index, like after every other write of a task
-      ctx.touched[area] = true
-      entry.changed_ids = { r.follow }
-    end
+  entry.follow = r.follow
+  local area = info.followed and info.followed:match("^([^/]+)/")
+  if area then
+    -- the task was written to: its area gets its index, like after every other write of a task
+    ctx.touched[area] = true
+    entry.changed_ids = { info.followed }
   end
   if info.follow_error then
-    entry.notes = { "the follow-up was not made: " .. contract.redact(ctx.root, info.follow_error) }
+    entry.notes = { "the follow-up: " .. contract.redact(ctx.root, info.follow_error) }
   end
   return entry
 end

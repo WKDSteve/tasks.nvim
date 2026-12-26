@@ -374,7 +374,26 @@ A task that waits for a decision may carry a section `## Offene Fragen` (`## Ope
 the questions with the options a person can choose, so that a front end can offer them and write the answer.
 
 ```
-## Decisions
+## Offene Fragen
+
+### Which format? [q1]
+Optional text under the question.
+- [ ] Section in the body (empfohlen)
+- [ ] List in the frontmatter
+```
+
+- A question is a `###` heading, ending in its key `[qN]`; its options are the checkbox lines below it, up to the next question. Code fences and
+  other sections are not the questions.
+- The option that ends in `(empfohlen)` or `(recommended)` is the recommendation (the marker is not part of the option's `text`); at most one per question.
+- A question is answered when exactly one option is ticked. Two ticked options are no answer, and `check` says so (hint `question-problem`), as it does for a key used twice, a question
+  without options and a second recommendation.
+- The key is the engine's: the number is never reused, a question written without one gets the next free number when it is answered.
+- The section is prose, as `## Plan` is: a task without it is complete and valid. The engine reads, ticks and unticks; it never changes `status` or `actor` when
+  the last question is answered (that is for the person).
+- Write: the operation `answer` above, `answer <id> <q1|#n> <n|clear>` on the command line, `:Tasks answer <id> [question= option=]` in the editor (without
+  `question=` it asks the open questions one after the other and marks the recommended option).
+
+### Decisions
 
 A session that decides something in a person's place records it (`tasks decision add`, `decision_add`), so the person can
 go through the list later. One file per decision, `<area>/ROADMAP/decisions/<day>_<slug>.md`, no index; id
@@ -400,25 +419,6 @@ decision).
 changed (with the new `etag`). `status` is `ok` when the option done is ticked without a text, else `other`; the first
 `other` adds a dated note to the task in `task` while it is open, else makes a task for the agent, and names it in
 `follow`. A later change keeps that task.
-
-## Offene Fragen
-
-### Which format? [q1]
-Optional text under the question.
-- [ ] Section in the body (empfohlen)
-- [ ] List in the frontmatter
-```
-
-- A question is a `###` heading, ending in its key `[qN]`; its options are the checkbox lines below it, up to the next question. Code fences and
-  other sections are not the questions.
-- The option that ends in `(empfohlen)` or `(recommended)` is the recommendation (the marker is not part of the option's `text`); at most one per question.
-- A question is answered when exactly one option is ticked. Two ticked options are no answer, and `check` says so (hint `question-problem`), as it does for a key used twice, a question
-  without options and a second recommendation.
-- The key is the engine's: the number is never reused, a question written without one gets the next free number when it is answered.
-- The section is prose, as `## Plan` is: a task without it is complete and valid. The engine reads, ticks and unticks; it never changes `status` or `actor` when
-  the last question is answered (that is for the person).
-- Write: the operation `answer` above, `answer <id> <q1|#n> <n|clear>` on the command line, `:Tasks answer <id> [question= option=]` in the editor (without
-  `question=` it asks the open questions one after the other and marks the recommended option).
 
 **Finishing a task takes two steps** on purpose. `done_preview` (a read method, `{"id": ...}`) answers `tasks.donepreview`:
 the target, the README row, the steps it would tick, the plan it would close (`closes_plan`) and the project that follows it (`closes_project`: no other plan except a parked one and no task of its own is open), the learning paths that plan leaves open (`paths_open`, capability `path_plan`), the tasks it would free

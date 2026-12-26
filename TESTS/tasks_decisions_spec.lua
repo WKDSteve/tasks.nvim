@@ -136,6 +136,25 @@ return function(H)
     assert((vim.uv or vim.loop).fs_rmdir(root .. "/cascade.nvim/ROADMAP/decisions"))
   end
 
+  -- the follow-up is made and the decision cannot name it: the answer says which task it is
+  local unnamed =
+    assert(decisions.add("lib.nvim", spec({ task = "lib.nvim/gone", title = "Unnamed" }), opts))
+  local fsio = require("tasks_nvim.fsio")
+  local real = fsio.update_frontmatter
+  fsio.update_frontmatter = function(path, patch)
+    if path == unnamed.path then
+      return false, "held by a test"
+    end
+    return real(path, patch)
+  end
+  local _, _, uinfo = decisions.answer(unnamed.id, { other = "Do D." }, opts)
+  fsio.update_frontmatter = real
+  ok(uinfo.follow_error ~= nil, vim.inspect(uinfo))
+  has(uinfo.follow_error, uinfo.followed)
+  has(uinfo.follow_error, "held by a test")
+  assert(os.remove(unnamed.path))
+  assert(os.remove(require("tasks_nvim.scan").find(uinfo.followed, opts).path))
+
   -- a dry run writes nothing
   local open = assert(decisions.add("lib.nvim", spec({ title = "Dry" }), opts))
   local before = read(open.path)
