@@ -244,7 +244,6 @@ window.
 | `q` (normal) / `<C-q>` | cancel -- nothing is created |
 | `g?` | help in a float that stays until `q` / `<Esc>` or until you leave it |
 | `<C-e>` (normal) | pick the icon with emojis.nvim (soft dependency) into the `Icon:` line |
-| `g?` | help |
 
 The tick is cascade.nvim's checkbox toggle (`require("cascade").toggle_checkbox`) when that
 plugin is installed (a soft dependency, wrapped in `pcall`), with the result normalised to

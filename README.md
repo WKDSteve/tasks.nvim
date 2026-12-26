@@ -1,8 +1,8 @@
 ![tasks-nvim](assets/icons/tasks-nvim/png/tasks-nvim-128.png)
 
 > **Alpha, not released yet.** The engine, the `:Tasks` command, the dashboard, the form and the headless CLI are
-> built and covered by specs. Developed and tested on Windows; the CI runs the pipeline on Windows
-> (pushes to main) and on Linux and Windows (pull requests).
+> built and covered by specs. Developed and tested on Windows; the CI runs the pipeline on Windows and macOS
+> (pushes to main) and on Linux, Windows and macOS (pull requests).
 > Pin a commit if you depend on this.
 
 # tasks.nvim
@@ -255,7 +255,7 @@ owners gets no address. `tasks check` reports a file or entry it cannot use (`co
 
 A wrong key or value is reported (and listed in `:checkhealth`) and the default stays. Every key of the
 dashboard and the form can be moved or switched off with `keys = { dashboard = {...}, dashboard_input = {...},
-form = {...}, learning = {...}, checklist = {...} }`, for example `keys = { form = { cancel = false } }`; the learning tree view binds no
+form = {...}, learning = {...}, checklist = {...}, plan = {...} }`, for example `keys = { form = { cancel = false } }`; the learning tree view binds no
 key unless `keys.learning` names one ([docs/BINDINGS.md](docs/BINDINGS.md)).
 
 ## Headless
