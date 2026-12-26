@@ -76,18 +76,36 @@ function M.parse_count(head)
   return count and tonumber(count) or nil
 end
 
+-- What `read_count` found, by path, with the state of the file it was read from: a watcher asks again for every change
+-- next to an index, and a `stat` costs a fraction of opening the file (a virus scanner looks at every open).
+---@type table<string, { key: string, count: integer }>
+local read = {}
+
 ---The count in the index file at `path`: 0 when there is none (an area without open tasks has no
 ---index) or when it is somebody's own `TASKS.md`.
 ---@param path string
 ---@return integer
 function M.read_count(path)
+  local st = uv.fs_stat(path)
+  if not st then
+    read[path] = nil
+    return 0
+  end
+  -- Any write changes one of these: a new size, a new time, or (an atomic replace) a new file.
+  local key = ("%d:%d:%d:%d:%d"):format(st.ino, st.size, st.mtime.sec, st.mtime.nsec, st.ctime.nsec)
+  local hit = read[path]
+  if hit and hit.key == key then
+    return hit.count
+  end
   local fd = uv.fs_open(path, "r", 292)
   if not fd then
     return 0
   end
   local head = uv.fs_read(fd, HEAD_BYTES, 0)
   uv.fs_close(fd)
-  return type(head) == "string" and M.parse_count(head) or 0
+  local count = type(head) == "string" and M.parse_count(head) or 0
+  read[path] = type(head) == "string" and { key = key, count = count } or nil
+  return count
 end
 
 ---The paths that carry the badge of an area: the area folder, `ROADMAP` and `ROADMAP/tasks`. For the vault of the last

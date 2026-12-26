@@ -49,6 +49,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- The tree badges open an index file only when it changed since the last read, and listing the areas of a vault no
+  longer asks twice about what the directory listing already named.
 - `check` (and so the vault gate) parses the tree of a learning path once per body instead of once for every time it asks
   for the paths. Spec `tasks_check_path_parse_once_spec`.
 

@@ -967,14 +967,15 @@ end
 ---@param root string
 ---@param name string
 ---@param extras? string[]  # `M.extra_areas(root)`, read once by a caller that asks for many names
+---@param kind? string  # the entry's type as a directory listing named it, spares the two questions below
 ---@return boolean
-local function is_area_dir(root, name, extras)
+local function is_area_dir(root, name, extras, kind)
   if not M.valid_area(name) or name:match("^[._]") or M.SKIP[name] then
     return false
   end
   local dir = root .. "/" .. name
   -- A link (a symbolic link, a junction) is a way out of the vault: what it points at is not the vault's.
-  if not fsio.is_dir(dir) or fsio.is_link(dir) then
+  if kind ~= "directory" and (not fsio.is_dir(dir) or fsio.is_link(dir)) then
     return false
   end
   for _, extra in ipairs(extras or M.extra_areas(root)) do
@@ -1012,11 +1013,12 @@ function M.scan_areas(root)
   -- the extras once, not once per folder (each read parses the marker file)
   local extras = M.extra_areas(root)
   while true do
-    local name = uv.fs_scandir_next(handle)
+    local name, kind = uv.fs_scandir_next(handle)
     if not name then
       break
     end
-    if is_area_dir(root, name, extras) then
+    -- The listing already says what a plain file or folder is; only a link (or no type at all) is asked again.
+    if kind ~= "file" and is_area_dir(root, name, extras, kind) then
       out[#out + 1] = { name = name, path = root .. "/" .. name }
     end
   end
