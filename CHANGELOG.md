@@ -74,6 +74,8 @@ the version is not tagged yet (the repository is not published).
   without a commit when git ignores a file the command wrote, and no longer commits the removal of a task whose
   finished file is ignored: nothing is committed, exit 1, the files are named and kept. `commit` names the ignored
   `.md` files below a named folder. Spec `tasks_write_commit_ignored_spec`.
+- A writer that waited for the lock of a folder task while `done` or a move took the folder away (`set` and the like)
+  no longer leaves the folder behind, empty. Spec `tasks_lock_leftover_spec`.
 - `plan-close`, `project-close` and `path-close` take the file away under its lock too. Spec `tasks_write_race_spec`.
 - With more than one finished file of an id, `reopen`, `set` and `show` take the one finished last, not the oldest.
   Spec `tasks_find_done_newest_spec`.

@@ -651,10 +651,31 @@ end
 ---@return string|nil err
 ---@return table|nil info
 function M.with_lock(path, fn, opts)
-  return require("lib.nvim.fs.with_lock")(path, function()
+  -- The lock of a folder that is gone (a folder task moved by `done` while this one waited for it) makes the folder
+  -- again for its lock file: what was made that way and stays empty is taken away afterwards.
+  local made = {} ---@type string[]  deepest first
+  local function create(lock, token)
+    local missing = {}
+    local dir = lock:match("^(.*)/[^/]*$")
+    while dir and dir ~= "" and not uv.fs_stat(dir) do
+      missing[#missing + 1] = dir
+      dir = dir:match("^(.*)/[^/]*$")
+    end
+    local ok, err = require("lib.nvim.fs.create_exclusive")(lock, token)
+    vim.list_extend(made, missing)
+    return ok, err
+  end
+  local ran, res, res2, res3 = pcall(require("lib.nvim.fs.with_lock"), path, function()
     drop_cache()
     return fn()
-  end, opts)
+  end, vim.tbl_extend("keep", opts or {}, { create_exclusive = create }))
+  for _, dir in ipairs(made) do
+    pcall(uv.fs_rmdir, dir) -- only an empty one goes
+  end
+  if not ran then
+    error(res, 0)
+  end
+  return res, res2, res3
 end
 
 ---The SHA-256 of some bytes, 64 hex digits (`lib.nvim.fs.etag`: a text with a NUL byte is hashed with the NUL
