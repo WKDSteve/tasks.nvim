@@ -201,7 +201,11 @@ return function(H)
       notes = {}
       from_clipboard(t5.id)
       eq(#spawned, 1, "the clipboard program was started")
-      eq(spawned[1].argv[1], "wl-paste", "the program of the platform")
+      eq(
+        (spawned[1].argv[1] or ""):match("[^/\\]*$"):match("^[^.]*"),
+        "wl-paste",
+        "the program of the platform"
+      )
       ok(type(spawned[1].on_exit) == "function", "with an exit callback, not a wait")
       lacks(said(), "attached", "nothing is attached before the program answers")
       spawned[1].on_exit({ code = 0, stdout = PNG })

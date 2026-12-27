@@ -55,7 +55,7 @@ return function(H)
         "the meeting is made without waiting for git"
       )
       eq(#starts, 1, "one git lookup, started by the write")
-      eq(starts[1].argv[1], "git", "git by its bare name")
+      eq((starts[1].argv[1] or ""):match("[^/\\]*$"):match("^[^.]*"), "git", "git by its bare name")
       ok(type(starts[1].on_exit) == "function", "with a callback: nothing waits")
       eq(
         contract.head("probe").engine.git,

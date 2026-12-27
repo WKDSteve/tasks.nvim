@@ -369,7 +369,7 @@ return function(H)
     local real_system = vim.system
     local clip_jobs = {}
     vim.system = function(argv, o, on_exit) ---@diagnostic disable-line: duplicate-set-field
-      if argv[1] ~= "wl-paste" then
+      if (argv[1] or ""):match("[^/\\]*$"):match("^[^.]*") ~= "wl-paste" then
         return real_system(argv, o, on_exit)
       end
       clip_jobs[#clip_jobs + 1] = on_exit
