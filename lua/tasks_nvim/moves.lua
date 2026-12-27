@@ -543,14 +543,24 @@ function M.move(id, to_area, opts)
       if not made then
         return nil, "cannot create " .. fsio.dirname(dst_dir) .. ": " .. tostring(merr)
       end
-      if fsio.read(task.path) ~= old_text then
-        return nil, changed_msg
+      -- under the lock of the task file (see the plain task below); the lock file moves with the folder
+      local took, terr, tinfo = fsio.with_lock(task.path, function()
+        if fsio.read(task.path) ~= old_text then
+          return nil, changed_msg
+        end
+        local ok, rn = fsio.rename(src_dir, dst_dir)
+        if not ok then
+          return nil, "cannot move " .. src_dir .. ": " .. tostring(rn)
+        end
+        progress.renamed = true
+        return true
+      end)
+      if progress.renamed then
+        fsio.drop_moved_lock(dst_dir, vim.fs.basename(task.path))
       end
-      local ok, rn = fsio.rename(src_dir, dst_dir)
-      if not ok then
-        return nil, "cannot move " .. src_dir .. ": " .. tostring(rn)
+      if not took then
+        return nil, terr, tinfo
       end
-      progress.renamed = true
       if new_slug ~= task.slug then
         local inner, ierr2 = fsio.rename(moved_file, report.to)
         if not inner then
@@ -568,12 +578,20 @@ function M.move(id, to_area, opts)
         return nil, "cannot create " .. report.to .. ": " .. tostring(cerr2)
       end
       progress.created = true
-      if fsio.read(task.path) ~= old_text then
-        return nil, changed_msg
-      end
-      local removed, rm = fsio.remove(task.path)
-      if not removed then
-        return nil, "cannot remove " .. task.path .. ": " .. tostring(rm)
+      -- The look and the removal under the lock of the task file, as `set` writes it: without it a writer that has
+      -- passed its own last look would rename its new text back to the old place (both report success).
+      local took, terr, tinfo = fsio.with_lock(task.path, function()
+        if fsio.read(task.path) ~= old_text then
+          return nil, changed_msg
+        end
+        local removed, rm = fsio.remove(task.path)
+        if not removed then
+          return nil, "cannot remove " .. task.path .. ": " .. tostring(rm)
+        end
+        return true
+      end)
+      if not took then
+        return nil, terr, tinfo
       end
       progress.removed = true
     end

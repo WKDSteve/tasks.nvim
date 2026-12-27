@@ -70,6 +70,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- A move of a task looks at and takes away its file under the file's lock too, so a `set` at the same moment is not
+  lost or doubled. Spec `tasks_write_race_spec`.
 - `done` takes the lock of the task file, as `set` does: a `set` between its last look and its write put the file
   back into `ROADMAP/` beside the finished one, and both answered success. Spec `tasks_write_race_spec`.
 - `:Tasks new` from a draft or a form and the answers of `:Tasks agent` write into the vault they were asked in, also when

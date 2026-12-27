@@ -1,5 +1,5 @@
--- TESTS/tasks_write_race_spec.lua -- two writers at the same moment: a command that takes a task file away (`done`)
--- runs while a `set` of the same task is between its last look at the file and the rename of its new text. The second
+-- TESTS/tasks_write_race_spec.lua -- two writers at the same moment: a command that takes a task file away (`done`,
+-- a move) runs while a `set` of the same task is between its last look at the file and the rename of its new text. The second
 -- writer is started from inside the atomic write of the first, so the moment is exact and needs no second process.
 
 ---@diagnostic disable: need-check-nil
@@ -8,6 +8,7 @@ return function(H)
   local eq, ok = H.eq, H.ok
   local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
   local mutate = require("tasks_nvim.mutate")
+  local moves = require("tasks_nvim.moves")
 
   local TODAY = F.TODAY
   local cpdir = vim.fs.normalize(H.tmpdir()) .. "/checkpoints"
@@ -74,5 +75,37 @@ return function(H)
       left[#left + 1] = name
     end
     eq(left, { vim.fs.basename(done.to) }, "only the finished file is in the folder")
+  end
+
+  -- ── move while a set writes ─────────────────────────────────────────────
+  do
+    local root, o = setup()
+    local made = assert(mutate.new("lib.nvim", vim.tbl_extend("force", o, { title = "Move me" })))
+    local there = root .. "/cascade.nvim/ROADMAP/tasks/" .. made.slug .. ".md"
+    local set, move = interleave(made.path, function()
+      return mutate.set(made.id, { prio = 1 }, o)
+    end, function()
+      return moves.move(made.id, "cascade.nvim", o)
+    end)
+    ok(set[1], "the set that holds the file goes through: " .. tostring(set[2]))
+    eq(move[1], nil, "move does not take away a task somebody is writing")
+    eq(move[3] and move[3].code, "locked")
+    ok(H.exists(made.path), "the task is where it was")
+    ok(not H.exists(there), "and not in the other area as well")
+    ok(moves.move(made.id, "cascade.nvim", o), "a move afterwards works")
+    ok(H.exists(there) and not H.exists(made.path))
+  end
+
+  -- ── a moved folder task keeps no lock file ──────────────────────────────
+  do
+    local root, o = setup()
+    local made =
+      assert(mutate.new("lib.nvim", vim.tbl_extend("force", o, { title = "Box", folder = true })))
+    assert(moves.move(made.id, "cascade.nvim", o))
+    local left = {}
+    for name in vim.fs.dir(root .. "/cascade.nvim/ROADMAP/tasks/" .. made.slug) do
+      left[#left + 1] = name
+    end
+    eq(left, { made.slug .. ".md" }, "only the task file is in the folder")
   end
 end
