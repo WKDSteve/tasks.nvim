@@ -12,6 +12,7 @@
 ---    `status-missing`, `field-type`: the file cannot be read as a task
 ---  - `unknown-status`, `unknown-kind`, `unknown-category`, `unknown-severity`,
 ---    `bad-prio`, `bad-effort`, `bad-date`, `bad-link` (a `links` entry that is no http(s) address),
+---    `bad-cloud-ref` (a `cloud_refs` entry that is no `<service>:<path>`),
 ---    `bad-code` (a `code` place that breaks a rule of `tasks_nvim.code_places`)
 ---  - `start-after-due`: the `start` date is later than the `due` date
 ---  - `bad-time`: `remind_at` is not a time of day (`HH:MM`); `remind-at-without-remind` (warning): `remind_at` and no

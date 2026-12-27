@@ -408,7 +408,7 @@ local function check_lang(lang)
 end
 
 ---Frontmatter keys in the order concept section 3 shows them.
----@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, model?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, remind?: string, remind_at?: string, refs?: string[], links?: string[], code?: string[], created: string, updated: string }
+---@param meta { title: string, status: string, kind?: string, prio?: integer|string, effort?: string, value?: integer|string, xp?: integer, actor?: string, model?: string, after?: string[], order?: number|string, plan?: string, project?: string, phase?: string, tags?: string[], category?: string[], scope?: string[], severity?: string, outcome?: string, outcome_reason?: string, point?: string, waits_for?: string, due?: string, start?: string, remind?: string, remind_at?: string, refs?: string[], links?: string[], cloud_refs?: string[], code?: string[], created: string, updated: string }
 ---@return table[] pairs
 local function meta_pairs(meta)
   local pairs_ = {
@@ -513,6 +513,9 @@ local function meta_pairs(meta)
   end
   if meta.links then
     pairs_[#pairs_ + 1] = { "links", meta.links }
+  end
+  if meta.cloud_refs then
+    pairs_[#pairs_ + 1] = { "cloud_refs", meta.cloud_refs }
   end
   if meta.code then
     pairs_[#pairs_ + 1] = { "code", meta.code }
@@ -714,6 +717,29 @@ local function link_list(value)
   return out, nil
 end
 
+---The files of a `cloud_refs` value: each `<service>:<path>` (`model.cloud_ref_problem`), once.
+---@param value any
+---@return string[]|nil list
+---@return string? error
+local function cloud_ref_list(value)
+  local list, err = string_list(value, "cloud_refs")
+  if not list then
+    return nil, err
+  end
+  local seen, out = {}, {}
+  for _, ref in ipairs(list) do
+    local why = model.cloud_ref_problem(ref)
+    if why then
+      return nil, ("cloud_refs item '%s' %s"):format(ref, why)
+    end
+    if not seen[ref] then
+      seen[ref] = true
+      out[#out + 1] = ref
+    end
+  end
+  return out, nil
+end
+
 ---The web addresses of a `links` value, checked as for a task (plan and project files take the same).
 M.link_list = link_list
 
@@ -849,6 +875,7 @@ local SETTABLE = {
   "touches",
   "refs",
   "links",
+  "cloud_refs",
   "code",
   "icon",
   "cover",
@@ -1129,6 +1156,7 @@ local FIELD_NORMALIZERS = {
     return value
   end,
   links = list_or_remove(link_list),
+  cloud_refs = list_or_remove(cloud_ref_list),
   code = list_or_remove(code_places.list),
   icon = icon_field,
   cover = cover_field,
@@ -1617,6 +1645,14 @@ function M.new(area, opts)
     end
     links = #list > 0 and list or nil
   end
+  local cloud_refs
+  if opts.cloud_refs ~= nil then
+    local list, cerr = cloud_ref_list(opts.cloud_refs)
+    if not list then
+      return nil, cerr
+    end
+    cloud_refs = #list > 0 and list or nil
+  end
   local code
   if opts.code ~= nil then
     local list, cerr = code_places.list(opts.code)
@@ -1798,6 +1834,7 @@ function M.new(area, opts)
       repeat_after = opts.repeat_after,
       refs = refs,
       links = links,
+      cloud_refs = cloud_refs,
       code = code,
       icon = icon,
       cover = cover,

@@ -3648,6 +3648,14 @@
             "pattern": "^[Hh][Tt][Tt][Pp][Ss]?://"
           }
         },
+        "cloud_refs": {
+          "description": "Files in the folder of a sync service, `<service>:<path>` with `/` between the names; each device resolves them against its own folder. Only when the task names some. Capability `cloud_refs`.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,31}:[^/]"
+          }
+        },
         "code": {
           "description": "Places in code the task is about (capability `code_places`), each `[<repo>:]<repo-relative path>[#<name>]`: the id of a docmap node and the declared name of a function in it, no line number. Without `<repo>` the repo of the task's area (the repo named like the area). `<repo>:` alone is the root of a repo. Only when the task names any; a place that breaks a rule is the task's `bad-code` problem and is left out.",
           "type": "array",

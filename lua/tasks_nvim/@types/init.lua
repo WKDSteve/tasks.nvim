@@ -57,6 +57,7 @@
 ---@field link_problems? Tasks.LinkProblem[]  # The bare `[[slug]]` references that name no id or several (`check`: `wikilink-dangling`, `wikilink-ambiguous`).
 ---@field refs string[]
 ---@field links string[]               # Web addresses (`http://` or `https://`), apart from `refs`.
+---@field cloud_refs string[]          # Files in the folder of a sync service, `<service>:<path>`.
 ---@field code string[]                # Places in code (`[<repo>:]<path>[#<name>]`, `tasks_nvim.code_places`), apart from `refs`.
 ---@field plan_steps? Tasks.StepsSummary  # The optional `## Plan` section: steps, how many are ticked (nil without the section).
 ---@field sheets? Tasks.SheetsSummary  # The test-sheet block of testing.nvim (`tasks_nvim.sheets`); nil without the block.

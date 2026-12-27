@@ -25,6 +25,7 @@
     "claim_place",
     "claims",
     "claims_refresh",
+    "cloud_refs",
     "code_places",
     "competences",
     "contact",

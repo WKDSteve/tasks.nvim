@@ -7,6 +7,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A task can name files in the folder of a sync service: `cloud_refs: [dropbox:Projects/plan.pdf]`, the word of the
+  service and a path below its folder (capability `cloud_refs`). `new` and `set` take it, the contract hands on the
+  entries that are one, `check` reports the others as `bad-cloud-ref`. Nothing that could leave the folder is one.
+  The engine neither looks for the folder nor reads a file. Spec `tasks_cloud_refs_spec`.
 - The snapshot names the conflict copies of a sync service among the files it lists, in `sync_conflicts` (`file`,
   `original`, `original_there`; capability `snapshot_sync_conflicts`). The field is left out when there is none; it
   comes from the listings the snapshot makes anyway. Spec `tasks_sync_guard_spec`.

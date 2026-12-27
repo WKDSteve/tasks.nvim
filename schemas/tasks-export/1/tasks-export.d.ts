@@ -3958,6 +3958,10 @@ export interface TaskEntry {
    */
   links?: string[];
   /**
+   * Files in the folder of a sync service, `<service>:<path>` with `/` between the names; each device resolves them against its own folder. Only when the task names some. Capability `cloud_refs`.
+   */
+  cloud_refs?: string[];
+  /**
    * Places in code the task is about (capability `code_places`), each `[<repo>:]<repo-relative path>[#<name>]`: the id of a docmap node and the declared name of a function in it, no line number. Without `<repo>` the repo of the task's area (the repo named like the area). `<repo>:` alone is the root of a repo. Only when the task names any; a place that breaks a rule is the task's `bad-code` problem and is left out.
    *
    * @maxItems 50

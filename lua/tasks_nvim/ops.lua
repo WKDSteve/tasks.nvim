@@ -663,6 +663,7 @@ local NEW_FIELDS = {
   summary = true,
   refs = true,
   links = true,
+  cloud_refs = true,
   code = true,
   icon = true,
   cover = true,

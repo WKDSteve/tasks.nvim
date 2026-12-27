@@ -1252,6 +1252,63 @@ function M.is_web_link(s)
   return rest ~= nil and rest:match("^[^/?#]+") ~= nil
 end
 
+---Longest `cloud_refs` entry, in bytes.
+M.MAX_CLOUD_REF = 500
+
+---Device names Windows keeps for itself, whatever the extension behind them.
+local RESERVED_NAMES = { con = true, prn = true, aux = true, nul = true }
+for i = 0, 9 do
+  RESERVED_NAMES["com" .. i] = true
+  RESERVED_NAMES["lpt" .. i] = true
+end
+
+---Why `s` is no `cloud_refs` entry, or nil. An entry is `<service>:<path>`: the word of a service (`dropbox`,
+---`onedrive`, a name of one's own), and a path below that service's folder with `/` between its names. Each device
+---resolves it against its own folder, so nothing that could leave the folder or mean something else on another system
+---is one: no absolute, drive or network path, no `..` or `.`, no backslash, colon or control character, no name
+---Windows cannot hold.
+---@param s any
+---@return string|nil reason
+function M.cloud_ref_problem(s)
+  if type(s) ~= "string" then
+    return "is not text"
+  end
+  if #s > M.MAX_CLOUD_REF then
+    return ("is longer than %d bytes"):format(M.MAX_CLOUD_REF)
+  end
+  if s:find("%c") then
+    return "holds a control character"
+  end
+  local service, path = s:match("^([%l][%l%d%-]*):(.*)$")
+  if not service or #service < 2 or #service > 32 then
+    return "does not start with the word of a service and a colon (dropbox:, onedrive:)"
+  end
+  if path == "" then
+    return "names no path"
+  end
+  if path:find("\\", 1, true) then
+    return "holds a backslash (the names are divided by /)"
+  end
+  if path:find('[:<>"|?*]') then
+    return 'holds one of : < > " | ? *'
+  end
+  for seg in (path .. "/"):gmatch("([^/]*)/") do
+    if seg == "" then
+      return "has an empty name (a / at the start, at the end or twice)"
+    end
+    if seg == "." or seg == ".." then
+      return "has a . or .. name"
+    end
+    if seg:find("[%. ]$") then
+      return "has a name that ends in a dot or a blank"
+    end
+    if RESERVED_NAMES[(seg:match("^[^%.]*") or seg):lower()] then
+      return "has a name Windows keeps for a device"
+    end
+  end
+  return nil
+end
+
 ---The words `icon:` may name (a front end draws its own sign for each); first the icons of the meetings.
 ---@type string[]
 M.ICON_WORDS = {
@@ -1691,6 +1748,13 @@ function M.parse_text(text, ctx)
     for _, link in ipairs(task.links) do
       if not M.is_web_link(link) then
         bad("bad-link", ("links entry '%s' is not an http:// or https:// address"):format(link))
+      end
+    end
+    task.cloud_refs = as_list(meta.cloud_refs, "cloud_refs", bad)
+    for _, ref in ipairs(task.cloud_refs) do
+      local why = M.cloud_ref_problem(ref)
+      if why then
+        bad("bad-cloud-ref", ("cloud_refs entry '%s' %s"):format(ref, why))
       end
     end
     task.code = as_list(meta.code, "code", bad)

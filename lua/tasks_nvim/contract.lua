@@ -94,6 +94,7 @@ M.CAPABILITIES = {
   "claim_place",
   "claims",
   "claims_refresh",
+  "cloud_refs",
   "code_places",
   "competences",
   "contact",
@@ -590,6 +591,15 @@ local function task_entry(root, task, node, rank, meeting_ids, late)
     -- client draws `links` clickable
     links = (function()
       local ok = vim.tbl_filter(model.is_web_link, task.links or {})
+      return #ok > 0 and ok or nil
+    end)(),
+    -- the files in the folder of a sync service (`<service>:<path>`, each device resolves it against its own folder);
+    -- only when the task names some (capability `cloud_refs`). One that breaks a rule is a `bad-cloud-ref` problem of the
+    -- task and is not handed on
+    cloud_refs = (function()
+      local ok = vim.tbl_filter(function(r)
+        return model.cloud_ref_problem(r) == nil
+      end, task.cloud_refs or {})
       return #ok > 0 and ok or nil
     end)(),
     -- the places in code (`[<repo>:]<path>[#<name>]`); only when the task names some (capability `code_places`). A
