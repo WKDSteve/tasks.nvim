@@ -82,7 +82,9 @@ return function(H)
   end
 
   local before = H.read(file)
-  local code, out, err = run(args(), "workstation")
+  local _out, out
+  local code, err
+  code, _out, err = run(args(), "workstation")
   eq(code, 2, "nothing runs on the workstation unasked")
   has(err, "--on-workstation")
 
@@ -120,7 +122,6 @@ return function(H)
     has(why, "no end after")
   end
 
-  local _out
   code, _out, err = run({ "path", ID, "--point=passt" })
   eq(_out, "")
   eq(code, 2)
