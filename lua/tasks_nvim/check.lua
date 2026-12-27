@@ -166,6 +166,8 @@
 ---    is not checked out: `link-repo-absent`); `level-bad-line`,
 ---    `level-bad-mark`, `level-order`, `level-badge-outside`, `level-badge-missing` (warnings): the levels of
 ---    `## Level`; `xp-missing` (a hint): points without XP in a path with levels
+---    `path-unknown-topic` (warning): a `topics:` word of a path that `<vault>/topics.json` does not list;
+---    `path-topics-invalid` (error): that file cannot be used.
 ---  - what learning paths and projects build on (`requires`, `tasks_nvim.requires`): `requires-unknown`,
 ---    `requires-cycle` (errors); a broken entry or gate is the file's `path-bad-requires`, `path-bad-requires-gate`
 ---    (`project-...`), a plan file with either field `plan-requires`
@@ -455,6 +457,17 @@ end
 ---@param findings Tasks.Finding[]
 ---@param root string
 local function area_group_findings(findings, root)
+  -- the word list of the topic map: unreadable, every `topics:` of a path would pass unchecked
+  local _, topics_err = require("tasks_nvim.topics").words(root)
+  if topics_err then
+    add(
+      findings,
+      "error",
+      "path-topics-invalid",
+      { area = "", path = root .. "/topics.json" },
+      topics_err
+    )
+  end
   local area_groups = require("tasks_nvim.area_groups")
   local at = { area = "", path = area_groups.path(root) }
   local groups = area_groups.all(root)
@@ -1700,6 +1713,21 @@ function M.path_file_findings(findings, hints, p, c)
       }
     elseif problem then
       add(findings, "error", problem.code, p, problem.message)
+    end
+  end
+  -- the words are a fixed list of the vault; without one there is nothing to hold them against
+  local words = require("tasks_nvim.topics").words(scan_opts.root)
+  if words and #words > 0 then
+    for _, t in ipairs(p.topics or {}) do
+      if not vim.tbl_contains(words, t) then
+        add(
+          findings,
+          "warn",
+          "path-unknown-topic",
+          p,
+          "topics: '" .. t .. "' is not in topics.json"
+        )
+      end
     end
   end
   local tree = p.tree or lernbaum.parse("")

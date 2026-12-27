@@ -171,6 +171,7 @@ function M.parse(text, ctx)
     phase_order = {},
     links = {},
     tags = {},
+    topics = {},
     folder = ctx.folder == true,
     summary = "",
     errors = errors,
@@ -213,6 +214,7 @@ function M.parse(text, ctx)
       end
     end
     plan.tags = model.field_list(meta.tags, "tags", bad)
+    plan.topics = model.field_list(meta.topics, "topics", bad)
     plan.links = model.field_list(meta.links, "links", bad)
     for _, link in ipairs(plan.links) do
       if not model.is_web_link(link) then
