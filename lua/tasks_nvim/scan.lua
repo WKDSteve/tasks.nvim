@@ -587,7 +587,28 @@ local function backlog_entries_of(dir, slug, opts, root)
   return fsio.scope_memo("backlog-slugs:" .. dir, by_slug)[slug] or {}
 end
 
----The finished task `<area>/<slug>` from `Backlog/`, whatever its date prefix.
+---The day a file was finished: the date its name starts with, or that of its folder (a folder task whose file was not
+---renamed). An undated one (made by hand) is `""` and counts as the oldest.
+---@param path string
+---@return string
+local function day_of(path)
+  return model.done_date(path) or model.done_date(vim.fs.dirname(path)) or ""
+end
+
+---Whether the finished file `a` comes before `b`, newest first; the whole path breaks a tie.
+---@param a { path: string }
+---@param b { path: string }
+---@return boolean
+local function newer(a, b)
+  local da, db = day_of(a.path), day_of(b.path)
+  if da ~= db then
+    return da > db
+  end
+  return a.path > b.path
+end
+
+---The finished task `<area>/<slug>` from `Backlog/`, whatever its date prefix. With more than one finished file of
+---the id it is the one finished last (the first of `find_done_all`): what `reopen` and `set` mean.
 ---@param id string
 ---@param opts? Tasks.ScanOpts
 ---@return Tasks.Task|nil task
@@ -600,23 +621,28 @@ function M.find_done(id, opts)
   if not area or not slug or not vault.dir_listed(root, area) then
     return nil
   end
+  local last
   for _, bucket in ipairs({ "FEATURES", "TASKS" }) do
     local dir = vault.backlog_dir(root, area, bucket)
-    local entry = backlog_entries_of(dir, slug, opts or {}, root)[1]
-    if entry then
-      local task = model.from_file(entry.path, {
-        area = area,
-        location = "backlog",
-        folder = entry.folder,
-      })
-      return linked({ task }, root, opts)[1]
+    for _, entry in ipairs(backlog_entries_of(dir, slug, opts or {}, root)) do
+      if not last or newer(entry, last) then
+        last = entry
+      end
     end
   end
-  return nil
+  if not last then
+    return nil
+  end
+  local task = model.from_file(last.path, {
+    area = area,
+    location = "backlog",
+    folder = last.folder,
+  })
+  return linked({ task }, root, opts)[1]
 end
 
 ---Every finished file of `id` in its area's Backlog, newest first: a slug finished, reopened and finished again has a
----file for each time. `find_done` is the first of them in the order of the folders (FEATURES, then TASKS, by date).
+---file for each time. `find_done` is the first of them.
 ---@param id string
 ---@param opts? Tasks.ScanOpts
 ---@return Tasks.Task[]
@@ -640,18 +666,7 @@ function M.find_done_all(id, opts)
       })
     end
   end
-  -- The day it was finished: the date the name of the file starts with, or that of its folder (a folder task whose
-  -- file was not renamed). An undated one (made by hand) comes last; the whole path breaks a tie.
-  local function day_of(t)
-    return model.done_date(t.path) or model.done_date(vim.fs.dirname(t.path)) or ""
-  end
-  table.sort(found, function(a, b)
-    local da, db = day_of(a), day_of(b)
-    if da ~= db then
-      return da > db
-    end
-    return a.path > b.path
-  end)
+  table.sort(found, newer)
   return linked(found, root, opts)
 end
 

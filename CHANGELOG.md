@@ -70,6 +70,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- With more than one finished file of an id, `reopen`, `set` and `show` take the one finished last, not the oldest.
+  Spec `tasks_find_done_newest_spec`.
 - `commit` (and `done --commit`) no longer fails on a path that was `git add`ed and is gone before its first commit; the
   leftover entry is taken out of the staging area with the commit. Spec `tasks_vault_commit_gone_spec`.
 - `reopen` takes the finished file away under its lock and only as it was read: a `set` of its CI state or a line of
