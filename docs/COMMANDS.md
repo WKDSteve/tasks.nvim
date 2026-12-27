@@ -761,12 +761,13 @@ points (`{optional}`) stand apart in a line `optional` and count in none of the 
 
 `path <area>/<slug> --machine=private|workstation|wsl|env` lists only what may be practised on that machine (`todo` lines, `hidden N` for the points of other machines; `env` reads `NVIM_MACHINE_ROLE`; `all` shows every point). Without `--machine` the text output filters by the role in `NVIM_MACHINE_ROLE` (empty/`default`: `private`, which has `wsl` too; an unknown value filters nothing and prints a `note` line); `--format=json` and `--schedule` stay whole. `{safety}` points (`safety` lines) always come first. See [ENGINE.md](ENGINE.md#machine-and-safety-marks).
 
-`path <area>/<slug> --verify` runs the commands that prove the `{check}` points. The command is the first code span of
-the note line that starts with `Prüfung:` or `Check:`; it runs in bash (Git Bash on Windows) in the current directory or
-`--cwd=<dir>`, for at most 30 s, and only exit status 0 counts. `--point=<key>` takes one point, else every open one.
-Nothing is ticked without `--write`, which sets the point to learned and notes date and command. Each command is printed
-before it runs and `--dry-run` only prints. The command runs with your rights: read it first. A `{safety}` point is never
-run, and on the workstation (or where the machine role is unclear) nothing runs without `--on-workstation`.
+`path <area>/<slug> --verify` proves the `{check}` points with commands. The command is the first code span of the note
+line that starts with `Prüfung:` or `Check:`. Without `--yes` or `--point=<key>` the commands are only printed and nothing
+runs (exit 1): read them first, they run with your rights. They run in bash (Git Bash on Windows) in the current directory
+or `--cwd=<dir>`, for at most 30 s (the whole process tree is ended then), and only exit status 0 counts. Nothing is
+ticked without `--write`, which sets the point to learned and notes date and command. A point under `{safety}`, or with a
+`{machine=…}` mark that cannot be read, is never run; on the workstation (or where the machine role is unclear) nothing
+runs without `--on-workstation`, and then only what the workstation may run. `--dry-run` only prints.
 
 `path <area>/<slug> --schedule` prints the table of `## Zeitplan` made from the tree, for a path with a fixed rhythm:
 each point (one level below a stage, or a stage itself) with planned hours `{h=8}` or `{h=8-10}` is a row, with the

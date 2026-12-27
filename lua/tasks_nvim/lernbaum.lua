@@ -436,7 +436,8 @@ function M.split(text)
   local rest = text:gsub("%s+$", "")
   local out = {}
   -- the key, the XP, the hours and the optional mark at the end, in any order, each once
-  for _ = 1, 8 do
+  -- more rounds than there are marks: one left unread must never be a `{safety}`
+  for _ = 1, 16 do
     -- every mark ends the text with `}`: without one none of the patterns below can match (most entries have no
     -- mark, and each of the 8 anchored `^(.-)` patterns walks the whole entry; the gate parses every path 4 times)
     if rest:sub(-1) ~= "}" then

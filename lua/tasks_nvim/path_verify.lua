@@ -4,9 +4,10 @@
 --- The command of a point is the first code span of the note line that starts with `Prüfung:` (or `Check:`). It runs
 --- in bash (Git Bash on Windows), and only an exit status of 0 counts. Nothing is ticked without `--write`.
 ---
---- The command comes from a file of the vault and runs with the rights of the caller, so: every command is printed
---- before it runs, `--dry-run` only prints, a `{safety}` point is never run, and on the workstation (or a machine whose
---- role is unclear) nothing runs without `--on-workstation`.
+--- The command comes from a file of the vault and runs with the rights of the caller, so: without `--yes` or
+--- `--point` nothing runs and the commands are only printed, a `{safety}` point is never run, a point with a machine mark
+--- that cannot be read is never run, and on the workstation (or a machine whose role is unclear) nothing runs without
+--- `--on-workstation`, and then only what the workstation may run.
 
 local lernbaum = require("tasks_nvim.lernbaum")
 
@@ -83,23 +84,38 @@ end
 ---@return boolean ok
 ---@return string|nil why
 function M.run(bash, cmd, cwd)
-  -- the output is thrown away: only the status counts, and a child left behind cannot hold a pipe open
-  local ok, job = pcall(
-    vim.system,
-    { bash, "--noprofile", "--norc", "-c", cmd },
-    { cwd = cwd, stdout = false, stderr = false, timeout = M.TIMEOUT_MS }
+  -- the command goes in over stdin: an argument is rewritten on its way into MSYS. The runner of lib.nvim ends the
+  -- whole process tree at the time limit
+  local res = require("lib.nvim.cross.run_argv").run_blocking_result(
+    { bash, "--noprofile", "--norc", "-s" },
+    cmd .. "\n",
+    { cwd = cwd, timeout_ms = M.TIMEOUT_MS, max_output_bytes = 4 * 1024 * 1024 }
   )
-  if not ok then
-    return false, "bash did not start"
-  end
-  local res = job:wait()
-  if res.code == 0 and res.signal == 0 then
+  if res.ok then
     return true
   end
-  if res.code == 124 then
-    return false, ("no end after %d s"):format(M.TIMEOUT_MS / 1000)
+  if res.timed_out then
+    return false, ("no end after %g s"):format(M.TIMEOUT_MS / 1000)
   end
   return false, "exit " .. res.code
+end
+
+---Why a point must not be run by itself, nil when nothing speaks against it. A mark that could not be read stays in
+---the label and counts as if it were there.
+---@param node Tasks.LernNode
+---@return string|nil
+function M.blocked(node)
+  local n = node
+  while n do
+    if n.safety or n.label:find("{safety}", 1, true) then
+      return "{safety}: do it by hand"
+    end
+    if (n.machine_raw and not n.machine) or n.label:find("{machine=", 1, true) then
+      return "a {machine=} mark cannot be read"
+    end
+    n = n.parent
+  end
+  return nil
 end
 
 local function one_line(s)
@@ -131,8 +147,9 @@ function M.points(tree, ref)
   return out
 end
 
----`path <id> --verify [--point=<key>] [--cwd=<dir>] [--write] [--dry-run] [--on-workstation]`. Exit 0 when every
----command that ran succeeded and none is missing, 1 otherwise, 2 for a wrong call.
+---`path <id> --verify [--yes|--point=<key>] [--cwd=<dir>] [--write] [--dry-run] [--on-workstation]`. Exit 0 when every
+---command that ran succeeded and none is missing, 1 otherwise (also when only printed for want of `--yes`), 2 for a
+---wrong call.
 ---@param ctx table
 ---@return integer
 function M.command(ctx)
@@ -141,12 +158,14 @@ function M.command(ctx)
   local id = args.pos[1]
   if not id or #args.pos > 1 or opt.schedule or opt.format or opt.machine then
     ctx.warn(
-      "error: usage: path <area>/<slug> --verify [--point=<key>] [--cwd=<dir>] [--write] [--dry-run] [--on-workstation]"
+      "error: usage: path <area>/<slug> --verify [--yes] [--point=<key>] [--cwd=<dir>] [--write] [--dry-run] [--on-workstation]"
     )
     return 2
   end
   local role, why = M.role()
-  if (role == nil or role == "workstation") and not (opt["on-workstation"] or opt["dry-run"]) then
+  -- running is a deliberate step: all of it with --yes, one point by naming it
+  local dry = opt["dry-run"] == true or not (opt.yes or opt.point)
+  if (role == nil or role == "workstation") and not (opt["on-workstation"] or dry) then
     ctx.warn(
       ("error: %s: nothing is run without --on-workstation"):format(
         why or "this is the workstation"
@@ -175,7 +194,7 @@ function M.command(ctx)
     return 0
   end
   local bash = M.bash()
-  if not bash and not opt["dry-run"] then
+  if not bash and not dry then
     ctx.warn("error: no bash found (Git Bash on Windows)")
     return 1
   end
@@ -184,14 +203,15 @@ function M.command(ctx)
     local function say(state, extra)
       ctx.say(("%s\t%s#%s\t%s"):format(state, id, (p.ref:gsub("^#", "")), extra or ""))
     end
-    if p.node.safety_eff then
-      say("skipped", "{safety}: do it by hand")
-    elseif role and not lernbaum.on_machine(p.node, role) then
+    local blocked = M.blocked(p.node)
+    if blocked then
+      say("skipped", blocked)
+    elseif not lernbaum.on_machine(p.node, role or "workstation") then
       say("skipped", "for " .. table.concat(p.node.machine_eff, ","))
     elseif not p.cmd then
       failed = failed + 1
       say("missing", "no `Prüfung:` line with a command in the note")
-    elseif opt["dry-run"] then
+    elseif dry then
       say("would-run", one_line(p.cmd))
     else
       say("run", one_line(p.cmd))
@@ -212,6 +232,12 @@ function M.command(ctx)
         end
       end
     end
+  end
+  if dry and not opt["dry-run"] then
+    ctx.say(
+      "verify\tnothing was run: read the commands, then add --yes (or name one with --point=<key>)"
+    )
+    return 1
   end
   return failed == 0 and 0 or 1
 end
