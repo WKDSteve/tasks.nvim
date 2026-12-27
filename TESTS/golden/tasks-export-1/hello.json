@@ -147,6 +147,7 @@
     "report_named_by",
     "report_named_by_finished",
     "reports",
+    "reports_filter",
     "requires",
     "rounds",
     "rule",
