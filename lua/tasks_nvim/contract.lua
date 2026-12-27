@@ -6507,6 +6507,7 @@ local function report_entry(root, r)
     kind = r.kind,
     title = clip(r.title, M.LIMITS.title),
     date = r.date,
+    tags = #r.tags > 0 and r.tags or nil,
     file = relative(root, r.path) or vim.fs.basename(r.path),
     files = r.files,
     files_truncated = r.files_truncated or nil,
@@ -6605,7 +6606,7 @@ end
 ---`tasks.reports`: the reports (`ROADMAP/reports/`) and reference works (`ROADMAP/nachschlagewerke/`) of the vault or
 ---of one area (a group stands for its members), by area, newest first. `kind` narrows to `report` or `reference`. A file
 ---that does not follow the form is listed all the same (its title from the file name). Capability `reports`.
----@param params? { area?: string, kind?: string }
+---@param params? { area?: string, kind?: string, tag?: string, search?: string }
 ---@param opts? { root?: string }
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
@@ -6638,7 +6639,10 @@ function M.reports(params, opts)
     doc.area, doc.report_kind = params.area, params.kind
     local items, lines = {}, {}
     for _, r in ipairs(list) do
-      if params.kind == nil or r.kind == params.kind then
+      if
+        (params.kind == nil or r.kind == params.kind)
+        and require("tasks_nvim.notes").matches(r, params)
+      then
         items[#items + 1] = report_entry(root, r)
         -- over the texts and the files listed, not the times of the files (a copy of the vault has the same revision)
         lines[#lines + 1] = r.id .. "\t" .. r.etag .. "\t" .. table.concat(r.files, "|")

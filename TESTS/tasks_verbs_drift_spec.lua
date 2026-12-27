@@ -59,6 +59,7 @@ return function(H)
     "models",
     -- `path` prints the XP overview of a learning path for a person planning it in a shell; the editor shows XP and
     -- levels in `:Tasks learn`
+    "note-new",
     "path",
     -- `paths` lists the learning paths with their progress for a shell, like `plans` and `projects`
     "paths",

@@ -1609,6 +1609,12 @@ tasks, behind the open ones (`tasks.report_named_by`). `tasks rule <ID> [--forma
 reports name (`ABC-12`): its id, ruleset and title, then its text (`tasks.rule`), read from the rules-vault the setting
 `reports.rules_vault` or `$RULES_VAULT` names (`<rules-vault>/rulesets/<ruleset>/_rules/<FAMILY>/<ID>.md`).
 
+A **note** is a reference work (`<area>/ROADMAP/nachschlagewerke/<topic>.md`; what spans areas goes to `ALL`) with a
+`Stand <day>` line, a `## Änderungslog` and optional `tags:`. `tasks note-new <area> --title=<text> [--tags=a,b]
+[--slug=<slug>]` makes one and never overwrites, `tasks reports --tag=<tag> --search=<words>` finds it (every word, in
+title, tags and text), and `check` names a note without its head (`note-head`) or with a relative link that leads nowhere
+(`note-dead-link`).
+
 ### Headless: `contact` and `contacts`
 
 The contacts of the vault (`<area>/CONTACTS/`, [Contacts](ENGINE.md#contacts-contacts)): `tasks contact new <area>

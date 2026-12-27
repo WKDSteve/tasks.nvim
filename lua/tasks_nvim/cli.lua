@@ -314,7 +314,10 @@ commands:
   decision answer <id> --ok | --option=<n> [--text=] | --other=<text> [--follow="<title>"] [--if-match=] [--dry-run]
                                           the word of the person; an answer that differs leaves a follow-up (a note
                                           on the open task, else a new one) and undoes nothing; "later" is no answer
-  reports [area] [--kind=report|reference] [--format=json]
+  note-new <area> --title=<text> [--tags=a,b] [--slug=<slug>] [--dry-run]
+                                          make a note, a reference work of the area (spanning areas: ALL); never
+                                          overwrites
+  reports [area] [--kind=report|reference] [--tag=<tag>] [--search=<words>] [--format=json]
                                           the reports (ROADMAP/reports) and reference works (ROADMAP/nachschlagewerke),
                                           by area, newest first: id, day, kind, title (tasks.reports)
   report <area>/<name> [--format=json]    the text of a report and the references in it that lead somewhere: tasks
@@ -964,7 +967,8 @@ local SPECS = {
     },
     flag = { "dry-run" },
   },
-  reports = { value = { "kind", "format" }, flag = {} },
+  reports = { value = { "kind", "tag", "search", "format" }, flag = {} },
+  ["note-new"] = { value = { "title", "tags", "slug" }, flag = { "dry-run" } },
   decision = {
     value = {
       "question",
@@ -4614,12 +4618,16 @@ end
 commands.reports = function(ctx)
   local opt = ctx.args.opt
   if #ctx.args.pos > 1 then
-    ctx.warn("error: usage: reports [area] [--kind=report|reference] [--format=json]")
+    ctx.warn(
+      "error: usage: reports [area] [--kind=report|reference] [--tag=<tag>] [--search=<words>] [--format=json]"
+    )
     return 2
   end
   local doc, err = contract.reports({
     area = ctx.args.pos[1],
     kind = opt.kind --[[@as string|nil]],
+    tag = opt.tag and tostring(opt.tag) or nil,
+    search = opt.search and tostring(opt.search) or nil,
   }, { root = ctx.eo.root })
   if not doc then
     ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
@@ -4632,6 +4640,34 @@ commands.reports = function(ctx)
   for _, r in ipairs(doc.items or {}) do
     ctx.say(("%s\t%s\t%s\t%s"):format(r.id, r.date or "", r.kind, r.title))
   end
+  return 0
+end
+
+---`tasks note-new <area> --title=<text> [--tags=a,b] [--slug=<slug>] [--dry-run]`
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands["note-new"] = function(ctx)
+  local opt = ctx.args.opt
+  local area = ctx.args.pos[1]
+  if not area or #ctx.args.pos > 1 or not opt.title then
+    ctx.warn(
+      "error: usage: note-new <area> --title=<text> [--tags=a,b] [--slug=<slug>] [--dry-run]"
+    )
+    return 2
+  end
+  local res, err = require("tasks_nvim.notes").new(area, {
+    title = tostring(opt.title),
+    tags = opt.tags and vim.split(tostring(opt.tags), ",", { plain = true }) or nil,
+    slug = opt.slug and tostring(opt.slug) or nil,
+    root = ctx.eo.root,
+    today = ctx.eo.today,
+    dry_run = opt["dry-run"] == true,
+  })
+  if not res then
+    ctx.warn("error: " .. tostring(err))
+    return 1
+  end
+  ctx.say(("note\t%s\t%s"):format(res.id, res.path))
   return 0
 end
 

@@ -433,7 +433,7 @@ local methods = {
     end,
   },
   reports = {
-    params = { area = "string", kind = "string" },
+    params = { area = "string", kind = "string", tag = "string", search = "string" },
     run = function(params, opts)
       return contract.reports(params, opts)
     end,
