@@ -216,6 +216,8 @@ M.CAPABILITIES = {
   "report_named_by",
   "report_named_by_finished",
   "reports",
+  -- `tasks.reports` takes `tag` and `search` and its items carry `tags`
+  "reports_filter",
   "requires",
   "rounds",
   "rule",
