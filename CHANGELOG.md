@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A plan that is finished gets a milestone of its own, `<area>/plan-<slug>`, reached on that day, so its end stands on the
+  timeline (capability `plan_milestone`). None when a milestone names the plan already, or with `milestone: none` in the
+  plan (`tasks set <plan> milestone=none`). Spec `tasks_plan_milestone_spec`.
 - A task can name files in the folder of a sync service: `cloud_refs: [dropbox:Projects/plan.pdf]`, the word of the
   service and a path below its folder (capability `cloud_refs`). `new` and `set` take it, the contract hands on the
   entries that are one, `check` reports the others as `bad-cloud-ref`. Nothing that could leave the folder is one.

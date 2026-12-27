@@ -71,7 +71,7 @@
 ---  - `plan-unknown` (error): `plan:` names no plan file; `bad-plan`, `bad-phase` (errors): a malformed `plan:` /
 ---    `phase:`; `plan-area`, `plan-phase`, `plan-target-unknown` (warnings): outside the plan's areas, a stage the
 ---    plan does not list, a target that exists nowhere; a broken plan file is reported with its own codes
----    (`plan-bad-status`, `plan-bad-area`, `plan-bad-target`, `plan-bad-gate`, ...)
+---    (`plan-bad-status`, `plan-bad-area`, `plan-bad-target`, `plan-bad-gate`, `plan-bad-milestone`, ...)
 ---  - `touches-unknown` (error): `touches:` of a task or a plan names no plan of the vault (open or finished);
 ---    `bad-touches` (error): an entry that is no id, or an id named twice (a path or project with the field);
 ---    `touches-own-plan` (warning): the task's own plan, or the plan itself (`tasks_nvim.touches`)

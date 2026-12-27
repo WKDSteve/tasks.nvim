@@ -32,6 +32,7 @@ local fm = require("lib.nvim.markdown.frontmatter")
 
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
+local milestones = require("tasks_nvim.milestones")
 local model = require("tasks_nvim.model")
 local mutate = require("tasks_nvim.mutate")
 local next_pick = require("tasks_nvim.next_pick")
@@ -282,6 +283,20 @@ function M.close_plans(plan_ids, opts)
         out.projects[file.id] = file.project
         summary.title = file.title
         out.summaries[file.id] = summary
+        if not opts.dry_run then
+          -- its milestone, for the timeline; the caller's `milestones.settle` reaches it. The plan is finished either
+          -- way: a failure here is a note.
+          local ran, made, merr = pcall(milestones.for_plan, file, {
+            root = opts.root,
+            today = opts.today,
+          })
+          if not ran or merr then
+            out.notes[#out.notes + 1] = ("the milestone of the plan %s was not made: %s"):format(
+              file.id,
+              tostring(merr or made)
+            )
+          end
+        end
       end
     end
   end

@@ -192,6 +192,7 @@ M.CAPABILITIES = {
   "plan_compare",
   "plan_for",
   "plan_links",
+  "plan_milestone",
   "plan_new",
   "plan_set",
   "project_close",

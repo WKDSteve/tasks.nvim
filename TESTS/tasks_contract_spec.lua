@@ -149,6 +149,7 @@ return function(H)
     "plan_close",
     "plan_new",
     "plan_links",
+    "plan_milestone",
     "plan_set",
     "project_close",
     "project_includes",

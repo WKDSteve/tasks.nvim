@@ -51,6 +51,10 @@ return function(H)
   eq(code, 0, said)
   paths = listed(said)
   ok(any(paths, "lone"), "plan-close: the plan's files: " .. table.concat(paths, ","))
+  ok(
+    any(paths, "lib.nvim/ROADMAP/milestones/plan-lone.md"),
+    "plan-close: the milestone it made: " .. table.concat(paths, ",")
+  )
   no_foreign(paths, "plan-close")
   ok(not any(paths, "fresh.md"), "plan-close: not the earlier new: " .. table.concat(paths, ","))
   before = head()
