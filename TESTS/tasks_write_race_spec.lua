@@ -1,5 +1,5 @@
 -- TESTS/tasks_write_race_spec.lua -- two writers at the same moment: a command that takes a task file away (`done`,
--- a move, `reopen`) runs while a `set` of the same task is between its last look at the file and the rename of its new text. The second
+-- a move, `reopen`, a close of a plan) runs while a `set` of the same file is between its last look at the file and the rename of its new text. The second
 -- writer is started from inside the atomic write of the first, so the moment is exact and needs no second process.
 
 ---@diagnostic disable: need-check-nil
@@ -152,5 +152,39 @@ return function(H)
     ok(tostring(err):find("changed", 1, true), tostring(err))
     ok(H.read(finished):find("A line of the editor.", 1, true))
     ok(not H.exists(open), "nothing is left in ROADMAP")
+  end
+
+  -- ── a plan closed while a set writes its file ───────────────────────────
+  for _, folder in ipairs({ false, true }) do
+    local root, o = setup()
+    local plans = require("tasks_nvim.plans")
+    local made = assert(plans.new("lib.nvim", { root = root, today = TODAY, title = "Big plan" }))
+    local path = vim.fs.normalize(made.path)
+    if folder then
+      local dir = path:gsub("%.md$", "")
+      vim.fn.mkdir(dir, "p")
+      assert((vim.uv or vim.loop).fs_rename(path, dir .. "/" .. vim.fs.basename(path)))
+      path = dir .. "/" .. vim.fs.basename(path)
+    end
+    local set, close = interleave(path, function()
+      return plans.set(made.id, { status = "doing" }, o)
+    end, function()
+      return plans.close(made.id, o)
+    end)
+    ok(set[1], "the set that holds the file goes through: " .. tostring(set[2]))
+    eq(close[1], nil, "close does not take away a plan somebody is writing")
+    ok(H.exists(path), "the plan is where it was")
+    eq(vim.fn.glob(root .. "/lib.nvim/Backlog/FEATURES/*"), "", "and not finished as well")
+
+    local done, err = plans.close(made.id, o)
+    ok(done, "a close afterwards works: " .. tostring(err))
+    ok(not H.exists(path))
+    if folder then
+      local left = {}
+      for name in vim.fs.dir(vim.fs.dirname(done.to)) do
+        left[#left + 1] = name
+      end
+      eq(left, { vim.fs.basename(done.to) }, "no lock file in the Backlog folder")
+    end
   end
 end

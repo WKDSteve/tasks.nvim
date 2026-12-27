@@ -70,6 +70,7 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `plan-close`, `project-close` and `path-close` take the file away under its lock too. Spec `tasks_write_race_spec`.
 - With more than one finished file of an id, `reopen`, `set` and `show` take the one finished last, not the oldest.
   Spec `tasks_find_done_newest_spec`.
 - `commit` (and `done --commit`) no longer fails on a path that was `git add`ed and is gone before its first commit; the

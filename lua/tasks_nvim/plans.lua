@@ -1930,18 +1930,25 @@ local function close_impl(id, opts)
     readme_state = changed and "updated" or "unchanged"
   end
   if plan.folder then
-    return close_folder(plan, {
-      id = id,
-      old_text = old_text,
-      new_text = new_text,
-      target = target,
-      rel = rel,
-      readme_path = readme_path,
-      readme_old = readme_old,
-      readme_new = readme_new,
-      readme_row = readme_row,
-      readme_state = readme_state,
-    })
+    -- under the lock of the plan file (as `set` writes it); the lock file moves with the folder
+    local res, ferr2, finfo = fsio.with_lock(plan.path, function()
+      return close_folder(plan, {
+        id = id,
+        old_text = old_text,
+        new_text = new_text,
+        target = target,
+        rel = rel,
+        readme_path = readme_path,
+        readme_old = readme_old,
+        readme_new = readme_new,
+        readme_row = readme_row,
+        readme_state = readme_state,
+      })
+    end)
+    if res then
+      fsio.drop_moved_lock(fsio.dirname(target), vim.fs.basename(plan.path))
+    end
+    return res, ferr2, finfo
   end
 
   -- Only the finished copy is snapshotted: the README is written LAST and atomically, so a failing step never has a
@@ -1982,18 +1989,26 @@ local function close_impl(id, opts)
     end
     created = true
   end
-  if fsio.read(plan.path) ~= old_text then
-    return fail(
-      plan.path .. " changed while it was being finished; nothing was changed, run it again"
-    )
-  end
-  local removed, rm_err = fsio.remove(plan.path)
-  if not removed and not fsio.is_file(plan.path) and fsio.read(target) == new_text then
-    -- an overlapping close removed the plan file first and finished on this copy: carry on to the README
-    removed = true
-  end
-  if not removed then
-    return fail("cannot remove " .. plan.path .. ": " .. tostring(rm_err))
+  -- The look and the removal under the lock of the plan file, as `set` writes it: without it a writer that has passed
+  -- its own last look would rename its new text back after the original is gone (both report success).
+  local took, terr, tinfo = fsio.with_lock(plan.path, function()
+    if fsio.read(plan.path) ~= old_text then
+      return nil,
+        plan.path .. " changed while it was being finished; nothing was changed, run it again"
+    end
+    local removed, rm_err = fsio.remove(plan.path)
+    if not removed and not fsio.is_file(plan.path) and fsio.read(target) == new_text then
+      -- an overlapping close removed the plan file first and finished on this copy: carry on to the README
+      removed = true
+    end
+    if not removed then
+      return nil, "cannot remove " .. plan.path .. ": " .. tostring(rm_err)
+    end
+    return true
+  end)
+  if not took then
+    local none, msg = fail(terr --[[@as string]])
+    return none, msg, tinfo
   end
   if readme_old and readme_new ~= readme_old then
     -- under the lock and onto the README as it is NOW (another run may have added its row since it was read)
