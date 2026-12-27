@@ -3075,12 +3075,6 @@ commands.paths = function(ctx)
     ctx.warn("error: " .. tostring(err))
     return 1
   end
-  local topic = args.opt.topic
-  if topic ~= nil then
-    files = vim.tbl_filter(function(f)
-      return vim.tbl_contains(f.topics or {}, tostring(topic))
-    end, files)
-  end
   -- an area group stands for its member areas
   local scope = area and vault.area_scope(root, area) or nil
   local in_area = area and (scope and scope.set or { [area] = true }) or nil
@@ -3128,6 +3122,19 @@ commands.paths = function(ctx)
   if in_area then
     rows = vim.tbl_filter(function(r)
       return in_area[r.id:match("^([^/]+)/")] == true
+    end, rows)
+  end
+  local topic = args.opt.topic
+  if topic ~= nil then
+    -- a project lists its finished paths too, so they are held against the word as well
+    local named = {}
+    for _, group in ipairs({ files, require("tasks_nvim.topics").finished(root) }) do
+      for _, f in ipairs(group) do
+        named[f.id] = vim.tbl_contains(f.topics or {}, tostring(topic)) or nil
+      end
+    end
+    rows = vim.tbl_filter(function(r)
+      return named[r.id] == true
     end, rows)
   end
   if format == "json" then

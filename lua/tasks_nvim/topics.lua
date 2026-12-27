@@ -48,10 +48,30 @@ function M.words(root)
   return out, nil
 end
 
+---The finished paths of the vault (Backlogs): a topic taught by one is no gap.
+---@param root string
+---@return Tasks.PlanFile[]
+function M.finished(root)
+  local projects = require("tasks_nvim.projects")
+  local out = {}
+  for _, item in ipairs(projects.finished_items({ root = root })) do
+    local area, slug = vault.parse_id(item.id)
+    if area and slug and projects.finished_kind(item) == "path" then
+      local f = require("tasks_nvim.paths").from_file(
+        item.path,
+        { area = area, slug = slug, location = "backlog", root = root }
+      )
+      f.finished = true
+      out[#out + 1] = f
+    end
+  end
+  return out
+end
+
 ---@class Tasks.TopicRow
 ---@field topic string
 ---@field listed boolean     # It is in `topics.json`.
----@field paths string[]     # The open paths that name it, by id.
+---@field paths string[]     # The paths that name it, open and finished, by id.
 ---@field points integer     # Their leaves.
 ---@field open integer       # The open ones.
 ---@field percent integer    # Closed leaves of all, rounded down; 0 without points.
@@ -72,11 +92,11 @@ function M.map(opts)
   end
   local files = opts.paths
   if not files then
-    local perr
-    files, perr = require("tasks_nvim.paths").all({ root = root })
-    if not files then
+    local open, perr = require("tasks_nvim.paths").all({ root = root })
+    if not open then
       return nil, perr
     end
+    files = vim.list_extend(vim.list_extend({}, open), M.finished(root))
   end
   local rows, by = {}, {}
   local function row(topic, listed)
@@ -108,7 +128,8 @@ function M.map(opts)
         r.paths[#r.paths + 1] = f.id
         if f.tree then
           r.points = r.points + f.tree.progress.total
-          r.open = r.open + f.tree.progress.open
+          -- a finished path counts as done, whatever its file still shows open
+          r.open = r.open + (f.finished and 0 or f.tree.progress.open)
         end
       end
     end

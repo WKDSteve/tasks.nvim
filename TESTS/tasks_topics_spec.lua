@@ -40,15 +40,22 @@ return function(H)
       }, "\n")
     )
   end
-  H.write(root .. "/topics.json", '["caching", "resilienz", "edge"]')
+  H.write(root .. "/topics.json", '["caching", "resilienz", "edge", "leer"]')
   path("cache", "caching", "- [x] A\n- [ ] B\n")
   path("retry", "resilienz, caching, tippfehler", "- [ ] C\n")
+
+  -- a finished path still teaches its topic
+  H.write(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-12-01_cdn.md",
+    "---\ntitle: cdn\nstatus: done\nclosed_kind: path\ntopics: [edge]\n---\n\n## Lernpunkte\n\n- [x] D\n"
+  )
 
   local code, out = run({ "topics" })
   eq(code, 0)
   has(out, "caching\t2 paths\t33 %")
-  has(out, "edge\t0 paths\tgap")
+  has(out, "edge\t1 paths\t100 %\tlib.nvim/cdn")
   has(out, "tippfehler\t1 paths")
+  has(out, "leer\t0 paths\tgap")
 
   code, out = run({ "paths", "--topic=resilienz" })
   eq(code, 0)
@@ -81,7 +88,7 @@ return function(H)
   has(out, "written")
   local text = H.read(proj)
   has(text, "| caching | `lib.nvim/cache`, `lib.nvim/retry` | 33 % |")
-  has(text, "| edge | — (Lücke) | — |")
+  has(text, "| edge | `lib.nvim/cdn` | 100 % |")
   has(text, "Vorher\n")
   has(text, "<!-- GENERATED:topics end -->\nNachher\n")
   lacks(text, "\nalt\n")
