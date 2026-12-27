@@ -70,6 +70,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `commit` (and `done --commit`) no longer fails on a path that was `git add`ed and is gone before its first commit; the
+  leftover entry is taken out of the staging area with the commit. Spec `tasks_vault_commit_gone_spec`.
 - `reopen` takes the finished file away under its lock and only as it was read: a `set` of its CI state or a line of
   the editor written meanwhile is no longer dropped. Spec `tasks_write_race_spec`.
 - A move of a task looks at and takes away its file under the file's lock too, so a `set` at the same moment is not

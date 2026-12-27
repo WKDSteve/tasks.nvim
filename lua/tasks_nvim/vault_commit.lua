@@ -345,11 +345,30 @@ end
 ---@field attempts integer
 ---@field settle_error? string      # The shared staging area could not be set to the new `HEAD` for these paths.
 
+---Whether `path` is gone and was never committed, but is still in the shared staging area (a new file that was
+---`git add`ed and finished or moved before its first commit). `git add` in the commit's own staging area knows nothing
+---of it and refuses the whole commit; there is nothing to record, only the leftover entry to take out. A path neither
+---side knows stays with `git add`, which names it.
+---@param ctx { root: string, top: string, prefix: string }
+---@param path string  relative to the vault
+---@param head string
+---@return boolean
+local function staged_only(ctx, path, head)
+  if vim.uv.fs_lstat(ctx.root .. "/" .. path) then
+    return false
+  end
+  if git(ctx.top, { "rev-parse", "--verify", "--quiet", head .. ":" .. ctx.prefix .. path }) then
+    return false
+  end
+  local listed = git(ctx.root, { "ls-files", "-z", "--", ":(literal)" .. path })
+  return listed ~= nil and listed ~= ""
+end
+
 ---Build the commit once on top of `head`.
 ---@param ctx { root: string, top: string, prefix: string, hooks: boolean }
 ---@param paths string[]
 ---@param head string
----@return { tree: string, indexes: Tasks.IndexResult[], readmes: string[] }|nil
+---@return { tree: string, indexes: Tasks.IndexResult[], readmes: string[], dropped: string[] }|nil
 ---@return string|nil err
 local function build(ctx, paths, head)
   local file = vim.fn.tempname() .. "-index"
@@ -361,12 +380,20 @@ local function build(ctx, paths, head)
       return nil, rerr
     end
     local specs = { "add", "-A", "--" }
+    local dropped = {}
     for _, p in ipairs(paths) do
-      specs[#specs + 1] = ":(literal)" .. p
+      if staged_only(ctx, p, head) then
+        dropped[#dropped + 1] = ctx.prefix .. p
+      else
+        specs[#specs + 1] = ":(literal)" .. p
+      end
     end
-    local _, aerr = git(ctx.root, specs, { env = env })
-    if aerr then
-      return nil, aerr
+    -- (`git add -A --` without a path would take everything)
+    if #specs > 3 then
+      local _, aerr = git(ctx.root, specs, { env = env })
+      if aerr then
+        return nil, aerr
+      end
     end
     -- The series files are generated, merged by `union`, and nobody's own work: they go along when they changed.
     if fsio.is_dir(ctx.root .. "/_Telemetry/history") then
@@ -426,7 +453,7 @@ local function build(ctx, paths, head)
     if not tree then
       return nil, terr
     end
-    return { tree = vim.trim(tree), indexes = indexes, readmes = readmes }
+    return { tree = vim.trim(tree), indexes = indexes, readmes = readmes, dropped = dropped }
   end
   local ran, res, err = pcall(run)
   vim.fn.delete(file)
@@ -587,7 +614,8 @@ function M.commit(paths, opts)
       git(ctx.top, { "update-ref", "-m", "tasks commit: " .. subject, "HEAD", commit, head })
     if not uerr then
       result.commit = commit
-      local serr = settle_shared_index(ctx.top, result.paths)
+      local serr =
+        settle_shared_index(ctx.top, vim.list_extend(vim.list_slice(result.paths), built.dropped))
       if serr then
         result.settle_error = serr
       end
