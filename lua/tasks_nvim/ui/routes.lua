@@ -978,11 +978,11 @@ local function nested_routes()
           type = "TASK_ID",
           allow_done = true,
           complete_done = false,
-          desc = "Id of the task, as area/slug (a finished task takes the remind keys only)",
+          desc = "Id of the task, as area/slug (a finished task takes bookkeeping keys only)",
         },
       },
       kv = set_kv(),
-      desc = "Change frontmatter of an open task (key=value, a value may hold spaces, an empty value removes the key) and regenerate the index; a finished task takes remind=, remind_at= and remind_to= only (set them, or take them away)",
+      desc = "Change frontmatter of an open task (key=value, a value may hold spaces, an empty value removes the key) and regenerate the index; a finished task takes only remind=, remind_at=, remind_to=, ci=, commits=, refs=, tags=, worked_on= and finished_on=",
       run = function(ctx)
         cmd().task_set(ctx)
       end,

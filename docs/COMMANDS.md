@@ -384,9 +384,10 @@ changed (an identical value rewrites nothing). Settable: `title status waits_for
 category scope severity value actor model summary blocked_by after order plan phase refs rules done_in commits created remind due start repeat repeat_from repeat_after repeat_step`. A value may contain spaces
 (`title=Fix the thing status=doing`: a word that does not start with a known `key=`
 continues the value before it); an empty value removes the key (`kind=`). `status=done` is
-refused: finishing moves the file, see `task done`. A *finished* task takes `remind=` only (a date, or `+7d` / `+2w` from today;
-an empty value takes the reminder away) and nothing else: the startup line names the finished tasks whose reminder is due, so
-there is a way to clear it. A buffer showing the file is reloaded when it has no unsaved changes.
+refused: finishing moves the file, see `task done`. A *finished* task takes bookkeeping keys only: `remind remind_at remind_to ci commits refs tags worked_on
+finished_on` (`remind=` takes a date, or `+7d` / `+2w` from today; an empty value takes a key away). The startup line
+names the finished tasks whose reminder is due, so there is a way to clear it; `commits=` takes a fix that came after
+`done`. A buffer showing the file is reloaded when it has no unsaved changes.
 
 `waits_for=<key>` says **why a task is parked**: something outside is missing (a machine, a licence, somebody else's
 decision). The key is one word of your own (lower-case letters, digits and `-`, at most 40 characters; `none` is
