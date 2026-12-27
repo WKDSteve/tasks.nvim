@@ -187,6 +187,8 @@ commands:
                                           **Ergebnis:** line of the point's exercise block (an exercise with a
                                           **Nachweis:** is learned only with it; both in one call); --h / --done-h: the planned
                                           and taken hours ({h=}, {done_h=}; "" removes); a generated ## Zeitplan follows
+  path <area>/<slug> --verify [--point=<key>] [--cwd=<dir>] [--write] [--dry-run] [--on-workstation]
+                                          run the `Prüfung:` commands of the {check} points; --write ticks the passed ones
   path <area>/<slug> --schedule [--write]
                                           the table of ## Zeitplan made from the tree: each point with planned hours
                                           ({h=8} or {h=8-10}; {done_h=9} the hours it took), its result (the child
@@ -856,7 +858,10 @@ local SPECS = {
     },
     flag = {},
   },
-  path = { value = { "format", "machine" }, flag = { "schedule", "write" } },
+  path = {
+    value = { "format", "machine", "point", "cwd" },
+    flag = { "schedule", "write", "verify", "on-workstation", "dry-run" },
+  },
   paths = { value = { "project", "format", "topic" }, flag = {} },
   topics = { value = { "format", "write" }, flag = {} },
   ["path-new"] = {
@@ -2371,6 +2376,15 @@ end
 ---@return integer code
 commands.path = function(ctx)
   local args, eo = ctx.args, ctx.eo
+  if args.opt.verify then
+    return require("tasks_nvim.path_verify").command(ctx)
+  end
+  for _, only in ipairs({ "point", "cwd", "on-workstation", "dry-run" }) do
+    if args.opt[only] ~= nil then
+      ctx.warn("error: --" .. only .. " goes with --verify")
+      return 2
+    end
+  end
   local id = args.pos[1]
   local format = args.opt.format or "text"
   local schedule, write = args.opt.schedule == true, args.opt.write == true

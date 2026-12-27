@@ -102,7 +102,7 @@ Section titles stay German (the engine reads them); frontmatter keys and status 
 
 Tree syntax (`LP-02`): `- [ ] text {#key}`, children indented by two spaces; marks `[ ]` open, `[x]` learned, `[~]` seen (with
 reason), `[-]` not applicable (with reason), `[!]` blocked (with the key it waits for). Markers: `{xp=N}`, `{h=N}`,
-`{optional}`, `{machine=private|workstation|wsl}`, `{safety}`, `{for=t4}`. No `→` in a label (it means "promoted task").
+`{optional}`, `{machine=private|workstation|wsl}`, `{safety}`, `{check}` (with a `Prüfung:` command line in the note), `{for=t4}`. No `→` in a label (it means "promoted task").
 Keep every label on **one line**. A marker on a parent point holds for its whole subtree (`LP-19`): put `{machine=private}` on the
 lab group, not on each exercise.
 
