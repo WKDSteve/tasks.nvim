@@ -727,6 +727,13 @@ light and dark pages. A plain path becomes its folder form, as with `attach`. It
 (25 %, 50 %, 75 %, path finished); the section itself is not touched. A picture of your own goes there with
 `attach <id> <file> --kind=badge`.
 
+A path names what it teaches in its frontmatter (`topics: [caching, resilienz]`); the words of a vault stand in
+`<vault>/topics.json` (a JSON list, its order is the order of the map), and `check` names an unknown one
+(`path-unknown-topic`). `tasks topics [--format=json]` lists per topic the paths and their progress and marks a topic
+without a path as a gap, `tasks paths --topic=<word>` lists the paths of one, and `tasks topics
+--write=<area>/<project>` renders the map between the lines `<!-- GENERATED:topics start -->` and
+`<!-- GENERATED:topics end -->` of a project (every other byte stays).
+
 Headless `path <area>/<slug> [--format=text|json]` is the XP overview of a path while it is planned (`path_stats`):
 
 ```

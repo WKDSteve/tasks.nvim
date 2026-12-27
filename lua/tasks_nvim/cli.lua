@@ -224,7 +224,10 @@ commands:
                                           the competences (<area>/ROADMAP/competences/<slug>.md): id, stage in
                                           theory (T) and practice (P), targets in 12 and 24 months, the learning
                                           paths that name it (competence: in the path), title; a broken file warns
-  paths [<area>] [--project=<id>] [--format=tsv|json]
+  topics [--format=tsv|json] | topics --write=<area>/<project>
+                                          the topic map: per word of topics.json its paths and progress, gaps marked;
+                                          --write renders it between the GENERATED:topics marker lines of a project
+  paths [<area>] [--project=<id>] [--topic=<word>] [--format=tsv|json]
                                           the learning paths: id, status, points, open points, progress in percent
                                           (of the XP, else of the points), title; --project: the paths of a project,
                                           the finished ones too (status done, 100 %)
@@ -851,7 +854,8 @@ local SPECS = {
     flag = {},
   },
   path = { value = { "format", "machine" }, flag = { "schedule", "write" } },
-  paths = { value = { "project", "format" }, flag = {} },
+  paths = { value = { "project", "format", "topic" }, flag = {} },
+  topics = { value = { "format", "write" }, flag = {} },
   ["path-new"] = {
     value = {
       "areas",
@@ -3007,6 +3011,47 @@ end
 ---ones of that project) with their progress: id, status, points, open points, percent, title.
 ---@param ctx Tasks.CliCtx
 ---@return integer code
+commands.topics = function(ctx)
+  local args, eo = ctx.args, ctx.eo
+  local format = args.opt.format or "tsv"
+  if #args.pos > 0 or (format ~= "tsv" and format ~= "json") then
+    ctx.warn("error: usage: topics [--format=tsv|json] | topics --write=<area>/<project>")
+    return 2
+  end
+  local topics = require("tasks_nvim.topics")
+  if args.opt.write ~= nil then
+    local res, err = topics.write(tostring(args.opt.write), { root = eo.root })
+    if not res then
+      ctx.warn("error: " .. tostring(err))
+      return 1
+    end
+    ctx.say(
+      ("topics\t%s\t%d rows\t%s"):format(res.id, res.rows, res.changed and "written" or "unchanged")
+    )
+    return 0
+  end
+  local rows, err = topics.map({ root = eo.root })
+  if not rows then
+    ctx.warn("error: " .. tostring(err))
+    return 1
+  end
+  if format == "json" then
+    ctx.say(vim.json.encode({ topics = rows }))
+    return 0
+  end
+  for _, r in ipairs(rows) do
+    ctx.say(
+      ("%s\t%d paths\t%s\t%s"):format(
+        clean(r.topic),
+        #r.paths,
+        #r.paths > 0 and (r.percent .. " %") or "gap",
+        clean(table.concat(r.paths, ",")) .. (r.listed and "" or "\tnot in topics.json")
+      )
+    )
+  end
+  return 0
+end
+
 commands.paths = function(ctx)
   local args, eo = ctx.args, ctx.eo
   local format = args.opt.format or "tsv"
@@ -3029,6 +3074,12 @@ commands.paths = function(ctx)
   if not files then
     ctx.warn("error: " .. tostring(err))
     return 1
+  end
+  local topic = args.opt.topic
+  if topic ~= nil then
+    files = vim.tbl_filter(function(f)
+      return vim.tbl_contains(f.topics or {}, tostring(topic))
+    end, files)
   end
   -- an area group stands for its member areas
   local scope = area and vault.area_scope(root, area) or nil
