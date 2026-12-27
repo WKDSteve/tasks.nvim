@@ -157,7 +157,7 @@ in `extra_areas`, or in the optional marker file `tasks-vault.json` of the vault
 
 ## Configuration
 
-Every key is optional.
+Every key is optional. Type, default and effect of each one: [docs/configuration.md](docs/configuration.md).
 
 ```lua
 require("tasks_nvim").setup({
@@ -420,6 +420,7 @@ resolve.resolve("lib.nvim/alpha", { roots = { vault_a, vault_b } })  -- several 
 | [docs/GLOSSARY.md](docs/GLOSSARY.md) | what the terms of this repository mean |
 | [docs/WORKFLOWS.md](docs/WORKFLOWS.md) | scenarios: what to do when, what works today, what is planned |
 | [docs/COMMANDS.md](docs/COMMANDS.md) | every `:Tasks` verb, flag and the dashboard |
+| [docs/configuration.md](docs/configuration.md) | every `setup()` option: type, default, effect |
 | [docs/BINDINGS.md](docs/BINDINGS.md) | commands, dashboard and form keys, autocommands |
 | [docs/ENGINE.md](docs/ENGINE.md) | file format, rules, checks, the CLI, limits |
 | [docs/CONTRACT.md](docs/CONTRACT.md) | the machine contract `tasks-export/1`: documents, rules, errors, how to write a reader |

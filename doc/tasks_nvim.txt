@@ -75,6 +75,9 @@ blockers, plan or estimate is valid and stays visible everywhere.
   })
 <
 
+Every option with its type, default and effect, also those not listed below:
+docs/configuration.md in the repository.
+
   vault                    The vault folder (one folder per area). When unset
                            `$TASKS_VAULT` is read. There is no built-in path.
   vaults                   Named vaults; `:TasksVault switch {name}` changes to
