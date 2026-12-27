@@ -727,6 +727,7 @@ local FIELD_DESC = {
   effort = "Size: XS to XL, or days such as 0.5d",
   tags = "Free labels, comma-separated; filter with --tag",
   links = "Web addresses (http or https), comma-separated; paths go in refs",
+  cloud_refs = "Files in the folder of a sync service, <service>:<path> each, comma-separated",
   code = "Places in code, [repo:]path[#name] each (docmap node, function), comma-separated",
   icon = "What it stands for: one emoji, assets/<file> or a word (handshake)",
   cover = "A large picture below assets/ (png, jpg, webp, svg)",

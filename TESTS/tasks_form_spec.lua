@@ -273,7 +273,8 @@ return function(H)
     -- (a task is parked with a reason later: `set <id> waits_for=<key>`); a routine is made with `repeat=` on the
     -- command line or `set`, not by the form (with `repeat_after=` for a start after a finish); the XP of a learning task come from `promote`, `set` and the command
     -- line until the forms get the field (`tasks.nvim/lernpfad-xp-im-editor`)
-    -- the recommended model is `model=` on the command line (carried past the form) or `set`
+    -- the recommended model is `model=` on the command line (carried past the form) or `set`; the files in the folder of a
+    -- sync service (`cloud_refs`) come from `set` and the command line, the forms have no picker for them
     if
       name ~= "slug"
       and name ~= "waits_for"
@@ -282,6 +283,7 @@ return function(H)
       and name ~= "repeat_after"
       and name ~= "xp"
       and name ~= "model"
+      and name ~= "cloud_refs"
     then
       engine_new[#engine_new + 1] = name
     end
