@@ -3007,8 +3007,7 @@ commands.relink = function(ctx)
   return #res.errors > 0 and 1 or 0
 end
 
----`paths [<area>] [--project=<id>] [--format=tsv|json]`: the open learning paths (and, with `--project`, the finished
----ones of that project) with their progress: id, status, points, open points, percent, title.
+---`topics [--format=tsv|json] | topics --write=<area>/<project>`: the topic map over the learning paths.
 ---@param ctx Tasks.CliCtx
 ---@return integer code
 commands.topics = function(ctx)
@@ -3052,6 +3051,10 @@ commands.topics = function(ctx)
   return 0
 end
 
+---`paths [<area>] [--project=<id>] [--topic=<word>] [--format=tsv|json]`: the open learning paths (and, with `--project`,
+---the finished ones of that project) with their progress: id, status, points, open points, percent, title.
+---@param ctx Tasks.CliCtx
+---@return integer code
 commands.paths = function(ctx)
   local args, eo = ctx.args, ctx.eo
   local format = args.opt.format or "tsv"
@@ -3130,7 +3133,9 @@ commands.paths = function(ctx)
     local named = {}
     for _, group in ipairs({ files, require("tasks_nvim.topics").finished(root) }) do
       for _, f in ipairs(group) do
-        named[f.id] = vim.tbl_contains(f.topics or {}, tostring(topic)) or nil
+        if vim.tbl_contains(f.topics or {}, tostring(topic)) then
+          named[f.id] = true
+        end
       end
     end
     rows = vim.tbl_filter(function(r)

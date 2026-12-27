@@ -98,6 +98,15 @@ function M.map(opts)
     end
     files = vim.list_extend(vim.list_extend({}, open), M.finished(root))
   end
+  -- one file per id: the open one stands before a finished one of the same name
+  local ids, unique = {}, {}
+  for _, f in ipairs(files) do
+    if not ids[f.id] then
+      ids[f.id] = true
+      unique[#unique + 1] = f
+    end
+  end
+  files = unique
   local rows, by = {}, {}
   local function row(topic, listed)
     local r = { topic = topic, listed = listed, paths = {}, points = 0, open = 0, percent = 0 }
