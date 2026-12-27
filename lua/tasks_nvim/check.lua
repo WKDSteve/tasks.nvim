@@ -111,6 +111,7 @@
 ---    (warning): the Git folder of the vault lies in the folder of a sync service (whole-vault runs only, area `""`)
 ---  - `frontmatter-warning` (warning): a frontmatter line was kept but not understood
 ---  - `title-comment` (warning): the title has a trailing YAML comment (` #...`)
+---  - notes (`nachschlagewerke/`, `tasks_nvim.notes`): `note-head`, `note-dead-link` (warnings);
 ---  - `area-groups-invalid` (error): `<vault>/area-groups.json` or one of its groups cannot be used;
 ---    `area-groups-config` (warning): a group of `setup({ area_groups })` cannot be used;
 ---    `area-group-shadowed`, `area-group-empty`, `area-group-unknown-member`, `area-group-nested` (warnings): a group
@@ -3240,6 +3241,20 @@ local function run_checks(opts)
   if not opts.area then
     sync_git_findings(findings, root)
     area_group_findings(findings, root)
+    local notes = require("tasks_nvim.notes")
+    for _, doc in ipairs((require("tasks_nvim.reports").all(root))) do
+      if doc.kind == "reference" then
+        for _, pr in ipairs(notes.problems(doc, require("tasks_nvim.fsio").read(doc.path) or "")) do
+          add(
+            findings,
+            "warn",
+            pr.code,
+            { area = doc.area, path = doc.path, id = doc.id },
+            pr.message
+          )
+        end
+      end
+    end
     checklist_class_findings(findings, root)
     commit_link_findings(findings, root)
     time_types_findings(findings, root)

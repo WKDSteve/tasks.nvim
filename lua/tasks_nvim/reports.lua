@@ -31,6 +31,7 @@ M.MAX_REFS = 2000
 ---@field path string      the file on disk
 ---@field dir string       its folder
 ---@field title string
+---@field tags string[]    `tags:` of its frontmatter
 ---@field date? string     `YYYY-MM-DD`
 ---@field files string[]   the files of the folder of the same name, relative to `dir`
 ---@field files_truncated boolean
@@ -190,6 +191,14 @@ local function from_file(root, area, folder, file, md, folders)
   text = fsio.lf(text)
   local name = file:sub(1, -4)
   local title, body = title_of(text, name)
+  local tags = {}
+  local parsed = fm.parse(text)
+  local raw = parsed and parsed.meta and parsed.meta.tags
+  for _, t in ipairs(type(raw) == "table" and raw or { raw }) do
+    if type(t) == "string" and fsio.trim(t) ~= "" then
+      tags[#tags + 1] = fsio.clean(fsio.trim(t))
+    end
+  end
   local files, cut = files_beside(root, dir, name, md, folders)
   return {
     id = M.id_of(area, folder.kind, name),
@@ -199,6 +208,7 @@ local function from_file(root, area, folder, file, md, folders)
     path = path,
     dir = dir,
     title = title,
+    tags = tags,
     date = date_of(folder.kind, name, body),
     files = files,
     files_truncated = cut,
