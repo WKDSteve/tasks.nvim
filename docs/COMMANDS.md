@@ -1236,6 +1236,13 @@ with `--commit [--commit-message=<text>]` commit those files at once (default me
 `new: lib.nvim Fix the parser` or `reopen: lib.nvim/fix-parser`). A run that fails (exit 1 or 2) neither lists nor
 commits; `--commit-message` without `--commit` is exit 2.
 
+A file the command wrote that git ignores (`.gitignore`, `info/exclude`) is never passed over: with `--commit` nothing
+is committed, exit 1, the message names the files and the files are kept as written; `commit-paths` lists the whole
+write (`tasks commit` refuses it until the rule is gone, so a move never lands half). Without `--commit` the same is a
+`warn:` line. A `.md` file that was ignored before and only changed or moved along beside a write git does take is a
+`warn:` and the rest is committed; an ignored attachment that stays ignored is not mentioned. `tasks commit` refuses an
+ignored file named by itself and warns about an ignored `.md` file below a named folder.
+
 Rule R6, after a confirmation (`--yes` skips it): `status: done`, `done_in`, `commits`; the file moves
 to `Backlog/FEATURES/` (`feature`, `idea`, `research`) or `Backlog/TASKS/` (`task`, `bug`, no
 kind) as `YYYY-MM-DD_<slug>.md`; its row goes on top of that section of `Backlog/README.md`;

@@ -331,6 +331,24 @@ local function update_readmes(ctx, changed)
   return written
 end
 
+---The `.md` files of `list` (NUL separated, as git prints it) that are no generated file, sorted.
+---@param list string
+---@return string[]
+local function written_md(list)
+  local out = {}
+  for _, p in ipairs(nul_list(list)) do
+    if
+      p:match("%.md$")
+      and not p:match("/ROADMAP/TASKS%.md$")
+      and not p:match("/Backlog/README%.md$")
+    then
+      out[#out + 1] = p
+    end
+  end
+  table.sort(out)
+  return out
+end
+
 ---@class Tasks.VaultCommitOpts
 ---@field root? string
 ---@field message string
@@ -343,6 +361,7 @@ end
 ---@field readmes string[]          # The Backlog READMEs it brought in line.
 ---@field tree_differs string[]     # Generated files whose copy in the tree is not the committed one.
 ---@field attempts integer
+---@field ignored string[]          # `.md` files below the named paths that git ignores, so they are not in the commit.
 ---@field settle_error? string      # The shared staging area could not be set to the new `HEAD` for these paths.
 
 ---Whether `path` is gone and was never committed, but is still in the shared staging area (a new file that was
@@ -368,7 +387,7 @@ end
 ---@param ctx { root: string, top: string, prefix: string, hooks: boolean }
 ---@param paths string[]
 ---@param head string
----@return { tree: string, indexes: Tasks.IndexResult[], readmes: string[], dropped: string[] }|nil
+---@return { tree: string, indexes: Tasks.IndexResult[], readmes: string[], dropped: string[], ignored: string[] }|nil
 ---@return string|nil err
 local function build(ctx, paths, head)
   local file = vim.fn.tempname() .. "-index"
@@ -389,11 +408,20 @@ local function build(ctx, paths, head)
       end
     end
     -- (`git add -A --` without a path would take everything)
+    local ignored = {}
     if #specs > 3 then
       local _, aerr = git(ctx.root, specs, { env = env })
       if aerr then
         return nil, aerr
       end
+      -- `git add` refuses an ignored file named by itself, but passes over one below a named folder without a word
+      local args = { "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--" }
+      vim.list_extend(args, specs, 4)
+      local left, lerr = git(ctx.root, args, { env = env })
+      if not left then
+        return nil, lerr
+      end
+      ignored = written_md(left)
     end
     -- The series files are generated, merged by `union`, and nobody's own work: they go along when they changed.
     if fsio.is_dir(ctx.root .. "/_Telemetry/history") then
@@ -453,7 +481,13 @@ local function build(ctx, paths, head)
     if not tree then
       return nil, terr
     end
-    return { tree = vim.trim(tree), indexes = indexes, readmes = readmes, dropped = dropped }
+    return {
+      tree = vim.trim(tree),
+      indexes = indexes,
+      readmes = readmes,
+      dropped = dropped,
+      ignored = ignored,
+    }
   end
   local ran, res, err = pcall(run)
   vim.fn.delete(file)
@@ -563,6 +597,9 @@ function M.commit(paths, opts)
     end
     local head_tree = vim.trim(git(ctx.top, { "rev-parse", head .. "^{tree}" }) or "")
     if built.tree == head_tree then
+      if #built.ignored > 0 then
+        return nil, "nothing to commit: git ignores " .. table.concat(built.ignored, " ")
+      end
       return nil, "nothing to commit: the paths and their generated files are as in HEAD"
     end
     local diff = git(
@@ -576,6 +613,7 @@ function M.commit(paths, opts)
       readmes = built.readmes,
       tree_differs = {},
       attempts = attempt,
+      ignored = built.ignored,
     }
     -- The generated files are rendered from the commit, the tree's copies from every session's files: say where
     -- they part, so a `check` of the tree that calls one stale is no surprise.
@@ -723,6 +761,32 @@ function M.snapshot(opts)
   return snap
 end
 
+---The files of the vault that git ignores, as `snapshot` gives the changed ones: a command that wrote such a file is
+---not seen by `git status`, so nothing would list or commit it.
+---@param opts? { root?: string, before?: table<string, string> }
+---@return table<string, string>|nil snapshot
+---@return string|nil err
+function M.ignored_snapshot(opts)
+  local root, rerr = vault.root(opts or {})
+  if not root then
+    return nil, rerr
+  end
+  local before = opts and opts.before or {}
+  local out, err =
+    git(root, { "ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", "." })
+  if not out then
+    return nil, err
+  end
+  local snap = {}
+  for _, path in ipairs(nul_list(out)) do
+    -- (a trailing slash: a repository of its own inside the vault, nothing of this one)
+    if path:sub(-1) ~= "/" then
+      snap[path] = file_state(root .. "/" .. path, before[path])
+    end
+  end
+  return snap
+end
+
 ---The generated files `commit` renders itself; a tree's copy of them counts every session's work.
 ---@param path string
 ---@return boolean
@@ -763,6 +827,55 @@ function M.changed_since(before, after)
   end
   table.sort(list)
   return list
+end
+
+---@class Tasks.IgnoredWrites
+---@field lost string[]  # Written, ignored by git, and a commit without them would lose work: commit nothing.
+---@field left string[]  # Ignored before the command too and only changed or moved along: say so.
+
+---What a command wrote that git ignores, from the snapshots taken around it (`snapshot` and `ignored_snapshot`,
+---both with `before`). A `.md` file counts whenever the command wrote it; it is `left`, not `lost`, only when the
+---command wrote something git does take and the file was already an ignored one before (changed in place, or moved
+---along under its name). Another file counts only when it came from a place git does not ignore (the move would be
+---committed as a deletion); an ignored attachment that stays ignored is not work git ever had.
+---@param root string
+---@param before { files: table<string, string>, ignored: table<string, string> }
+---@param after { files: table<string, string>, ignored: table<string, string> }
+---@param paths string[]  # what `changed_since` gave
+---@return Tasks.IgnoredWrites
+function M.ignored_writes(root, before, after, paths)
+  local function gone(path)
+    return vim.uv.fs_lstat(root .. "/" .. path) == nil
+  end
+  local from_ignored, from_taken = {}, {}
+  for path in pairs(before.ignored) do
+    if gone(path) then
+      from_ignored[vim.fs.basename(path)] = true
+    end
+  end
+  for _, map in ipairs({ before.files, after.files }) do
+    for path in pairs(map) do
+      if gone(path) then
+        from_taken[vim.fs.basename(path)] = true
+      end
+    end
+  end
+  local result = { lost = {}, left = {} }
+  for path, state in pairs(after.ignored) do
+    if differs(before.ignored[path], state) and not generated(path) then
+      local name = vim.fs.basename(path)
+      if path:match("%.md$") then
+        local was_ignored = before.ignored[path] ~= nil or from_ignored[name] == true
+        local list = (#paths > 0 and was_ignored) and result.left or result.lost
+        list[#list + 1] = path
+      elseif before.ignored[path] == nil and from_taken[name] then
+        result.lost[#result.lost + 1] = path
+      end
+    end
+  end
+  table.sort(result.lost)
+  table.sort(result.left)
+  return result
 end
 
 return M

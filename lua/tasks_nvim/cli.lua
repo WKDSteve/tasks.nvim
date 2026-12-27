@@ -2037,9 +2037,11 @@ local NEW_FILE_USAGE = {
 ---the vault, as one line `commit-paths` to hand to `tasks commit` (TASKS-08), or with `--commit` committed at once from
 ---a staging area of their own (other sessions' files stay out). The generated index files are not in the list: `commit`
 ---renders them. The default message is `<verb>: <positional arguments>` (`done: lib.nvim/x`).
+---A file the command wrote that git ignores is in neither snapshot: with `--commit` nothing is committed then (a
+---`done` would else commit the task's removal and leave the finished file behind), the files stay as written.
 ---@param ctx Tasks.CliCtx
 ---@param vcommit table  `tasks_nvim.vault_commit`
----@param before table<string, string>|nil  `snapshot` taken before the command
+---@param before { files: table<string, string>, ignored: table<string, string> }|nil  taken before the command
 ---@param verb string
 ---@return integer code
 local function vault_commit_after(ctx, vcommit, before, verb)
@@ -2051,8 +2053,38 @@ local function vault_commit_after(ctx, vcommit, before, verb)
     end
     return 0
   end
-  local after = vcommit.snapshot({ root = ctx.eo.root, before = before })
-  local paths = after and vcommit.changed_since(before, after) or {}
+  local root = vault.root({ root = ctx.eo.root })
+  local after = {
+    files = vcommit.snapshot({ root = ctx.eo.root, before = before.files }),
+    ignored = vcommit.ignored_snapshot({ root = ctx.eo.root, before = before.ignored }),
+  }
+  if not root or not after.files or not after.ignored then
+    ctx.warn(
+      ("error: %s stands, but git cannot say what it wrote: nothing was committed"):format(verb)
+    )
+    return args.opt.commit == true and 1 or 0
+  end
+  local paths = vcommit.changed_since(before.files, after.files)
+  local ignored = vcommit.ignored_writes(root, before, after, paths)
+  for _, p in ipairs(ignored.left) do
+    ctx.warn(("warn: not committed, git ignores %s"):format(p))
+  end
+  if #ignored.lost > 0 then
+    local said = ("git ignores %s (`git check-ignore -v <path>` names the rule); the files are kept as written"):format(
+      table.concat(ignored.lost, " ")
+    )
+    -- the whole list: `tasks commit` refuses the ignored ones until the rule is gone, never half of a move
+    local all = vim.list_extend(vim.list_extend({}, paths), ignored.lost)
+    table.sort(all)
+    if args.opt.commit ~= true then
+      ctx.warn("warn: " .. said)
+      ctx.say("commit-paths	" .. table.concat(all, " "))
+      return 0
+    end
+    ctx.warn(("error: %s stands, but nothing was committed: %s"):format(verb, said))
+    ctx.say("commit-paths	" .. table.concat(all, " "))
+    return 1
+  end
   if #paths == 0 then
     return 0
   end
@@ -2093,7 +2125,9 @@ local function committing(verb, run)
       return 2
     end
     local vcommit = require("tasks_nvim.vault_commit")
-    local before = vcommit.snapshot({ root = ctx.eo.root })
+    local files = vcommit.snapshot({ root = ctx.eo.root })
+    local ignored = files and vcommit.ignored_snapshot({ root = ctx.eo.root })
+    local before = ignored and { files = files, ignored = ignored } or nil
     local code = run(ctx)
     if code ~= 0 then
       return code
@@ -2660,6 +2694,9 @@ commands.commit = function(ctx)
   end
   for _, r in ipairs(res.indexes) do
     ctx.say(("index\t%s\t%s\t%d open"):format(r.area, r.action, r.open))
+  end
+  for _, p in ipairs(res.ignored) do
+    ctx.warn(("warn: not committed, git ignores %s"):format(p))
   end
   for _, p in ipairs(res.tree_differs) do
     ctx.warn(
