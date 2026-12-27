@@ -85,6 +85,7 @@ return function(H)
   local _out, out
   local code, err
   code, _out, err = run(args(), "workstation")
+  eq(_out, "")
   eq(code, 2, "nothing runs on the workstation unasked")
   has(err, "--on-workstation")
 
