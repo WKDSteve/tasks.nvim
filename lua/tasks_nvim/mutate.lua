@@ -3123,6 +3123,29 @@ end
 ---@field dry_run? boolean
 ---@field drafts? table<string, Tasks.DraftTask>   # A dry run: the tasks earlier `new` ops would create.
 
+---Run `take` (which removes or moves the file at `path`) under the lock of that file, and only while it still holds
+---`text`: what `reopen` puts into `ROADMAP/` was made of that text, so a write since then (a `set` of the CI state, the
+---editor) would be dropped with the file.
+---@param path string
+---@param text string
+---@param id string
+---@param take fun(): boolean|nil, string|nil, table|nil
+---@return boolean|nil ok
+---@return string|nil err
+---@return table|nil info
+local function take_unchanged(path, text, id, take)
+  return fsio.with_lock(path, function()
+    local cur = fsio.read(path)
+    -- gone anyway (another process took it away) is what was wanted
+    if cur ~= text and (cur ~= nil or fsio.is_file(path)) then
+      return nil,
+        ("%s changed while it was being taken back; it was kept, try again"):format(path),
+        { code = "conflict", id = id }
+    end
+    return take()
+  end)
+end
+
 ---`reopen` of a finished plan, project or learning path (`closed_kind`): the file (a folder with its assets whole)
 ---goes back from `Backlog/FEATURES/<date>_<slug>` to `ROADMAP/plans|projects|paths/<slug>`, `closed_kind` is dropped,
 ---the status is `planning` (or `doing`/`parked` when asked for), its row leaves the README of the Backlog.
@@ -3218,10 +3241,17 @@ local function reopen_file(finished, kind, opts, root, area, slug)
     if not made then
       return nil, "cannot create " .. fsio.dirname(target_dir) .. ": " .. tostring(merr)
     end
-    local moved, mverr = fsio.rename(src_dir, target_dir)
+    local moved, mverr, minfo = take_unchanged(finished.path, old_text, id, function()
+      local ok, e = fsio.rename(src_dir, target_dir)
+      if not ok then
+        return nil, "cannot move " .. src_dir .. ": " .. tostring(e)
+      end
+      return true
+    end)
     if not moved then
-      return nil, "cannot move " .. src_dir .. ": " .. tostring(mverr)
+      return nil, mverr, minfo
     end
+    fsio.drop_moved_lock(target_dir, vim.fs.basename(finished.path))
     local moved_file = target_dir .. "/" .. finished.path:match("([^/\\]+)$")
     local created, cerr = fsio.create_exclusive(target, new_text)
     local removed, xerr
@@ -3246,10 +3276,16 @@ local function reopen_file(finished, kind, opts, root, area, slug)
     if not created then
       return nil, "cannot write " .. target .. ": " .. tostring(cerr)
     end
-    local removed, xerr = fsio.remove(finished.path)
-    if not removed and fsio.is_file(finished.path) then
+    local removed, xerr, xinfo = take_unchanged(finished.path, old_text, id, function()
+      local ok, e = fsio.remove(finished.path)
+      if not ok and fsio.is_file(finished.path) then
+        return nil, ("cannot remove the finished file of %s: %s"):format(id, tostring(e))
+      end
+      return true
+    end)
+    if not removed then
       fsio.remove(target)
-      return nil, ("cannot remove the finished file of %s: %s"):format(id, tostring(xerr))
+      return nil, xerr, xinfo
     end
   end
   local readme = vault.backlog_readme(root, area)
@@ -3415,10 +3451,21 @@ function M.reopen(id, opts)
     end
     return nil, "cannot write " .. target .. ": " .. tostring(cerr)
   end
-  local called, removed, xerr = pcall(fsio.remove, finished.path)
+  local refused_info
+  local called, removed, xerr = pcall(function()
+    local ok, e, info = take_unchanged(finished.path, old_text, id, function()
+      return fsio.remove(finished.path)
+    end)
+    refused_info = info
+    return ok, e
+  end)
   -- a finished file that is gone anyway (another process took it away between the read and here) is what was wanted
   if (not called or not removed) and fsio.is_file(finished.path) then
     local why = tostring(called and (xerr or "unknown reason") or removed)
+    if refused_info and fsio.remove(target) then
+      -- another writer has the file, or wrote it since it was read: its message and code are the answer
+      return nil, why, refused_info
+    end
     -- two files for one task is the one state that must not stay: the open one is taken away again
     local rolled, back_ok = pcall(fsio.remove, target)
     if rolled and back_ok or not fsio.is_file(target) then

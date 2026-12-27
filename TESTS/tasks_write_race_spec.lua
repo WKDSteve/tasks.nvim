@@ -1,5 +1,5 @@
 -- TESTS/tasks_write_race_spec.lua -- two writers at the same moment: a command that takes a task file away (`done`,
--- a move) runs while a `set` of the same task is between its last look at the file and the rename of its new text. The second
+-- a move, `reopen`) runs while a `set` of the same task is between its last look at the file and the rename of its new text. The second
 -- writer is started from inside the atomic write of the first, so the moment is exact and needs no second process.
 
 ---@diagnostic disable: need-check-nil
@@ -107,5 +107,50 @@ return function(H)
       left[#left + 1] = name
     end
     eq(left, { made.slug .. ".md" }, "only the task file is in the folder")
+  end
+
+  -- ── reopen while a set writes into the finished file ────────────────────
+  do
+    local root, o = setup()
+    local made = assert(mutate.new("lib.nvim", vim.tbl_extend("force", o, { title = "Again" })))
+    local finished = assert(mutate.done(made.id, o)).to
+    local open = root .. "/lib.nvim/ROADMAP/tasks/" .. made.slug .. ".md"
+    local set, reopen = interleave(finished, function()
+      return mutate.set(made.id, { ci = "green" }, o)
+    end, function()
+      return mutate.reopen(made.id, o)
+    end)
+    ok(set[1], "the set that holds the file goes through: " .. tostring(set[2]))
+    eq(reopen[1], nil, "reopen does not take away a file somebody is writing")
+    eq(reopen[3] and reopen[3].code, "locked")
+    ok(H.exists(finished), "the finished file is where it was")
+    ok(not H.exists(open), "and the task is not open as well")
+    ok(mutate.reopen(made.id, o), "a reopen afterwards works")
+    ok(H.read(open):find("ci: green", 1, true), "with what the set wrote")
+    ok(not H.exists(finished))
+  end
+
+  -- ── reopen of a file that was written since it was read ─────────────────
+  do
+    local root, o = setup()
+    local made = assert(mutate.new("lib.nvim", vim.tbl_extend("force", o, { title = "Edited" })))
+    local finished = assert(mutate.done(made.id, o)).to
+    local open = root .. "/lib.nvim/ROADMAP/tasks/" .. made.slug .. ".md"
+    local fsio = require("tasks_nvim.fsio")
+    local create = fsio.create_exclusive
+    fsio.create_exclusive = function(path, content)
+      if path == open then
+        H.write(finished, H.read(finished) .. "\nA line of the editor.\n")
+      end
+      return create(path, content)
+    end
+    local ran, res, err, info = pcall(mutate.reopen, made.id, o)
+    fsio.create_exclusive = create
+    ok(ran, tostring(res))
+    eq(res, nil, "reopen does not drop a line written meanwhile")
+    eq(info and info.code, "conflict")
+    ok(tostring(err):find("changed", 1, true), tostring(err))
+    ok(H.read(finished):find("A line of the editor.", 1, true))
+    ok(not H.exists(open), "nothing is left in ROADMAP")
   end
 end

@@ -70,6 +70,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `reopen` takes the finished file away under its lock and only as it was read: a `set` of its CI state or a line of
+  the editor written meanwhile is no longer dropped. Spec `tasks_write_race_spec`.
 - A move of a task looks at and takes away its file under the file's lock too, so a `set` at the same moment is not
   lost or doubled. Spec `tasks_write_race_spec`.
 - `done` takes the lock of the task file, as `set` does: a `set` between its last look and its write put the file
