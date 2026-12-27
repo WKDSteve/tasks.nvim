@@ -43,6 +43,14 @@ return function(H)
   eq((run({ "note-new", "lib.nvim", "--title=x", "--slug=../weg" })), 1)
   eq((run({ "note-new", "nirgends", "--title=x" })), 1)
 
+  local refs = root .. "/lib.nvim/ROADMAP/nachschlagewerke/"
+  H.write(refs .. "a(1).md", "# A\n\nStand 2026-01-01.\n\n## Änderungslog\n")
+  H.write(refs .. "ü x.md", "# U\n\nStand 2026-01-01.\n\n## Änderungslog\n")
+  H.write(
+    refs .. "links.md",
+    '# L\n\nStand 2026-01-01.\n\n[p](a(1).md) [e](%C3%BC%20x.md "Titel") [w](<ü x.md>)\n\n## Änderungslog\n'
+  )
+
   H.write(
     root .. "/lib.nvim/ROADMAP/nachschlagewerke/alt.md",
     "# Alt\n\nText über Kabel.\n[weg](./gibt-es-nicht.md) [web](https://example.org) `[code](nein.md)`\n"
@@ -61,5 +69,8 @@ return function(H)
   has(found, "note-head")
   has(found, "gibt-es-nicht.md")
   lacks(found, "nein.md")
+  lacks(found, "a(1")
+  lacks(found, "%C3")
+  lacks(found, "<ü")
   lacks(found, "wo-finde-ich-loeten")
 end

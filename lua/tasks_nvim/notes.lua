@@ -137,8 +137,13 @@ function M.problems(doc, text)
   end
   -- links in code are examples, not links
   local prose = text:gsub("\n```.-\n```", "\n"):gsub("`[^`\n]*`", "")
-  for target in prose:gmatch("%]%(([^)%s]+)%)") do
-    local file = target:gsub("#.*$", ""):gsub("%%20", " ")
+  for group in prose:gmatch("%]%s*(%b())") do
+    -- `(<a b.md>)`, else the part before a title; parentheses of the name are part of it
+    local inner = vim.trim(group:sub(2, -2))
+    local target = inner:match("^<([^>]*)>") or inner:match("^%S+") or ""
+    local file = target:gsub("#.*$", ""):gsub("%%(%x%x)", function(hex)
+      return string.char(tonumber(hex, 16))
+    end)
     if file ~= "" and not file:match("^%a[%w+.-]+:") and not file:match("^/") then
       if not vim.uv.fs_stat(doc.dir .. "/" .. file) then
         add("note-dead-link", "the link leads nowhere: " .. fsio.clean(target))
