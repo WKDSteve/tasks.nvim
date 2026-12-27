@@ -50,6 +50,22 @@ return function(H)
     "---\ntitle: cdn\nstatus: done\nclosed_kind: path\ntopics: [edge]\n---\n\n## Lernpunkte\n\n- [x] D\n"
   )
 
+  -- an id both open and finished counts once, and the finished file does not hide the open one
+  H.write(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-12-02_retry.md",
+    "---\ntitle: retry\nstatus: done\nclosed_kind: path\ntopics: [resilienz]\n---\n"
+  )
+  H.write(
+    root .. "/lib.nvim/Backlog/FEATURES/2026-12-02_cache.md",
+    "---\ntitle: cache\nstatus: done\nclosed_kind: path\n---\n"
+  )
+  local pcode, pout = run({ "paths", "--topic=caching" })
+  eq(pcode, 0)
+  has(pout, "lib.nvim/cache")
+  local tcode, tout = run({ "topics" })
+  eq(tcode, 0)
+  has(tout, "resilienz\t1 paths")
+
   local code, out = run({ "topics" })
   eq(code, 0)
   has(out, "caching\t2 paths\t33 %")
