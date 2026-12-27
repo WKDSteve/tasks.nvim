@@ -20,6 +20,17 @@ return function(H)
   eq(config.validate({ vault = "/x/y/" }).vault, "/x/y", "the vault path is normalised")
 
   local before = vim.deepcopy(config.get())
+
+  -- a configured repo folder may be written with `~` or `$VAR`
+  vim.env.TASKS_SPEC_BASE = "/spec/base"
+  config.merge({ staleness = { repo_bases = { "~/spec-repos", "$TASKS_SPEC_BASE/repos/" } } })
+  local home = (vim.uv.os_homedir():gsub("\\", "/"))
+  eq(
+    require("tasks_nvim.staleness").repo_bases({ root = "/spec/vault" }),
+    { home .. "/spec-repos", "/spec/base/repos" },
+    "~ and $VAR of repo_bases are resolved"
+  )
+  vim.env.TASKS_SPEC_BASE = nil
   config.merge({ extra_areas = { "Z" } })
   eq(config.get().extra_areas, { "Z" }, "merge keeps what passed")
   config.merge({ extra_areas = 5 })

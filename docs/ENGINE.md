@@ -1862,7 +1862,7 @@ Three steps, exit `0` only when all pass (`1` otherwise), a short summary at the
    links, anchors, table columns; `$VAR/...` links when lsp.nvim is on `$REPOS_DIR` or in lazy's
    data folder). `--no-lint` skips it; a missing script fails the run, it is never skipped silently.
    `--md-lint=<file>` points at another copy. A linter that runs longer than 120 s
-   (`ci.lint_timeout_ms` of `setup()`, `opts.timeout_ms`) is killed and the step fails with
+   (`opts.timeout_ms`, else `ci.lint_timeout_ms` of `setup()`) is killed and the step fails with
    `timed out`; one killed by a signal fails as well (a signal reads as exit code 0 on POSIX).
 
 `tasks check --strict` exits 1 on a warning too (the gate's strictness, without `index --check` and `md_lint`); for only the
@@ -1898,7 +1898,9 @@ A pipeline for a vault repo runs `scripts/tasks-ci.lua` with `TASKS_VAULT` set (
 whoever runs the pipeline. With the default path that script comes out of the vault itself, so a pipeline that
 checks out a vault from a pull request or a fork would run the contributor's code. That is why `ci` **refuses**
 to run the vault's script until you say you trust it: `--trust-vault-lint` (or `$TASKS_TRUST_VAULT_LINT=1`, or
-`ci = { trust_vault_lint = true }` in `setup()`). A script you name yourself with `--md-lint=<file>` is trusted by
+`ci = { trust_vault_lint = true }` in `setup()`). `setup()` reaches the gate only where it is run from Lua in that
+Neovim (`require("tasks_nvim").ci.run`): `tasks ci` on the command line starts a Neovim of its own that never calls
+`setup()`, so there the option and `ci.lint_timeout_ms` have no effect; use the flag or the variable. A script you name yourself with `--md-lint=<file>` is trusted by
 being named (keep it outside the vault); `--no-lint` skips the step.
 
 ## Headless CLI -- `scripts/tasks.lua`

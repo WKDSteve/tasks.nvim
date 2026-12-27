@@ -991,6 +991,14 @@ local function compare(hits, dated, report)
   end
 end
 
+---The folders `staleness.repo_bases` of `setup()` names, with `~` and `$VAR` resolved.
+---@return string[]
+local function configured_repo_bases()
+  return vim.tbl_map(function(dir)
+    return fsio.norm(vim.fs.normalize(dir))
+  end, settings().repo_bases)
+end
+
 ---@param opts Tasks.StalenessOpts
 ---@param root string
 ---@return { repo_bases: string[], config_dir: string|nil, root: string, extra: string[] }
@@ -998,7 +1006,7 @@ function make_ctx(opts, root)
   return {
     root = root,
     repo_bases = opts.repo_bases
-      or (#settings().repo_bases > 0 and settings().repo_bases or default_repo_bases(root)),
+      or (#settings().repo_bases > 0 and configured_repo_bases() or default_repo_bases(root)),
     config_dir = default_config_dir(opts),
     extra = opts.extra_bases or {},
   }
