@@ -1,0 +1,129 @@
+-- TESTS/tasks_path_verify_spec.lua -- `{check}` marks and `path <id> --verify`: the command comes from the note, runs
+-- in bash, only exit 0 counts, nothing is ticked without --write, and neither a `{safety}` point nor the workstation
+-- runs anything unasked.
+-- @scans-data: the spec lists its fixture vault in the temp folder only
+
+return function(H)
+  local eq, ok, has, lacks = H.eq, H.ok, H.has, H.lacks
+  local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
+  local cli = require("tasks_nvim.cli")
+  local verify = require("tasks_nvim.path_verify")
+  local lern = require("tasks_nvim.lernbaum")
+  local vault = require("tasks_nvim.vault")
+
+  -- the command of a note
+  eq(verify.command_of("Text\nPrüfung: `true`"), "true")
+  eq(verify.command_of("**Check:** ``echo `date` ``"), "echo `date`")
+  eq(verify.command_of("run `rm x` first"), nil, "only a marked line is a command")
+  eq(verify.command_of(nil), nil)
+
+  -- the mark survives a rewrite of its line
+  local tree = lern.parse("## Lernpunkte\n\n- [ ] A {check} {#a}")
+  ok(tree.nodes[1].check)
+  lern.set_state(tree, "a", "learned")
+  has(lern.render(tree), "{check}")
+
+  -- an unset role on a work machine is unclear
+  local function env(t)
+    return function(k)
+      return t[k]
+    end
+  end
+  eq(verify.role(env({})), "private")
+  eq(verify.role(env({ USERDOMAIN = "AzureAD" })), nil)
+  eq(verify.role(env({ COMPUTERNAME = "TRI-123" })), nil)
+  eq(verify.role(env({ NVIM_MACHINE_ROLE = "Workstation" })), "workstation")
+
+  local root = F.vault(H)
+  vault.set_root(root)
+  local ID = "lib.nvim/shell"
+  local file = root .. "/lib.nvim/ROADMAP/paths/shell.md"
+  H.write(
+    file,
+    table.concat({
+      "---",
+      "title: Shell",
+      "status: doing",
+      "---",
+      "",
+      "## Lernpunkte",
+      "",
+      "- [ ] Passt {check} {#passt}",
+      "  > Prüfung: `test -f marke`",
+      "- [ ] Fehlt {check} {#offen}",
+      "  > Prüfung: `false`",
+      "- [ ] Netz {safety} {check} {#netz}",
+      "  > Prüfung: `touch gefahr`",
+      "- [ ] Ohne {check} {#ohne}",
+      "",
+    }, "\n")
+  )
+  local cwd = H.tmpdir()
+  H.write(cwd .. "/marke", "")
+
+  local saved = vim.env.NVIM_MACHINE_ROLE
+  local function run(argv, role)
+    vim.env.NVIM_MACHINE_ROLE = role or "default"
+    local out, err = {}, {}
+    vim.list_extend(argv, { "--vault=" .. root, "--today=" .. F.TODAY })
+    local code = cli.run(argv, {
+      out = function(t)
+        out[#out + 1] = t
+      end,
+      err = function(t)
+        err[#err + 1] = t
+      end,
+    })
+    return code, table.concat(out, "\n"), table.concat(err, "\n")
+  end
+  local base = { "path", ID, "--verify", "--cwd=" .. cwd }
+  local function args(...)
+    return vim.list_extend(vim.deepcopy(base), { ... })
+  end
+
+  local before = H.read(file)
+  local code, out, err = run(args(), "workstation")
+  eq(code, 2, "nothing runs on the workstation unasked")
+  has(err, "--on-workstation")
+
+  code, out = run(args("--dry-run"), "workstation")
+  eq(code, 1, "a point without a command counts")
+  has(out, "test -f marke")
+  lacks(out, "passed")
+
+  if not verify.bash() then
+    print("n/a  no bash on this machine")
+  else
+    code, out = run(args())
+    eq(code, 1, "one command fails, one is missing")
+    has(out, "passed\t" .. ID .. "#passt")
+    has(out, "open\t" .. ID .. "#offen")
+    has(out, "skipped\t" .. ID .. "#netz")
+    has(out, "missing\t" .. ID .. "#ohne")
+    eq(vim.fn.filereadable(cwd .. "/gefahr"), 0, "a {safety} command is never run")
+    eq(H.read(file), before, "without --write nothing is ticked")
+
+    code, out = run(args("--point=passt", "--write"))
+    eq(code, 0)
+    has(out, "ticked")
+    local text = H.read(file)
+    has(text, "- [x] Passt {check} {#passt}")
+    has(text, "Nachweis " .. F.TODAY .. ": `test -f marke` Exit 0")
+    has(text, "Prüfung: `test -f marke`")
+    has(text, "- [ ] Fehlt")
+
+    local limit = verify.TIMEOUT_MS
+    verify.TIMEOUT_MS = 500
+    local passed, why = verify.run(verify.bash(), "sleep 5", cwd)
+    verify.TIMEOUT_MS = limit
+    eq(passed, false)
+    has(why, "no end after")
+  end
+
+  local _out
+  code, _out, err = run({ "path", ID, "--point=passt" })
+  eq(_out, "")
+  eq(code, 2)
+  has(err, "--verify")
+  vim.env.NVIM_MACHINE_ROLE = saved
+end
