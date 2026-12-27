@@ -171,6 +171,54 @@ return function(H)
     eq(findings(root, "nested-file"), {}, "the copy in the folder is not reported twice")
   end
 
+  -- ── the snapshot names the copies its listings came across ───────────────
+  do
+    local contract = require("tasks_nvim.contract")
+    require("tasks_nvim.backlog_cache").reset()
+    local root = F.vault(H)
+    write_task(root, "alpha", text_of("alpha", "Alpha"))
+    local plain = assert(contract.snapshot({ root = root }))
+    eq(plain.sync_conflicts, nil, "a vault without copies has no field")
+
+    write_task(root, "alpha_conf(1)", text_of("alpha", "Alpha"))
+    local plans = root .. "/" .. AREA .. "/ROADMAP/plans/"
+    H.write(plans .. "p.sync-conflict-20261225-101500-ABCDEF1.md", text_of("p", "Plan"))
+    local done = root .. "/" .. AREA .. "/Backlog/TASKS/"
+    local finished = text_of("g", "G"):gsub("status: open", "status: done")
+    H.write(done .. "2026-10-01_g.md", finished)
+    H.write(done .. "2026-10-01_g-STEVESPC.md", finished)
+
+    local want = {
+      {
+        file = AREA .. "/Backlog/TASKS/2026-10-01_g-STEVESPC.md",
+        original = AREA .. "/Backlog/TASKS/2026-10-01_g.md",
+        original_there = true,
+      },
+      {
+        file = AREA .. "/ROADMAP/plans/p.sync-conflict-20261225-101500-ABCDEF1.md",
+        original = AREA .. "/ROADMAP/plans/p.md",
+        original_there = false,
+      },
+      {
+        file = AREA .. "/ROADMAP/tasks/alpha_conf(1).md",
+        original = AREA .. "/ROADMAP/tasks/alpha.md",
+        original_there = true,
+      },
+    }
+    local function named(doc)
+      return vim.json.decode(vim.json.encode(doc.sync_conflicts or {}))
+    end
+    local first = assert(contract.snapshot({ root = root }))
+    eq(named(first), want)
+    eq(first.counts.listed, plain.counts.listed, "a copy is no task")
+    ok(first.rev ~= plain.rev, "a new copy is a new revision")
+    -- the finished tasks come from the cache now: their copies must come with them
+    local cache = require("tasks_nvim.backlog_cache")
+    local hits = cache.counts.hits
+    eq(named(assert(contract.snapshot({ root = root }))), want)
+    ok(cache.counts.hits > hits, "they did come from the cache")
+  end
+
   -- ── the original beside a copy ───────────────────────────────────────────
   do
     local root = F.vault(H)

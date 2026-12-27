@@ -20,6 +20,7 @@
 
 local model = require("tasks_nvim.model")
 local scan = require("tasks_nvim.scan")
+local sync_guard = require("tasks_nvim.sync_guard")
 local vault = require("tasks_nvim.vault")
 
 local uv = vim.uv or vim.loop
@@ -45,6 +46,7 @@ M.clock = os.time
 ---@field entries Tasks.BacklogEntry[]      # Newest `done` first, the same day by id; undated ones last.
 ---@field tasks Tasks.Task[]                # The same tasks in the order `scan.backlog` gives (path order).
 ---@field errors string[]
+---@field copies Tasks.SyncCopy[]           # The conflict copies the scan came across (they are no tasks).
 ---@field swept number                     # `M.clock()` of the scan.
 ---@field trusted boolean                  # False when a folder was too young to be trusted.
 
@@ -101,7 +103,9 @@ local function build(root, area)
   for _, b in ipairs(buckets) do
     note(b)
   end
-  local tasks, errors = scan.backlog(area, { root = root })
+  local copies, tasks, errors = sync_guard.collecting(function()
+    return scan.backlog(area, { root = root })
+  end)
   if not tasks then
     return nil, type(errors) == "string" and errors or "cannot read the Backlog of " .. area
   end
@@ -123,6 +127,7 @@ local function build(root, area)
     entries = entries,
     tasks = tasks,
     errors = type(errors) == "table" and errors or {},
+    copies = copies,
     swept = M.clock(),
     trusted = not young,
   }
@@ -151,10 +156,14 @@ local function lookup(root, area)
   local entry = cache[key]
   if entry and still_valid(entry) then
     M.counts.hits = M.counts.hits + 1
+    sync_guard.report(entry.copies)
     return entry, nil
   end
   local fresh, err = build(root, area)
   cache[key] = fresh
+  if fresh then
+    sync_guard.report(fresh.copies)
+  end
   return fresh, err
 end
 

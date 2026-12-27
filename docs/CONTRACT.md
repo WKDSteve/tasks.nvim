@@ -539,7 +539,11 @@ The documents are built from files anyone may have edited or synced, so the read
   is a link is no area. A vault that itself lies below a link (`/var` on macOS) is fine: it is the links *inside* it
   that count. `tasks check` reports the first as `symlink-task` (an error).
 - **What a sync service left is not taken for a task.** A conflict copy is in no document; a task file that is only
-  online is an invalid task with the finding `file-online-only`, without `etag` and body, and is in `unlisted`. `check`
+  online is an invalid task with the finding `file-online-only`, without `etag` and body, and is in `unlisted`. The
+  snapshot names the conflict copies its listings came across in `sync_conflicts` (`file`, `original`,
+  `original_there`; capability `snapshot_sync_conflicts`; left out when there is none, at most 100), so that a reader
+  can point at them without a check run. That is no second look at the vault: copies of files the snapshot does not
+  list are only in `check`. `check`
   reports both (`sync-conflict`, `file-online-only`), and files with NUL bytes (`file-damaged`). See
   [ENGINE.md](ENGINE.md), "A vault in the folder of a sync service".
 - **A ref is no way to ask about any file.** For `--stale=refs`, a `refs:` entry that is a network or device path

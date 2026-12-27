@@ -215,6 +215,7 @@ return function(H)
     "attach_badge",
     "checked_on",
     "report_named_by_finished",
+    "snapshot_sync_conflicts",
     -- `code_places` is a method now (it also names the field `code:`): it comes with the methods
   }) do
     table.insert(expected_caps, feature)

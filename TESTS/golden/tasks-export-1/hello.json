@@ -152,6 +152,7 @@
     "set_body",
     "set_section",
     "snapshot",
+    "snapshot_sync_conflicts",
     "started",
     "task",
     "task_assets",

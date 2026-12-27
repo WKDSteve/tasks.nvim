@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The snapshot names the conflict copies of a sync service among the files it lists, in `sync_conflicts` (`file`,
+  `original`, `original_there`; capability `snapshot_sync_conflicts`). The field is left out when there is none; it
+  comes from the listings the snapshot makes anyway. Spec `tasks_sync_guard_spec`.
 - `tasks.report_named_by` takes `finished` (capability `report_named_by_finished`, `tasks report-named-by --finished`):
   the finished tasks that name the document too, behind the open ones, each with `status: done`.
 - `tasks.activity` with `by: session` takes `commit_times` (capability `activity_extra_commits`): commit times of the

@@ -220,6 +220,19 @@ export type Snapshot = Head & {
     done_in?: string;
   }[];
   /**
+   * Conflict copies a sync service made of files this snapshot lists (tasks, plans, projects, meetings, finished tasks), by `file`, at most 100 (capability `snapshot_sync_conflicts`); left out when there is none. A copy is no task and is not among them; `check` looks at every file of the vault and says what to do. Paths are relative to the vault.
+   *
+   * @maxItems 100
+   */
+  sync_conflicts?: {
+    file: string;
+    original: string;
+    /**
+     * False: the file the copy was made of is gone.
+     */
+    original_there: boolean;
+  }[];
+  /**
    * Task files in `ROADMAP/tasks` that are not open work: a finished task left there, a status nobody knows.
    */
   unlisted: {

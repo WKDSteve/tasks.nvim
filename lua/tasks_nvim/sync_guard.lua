@@ -202,6 +202,34 @@ function M.copy_at(path)
   return copy
 end
 
+---What `M.split` finds while `M.collecting` runs: a reader that lists files anyway learns of the copies from that pass.
+---@type Tasks.SyncCopy[]|nil
+local collector = nil
+
+---Tell the copies to whoever is collecting. A list kept between calls (`backlog_cache`) tells its copies again with it.
+---@param copies Tasks.SyncCopy[]
+function M.report(copies)
+  if collector then
+    vim.list_extend(collector, copies)
+  end
+end
+
+---Run `fn` and keep the conflict copies the listings inside it came across. A nested call keeps its own.
+---@param fn fun(): any, any
+---@return Tasks.SyncCopy[] copies  as found: a folder listed twice names its copies twice
+---@return any first
+---@return any second
+function M.collecting(fn)
+  local outer, found = collector, {}
+  collector = found
+  local ran, first, second = pcall(fn)
+  collector = outer
+  if not ran then
+    error(first, 0)
+  end
+  return found, first, second
+end
+
 ---Take the conflict copies out of a list of files.
 ---@param paths string[]  normalised; every file of the folders they lie in (the original is looked up among them)
 ---@return string[] kept  in the same order; the list itself when there is no copy
@@ -233,6 +261,7 @@ function M.split(paths)
   if #copies == 0 then
     return paths, copies, suspects
   end
+  M.report(copies)
   local kept = {}
   for _, path in ipairs(paths) do
     if not is_copy[path] then

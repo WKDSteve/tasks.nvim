@@ -45,6 +45,7 @@ local plan = require("tasks_nvim.plan")
 local plan_scope = require("tasks_nvim.plan_scope")
 local scan = require("tasks_nvim.scan")
 local staleness = require("tasks_nvim.staleness")
+local sync_guard = require("tasks_nvim.sync_guard")
 local vault = require("tasks_nvim.vault")
 local waits = require("tasks_nvim.waits")
 
@@ -52,6 +53,9 @@ local M = {}
 
 ---The version of the contract (`schema` of every document).
 M.SCHEMA = 1
+
+---The most conflict copies a snapshot names.
+M.SYNC_CONFLICTS_MAX = 100
 
 M.PLUGIN = "tasks.nvim"
 
@@ -217,6 +221,7 @@ M.CAPABILITIES = {
   "set_body",
   "set_section",
   "snapshot",
+  "snapshot_sync_conflicts",
   "started",
   "task",
   "task_assets",
@@ -705,6 +710,7 @@ end
 ---@field plan Tasks.Plan
 ---@field files Tasks.PlanFile[]
 ---@field projects Tasks.PlanFile[]         # The open project files.
+---@field sync_copies? Tasks.SyncCopy[]     # The conflict copies the listings came across (`sync_guard.collecting`).
 ---@field rank table<string, integer>       # 1-based position in plan order.
 ---@field errors string[]                   # Folders that could not be read (relative).
 ---@field all Tasks.Task[]
@@ -726,11 +732,10 @@ function M.view(opts)
   end)
 end
 
----`M.view` without the read scope.
 ---@param opts? { root?: string }
 ---@return Tasks.ContractView|nil view
 ---@return string|nil err
-function M.build_view(opts)
+local function read_view(opts)
   local root, rerr = vault.root(opts)
   if not root then
     return nil, tostring(rerr)
@@ -791,6 +796,50 @@ function M.build_view(opts)
     late = require("tasks_nvim.late").of_open(shared.open),
   },
     nil
+end
+
+---`M.view` without the read scope.
+---@param opts? { root?: string }
+---@return Tasks.ContractView|nil view
+---@return string|nil err
+function M.build_view(opts)
+  local copies, view, err = sync_guard.collecting(function()
+    return read_view(opts)
+  end)
+  if view then
+    view.sync_copies = copies
+  end
+  return view, err
+end
+
+---The conflict copies of the listings, one entry per copy, by file, with paths relative to the vault; nil for none.
+---@param root string
+---@param ... Tasks.SyncCopy[]|nil
+---@return table[]|nil
+local function sync_conflicts(root, ...)
+  local function in_vault(path)
+    return fsio.clean(path:sub(#root + 2))
+  end
+  local out, seen = {}, {}
+  for i = 1, select("#", ...) do
+    for _, c in ipairs((select(i, ...)) or {}) do
+      if not seen[c.path] then
+        seen[c.path] = true
+        out[#out + 1] = json.object({
+          file = in_vault(c.path),
+          original = in_vault(c.original),
+          original_there = c.original_there,
+        })
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    return a.file < b.file
+  end)
+  while #out > M.SYNC_CONFLICTS_MAX do
+    out[#out] = nil
+  end
+  return #out > 0 and out or nil
 end
 
 ---@param view Tasks.ContractView
@@ -1243,8 +1292,9 @@ end
 ---`rev`: what the vault looked like, from every task and plan file by id and version tag.
 ---@param view Tasks.ContractView
 ---@param entries table[]
+---@param conflicts? table[]  # the conflict copies the document names
 ---@return string
-local function rev_of(view, entries)
+local function rev_of(view, entries, conflicts)
   local lines = {}
   for _, e in ipairs(entries) do
     lines[#lines + 1] = e.id .. "\t" .. (e.etag or "")
@@ -1288,6 +1338,10 @@ local function rev_of(view, entries)
     if at then
       lines[#lines] = lines[#lines] .. "|" .. at
     end
+  end
+  -- only when there are some: a vault without conflict copies keeps its revision
+  for _, c in ipairs(conflicts or {}) do
+    lines[#lines + 1] = "conflict:" .. c.file
   end
   return builder.rev_of(lines)
 end
@@ -1415,8 +1469,11 @@ function M.build_snapshot(opts)
   doc.areas = areas_of(view)
   doc.area_groups = area_groups_of(view)
   doc.unlisted = view.unlisted
-  local reminders, reminder_errors = done_reminders(view.root)
+  local backlog_copies, reminders, reminder_errors = sync_guard.collecting(function()
+    return done_reminders(view.root)
+  end)
   doc.reminders = reminders
+  doc.sync_conflicts = sync_conflicts(view.root, view.sync_copies, backlog_copies)
   doc.plan = json.object(plan_head(view))
   local touched, learning = touched_by_of(view), learning_paths_of(view)
   doc.plans = vim.tbl_map(function(f)
@@ -1456,7 +1513,7 @@ function M.build_snapshot(opts)
     unestimated = vim.list_slice(sums.unestimated, 1),
   })
   doc.views_rev = views_rev(view.root)
-  return seal(doc, rev_of(view, entries)), nil
+  return seal(doc, rev_of(view, entries, doc.sync_conflicts)), nil
 end
 
 ---The open tasks a `list` or `order` request names, in the order it names: the view, the tasks and the sort word.
