@@ -68,6 +68,7 @@ M.PROJECT_KINDS = { "learning" }
 ---@field tags string[]               # `tags:`; a path's `on-workstation` / `not-on-workstation` goes to the tasks `promote` makes of it.
 ---@field folder boolean              # The folder form `<slug>/<slug>.md`: the other files in that folder are its assets.
 ---@field gate? string                # `hard` or nil.
+---@field milestone? "none"           # A plan only: no milestone of its own when it is finished (`milestones.for_plan`).
 ---@field requires? string[]          # A path or project: the paths and projects it builds on (ids; `tasks_nvim.requires`).
 ---@field requires_raw? string[]      # `requires` as the file writes them (ids or wikilinks).
 ---@field requires_entries? { id: string, kind?: "foreign"|"bad"|"unknown" }[]  # `requires` in the file's order, entries that are no id of this vault kept (`requires.read`).
@@ -265,6 +266,18 @@ function M.parse(text, ctx)
         plan.gate = "hard"
       else
         bad("plan-bad-gate", "gate must be `hard` or absent, got '" .. fsio.clean(gate) .. "'")
+      end
+    end
+    local milestone = file_kind == "plan" and model.field_text(meta.milestone, "milestone", bad)
+      or nil
+    if milestone then
+      if milestone == "none" then
+        plan.milestone = "none"
+      else
+        bad(
+          "plan-bad-milestone",
+          "milestone must be `none` or absent, got '" .. fsio.clean(milestone) .. "'"
+        )
       end
     end
     if file_kind == "path" and (meta.phase_order ~= nil or meta.gate ~= nil) then
@@ -1274,6 +1287,7 @@ M.SET_KEYS = {
     "cover",
     "touches",
     "release",
+    "milestone",
   },
   project = {
     "title",

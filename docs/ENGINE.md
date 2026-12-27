@@ -1471,6 +1471,12 @@ reached: 2026-12-12      # written by the engine
   (refused while a member is open). A milestone without members is never reached; a parked one is left alone.
   A complete milestone of `close: auto` cannot be set back to `planning` or `doing` by hand (decision 2026-11-21:
   refused with `details.hint`); `close: manual` in the same patch keeps it open.
+- **The end of a plan**: every plan that is finished (`tasks done` on its last task, `plan-close`, `plan_close`) gets a
+  milestone of its own, `<area>/plan-<slug>` with the title of the plan and the plan as its only member. The same write
+  reaches it, so the end of the plan stands on the timeline with its day (`milestone-reached <area>/plan-<slug>`). None
+  is made when a milestone of the vault names the plan already, or when the plan says `milestone: none` (`tasks set
+  <plan> milestone=none`). A plan that is opened again sets its milestone back to `doing`; the next close reaches the
+  same file. Plans finished before this exist without one.
 - **Opened again**: a member of a reached milestone that is open again (`reopen`) sets it back to `doing`; `reached`
   stays as its history and `## Verlauf` says which member. A member that exists nowhere holds a milestone open but
   never opens a reached one (that is a `check` error, not a silent change).

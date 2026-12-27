@@ -19,6 +19,9 @@
 --- by setting its status to `done`. When a member of a reached milestone is open again, it goes back to `doing`;
 --- `reached` stays as its history. A member that exists nowhere never counts as done; nothing points into another vault.
 ---
+--- A plan that is finished gets a milestone of its own (`for_plan`), so that its end stands on the timeline: none when a
+--- milestone names the plan already, or when the plan says `milestone: none`.
+---
 --- Not its job: the contract documents (`contract`), the rule check (`check`), the write door (`ops`).
 
 local fm = require("lib.nvim.markdown.frontmatter")
@@ -741,9 +744,10 @@ local function one_line(value, what)
 end
 
 ---Make a milestone file. `opts.status` is `planning`, `doing` (the default) or `parked`; `includes` are judged as
----`judge_includes` does; `due` is a day. A dry run names the id it would get.
+---`judge_includes` does; `due` is a day. `goal` is the text below `## Ziel` (without it the section asks for one). A dry
+---run names the id it would get.
 ---@param area string
----@param opts { root?: string, today?: string, title: string, due?: string, includes?: string[]|string, close?: string, status?: string, summary?: string, slug?: string, dry_run?: boolean }
+---@param opts { root?: string, today?: string, title: string, due?: string, includes?: string[]|string, close?: string, status?: string, summary?: string, slug?: string, goal?: string, dry_run?: boolean }
 ---@return { id: string, path: string, slug: string, renamed: boolean }|nil result
 ---@return string|nil err
 ---@return table|nil info  # `{ code = "invalid_argument", details? }`
@@ -824,7 +828,7 @@ function M.new(area, opts)
     "",
     "## Ziel",
     "",
-    "<!-- Woran man merkt, dass der Meilenstein erreicht ist. -->",
+    opts.goal or "<!-- Woran man merkt, dass der Meilenstein erreicht ist. -->",
     "",
     M.HISTORY[1],
     "",
@@ -867,6 +871,42 @@ function M.new(area, opts)
     end
   end
   return nil, "no free file name for milestone " .. base
+end
+
+---The milestone of a plan that was just finished: a file `plan-<slug>` in the plan's area that names the plan as its
+---only member. It is written open; the `settle` that follows every close reaches it, with its day and its line in
+---`## Verlauf`. Nothing is made (`nil, nil`) when the plan says `milestone: none`, or when a milestone of the vault names
+---the plan already: one made by hand, or the one of an earlier close of a plan that was opened again.
+---@param plan Tasks.PlanFile  # As it was before it was finished.
+---@param opts? { root?: string, today?: string }
+---@return string|nil id
+---@return string|nil err
+function M.for_plan(plan, opts)
+  opts = opts or {}
+  if plan.milestone == "none" then
+    return nil, nil
+  end
+  local all, aerr = M.all({ root = opts.root })
+  if not all then
+    return nil, aerr
+  end
+  for _, m in ipairs(all) do
+    if vim.tbl_contains(m.includes, plan.id) then
+      return nil, nil
+    end
+  end
+  -- the slug of the plan itself is taken by its finished file: tasks, plans and milestones share one namespace
+  local slug = ("plan-" .. plan.slug):sub(1, M.MAX_SLUG):gsub("%-+$", "")
+  local made, err = M.new(plan.area, {
+    root = opts.root,
+    today = opts.today,
+    title = plan.title,
+    slug = slug,
+    includes = { plan.id },
+    summary = "Automatisch angelegt beim Abschluss des Plans.",
+    goal = ("Der Plan `%s` ist abgeschlossen."):format(plan.id),
+  })
+  return made and made.id or nil, err
 end
 
 ---Change the frontmatter of a milestone (`SET_KEYS`); `nil`, `vim.NIL`, an empty text or list removes a key (not

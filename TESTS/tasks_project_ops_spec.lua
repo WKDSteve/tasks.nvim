@@ -360,7 +360,7 @@ return function(H)
   eq(closed.outcome, "closed")
   eq(closed.plans_closed, { "lib.nvim/hand-plan" })
   eq(closed.projects_closed, { "ALL/hand" })
-  eq(closed.changed_ids, { "lib.nvim/hand-plan", "ALL/hand" })
+  eq(closed.changed_ids, { "lib.nvim/hand-plan", "ALL/hand", "lib.nvim/plan-hand-plan" })
 
   -- ── review fixes ──
   -- a close of something already finished is "unchanged" only when it was finished as that kind

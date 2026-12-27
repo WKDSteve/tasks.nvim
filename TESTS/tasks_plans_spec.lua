@@ -50,6 +50,7 @@ return function(H)
     { { { "title", "T" } }, "plan-bad-status" },
     { { { "status", "doing" } }, "title-missing" },
     { { { "title", "T" }, { "status", "doing" }, { "gate", "soft" } }, "plan-bad-gate" },
+    { { { "title", "T" }, { "status", "doing" }, { "milestone", "no" } }, "plan-bad-milestone" },
     { { { "title", "T" }, { "status", "doing" }, { "target", "nope" } }, "plan-bad-target" },
     { { { "title", "T" }, { "status", "doing" }, { "areas", "[../x]" } }, "plan-bad-area" },
     { { { "title", "T" }, { "status", "doing" }, { "phase_order", "[Not A Word]" } }, "bad-phase" },
