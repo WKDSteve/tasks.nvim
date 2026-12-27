@@ -4159,13 +4159,28 @@ function M.done(id, opts)
 
   ---@type Tasks.DoneProgress
   local progress = { moved = false, removed_original = false, created_target = false }
-  local ok, res, err = pcall(execute_done, plan, progress)
-  if not ok then
-    err = tostring(res)
-    res = nil
-  end
+  -- Under the lock of the task file, as `set` writes it: without it a writer that has passed its own last look at the
+  -- file would rename its new text back into `ROADMAP/` after the original is gone (both report success).
+  local started = false
+  local res, err, linfo = fsio.with_lock(plan.task.path, function()
+    started = true
+    local ok, r, e = pcall(execute_done, plan, progress)
+    if not ok then
+      r, e = nil, tostring(r)
+    end
+    if not r then
+      return rollback_done(plan, cp, progress, e)
+    end
+    return r
+  end)
   if not res then
-    return rollback_done(plan, cp, progress, err)
+    if not started then
+      checkpoint.discard(cp)
+    end
+    return nil, err, linfo
+  end
+  if plan.task.folder then
+    fsio.drop_moved_lock(plan.target_dir, plan.slug .. ".md")
   end
   checkpoint.discard(cp)
   -- a finished task has no claim (the file is in the Backlog now)

@@ -666,6 +666,15 @@ M.sha256 = require("lib.nvim.fs.etag").sha256
 ---@type fun(text: string): string
 M.etag = require("lib.nvim.fs.etag").of
 
+---The lock file of `with_lock(<folder>/<name>)` moves with the folder when the folder is renamed while the lock is held;
+---the release then finds nothing at the old place. Take the moved one away: `dir` is where the folder is now.
+---@param dir string
+---@param name string  # the file name the lock was taken for
+---@return nil
+function M.drop_moved_lock(dir, name)
+  pcall(uv.fs_unlink, ("%s/.%s.lock"):format(dir, name))
+end
+
 ---Rename a file or folder (one filesystem, so atomic). The target must not exist.
 ---Goes through `lib.nvim.cross.fs.mutate`, which retries a Windows sharing violation (an
 ---indexer or virus scanner holding a handle on a freshly written asset for a moment) instead

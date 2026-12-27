@@ -70,6 +70,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `done` takes the lock of the task file, as `set` does: a `set` between its last look and its write put the file
+  back into `ROADMAP/` beside the finished one, and both answered success. Spec `tasks_write_race_spec`.
 - `:Tasks new` from a draft or a form and the answers of `:Tasks agent` write into the vault they were asked in, also when
   another vault is current by then; a private vault asks before the excerpt of marked code goes in.
 - `chapters_set` keeps a chapter title longer than 300 characters when its cut form of `tasks.chapters` comes back

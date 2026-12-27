@@ -1,0 +1,78 @@
+-- TESTS/tasks_write_race_spec.lua -- two writers at the same moment: a command that takes a task file away (`done`)
+-- runs while a `set` of the same task is between its last look at the file and the rename of its new text. The second
+-- writer is started from inside the atomic write of the first, so the moment is exact and needs no second process.
+
+---@diagnostic disable: need-check-nil
+
+return function(H)
+  local eq, ok = H.eq, H.ok
+  local F = dofile(vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/fixture.lua")
+  local mutate = require("tasks_nvim.mutate")
+
+  local TODAY = F.TODAY
+  local cpdir = vim.fs.normalize(H.tmpdir()) .. "/checkpoints"
+  local ATOMIC = "lib.nvim.fs.write.atomic"
+
+  local function setup()
+    local root = vim.fs.normalize(F.vault(H))
+    return root, { root = root, today = TODAY, checkpoint_dir = cpdir }
+  end
+
+  ---Run `first`; while it writes `path`, after all its checks and before the file is replaced, run `second`.
+  ---@param path string
+  ---@param first fun(): any, any
+  ---@param second fun(): any, any, any
+  ---@return table a  # what `first` answered
+  ---@return table b  # what `second` answered
+  local function interleave(path, first, second)
+    local real = require(ATOMIC)
+    local b
+    package.loaded[ATOMIC] = function(target, content, opts)
+      if not b and target == path then
+        b = { second() }
+      end
+      return real(target, content, opts)
+    end
+    local ran, a = pcall(function()
+      return { first() }
+    end)
+    package.loaded[ATOMIC] = real
+    if not ran then
+      error(a, 0)
+    end
+    ok(b, "the second writer ran in the middle of the first")
+    return a, b
+  end
+
+  -- ── done while a set writes ─────────────────────────────────────────────
+  do
+    local root, o = setup()
+    local made = assert(mutate.new("lib.nvim", vim.tbl_extend("force", o, { title = "Race" })))
+    local set, done = interleave(made.path, function()
+      return mutate.set(made.id, { prio = 1 }, o)
+    end, function()
+      return mutate.done(made.id, o)
+    end)
+    ok(set[1], "the set that holds the file goes through: " .. tostring(set[2]))
+    eq(done[1], nil, "done does not finish a task somebody is writing")
+    eq(done[3] and done[3].code, "locked")
+    ok(H.exists(made.path), "the task is still open")
+    eq(vim.fn.glob(root .. "/lib.nvim/Backlog/TASKS/*.md"), "", "and not finished as well")
+    ok(mutate.done(made.id, o), "a done afterwards works")
+    ok(not H.exists(made.path))
+  end
+
+  -- ── a folder task leaves no lock file behind in the Backlog ─────────────
+  do
+    local _, o = setup()
+    local made = assert(
+      mutate.new("lib.nvim", vim.tbl_extend("force", o, { title = "Folder", folder = true }))
+    )
+    local done = assert(mutate.done(made.id, o))
+    local left = {}
+    for name in vim.fs.dir(vim.fs.dirname(done.to)) do
+      left[#left + 1] = name
+    end
+    eq(left, { vim.fs.basename(done.to) }, "only the finished file is in the folder")
+  end
+end
