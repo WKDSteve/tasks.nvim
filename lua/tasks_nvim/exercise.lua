@@ -54,6 +54,13 @@ local function label_line(line)
   return nil, nil
 end
 
+---A line that holds the command of a `{check}` point (`tasks_nvim.path_verify`): it belongs to no part.
+---@param line string
+---@return boolean
+local function command_line(line)
+  return line:match("^%s*Prüfung:") ~= nil or line:match("^%s*Check:") ~= nil
+end
+
 ---Whether the title of a point makes it an exercise (`Üben: …`, `Mini-Projekt …`, `Aufgabe: …`).
 ---@param label? string
 ---@return boolean
@@ -87,6 +94,8 @@ function M.parse(note)
       if current then
         parts[current] = parts[current] and (parts[current] .. " " .. rest) or rest
       end
+    elseif command_line(line) then
+      current = nil
     elseif current then
       local text = trim(line)
       if text ~= "" then
@@ -173,7 +182,7 @@ function M.with_result(note, text)
     local label = label_line(line)
     if label == "ergebnis" and not first then
       first, last = i, i
-    elseif first and i == last + 1 and not label then
+    elseif first and i == last + 1 and not label and not command_line(line) then
       last = i
     elseif first and label then
       break

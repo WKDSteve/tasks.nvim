@@ -65,6 +65,8 @@ return {
       -- the old-git commit spec installs a commit-msg and a pre-commit hook and `tasks commit` runs the file itself
       "commit-msg",
       "pre-commit",
+      -- the verify spec times a command out: the runner of lib.nvim ends the tree with taskkill on Windows
+      "taskkill",
     },
     -- the agent spec plays ai-desktop on a port of the loopback address and hands a task to it; nothing leaves the
     -- machine

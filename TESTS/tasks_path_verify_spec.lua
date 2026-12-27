@@ -84,7 +84,7 @@ return function(H)
   local before = H.read(file)
   local _out, out
   local code, err
-  code, _out, err = run(args(), "workstation")
+  code, _out, err = run(args("--yes"), "workstation")
   eq(_out, "")
   eq(code, 2, "nothing runs on the workstation unasked")
   has(err, "--on-workstation")
@@ -98,6 +98,11 @@ return function(H)
     print("n/a  no bash on this machine")
   else
     code, out = run(args())
+    eq(code, 1, "without --yes nothing is run")
+    has(out, "would-run")
+    has(out, "add --yes")
+    lacks(out, "passed")
+    code, out = run(args("--yes"))
     eq(code, 1, "one command fails, one is missing")
     has(out, "passed\t" .. ID .. "#passt")
     has(out, "open\t" .. ID .. "#offen")
@@ -122,6 +127,65 @@ return function(H)
     eq(passed, false)
     has(why, "no end after")
   end
+
+  -- the holes a review found: nothing below may run or lose a line
+  local hard = root .. "/lib.nvim/ROADMAP/paths/hart.md"
+  H.write(
+    hard,
+    table.concat({
+      "---",
+      "title: Hart",
+      "status: doing",
+      "---",
+      "",
+      "## Lernpunkte",
+      "",
+      "- [ ] Privat {machine=private} {check} {#privat}",
+      "  > Prüfung: `touch a`",
+      "- [ ] Viele {safety} {xp=1} {h=1} {done_h=1} {for=t4} {optional} {machine=private} {check} {#viele}",
+      "  > Prüfung: `touch b`",
+      "- [ ] Tippfehler {machine=privat} {check} {#tipp}",
+      "  > Prüfung: `touch c`",
+      "- [ ] Eltern {machine=privat} {#eltern}",
+      "  - [ ] Kind {check} {#kind}",
+      "    > Prüfung: `touch d`",
+      "- [ ] Doppelt {safety} {xp=1} {xp=2} {check} {#doppelt}",
+      "  > Prüfung: `touch e`",
+      "",
+    }, "\n")
+  )
+  if verify.bash() then
+    local here = H.tmpdir()
+    local hcode, hout = run(
+      { "path", "lib.nvim/hart", "--verify", "--yes", "--on-workstation", "--cwd=" .. here },
+      "murks"
+    )
+    eq(hcode, 0, hout)
+    eq(vim.fn.filereadable(here .. "/a"), 0, "an unclear role runs nothing marked for one machine")
+    run({ "path", "lib.nvim/hart", "--verify", "--yes", "--cwd=" .. here })
+    eq(vim.fn.filereadable(here .. "/a"), 1)
+    for _, name in ipairs({ "b", "c", "d", "e" }) do
+      eq(vim.fn.filereadable(here .. "/" .. name), 0, "must not run: " .. name)
+    end
+
+    -- the command arrives in bash as it is written
+    eq((verify.run(verify.bash(), [[printf '%s' '\\' > bs]], here)), true)
+    eq(H.read(here .. "/bs"), [[\\]])
+
+    -- a timeout ends the whole tree
+    local keep = verify.TIMEOUT_MS
+    verify.TIMEOUT_MS = 500
+    eq((verify.run(verify.bash(), "sleep 3; touch late", here)), false)
+    verify.TIMEOUT_MS = keep
+    vim.wait(4000)
+    eq(vim.fn.filereadable(here .. "/late"), 0, "the command goes on after its time limit")
+  end
+
+  -- a result written above the command line keeps it
+  local exercise = require("tasks_nvim.exercise")
+  local note =
+    assert(exercise.with_result("**Aufgabe:** x\n**Ergebnis:**\nPrüfung: `true`", "gemacht"))
+  has(note, "Prüfung: `true`")
 
   code, _out, err = run({ "path", ID, "--point=passt" })
   eq(_out, "")
