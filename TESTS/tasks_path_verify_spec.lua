@@ -122,7 +122,7 @@ return function(H)
 
     local limit = verify.TIMEOUT_MS
     verify.TIMEOUT_MS = 500
-    local passed, why = verify.run(verify.bash(), "sleep 5", cwd)
+    local passed, why = verify.run(assert(verify.bash()), "sleep 5", cwd)
     verify.TIMEOUT_MS = limit
     eq(passed, false)
     has(why, "no end after")
@@ -169,13 +169,13 @@ return function(H)
     end
 
     -- the command arrives in bash as it is written
-    eq((verify.run(verify.bash(), [[printf '%s' '\\' > bs]], here)), true)
+    eq((verify.run(assert(verify.bash()), [[printf '%s' '\\' > bs]], here)), true)
     eq(H.read(here .. "/bs"), [[\\]])
 
     -- a timeout ends the whole tree
     local keep = verify.TIMEOUT_MS
     verify.TIMEOUT_MS = 500
-    eq((verify.run(verify.bash(), "sleep 3; touch late", here)), false)
+    eq((verify.run(assert(verify.bash()), "sleep 3; touch late", here)), false)
     verify.TIMEOUT_MS = keep
     vim.wait(4000)
     eq(vim.fn.filereadable(here .. "/late"), 0, "the command goes on after its time limit")

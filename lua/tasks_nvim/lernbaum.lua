@@ -431,7 +431,7 @@ end
 ---@param text string
 ---`{promote …}` is the mark of a draft (`path_draft`): the point becomes a task when the path is written; it is no
 ---part of the label and `render` drops it from a line it rewrites.
----@return { label: string, promote_raw?: string, safety?: boolean, machine_raw?: string, key?: string, xp?: integer, xp_raw?: string, h_raw?: string, done_h_raw?: string, for_raw?: string, optional?: boolean, reason?: string, promoted?: string, arrow_bad?: string }
+---@return { label: string, promote_raw?: string, safety?: boolean, check?: boolean, machine_raw?: string, key?: string, xp?: integer, xp_raw?: string, h_raw?: string, done_h_raw?: string, for_raw?: string, optional?: boolean, reason?: string, promoted?: string, arrow_bad?: string }
 function M.split(text)
   local rest = text:gsub("%s+$", "")
   local out = {}

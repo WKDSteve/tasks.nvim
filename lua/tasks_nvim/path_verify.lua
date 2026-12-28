@@ -194,8 +194,8 @@ function M.command(ctx)
     ctx.say("verify\tno open point carries {check}")
     return 0
   end
-  local bash = M.bash()
-  if not bash and not dry then
+  local bash = M.bash() or ""
+  if bash == "" and not dry then
     ctx.warn("error: no bash found (Git Bash on Windows)")
     return 1
   end
@@ -223,7 +223,8 @@ function M.command(ctx)
       else
         say("passed")
         if opt.write and p.node.state == "open" then
-          local werr = M.tick(id, p, eo)
+          local point = { ref = p.ref, node = p.node, cmd = p.cmd }
+          local werr = M.tick(id, point, eo)
           if werr then
             failed = failed + 1
             say("not-written", werr)
