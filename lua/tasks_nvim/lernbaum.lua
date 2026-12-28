@@ -16,7 +16,7 @@
 --- none closed: open; else partial), and it is closed when every leaf is. Progress is always counted apart: learned,
 --- seen, dropped, open (blocked ones counted as open and once more as blocked).
 ---
---- A node line reads `<label>[ → <id>][ – Grund: <reason>][ {xp=N}][ {h=N}][ {done_h=N}][ {for=t4}][ {optional}][ {machine=a,b}][ {safety}][ {#key}]`;
+--- A node line reads `<label>[ → <id>][ – Grund: <reason>][ {xp=N}][ {h=N}][ {done_h=N}][ {for=t4}][ {optional}][ {machine=a,b}][ {safety}][ {check}][ {#key}]`;
 --- the marks in braces come last (in any order), the reason after the label (also `Reason:`, and `—` or `-` as the
 --- dash), the arrow names the task the node was promoted to. An arrow is a reference only when an id `<area>/<slug>` follows it and nothing but the marks after
 --- that; any other arrow (`Test rot → grün`) is text of the label. A `> ` line indented
@@ -240,6 +240,7 @@ end
 ---@field for_axis? "t"|"p"      # The axis `{for=…}` names (theory, practice); nil without or when it is none.
 ---@field for_level? number      # The stage it names, 0..8 in halves.
 ---@field optional? boolean      # `{optional}` on its own line.
+---@field check? boolean         # `{check}`: a command in the note proves the point (`path <id> --verify`).
 ---@field safety? boolean        # `{safety}`: a danger the reader must have read; holds for the subtree.
 ---@field machine_raw? string    # The text of `{machine=…}` as written.
 ---@field machine? string[]      # Its machines (`private`, `workstation`, `wsl`); nil: no mark or a bad one.
@@ -430,12 +431,13 @@ end
 ---@param text string
 ---`{promote …}` is the mark of a draft (`path_draft`): the point becomes a task when the path is written; it is no
 ---part of the label and `render` drops it from a line it rewrites.
----@return { label: string, promote_raw?: string, safety?: boolean, machine_raw?: string, key?: string, xp?: integer, xp_raw?: string, h_raw?: string, done_h_raw?: string, for_raw?: string, optional?: boolean, reason?: string, promoted?: string, arrow_bad?: string }
+---@return { label: string, promote_raw?: string, safety?: boolean, check?: boolean, machine_raw?: string, key?: string, xp?: integer, xp_raw?: string, h_raw?: string, done_h_raw?: string, for_raw?: string, optional?: boolean, reason?: string, promoted?: string, arrow_bad?: string }
 function M.split(text)
   local rest = text:gsub("%s+$", "")
   local out = {}
   -- the key, the XP, the hours and the optional mark at the end, in any order, each once
-  for _ = 1, 8 do
+  -- more rounds than there are marks: one left unread must never be a `{safety}`
+  for _ = 1, 16 do
     -- every mark ends the text with `}`: without one none of the patterns below can match (most entries have no
     -- mark, and each of the 8 anchored `^(.-)` patterns walks the whole entry; the gate parses every path 4 times)
     if rest:sub(-1) ~= "}" then
@@ -445,6 +447,7 @@ function M.split(text)
     local b8, fr = rest:match("^(.-)%s*{for=([^{}]*)}$")
     local b6, mach = rest:match("^(.-)%s*{machine=([^{}]*)}$")
     local b7 = rest:match("^(.-)%s*{safety}$")
+    local b11 = rest:match("^(.-)%s*{check}$")
     local b3 = rest:match("^(.-)%s*{optional}$")
     local b4, h = rest:match("^(.-)%s*{h=([^{}]*)}$")
     local b5, dh = rest:match("^(.-)%s*{done_h=([^{}]*)}$")
@@ -460,6 +463,8 @@ function M.split(text)
       rest, out.machine_raw = b6, mach
     elseif b7 and not out.safety then
       rest, out.safety = b7, true
+    elseif b11 and not out.check then
+      rest, out.check = b11, true
     elseif b4 and not out.h_raw then
       rest, out.h_raw = b4, h
     elseif b5 and not out.done_h_raw then
@@ -847,6 +852,7 @@ function M.parse(body)
             xp_progress = zero_xp(),
             optional = parts.optional,
             safety = parts.safety,
+            check = parts.check,
             machine_raw = parts.machine_raw,
             machine = parts.machine_raw and M.to_machines(parts.machine_raw) or nil,
             h_raw = parts.h_raw,
@@ -1071,6 +1077,9 @@ local function line_of(node)
   end
   if node.safety then
     parts[#parts + 1] = " {safety}"
+  end
+  if node.check then
+    parts[#parts + 1] = " {check}"
   end
   if node.key then
     parts[#parts + 1] = " {#" .. node.key .. "}"
