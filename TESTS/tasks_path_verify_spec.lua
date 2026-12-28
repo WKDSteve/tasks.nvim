@@ -187,6 +187,48 @@ return function(H)
     assert(exercise.with_result("**Aufgabe:** x\n**Ergebnis:**\nPrüfung: `true`", "gemacht"))
   has(note, "Prüfung: `true`")
 
+  -- a mark written another way, or in the reason, still counts
+  local odd = {
+    "{Safety} {check}",
+    "{SAFETY} {check}",
+    "{safety } {check}",
+    "{ safety } {check}",
+    "{machine = workstation} {check}",
+    "{Machine=workstation} {check}",
+    "– Grund: x {safety} ! {check}",
+  }
+  local body = { "---", "title: Schief", "status: doing", "---", "", "## Lernpunkte", "" }
+  for i, marks in ipairs(odd) do
+    body[#body + 1] = ("- [ ] P%d %s"):format(i, marks)
+    body[#body + 1] = ("  > Prüfung: `touch f%d`"):format(i)
+  end
+  H.write(root .. "/lib.nvim/ROADMAP/paths/schief.md", table.concat(body, "\n") .. "\n")
+  if verify.bash() then
+    local here = H.tmpdir()
+    run({ "path", "lib.nvim/schief", "--verify", "--yes", "--cwd=" .. here })
+    for i, marks in ipairs(odd) do
+      eq(vim.fn.filereadable(here .. "/f" .. i), 0, "must not run: " .. marks)
+    end
+  end
+
+  -- every way a command line is written keeps it out of the result, and only of the result
+  for _, head in ipairs({ "**Prüfung**:", "*Check:*", "*Prüfung*:", "Prüfung:" }) do
+    local line = head .. " `true`"
+    local open = "**Aufgabe:** x\n**Nachweis:** y\n**Ergebnis:**\n" .. line
+    eq(exercise.needs_result(open), true, "a command is no result: " .. head)
+    has(assert(exercise.with_result(open, "gemacht")), line)
+    eq(
+      exercise.needs_result("**Aufgabe:** x\n**Nachweis:**\n" .. line),
+      true,
+      "a command below Nachweis is its content: " .. head
+    )
+  end
+  eq(
+    exercise.parse("**Aufgabe:** x\n**Ergebnis:**\nCheck: alles ging").ergebnis,
+    "Check: alles ging",
+    "without a code span it is a sentence of the result"
+  )
+
   code, _out, err = run({ "path", ID, "--point=passt" })
   eq(_out, "")
   eq(code, 2)
