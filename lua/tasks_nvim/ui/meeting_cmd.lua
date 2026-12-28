@@ -187,26 +187,13 @@ function M.new(ctx)
   )
 end
 
----`:Tasks meeting close <id> [result=<text>]`. The command line splits at blanks, so the words after `result=` belong
----to the result; quotes around the whole text are taken off. A stray word without `result=` closes nothing.
+---`:Tasks meeting close <id> [result=<text>]`.
 ---@param ctx table
 function M.close(ctx)
-  local result = ctx.flags and ctx.flags.result or nil
-  local rest = ctx.rest or {}
-  if #rest > 0 then
-    if not result then
-      notify.error("unexpected argument: " .. table.concat(rest, " ") .. " (did you mean result=?)")
-      return
-    end
-    result = result .. " " .. table.concat(rest, " ")
-  end
-  if result then
-    result = result:match('^"(.*)"$') or result
-  end
   local entry = run_op({
     op = "meeting_close",
     id = ctx.args.id,
-    result = result,
+    result = ctx.flags and ctx.flags.result or nil,
   })
   if entry then
     notify.info(
