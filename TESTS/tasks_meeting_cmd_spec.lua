@@ -102,5 +102,22 @@ return function(H)
   eq(typed.overlap_ok, true)
   eq(#typed.tasks, 1)
   vim.cmd("bwipeout!")
+
+  -- A result with blanks is refused, not cut to its first word.
+  vim.cmd("Tasks meeting new lib.nvim 2026-10-13 Ergebnis --overlap=ok")
+  local open_id = "lib.nvim/ergebnis-2026-10-13"
+  vim.cmd("bwipeout!")
+  pcall(vim.cmd, "Tasks meeting close " .. open_id .. " --result=Alles gut")
+  eq(
+    assert(meetings.find(open_id, { root = root })).status,
+    "planned",
+    "close: nothing is written for surplus words"
+  )
+  vim.cmd("Tasks meeting close " .. open_id .. " --result=Alles\\ gut")
+  eq(
+    assert(meetings.find(open_id, { root = root })).status,
+    "done",
+    "close: an escaped blank stays in the result"
+  )
   vim.env.TASKS_VAULT = env_was
 end

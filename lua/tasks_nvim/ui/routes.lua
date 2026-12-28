@@ -2037,6 +2037,8 @@ local function nested_routes()
 
     {
       path = { "meeting", "close" },
+      -- A result of several words needs "\ " for its blanks; a surplus word would be cut off without a word.
+      strict = true,
       args = { { name = "id", type = "STRING", desc = "Id of the meeting, as area/slug" } },
       flags = {
         { name = "result", type = "STRING", desc = "The result, written into ## Ergebnis" },

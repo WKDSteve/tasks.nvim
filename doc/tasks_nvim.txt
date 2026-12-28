@@ -333,7 +333,9 @@ A wrong key or value is ignored with a message and listed in
                                          (agenda, protokoll, folgeaufgaben, ...).
   :Tasks meeting new {area} {line...}    Make a meeting from one line
                                          ("Mo 14:00-15:00 Sync @teams !-15m").
-  :Tasks meeting close {id} [--result=]  Mark a meeting done.
+  :Tasks meeting close {id} [--result=]  Mark a meeting done. Write a
+                                         blank of the result as "\ "; surplus
+                                         words are refused.
   :Tasks checklist [{list}]              The checklists (`_list-<slug>/`): pick
                                          or name one, it opens in a buffer of
                                          its own (keys: |tasks_nvim-keys|).
