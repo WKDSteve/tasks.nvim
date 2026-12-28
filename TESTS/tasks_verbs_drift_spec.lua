@@ -60,6 +60,8 @@ return function(H)
     -- `path` prints the XP overview of a learning path for a person planning it in a shell; the editor shows XP and
     -- levels in `:Tasks learn`
     "note-new",
+    -- `notes-index` writes the generated table of the notes; the editor lists them itself (`:Tasks notes`)
+    "notes-index",
     "path",
     -- `paths` lists the learning paths with their progress for a shell, like `plans` and `projects`
     "paths",
@@ -99,6 +101,8 @@ return function(H)
     -- write through `tasks call` (entry_*, checklist_*) and read `tasks.checklists` / `tasks.checklist`
     "checklist",
     "folder",
+    -- `notes` lists the notes in a float; the CLI has `reports --kind=reference`
+    "notes",
     -- `point` works on the learning tree in the buffer under the cursor; tasks-ops/1 `node_set` is the headless way
     -- to change a mark (`learn` is in both tables, see OPTIONS); the hours of a point (`h`, `done_h`) are written the
     -- same way (`tasks point --h= --done-h=`), the buffer is edited by hand

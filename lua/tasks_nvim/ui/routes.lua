@@ -1608,6 +1608,32 @@ local function nested_routes()
     },
 
     {
+      path = { "task", "notes" },
+      args = {
+        {
+          name = "area",
+          type = "TASK_AREA",
+          allow_all = true,
+          optional = true,
+          desc = "Area or group, or all (default: all)",
+        },
+        {
+          name = "search",
+          type = "STRING",
+          optional = true,
+          desc = "Words that the title, the tags or the text must hold",
+        },
+      },
+      flags = {
+        { name = "tag", type = "STRING", desc = "Only the notes with this tag" },
+      },
+      desc = "The notes (reference works) in a float: <CR> opens one",
+      run = function(ctx)
+        require("tasks_nvim.ui.notes_cmd").run(ctx)
+      end,
+    },
+
+    {
       path = { "task", "estimate" },
       args = {
         {

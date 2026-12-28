@@ -279,6 +279,9 @@ A wrong key or value is ignored with a message and listed in
   :Tasks sheet-ai draft|explain|ask|accept|bug [{id}]
                                          The AI link for a live-check task;
                                          only `ask` calls a model.
+  :Tasks notes [{area}|all] [{words}] [--tag=]
+                                         The notes (reference works) in a
+                                         float; <CR> opens one.
   :Tasks order {area}|all [--variant=] [--first-plan=] [--actor=]
                                          The open tasks in the order to work
                                          through them; `J`/`K` move one.

@@ -1630,6 +1630,12 @@ A **note** is a reference work (`<area>/ROADMAP/nachschlagewerke/<topic>.md`; wh
 title, tags and text), and `check` names a note without its head (`note-head`) or with a relative link that leads nowhere
 (`note-dead-link`).
 
+`tasks notes-index [<area>] [--dry-run]` writes the table of an area's notes, `ROADMAP/nachschlagewerke/README.md`
+(title, day, tags; by title), for one area or for all. `note-new` brings the table of its area up to date; after writing or
+deleting a note by hand, run `notes-index`. A `README.md` that was not generated is never overwritten, and an area
+without notes has no table. In the editor, `:Tasks notes [<area>] [<words>] [--tag=<tag>]` lists the notes in a float
+and `<CR>` opens one.
+
 ### Headless: `contact` and `contacts`
 
 The contacts of the vault (`<area>/CONTACTS/`, [Contacts](ENGINE.md#contacts-contacts)): `tasks contact new <area>

@@ -323,6 +323,8 @@ commands:
   note-new <area> --title=<text> [--tags=a,b] [--slug=<slug>] [--dry-run]
                                           make a note, a reference work of the area (spanning areas: ALL); never
                                           overwrites
+  notes-index [area] [--dry-run]          write the table of an area's notes (ROADMAP/nachschlagewerke/README.md),
+                                          of every area without one; a README.md of your own is never overwritten
   reports [area] [--kind=report|reference] [--tag=<tag>] [--search=<words>] [--format=json]
                                           the reports (ROADMAP/reports) and reference works (ROADMAP/nachschlagewerke),
                                           by area, newest first: id, day, kind, title (tasks.reports)
@@ -979,6 +981,7 @@ local SPECS = {
   },
   reports = { value = { "kind", "tag", "search", "format" }, flag = {} },
   ["note-new"] = { value = { "title", "tags", "slug" }, flag = { "dry-run" } },
+  ["notes-index"] = { value = {}, flag = { "dry-run" } },
   decision = {
     value = {
       "question",
@@ -4746,7 +4749,49 @@ commands["note-new"] = function(ctx)
     return 1
   end
   ctx.say(("note\t%s\t%s"):format(res.id, res.path))
+  if opt["dry-run"] ~= true then
+    -- the note is made either way: a failure of its table is a warning
+    local root = vault.root({ root = ctx.eo.root })
+    local _, ierr = require("tasks_nvim.notes_index").write(assert(root), area)
+    if ierr then
+      ctx.warn("warn: " .. ierr)
+    end
+  end
   return 0
+end
+
+---`tasks notes-index [area] [--dry-run]`: the generated table of the notes, of one area or of all.
+---@param ctx Tasks.CliCtx
+---@return integer code
+commands["notes-index"] = function(ctx)
+  if #ctx.args.pos > 1 then
+    ctx.warn("error: usage: notes-index [area] [--dry-run]")
+    return 2
+  end
+  local root, rerr = vault.root({ root = ctx.eo.root })
+  if not root then
+    ctx.warn("error: " .. tostring(rerr))
+    return 1
+  end
+  local areas = ctx.args.pos[1] and { ctx.args.pos[1] }
+    or vim.tbl_map(function(a)
+      return a.name
+    end, vault.areas(root))
+  local code = 0
+  for _, area in ipairs(areas) do
+    local outcome, err = require("tasks_nvim.notes_index").write(
+      root,
+      area,
+      { dry_run = ctx.args.opt["dry-run"] == true }
+    )
+    if not outcome then
+      ctx.warn("error: " .. tostring(err))
+      code = 1
+    elseif outcome == "written" or outcome == "removed" then
+      ctx.say(("notes-index\t%s\t%s"):format(outcome, area))
+    end
+  end
+  return code
 end
 
 ---`tasks report <area>/<name> [--format=json]`: the text of a report and its references (`tasks.report`).

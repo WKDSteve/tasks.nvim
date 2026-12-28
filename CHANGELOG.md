@@ -12,6 +12,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `tasks notes-index [area]` writes a generated table of an area's notes (`ROADMAP/nachschlagewerke/README.md`), `note-new`
+  keeps it up to date, and `:Tasks notes [area] [words] [--tag=]` lists the notes in the editor. Spec
+  `tasks_notes_index_spec`.
 - A plan that is finished gets a milestone of its own, `<area>/plan-<slug>`, reached on that day, so its end stands on the
   timeline (capability `plan_milestone`). None when a milestone names the plan already, or with `milestone: none` in the
   plan (`tasks set <plan> milestone=none`). Spec `tasks_plan_milestone_spec`.
