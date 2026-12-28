@@ -100,17 +100,18 @@ function M.run(bash, cmd, cwd)
   return false, "exit " .. res.code
 end
 
----Why a point must not be run by itself, nil when nothing speaks against it. A mark that could not be read stays in
----the label and counts as if it were there.
+---Why a point must not be run by itself, nil when nothing speaks against it. A mark that was not read (another
+---spelling, one in the reason) stays in the label or reason and counts as if it were there.
 ---@param node Tasks.LernNode
 ---@return string|nil
 function M.blocked(node)
   local n = node
   while n do
-    if n.safety or n.label:find("{safety}", 1, true) then
+    local text = (n.label .. " " .. (n.reason or "")):lower()
+    if n.safety or text:find("{%s*safety") then
       return "{safety}: do it by hand"
     end
-    if (n.machine_raw and not n.machine) or n.label:find("{machine=", 1, true) then
+    if (n.machine_raw and not n.machine) or text:find("{%s*machine%s*=") then
       return "a {machine=} mark cannot be read"
     end
     n = n.parent
