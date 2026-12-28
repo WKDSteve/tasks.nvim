@@ -9,6 +9,8 @@ local fsio = require("tasks_nvim.fsio")
 local reports = require("tasks_nvim.reports")
 local vault = require("tasks_nvim.vault")
 
+local uv = vim.uv or vim.loop
+
 local M = {}
 
 M.MARK =
@@ -90,7 +92,19 @@ function M.write(root, area, opts)
     end
   end
   return fsio.with_lock(path, function()
-    local old = fsio.read(path)
+    -- only a missing file counts as none: one that is there and cannot be read may be somebody's own
+    local st, serr, code = uv.fs_stat(path)
+    if not st and code ~= "ENOENT" then
+      return nil, "cannot read " .. path .. ": " .. tostring(serr)
+    end
+    local old
+    if st then
+      local rerr
+      old, rerr = fsio.read(path, st)
+      if not old then
+        return nil, "cannot read " .. path .. ": " .. tostring(rerr)
+      end
+    end
     if old and fsio.lf(old):sub(1, #M.MARK) ~= M.MARK then
       return nil, path .. " was not generated: move or delete it, tasks.nvim will not overwrite it"
     end

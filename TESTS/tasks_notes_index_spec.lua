@@ -64,6 +64,18 @@ return function(H)
   eq(made, 0, "the note is made all the same")
   has(warned, "was not generated")
 
+  -- a README that is there and cannot be read is no missing one
+  local fsio = require("tasks_nvim.fsio")
+  local max = fsio.MAX_READ_BYTES
+  local mine = "# Mine\n" .. string.rep("own line\n", 1000)
+  H.write(index, mine)
+  fsio.MAX_READ_BYTES = 4000
+  local big, _, why = run({ "notes-index", "lib.nvim" })
+  fsio.MAX_READ_BYTES = max
+  eq(big, 1)
+  has(why, "cannot read")
+  eq(H.read(index), mine, "what cannot be read is not replaced")
+
   -- the last note gone, the table goes too
   eq(os.remove(index), true)
   eq((run({ "notes-index", "lib.nvim" })), 0)
@@ -75,6 +87,13 @@ return function(H)
   local _, gone = run({ "notes-index", "lib.nvim" })
   has(gone, "removed")
   eq(vim.uv.fs_stat(index), nil)
+
+  H.write(index, mine)
+  fsio.MAX_READ_BYTES = 4000
+  local kept = run({ "notes-index", "lib.nvim" })
+  fsio.MAX_READ_BYTES = max
+  eq(kept, 1, "without notes, too")
+  eq(H.read(index), mine)
 
   eq((run({ "notes-index", "nirgends" })), 1)
 end
