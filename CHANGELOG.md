@@ -5,6 +5,11 @@ the version is not tagged yet (the repository is not published).
 
 ## [Unreleased]
 
+### Fixed
+
+- `tasks-export/1`: the schema and the TypeScript types declare `tags` of a report (`tasks.reports`, `tasks.report`);
+  the engine already gave them, so a document with a tagged note broke its own schema.
+
 ### Added
 
 - A plan that is finished gets a milestone of its own, `<area>/plan-<slug>`, reached on that day, so its end stands on the

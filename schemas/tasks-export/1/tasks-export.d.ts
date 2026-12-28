@@ -5236,6 +5236,12 @@ export interface ReportEntry {
    */
   date?: string;
   /**
+   * `tags:` of the frontmatter; only when there are any (capability `reports_filter`). Untrusted text.
+   *
+   * @minItems 1
+   */
+  tags?: [string, ...string[]];
+  /**
    * The file, relative to the vault.
    */
   file: string;

@@ -1247,7 +1247,10 @@ function G.write_reports(root)
   write(dir .. "/2026-01-10_golden-report-daten/data.csv", "a;b\n1;2\n")
   write(dir .. "/2026-01-05_older.md", "---\ntitle: Older report\n---\n\nNo heading in the text.\n")
   write(dir .. "/notes-without-day.md", "Just notes, no heading.\n")
-  write(root .. "/lib.nvim/ROADMAP/nachschlagewerke/status.md", "# Status\n\nStand 2026-01-09\n")
+  write(
+    root .. "/lib.nvim/ROADMAP/nachschlagewerke/status.md",
+    "---\ntags: [golden, state]\n---\n# Status\n\nStand 2026-01-09\n"
+  )
 end
 
 ---Write what the golden case `code-places` reads: a task with places in code, the docmap map of its area's repo in a

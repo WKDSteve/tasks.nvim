@@ -2542,6 +2542,12 @@
         "kind": { "enum": ["report", "reference"] },
         "title": { "type": "string", "description": "`title:` of the frontmatter, else the first `# ` line, else the file name. Untrusted text." },
         "date": { "$ref": "#/$defs/Date", "description": "The day the file name starts with; of a reference work the day of its `Stand` line." },
+        "tags": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "`tags:` of the frontmatter; only when there are any (capability `reports_filter`). Untrusted text."
+        },
         "file": { "type": "string", "description": "The file, relative to the vault." },
         "files": {
           "type": "array",
