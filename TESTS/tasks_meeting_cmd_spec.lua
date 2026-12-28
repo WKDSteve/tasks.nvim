@@ -69,6 +69,24 @@ return function(H)
   eq(closed.has_result, true)
   vim.cmd("bwipeout!")
 
+  -- the command line splits at blanks: the words after `result=` belong to the result, and none is dropped
+  mc.new({ args = { area = "lib.nvim" }, rest = { "2026-10-06", "10:00-11:00", "Planung" } })
+  meetings.reset_cache()
+  local plan = assert(meetings.find("lib.nvim/planung-2026-10-06", { root = root }))
+  vim.cmd("bwipeout!")
+  mc.close({ args = { id = plan.id }, rest = { "stray" }, flags = {} })
+  meetings.reset_cache()
+  eq(meetings.find(plan.id, { root = root }).status, "planned", "a stray word closes nothing")
+  mc.close({
+    args = { id = plan.id },
+    rest = { "go", "on", 'Monday"' },
+    flags = { result = '"We' },
+  })
+  meetings.reset_cache()
+  local done = assert(meetings.find(plan.id, { root = root }))
+  eq(done.status, "done")
+  has(table.concat(vim.fn.readfile(done.path), "\n"), "We go on Monday", "the whole result")
+
   -- `new --prep --overlap=ok`: a preparation task due the day before, named in the meeting; the meeting says `overlap: ok`
   mc.new({
     args = { area = "lib.nvim" },

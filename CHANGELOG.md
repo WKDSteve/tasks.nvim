@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- `:Tasks meeting close <id> --result=<text>` kept only the first word of the text; the words after it belong to
+  the result now, and a stray word without `--result=` closes nothing.
 - `tasks-export/1`: the schema and the TypeScript types declare `tags` of a report (`tasks.reports`, `tasks.report`);
   the engine already gave them, so a document with a tagged note broke its own schema.
 
