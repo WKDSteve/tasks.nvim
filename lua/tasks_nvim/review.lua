@@ -340,7 +340,7 @@ local SUMMARY_HEADINGS = { "## Getan", "## Commits", "## Prüfungen", "## Offen"
 local function summary_why(job)
   local err = job.summary_error
   if type(err) == "string" then
-    err = err:gsub("[%z\1-\31\127]", ""):sub(1, 200)
+    err = require("tasks_nvim.cut")((err:gsub("[%z\1-\31\127]", "")), 200)
     if err ~= "" then
       return err
     end

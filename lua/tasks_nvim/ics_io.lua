@@ -1397,7 +1397,7 @@ function M.to_blocks(text, opts)
     end
     local obs, why = zone(t.tzid)
     if not obs then
-      local name = t.tzid:gsub("%c", ""):sub(1, 64)
+      local name = cut((t.tzid:gsub("%c", "")), 64)
       if why then
         return nil, false, ("the zone '%s' is not computed: %s"):format(name, why)
       end

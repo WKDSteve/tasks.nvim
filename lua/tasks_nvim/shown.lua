@@ -7,8 +7,7 @@ local fsio = require("tasks_nvim.fsio")
 ---The most bytes of a value a message shows.
 local MAX = 40
 
----Control characters gone, 40 bytes at most, and never half a character at the cut: the message goes into JSON
----documents (`tasks.hello`), and a strict reader refuses a whole document over one byte that is not UTF-8.
+---Control characters gone, 40 bytes at most, and never half a character at the cut (`tasks_nvim.cut`).
 ---@param v any
 ---@return string
 return function(v)

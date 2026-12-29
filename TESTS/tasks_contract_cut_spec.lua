@@ -1,5 +1,5 @@
 -- TESTS/tasks_contract_cut_spec.lua -- a text over `LIMITS.body_bytes` is cut between two characters in every document
--- that carries one, and never comes out longer than the limit. One half character makes the whole document no UTF-8.
+-- that carries one, and never comes out longer than the limit. `contract.encode` would write half a character as U+FFFD.
 
 ---@diagnostic disable: need-check-nil
 -- Why: a document is bound with ok() in the same body, so a nil fails the spec at that line.
@@ -108,7 +108,10 @@ return function(H)
     contract.LIMITS.body_bytes = limit
     file("ROADMAP/tasks/one.md", "title: One\nstatus: open", EURO:rep(90000))
     local json = contract.encode(assert(docs.task()))
-    ok(valid_utf8(json), "the document of a long task is UTF-8")
+    ok(
+      not json:find("\239\191\189", 1, true),
+      "the document of a long task has no U+FFFD at the cut"
+    )
 
     -- a word of the request that comes back in the message
     local _, refused = contract.estimate({

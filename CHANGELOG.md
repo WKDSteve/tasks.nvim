@@ -8,10 +8,13 @@ the version is not tagged yet (the repository is not published).
 ### Fixed
 
 - A long value in `tasks-vault.json` or `tasks/machines.json` is cut between two characters when a message names it. An
-  `ä` at the limit left half a character, and `tasks.hello` was no valid UTF-8 then. Spec `tasks_shown_spec`.
+  `ä` at the limit showed as `�` in `tasks.hello`. Spec `tasks_shown_spec`.
 - The text of a task, meeting, contact, report, rule, learning path or milestone over `body_bytes` (256 KiB) is cut
   between two characters in its document, and so in `bodies` and `meeting_bodies`. The limit is never passed. Spec
   `tasks_contract_cut_spec`. The text of a competence (16 KiB in `competences`) as well.
+- A foreign word in a message is cut between two characters too: an unknown area of `path_from_draft` and
+  `contacts_import`, a column of a CSV, a time zone of a calendar, the class of a checklist, an error of ai-desktop. Half
+  a character went out in the text of `tasks check`. Spec `tasks_message_cut_spec`.
 - `tasks-export/1`: the schema and the TypeScript types declare `tags` of a report (`tasks.reports`, `tasks.report`);
   the engine already gave them, so a document with a tagged note broke its own schema.
 

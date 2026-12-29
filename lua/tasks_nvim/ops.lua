@@ -141,6 +141,7 @@ local edges = require("tasks_nvim.edges")
 local errors = require("lib.nvim.contract.errors")
 local contract_ops = require("lib.nvim.contract.ops")
 local fm = require("lib.nvim.markdown.frontmatter")
+local cut = require("tasks_nvim.cut")
 local fsio = require("tasks_nvim.fsio")
 local gitbusy = require("tasks_nvim.gitbusy")
 local history = require("tasks_nvim.history")
@@ -2639,7 +2640,7 @@ local function do_path_from_draft(op, ctx)
     return refuse("payload_too_large", over)
   end
   if not vault.valid_area(op.area) or not vault.has_area(ctx.root, op.area) then
-    return refuse("not_found", "unknown area: " .. fsio.clean(tostring(op.area)):sub(1, 80))
+    return refuse("not_found", "unknown area: " .. cut(fsio.clean(tostring(op.area)), 80))
   end
   local res, err, info = require("tasks_nvim.path_draft").run(op.area, op.text, {
     root = ctx.root,
@@ -5026,7 +5027,7 @@ local function do_contacts_import(op, ctx)
     return refuse("payload_too_large", ("text is longer than %d bytes"):format(M.MAX_IMPORT_TEXT))
   end
   if not vault.valid_area(op.area) or not vault.has_area(ctx.root, op.area) then
-    return refuse("not_found", "unknown area: " .. fsio.clean(tostring(op.area)):sub(1, 80))
+    return refuse("not_found", "unknown area: " .. cut(fsio.clean(tostring(op.area)), 80))
   end
   local contacts = require("tasks_nvim.contacts")
   local rep, err = require("tasks_nvim.contacts_io").import_text(op.text, op.area, {
