@@ -774,7 +774,7 @@ M.TEMPLATES = {
 ---The hint for the line `Cloud:` in `## Ziel und Abgrenzung` of a new plan: whether the undertaking touches access to
 ---the data through a server, and what is decided about it now. A learning plan and a project do not get it.
 M.CLOUD_HINT =
-  "<!-- Eine Zeile zum Serverzugriff: „Cloud: nicht berührt.“ oder „Cloud: <was berührt ist>, <was festgelegt wird>; später teuer: <was>.“ -->"
+  "<!-- Eine Zeile zum Serverzugriff (Regel APP-16): „Cloud: nicht berührt.“ oder „Cloud: <Nummern der Fragen>, <was festgelegt wird>; später teuer: <was>.“ -->"
 
 ---Make the generated overview block of a new project (the slot of the learning template): the marker pair with the
 ---project's id (`overview=<id>`, scope its slug, the name `projects --of` takes by default) around the overview of an
