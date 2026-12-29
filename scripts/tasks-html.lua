@@ -18,6 +18,7 @@
 local script = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p")
 local plugin_root = vim.fs.dirname(vim.fs.dirname(vim.fs.normalize(script)))
 local cli = plugin_root .. "/scripts/tasks.lua"
+local cut = dofile(plugin_root .. "/lua/tasks_nvim/cut.lua")
 
 local opts = {}
 for i = 1, #(arg or {}) do
@@ -99,7 +100,7 @@ local function collect(proc, name)
   if res.code ~= 0 or signal ~= 0 then
     local why = res.code == 124 and ("no answer within %d s"):format(TIMEOUT_MS / 1000)
       or signal ~= 0 and ("killed by signal %d"):format(signal)
-      or ("exit %d: %s"):format(res.code, vim.trim((res.stderr or ""):sub(1, 500)))
+      or ("exit %d: %s"):format(res.code, vim.trim(cut(res.stderr or "", 500)))
     io.stderr:write(("error: `tasks %s` failed (%s)\n"):format(name, why))
     os.exit(1)
   end

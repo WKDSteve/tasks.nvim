@@ -331,7 +331,7 @@ function M.parse_vcf(text)
           local version = vim.trim(v)
           if version ~= "3.0" and version ~= "4.0" then
             cur.problems[#cur.problems + 1] = ("vCard version %s is read as 3.0 (3.0 and 4.0 are supported)"):format(
-              fsio.clean(version):sub(1, 10)
+              cut(fsio.clean(version), 10)
             )
           end
         elseif enc then
