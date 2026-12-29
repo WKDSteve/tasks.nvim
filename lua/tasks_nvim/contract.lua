@@ -136,6 +136,7 @@ M.CAPABILITIES = {
   "learn_next",
   "learn_next_needs_result",
   "learn_notes",
+  "learn_questions",
   "links",
   "list",
   "list_not_tag",

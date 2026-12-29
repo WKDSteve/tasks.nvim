@@ -1452,6 +1452,12 @@ contract: `tasks.learn_next`, `tasks.learn_notes`, `tasks.competences`, [CONTRAC
   whose label starts with `Nachweis:`, `Aufgabe:` or `Ergebnis:`; `{for=t4}` (or `{for=p3.5}`) on such a point names
   the stage of the competence scale it proves. `--competence` keeps the paths that serve it, `--done` adds the
   finished paths.
+- `tasks learn questions [<area>] [--all] [--paths=id,id] [--format=tsv|json]`: the questions of the self checks
+  (`## Selbstcheck`) that are due today, over all paths, finished ones too. A line per question: path, key, state, the day it
+  comes again, the last answer, the text. A question nobody answered yet is not due; `--all` shows it.
+- `tasks learn answer <path> <key> --known|--missed`: write down whether you knew it. Missed, it comes again the next day;
+  known, after 1, 4 and then every 12 weeks (known before its day, it keeps its day). The last answer of a day counts. A question is known by its text: sort the
+  list as you like; one whose text changes starts anew. The answers lie in `_Telemetry/history/answers-YYYY-MM.jsonl`.
 - `tasks learn export --to=<folder> [--area=a,b] [--paths=id,id] [--remove=word,word] [--dry-run]`: the study time
   (`<area>/STUDY/`) and the learning paths, open and finished, with the files of their folders, and the
   competences, as a vault of its own in an empty folder. The vault it is taken from stays as it is.

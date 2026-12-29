@@ -521,6 +521,113 @@ function M.evidence(params, opts)
   end)
 end
 
+---The most questions `tasks.learn_questions` hands out.
+M.MAX_QUESTIONS = 1000
+
+---`tasks.learn_questions`: the questions of `## Selbstcheck` of the paths one by one, with the answers given so far
+---(`question_answers`): those due today, or with `all` every one. The finished paths belong to it: what was learned
+---there is what is forgotten. `paths` counts per path that has questions, so a client can offer the ones not begun.
+---@param params? { area?: string, areas?: string[], paths?: string[], all?: boolean }
+---@param opts? { root?: string, today?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.questions(params, opts)
+  params = params or {}
+  local model = require("tasks_nvim.model")
+  local today = opts and opts.today or model.today()
+  if not model.is_date(today) then
+    return nil, bad_argument("today must be YYYY-MM-DD")
+  end
+  return fsio.read_scope(function()
+    local root, rerr = vault.root(opts)
+    if not root then
+      return nil, rerr
+    end
+    local files, incomplete = M.scope(
+      root,
+      { area = params.area, areas = params.areas, paths = params.paths, include_done = true }
+    )
+    if not files then
+      return nil, incomplete
+    end
+    local answers = require("tasks_nvim.question_answers")
+    local selfcheck = require("tasks_nvim.selfcheck")
+    local read = answers.read(root)
+    -- the day decides what is due: another day is another document
+    local lines = { "today\t" .. today }
+    for _, rel in ipairs(read.files) do
+      lines[#lines + 1] = rel .. "\t" .. fsio.etag(read.texts[rel])
+    end
+    ---@cast incomplete string[]
+    for _, p in ipairs(read.problems) do
+      incomplete[#incomplete + 1] = contract.redact(root, p)
+    end
+    local items, paths = {}, {}
+    for _, f in ipairs(files) do
+      local text = fsio.read(f.path)
+      lines[#lines + 1] = f.id .. "\t" .. (text and fsio.etag(text) or "")
+      if not text then
+        incomplete[#incomplete + 1] = f.id .. ": cannot be read"
+      end
+      local given = read.by_path[f.id] or {}
+      local done = f.location == "backlog" or nil
+      local count = { total = 0, due = 0, new = 0 }
+      for i, q in ipairs(selfcheck.of_file(text or "")) do
+        local st = answers.state_of(given[q.key], today)
+        count.total = count.total + 1
+        if st.state ~= "later" then
+          count[st.state] = count[st.state] + 1
+        elseif not count.next_due or st.due < count.next_due then
+          count.next_due = st.due
+        end
+        if params.all == true or st.state == "due" then
+          items[#items + 1] = {
+            path = f.id,
+            area = f.area,
+            title = f.title,
+            path_done = done,
+            index = i,
+            key = q.key,
+            text = q.text,
+            answer = q.answer,
+            state = st.state,
+            answered = st.answered,
+            known = st.known,
+            streak = st.streak,
+            due = st.due,
+          }
+        end
+      end
+      if count.total > 0 then
+        paths[#paths + 1] = json.object(vim.tbl_extend("error", count, {
+          path = f.id,
+          area = f.area,
+          title = f.title,
+          path_done = done,
+        }))
+      end
+    end
+    -- what waits longest first, then what comes later, the ones without an answer last
+    table.sort(items, function(a, b)
+      local da, db = a.due or "9999-99-99", b.due or "9999-99-99"
+      if da ~= db then
+        return da < db
+      elseif a.path ~= b.path then
+        return a.path < b.path
+      end
+      return a.index < b.index
+    end)
+    local doc = contract.head("tasks.learn_questions", root)
+    doc.today = today
+    doc.total = #items
+    doc.truncated = #items > M.MAX_QUESTIONS
+    doc.items = json.array(vim.tbl_map(json.object, vim.list_slice(items, 1, M.MAX_QUESTIONS)))
+    doc.paths = json.array(paths)
+    doc.incomplete = json.array(incomplete)
+    return contract.seal(doc, contract.doc.rev_of(lines)), nil
+  end)
+end
+
 ---The most points `tasks.learn_history` hands out (steps of the window).
 M.MAX_HISTORY_POINTS = 800
 

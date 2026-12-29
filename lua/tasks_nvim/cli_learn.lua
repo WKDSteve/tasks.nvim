@@ -15,7 +15,11 @@
 ---  - `learn export --to=<folder> [--area=a,b] [--paths=id,id] [--remove=word,word] [--dry-run]`: the study time and the
 ---    learning paths with their files as a vault of their own, without cases (`tasks_nvim.learn_export`)
 ---
---- Reads the vault only; `export` writes into the folder it is given. `cli.lua` registers it (`register`).
+---  - `learn questions [<area>] [--all] [--paths=id,id] [--format=tsv|json]`: the questions of `## Selbstcheck` that are
+---    due today over all paths (`tasks.learn_questions`), `--all` every one
+---  - `learn answer <path> <key> --known|--missed`: write down whether a question was known (`question_answers`)
+---
+--- Reads the vault only, but for `answer`; `export` writes into the folder it is given. `cli.lua` registers it (`register`).
 
 local contract = require("tasks_nvim.contract")
 local fsio = require("tasks_nvim.fsio")
@@ -27,6 +31,10 @@ M.USAGE_EXPORT =
 
 M.USAGE_HISTORY =
   "learn history [<area>] [--since=YYYY-MM-DD] [--until=YYYY-MM-DD] [--step=day|week|month] [--paths=id,id] [--format=tsv|json]"
+
+M.USAGE_QUESTIONS = "learn questions [<area>] [--all] [--paths=id,id] [--format=tsv|json]"
+
+M.USAGE_ANSWER = "learn answer <path> <key> --known|--missed"
 
 M.USAGE_EVIDENCE =
   "learn evidence [<area>] [--competence=<id>] [--paths=id,id] [--done] [--format=tsv|json]"
@@ -419,7 +427,84 @@ local function learn_export(ctx)
   return 0
 end
 
+---@param ctx Tasks.CliCtx
+---@return integer
+local function learn_questions(ctx)
+  local args, opt = ctx.args, ctx.args.opt
+  local format = opt.format or "tsv"
+  if (format ~= "tsv" and format ~= "json") or #args.pos > 2 then
+    ctx.warn("error: usage: " .. M.USAGE_QUESTIONS)
+    return 2
+  end
+  local doc, err = require("tasks_nvim.contract_learn").questions({
+    area = args.pos[2],
+    all = opt.all == true or nil,
+    paths = list_opt(opt.paths),
+  }, { root = ctx.eo.root, today = ctx.eo.today })
+  if format == "json" then
+    return emit_json(ctx, doc, err)
+  end
+  if not doc then
+    return fail(ctx, err)
+  end
+  for _, q in ipairs(doc.items) do
+    ctx.say(table.concat({
+      fsio.clean(q.path),
+      q.key,
+      q.state,
+      q.due or "-",
+      q.known == nil and "-" or q.known and "known" or "missed",
+      fsio.clean(q.text),
+    }, "\t"))
+  end
+  if #doc.items == 0 then
+    local new = 0
+    for _, p in ipairs(doc.paths) do
+      new = new + p.new
+    end
+    ctx.say(("# no question is due; %d without an answer (--all shows them)"):format(new))
+  end
+  for _, e in ipairs(doc.incomplete) do
+    ctx.warn("warn: skipped " .. fsio.clean(e))
+  end
+  return 0
+end
+
+---@param ctx Tasks.CliCtx
+---@return integer
+local function learn_answer(ctx)
+  local args, opt = ctx.args, ctx.args.opt
+  local known, missed = opt.known == true, opt.missed == true
+  if #args.pos ~= 3 or known == missed then
+    ctx.warn("error: usage: " .. M.USAGE_ANSWER)
+    return 2
+  end
+  local root, rerr = require("tasks_nvim.vault").root({ root = ctx.eo.root })
+  if not root then
+    return fail(ctx, rerr)
+  end
+  local r, err, info = require("tasks_nvim.question_answers").answer(
+    args.pos[2],
+    args.pos[3],
+    known,
+    { root = root, today = ctx.eo.today }
+  )
+  if not r then
+    return fail(ctx, { message = tostring(err), code = info and info.code or "internal" })
+  end
+  ctx.say(table.concat({
+    r.changed and "answered" or "unchanged",
+    fsio.clean(r.id),
+    r.key,
+    known and "known" or "missed",
+    "again " .. r.state.due,
+  }, "\t"))
+  return 0
+end
+
 local SUBS = {
+  answer = learn_answer,
+  questions = learn_questions,
   export = learn_export,
   next = learn_next,
   notes = learn_notes,
@@ -441,6 +526,10 @@ local function run(ctx)
         .. M.USAGE_EVIDENCE
         .. "  |  "
         .. M.USAGE_EXPORT
+        .. "  |  "
+        .. M.USAGE_QUESTIONS
+        .. "  |  "
+        .. M.USAGE_ANSWER
     )
     return 2
   end
@@ -466,7 +555,7 @@ function M.register(commands, specs)
       "to",
       "remove",
     },
-    flag = { "done", "dry-run" },
+    flag = { "done", "dry-run", "all", "known", "missed" },
   }
   commands.learn = run
   specs.competences = { value = { "format" }, flag = {} }

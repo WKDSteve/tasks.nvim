@@ -55,6 +55,7 @@ end
 
 ---@class Tasks.SelfcheckQuestion
 ---@field text string    # One line, as written.
+---@field text_last integer  # The last line of the text; what stands below it, indented, is its answer.
 ---@field first integer  # Its first line in the body.
 ---@field last integer   # Its last line (the lines that belong to it included).
 ---@field marker string
@@ -104,6 +105,7 @@ function M.parse(body)
       if item then
         current = {
           text = item.text,
+          text_last = i,
           first = i,
           last = i,
           marker = item.marker,
@@ -118,15 +120,20 @@ function M.parse(body)
         if
           plain
           and not blank
+          and current.text_last == i - 1
           and not line:match("^%s+[-*+]%s")
           and not line:match("^%s+%d+[.)]%s")
         then
           current.text = current.text .. " " .. line
+          current.text_last = i
         end
         current.last = i
       elseif current and plain and not blank and not line:match("^#") then
         -- a line that goes on without an indent is still the question
-        current.text = current.text .. " " .. line
+        if current.text_last == i - 1 then
+          current.text = current.text .. " " .. line
+          current.text_last = i
+        end
         current.last = i
       else
         current = nil
@@ -190,6 +197,53 @@ end
 ---@return string
 local function same_key(text)
   return vim.fn.tolower(squeeze(text))
+end
+
+---What names a question outside its file: 16 hex digits of its text, whatever its number, its blanks and its case.
+---@param text string
+---@return string
+function M.key(text)
+  return vim.fn.sha256(same_key(text)):sub(1, 16)
+end
+
+---The most bytes of an answer a reader is given.
+M.MAX_ANSWER = 4096
+
+---The questions of a path file, each text once: with its `key` and, when lines stand below it, indented, the `answer`
+---the author wrote there (their common indent taken away).
+---@param text string  # The whole file.
+---@return { key: string, text: string, answer?: string }[]
+function M.of_file(text)
+  local parsed = require("lib.nvim.markdown.frontmatter").parse(text)
+  local sec = M.parse(parsed and parsed.body or "")
+  local out, seen = {}, {}
+  for _, q in ipairs(sec.questions) do
+    local key = M.key(q.text)
+    if not seen[key] then
+      seen[key] = true
+      local lines, indent = {}, nil
+      for l = q.text_last + 1, q.last do
+        local line = sec.lines[l]:gsub("%s+$", "")
+        lines[#lines + 1] = line
+        if line ~= "" then
+          local own = #line:match("^%s*")
+          indent = math.min(indent or own, own)
+        end
+      end
+      local answer = vim.trim(table.concat(
+        vim.tbl_map(function(line)
+          return line:sub((indent or 0) + 1)
+        end, lines),
+        "\n"
+      ))
+      out[#out + 1] = {
+        key = key,
+        text = q.text,
+        answer = answer ~= "" and require("tasks_nvim.cut")(answer, M.MAX_ANSWER) or nil,
+      }
+    end
+  end
+  return out
 end
 
 ---The body with `texts` added below the last question, numbered on (or with the bullet of the list); a question the

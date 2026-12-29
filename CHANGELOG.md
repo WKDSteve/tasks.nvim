@@ -21,6 +21,10 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- The self check of a learning path, question by question: `tasks learn questions` lists what is due today over all paths,
+  `tasks learn answer <path> <key> --known|--missed` writes the answer down (capability `learn_questions`,
+  `tasks.learn_questions`, the operation `question_answer`). A missed question comes again the next day, a known one after
+  1, 4 and then every 12 weeks. Indented lines below a question are its answer. Spec `tasks_question_answers_spec`.
 - A learning path can have a day it is aimed at: `due: 2027-01-05` in its head, set with `tasks set <path> due=` or
   `path_set` (capability `path_due`). `tasks.paths` and `tasks.path` say the days left and the hours a week the open
   planned hours take until then (`due_plan`), `tasks.learn_history` whether the pace of the last weeks is enough

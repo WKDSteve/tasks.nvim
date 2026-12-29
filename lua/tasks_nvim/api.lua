@@ -501,6 +501,12 @@ local methods = {
       return require("tasks_nvim.contract_learn").history(params, opts)
     end,
   },
+  learn_questions = {
+    params = { area = "string", areas = "string_list", paths = "string_list", all = "boolean" },
+    run = function(params, opts)
+      return require("tasks_nvim.contract_learn").questions(params, opts)
+    end,
+  },
   learn_next = {
     params = {
       area = "string",

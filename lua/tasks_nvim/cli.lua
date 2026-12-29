@@ -216,6 +216,13 @@ commands:
                                           on): per step points learned, seen, dropped, XP, hours and learning days,
                                           and the streak of learning days; --format=json adds per path the day each
                                           level was reached and each reward granted, the pace and the forecast
+  learn questions [<area>] [--all] [--paths=id,id] [--format=tsv|json]
+                                          the questions of the self checks (## Selbstcheck) that are due today, over all
+                                          paths, finished ones too; --all every question; a line per question (path,
+                                          key, state, day it comes again, last answer, text)
+  learn answer <path> <key> --known|--missed
+                                          write down whether a question was known: missed, it comes again the next day,
+                                          known after 1, 4 and then every 12 weeks; the last answer of a day counts
   learn export --to=<folder> [--area=a,b] [--paths=id,id] [--remove=word,word] [--dry-run]
                                           the study time and the learning paths (open and finished) with their files
                                           as a vault of its own in an empty folder; the vault stays as it is. Cases

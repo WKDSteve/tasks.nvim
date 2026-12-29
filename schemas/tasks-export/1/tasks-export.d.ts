@@ -55,6 +55,7 @@ export type TasksExport =
   | PathDocument
   | TaskTree
   | LearnNext
+  | LearnQuestions
   | LearnNotes
   | LearnEvidence
   | LearnHistory
@@ -3078,6 +3079,79 @@ export type LearnNext = Head & {
   incomplete: string[];
 };
 /**
+ * tasks.learn_questions: the questions of `## Selbstcheck` of the learning paths one by one, finished paths included, with what was answered so far: those due on `today` (with `all` every question), the longest due first, then what comes later, the ones without an answer last. `paths` counts per path that has questions. Capability `learn_questions`.
+ */
+export type LearnQuestions = Head & {
+  kind: "tasks.learn_questions";
+  rev: Rev;
+  digest: Digest;
+  today: Date;
+  /**
+   * @maxItems 1000
+   */
+  items: {
+    path: string;
+    area: string;
+    title: string;
+    /**
+     * The path is finished (from a Backlog).
+     */
+    path_done?: true;
+    /**
+     * Its place in the section now.
+     */
+    index: number;
+    /**
+     * What the author wrote below the question, indented (Markdown, untrusted), at most 4096 bytes: shown only after the person has answered.
+     */
+    answer?: string;
+    /**
+     * Names the question by its text, whatever its number: what `question_answer` takes.
+     */
+    key: string;
+    /**
+     * The question, one line (Markdown, untrusted).
+     */
+    text: string;
+    /**
+     * `new`: never answered, and so never due.
+     */
+    state: "due" | "later" | "new";
+    /**
+     * A calendar day, YYYY-MM-DD.
+     */
+    answered?: string;
+    /**
+     * Whether it was known then.
+     */
+    known?: boolean;
+    /**
+     * Known so many times in a row, each time when it was due (known before its day counts for nothing).
+     */
+    streak: number;
+    /**
+     * A calendar day, YYYY-MM-DD.
+     */
+    due?: string;
+  }[];
+  total: number;
+  truncated: boolean;
+  paths: {
+    path: string;
+    area: string;
+    title: string;
+    path_done?: true;
+    total: number;
+    due: number;
+    new: number;
+    /**
+     * A calendar day, YYYY-MM-DD.
+     */
+    next_due?: string;
+  }[];
+  incomplete: string[];
+};
+/**
  * tasks.learn_notes: the points of all learning paths that carry a note (`> ` lines), a link or an image, narrowed to a `kind` and a search text (`query`: a part of the label, the note or the link, without case), each with its path, stage and state; open paths by id, then with `include_done` the finished ones, each in document order. At most `limit` (default 200); `total` counts every hit. Capability `learn_notes`.
  */
 export type LearnNotes = Head & {
@@ -6035,6 +6109,7 @@ export interface ResultEntry {
     | "path_reward"
     | "path_levels"
     | "path_questions"
+    | "question_answer"
     | "path_xp"
     | "path_from_draft"
     | "milestone_new"
@@ -6222,6 +6297,39 @@ export interface ResultEntry {
    * What a reorder wrote: these `set` operations give every file it wrote its old `order` back (send them all instead of `inverse`, which only restores the place: a task that had no `order` would keep one, and the neighbours the move numbered stay numbered).
    */
   restore?: Inverse[];
+  /**
+   * `question_answer`: the question after the answer (capability `learn_questions`).
+   */
+  question?: {
+    /**
+     * Names the question by its text, whatever its number: what `question_answer` takes.
+     */
+    key: string;
+    /**
+     * The question, one line (Markdown, untrusted).
+     */
+    text: string;
+    /**
+     * `new`: never answered, and so never due.
+     */
+    state: "due" | "later" | "new";
+    /**
+     * A calendar day, YYYY-MM-DD.
+     */
+    answered: string;
+    /**
+     * Whether it was known then.
+     */
+    known: boolean;
+    /**
+     * Known so many times in a row, each time when it was due (known before its day counts for nothing).
+     */
+    streak: number;
+    /**
+     * A calendar day, YYYY-MM-DD.
+     */
+    due: string;
+  };
   /**
    * `path_questions`: the questions written or taken out, as they stand in the file (capability `path_questions`).
    */

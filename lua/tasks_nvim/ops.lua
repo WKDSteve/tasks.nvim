@@ -227,6 +227,7 @@ M.OPS = {
   "path_reward",
   "path_levels",
   "path_questions",
+  "question_answer",
   "path_xp",
   "path_from_draft",
   "milestone_new",
@@ -460,6 +461,7 @@ local FIELDS = {
   path_reward = { id = "string", level = "string", given = "boolean", if_match = "string" },
   path_levels = { id = "string", levels = "object", if_match = "string" },
   path_questions = { id = "string", add = "strings", remove = "strings", if_match = "string" },
+  question_answer = { id = "string", key = "string", known = "boolean" },
   path_xp = { id = "string", points = "object", rewards = "object", if_match = "string" },
   path_from_draft = { area = "string", text = "string", slug = "string" },
   milestone_new = {
@@ -3008,6 +3010,45 @@ local function do_path_questions(op, ctx)
     })
   end
   return entry
+end
+
+---`question_answer` { id, key, known }: whether the question `key` of `## Selbstcheck` was known
+---(`question_answers.answer`), of an open or a finished path. It writes the series of the answers, never the path, so
+---no `if_match` and no `changed_ids`. No `inverse`: the same question answered again on the same day replaces the answer.
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_question_answer(op, ctx)
+  if op.id == nil or op.key == nil or op.known == nil then
+    return refuse("invalid_argument", "question_answer needs id, key and known")
+  end
+  local r, err, info = require("tasks_nvim.question_answers").answer(op.id, op.key, op.known, {
+    root = ctx.root,
+    today = ctx.today,
+    dry_run = ctx.dry,
+  })
+  if not r then
+    if info and (info.code == "invalid_argument" or info.code == "not_found") then
+      return refuse(info.code, contract.redact(ctx.root, tostring(err)))
+    end
+    return mutate_failure(ctx, err, info)
+  end
+  return {
+    ok = true,
+    id = r.id,
+    outcome = r.changed and (ctx.dry and "would_change" or "changed") or "unchanged",
+    file = r.file,
+    question = json.object({
+      key = r.key,
+      text = r.question,
+      state = r.state.state,
+      answered = r.state.answered,
+      known = r.state.known,
+      streak = r.state.streak,
+      due = r.state.due,
+    }),
+    changed_ids = {},
+  }
 end
 
 ---The XP of several points and the rewards of the levels of a path in one write (`paths.set_xp`), its own inverse: the
@@ -5708,6 +5749,7 @@ local HANDLERS = {
   path_reward = do_path_reward,
   path_levels = do_path_levels,
   path_questions = do_path_questions,
+  question_answer = do_question_answer,
   path_xp = do_path_xp,
   path_from_draft = do_path_from_draft,
   promote = do_promote,

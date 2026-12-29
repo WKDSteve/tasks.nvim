@@ -1,0 +1,70 @@
+{
+  "digest": "sha256:9e5c51f5e0f46348",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "generated_at": "2026-01-01T00:00:00Z",
+  "incomplete": [],
+  "items": [
+    {
+      "answer": "- Ein Programm auf dem Rechner, der die Tests ausführt.",
+      "answered": "2026-01-01",
+      "area": "lib.nvim",
+      "due": "2026-01-02",
+      "index": 1,
+      "key": "e9a101d1fe8eea39",
+      "known": false,
+      "path": "lib.nvim/fragen",
+      "state": "due",
+      "streak": 0,
+      "text": "Was ist ein Agent?",
+      "title": "Fragen"
+    },
+    {
+      "answered": "2026-01-01",
+      "area": "lib.nvim",
+      "due": "2026-01-08",
+      "index": 2,
+      "key": "938fbae21b64b7de",
+      "known": true,
+      "path": "lib.nvim/fragen",
+      "state": "later",
+      "streak": 1,
+      "text": "Was ist `move`?",
+      "title": "Fragen"
+    },
+    {
+      "area": "lib.nvim",
+      "index": 3,
+      "key": "f36329882578c708",
+      "path": "lib.nvim/fragen",
+      "state": "new",
+      "streak": 0,
+      "text": "Wozu ein Lock?",
+      "title": "Fragen"
+    }
+  ],
+  "kind": "tasks.learn_questions",
+  "paths": [
+    {
+      "area": "lib.nvim",
+      "due": 1,
+      "new": 1,
+      "next_due": "2026-01-08",
+      "path": "lib.nvim/fragen",
+      "title": "Fragen",
+      "total": 3
+    }
+  ],
+  "plugin": "tasks.nvim",
+  "rev": "rev:ff4cc8",
+  "schema": 1,
+  "today": "2026-01-02",
+  "total": 3,
+  "truncated": false,
+  "vault": {
+    "id": "vault"
+  }
+}

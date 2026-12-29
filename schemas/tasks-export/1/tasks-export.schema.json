@@ -158,6 +158,9 @@
       "$ref": "#/$defs/LearnNext"
     },
     {
+      "$ref": "#/$defs/LearnQuestions"
+    },
+    {
       "$ref": "#/$defs/LearnNotes"
     },
     {
@@ -647,6 +650,64 @@
               "stage": { "enum": ["doing", "idle"] },
               "etag": { "$ref": "#/$defs/Etag", "description": "The version of the path file (as `PathEntry.etag`), for `if_match` of `node_set`: a point is written on the version that was read. Absent for a file that cannot be read." },
               "points": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/LearnPoint" } }
+            },
+            "additionalProperties": false
+          }
+        },
+        "incomplete": { "type": "array", "items": { "type": "string" } }
+      },
+      "unevaluatedProperties": false
+    },
+    "LearnQuestions": {
+      "description": "tasks.learn_questions: the questions of `## Selbstcheck` of the learning paths one by one, finished paths included, with what was answered so far: those due on `today` (with `all` every question), the longest due first, then what comes later, the ones without an answer last. `paths` counts per path that has questions. Capability `learn_questions`.",
+      "allOf": [{ "$ref": "#/$defs/Head" }],
+      "type": "object",
+      "required": ["kind", "rev", "digest", "today", "items", "total", "truncated", "paths", "incomplete"],
+      "properties": {
+        "kind": { "const": "tasks.learn_questions" },
+        "rev": { "$ref": "#/$defs/Rev" },
+        "digest": { "$ref": "#/$defs/Digest" },
+        "today": { "$ref": "#/$defs/Date" },
+        "items": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "required": ["path", "area", "title", "index", "key", "text", "state", "streak"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
+              "area": { "type": "string" },
+              "title": { "type": "string" },
+              "path_done": { "const": true, "description": "The path is finished (from a Backlog)." },
+              "index": { "type": "integer", "minimum": 1, "description": "Its place in the section now." },
+              "answer": { "type": "string", "description": "What the author wrote below the question, indented (Markdown, untrusted), at most 4096 bytes: shown only after the person has answered." },
+              "key": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "Names the question by its text, whatever its number: what `question_answer` takes." },
+              "text": { "type": "string", "description": "The question, one line (Markdown, untrusted)." },
+              "state": { "enum": ["due", "later", "new"], "description": "`new`: never answered, and so never due." },
+              "answered": { "$ref": "#/$defs/Date", "description": "The day of the last answer." },
+              "known": { "type": "boolean", "description": "Whether it was known then." },
+              "streak": { "type": "integer", "minimum": 0, "description": "Known so many times in a row, each time when it was due (known before its day counts for nothing)." },
+              "due": { "$ref": "#/$defs/Date", "description": "The day it comes again: a day after it was missed, known after 1, 4 and then every 12 weeks." }
+            },
+            "additionalProperties": false
+          }
+        },
+        "total": { "type": "integer", "minimum": 0 },
+        "truncated": { "type": "boolean" },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "area", "title", "total", "due", "new"],
+            "properties": {
+              "path": { "type": "string", "pattern": "^[^/]+/[^/]+$" },
+              "area": { "type": "string" },
+              "title": { "type": "string" },
+              "path_done": { "const": true },
+              "total": { "type": "integer", "minimum": 1 },
+              "due": { "type": "integer", "minimum": 0 },
+              "new": { "type": "integer", "minimum": 0 },
+              "next_due": { "$ref": "#/$defs/Date", "description": "The next day after today a question of the path comes again." }
             },
             "additionalProperties": false
           }
@@ -7688,7 +7749,7 @@
           "minimum": 1
         },
         "op": {
-          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "chapters_set", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "path_xp", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_log", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
+          "enum": ["set", "new", "reorder", "done", "move_area", "plan_new", "plan_set", "plan_close", "project_new", "project_set", "project_close", "tick_step", "add_steps", "answer", "append_note", "reopen", "set_body", "set_section", "view_save", "view_delete", "attach", "claim", "release", "history_record", "meeting_new", "meeting_set", "meeting_close", "meeting_capture", "meeting_attend", "meeting_followups", "board_save", "chapters_set", "path_new", "path_set", "path_close", "node_set", "promote", "unpromote", "path_reward", "path_levels", "path_questions", "question_answer", "path_xp", "path_from_draft", "milestone_new", "milestone_set", "contact_new", "contact_set", "contact_delete", "contacts_import", "time_add", "time_set", "time_remove", "time_log", "time_import", "time_type_set", "time_type_remove", "time_category_set", "time_category_remove", "checklist_new", "checklist_set", "checklist_delete", "entry_add", "entry_set", "entry_delete", "entry_move", "entry_relist", "entry_promote", "entry_from_item", "entry_to_item", "task_delete"]
         },
         "id": {
           "type": "string"
@@ -7881,6 +7942,21 @@
           "items": {
             "$ref": "#/$defs/Inverse"
           }
+        },
+        "question": {
+          "description": "`question_answer`: the question after the answer (capability `learn_questions`).",
+          "type": "object",
+          "required": ["key", "text", "state", "answered", "known", "streak", "due"],
+          "properties": {
+            "key": { "type": "string", "pattern": "^[0-9a-f]{16}$", "description": "Names the question by its text, whatever its number: what `question_answer` takes." },
+            "text": { "type": "string", "description": "The question, one line (Markdown, untrusted)." },
+            "state": { "enum": ["due", "later", "new"], "description": "`new`: never answered, and so never due." },
+            "answered": { "$ref": "#/$defs/Date", "description": "The day of the last answer." },
+            "known": { "type": "boolean", "description": "Whether it was known then." },
+            "streak": { "type": "integer", "minimum": 0, "description": "Known so many times in a row, each time when it was due (known before its day counts for nothing)." },
+            "due": { "$ref": "#/$defs/Date", "description": "The day it comes again: a day after it was missed, known after 1, 4 and then every 12 weeks." }
+          },
+          "additionalProperties": false
         },
         "questions": {
           "description": "`path_questions`: the questions written or taken out, as they stand in the file (capability `path_questions`).",

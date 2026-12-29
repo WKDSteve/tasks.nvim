@@ -1362,6 +1362,16 @@ of the hand-kept table of the section. A path without hours has no schedule and 
 say the days left and, from the open planned hours, the hours a week until then (`due_plan`), and whether the pace of the
 last four weeks is enough (`due_outlook` of `tasks.learn_history`). A day that is none is `bad-date`.
 
+#### The questions of the self check, one by one
+
+`tasks_nvim.question_answers` writes down per question of `## Selbstcheck` whether it was known, one line per answer in
+`_Telemetry/history/answers-YYYY-MM.jsonl` (`merge=union`, so two machines never collide; the later answer of a day
+counts). The path file stays as it is. `selfcheck.key` names a question by its text, not its number; indented lines below
+a question are its answer (`selfcheck.of_file`). Missed: again the next day. Known: after 1, 4 and then every 12 weeks. The
+document is `tasks.learn_questions`, the operation `question_answer`; `path-rename` takes the answers along, `learn export`
+does not. The folder made by an answer alone does not start the series of the figures (`history.exists`). A task with
+`repeat: 1w,4w,12w` for the whole self check stays possible.
+
 #### Optional subtrees
 
 `{optional}` on a node (beside `{xp=N}` and `{#key}`, in any order; mostly the group of books, `LP-11`) makes it and

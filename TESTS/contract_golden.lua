@@ -572,6 +572,51 @@ local function write_xp_path(root)
   )
 end
 
+---A path with three questions and two answers (capability `learn_questions`).
+---@param root string
+function G.write_questions(root)
+  local function put(path, text)
+    vim.fn.mkdir(vim.fs.dirname(path), "p")
+    local fh = assert(io.open(path, "wb"))
+    fh:write(text)
+    fh:close()
+  end
+  local key = require("tasks_nvim.selfcheck").key
+  put(
+    root .. "/lib.nvim/ROADMAP/paths/fragen.md",
+    table.concat({
+      "---",
+      "title: Fragen",
+      "status: doing",
+      "created: 2026-01-01",
+      "updated: 2026-01-01",
+      "---",
+      "",
+      "## Selbstcheck",
+      "",
+      "1. Was ist ein Agent?",
+      "   - Ein Programm auf dem Rechner, der die Tests ausführt.",
+      "2. Was ist `move`?",
+      "3. Wozu ein Lock?",
+      "",
+    }, "\n")
+  )
+  local encode_row = require("tasks_nvim.question_answers").encode_row
+  local function row(text, known)
+    return encode_row({
+      day = "2026-01-01",
+      at = "2026-01-01T08:00:00Z",
+      path = "lib.nvim/fragen",
+      q = key(text),
+      known = known,
+    })
+  end
+  put(
+    root .. "/_Telemetry/history/answers-2026-01.jsonl",
+    row("Was ist ein Agent?", false) .. "\n" .. row("Was ist `move`?", true) .. "\n"
+  )
+end
+
 ---Learning paths for the golden cases of the learning views (`learn-next`, …): a running path with stages, hours,
 ---XP, machine and safety marks, an optional subtree and a blocked point; an idle path of a begun project; an idle path
 ---without one; a parked one.
@@ -2094,6 +2139,36 @@ G.cases = {
           },
           { op = "path_xp", id = P, points = { plain = 5, nowhere = 5 } },
           { op = "path_xp", id = P },
+        },
+      })
+    end,
+  },
+  {
+    -- the questions of the self checks one by one (capability `learn_questions`): one missed and due, one known and
+    -- later, one never answered; the answer the author wrote below a question
+    name = "learn-questions",
+    method = "learn_questions",
+    fresh = true,
+    request = function(root)
+      G.write_questions(root)
+      return '{"params":{"all":true}}'
+    end,
+  },
+  {
+    -- an answer written down (capability `learn_questions`): the day the question comes again; an unknown key refused
+    name = "result-question-answer",
+    method = "ops",
+    fresh = true,
+    request = function(root)
+      G.write_questions(root)
+      local key = require("tasks_nvim.selfcheck").key
+      local P = "lib.nvim/fragen"
+      return encode({
+        client_op_id = "golden-question-answer",
+        ops = {
+          { op = "question_answer", id = P, key = key("Was ist ein Agent?"), known = true },
+          { op = "question_answer", id = P, key = key("Gibt es nicht?"), known = true },
+          { op = "question_answer", id = P, key = key("Wozu ein Lock?") },
         },
       })
     end,

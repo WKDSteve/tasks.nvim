@@ -98,6 +98,9 @@ mutate(
 mutate("a day of a path that is none", "path-hours", (d) => (d.path.due = "soon"));
 mutate("a due_plan without its days", "path-hours", (d) => delete d.path.due_plan.in_days);
 mutate("an unknown field in due_plan", "path-hours", (d) => (d.path.due_plan.weeks = 8));
+mutate("a question with a state nobody listed", "learn-questions", (d) => (d.items[0].state = "soon"));
+mutate("a question named by its number", "learn-questions", (d) => (d.items[0].key = "3"));
+mutate("a question without its text", "learn-questions", (d) => delete d.items[0].text);
 mutate("a prio of 4", "snapshot", (d) => (d.tasks[0].prio = 4));
 mutate("an empty code place", "snapshot", (d) => (d.tasks.find((t) => t.code).code = [""]));
 mutate("51 code places", "snapshot", (d) => (d.tasks.find((t) => t.code).code = Array(51).fill("lua/x.lua")));

@@ -11,6 +11,7 @@ local done_flow = require("tasks_nvim.done_flow")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
 local learn_history = require("tasks_nvim.learn_history")
+local question_answers = require("tasks_nvim.question_answers")
 local milestones = require("tasks_nvim.milestones")
 local model = require("tasks_nvim.model")
 local moves = require("tasks_nvim.moves")
@@ -282,14 +283,15 @@ function M.preview(id, slug, opts)
     end
   end
 
-  -- the figures of the path over time are kept by its id: without them every learned point would be new again
+  -- the figures of the path over time and the answers to its questions are kept by its id: without them
+  -- every learned point and every question would be new again
   work.history = {}
   local history_dir = learn_history.dir(root)
   if fsio.is_dir(history_dir) and not vault.leaves(root, history_dir) then
     for name, kind in fsio.dir(history_dir) do
       local file_path = history_dir .. "/" .. name
       local text = kind == "file"
-        and name:match("^learn%-%d%d%d%d%-%d%d%.jsonl$")
+        and (name:match("^learn%-%d%d%d%d%-%d%d%.jsonl$") or question_answers.is_file_name(name))
         and fsio.read(file_path)
       if text and text:find('"path":"' .. id .. '"', 1, true) then
         work.history[#work.history + 1] = { path = file_path }

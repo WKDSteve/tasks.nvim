@@ -484,7 +484,19 @@ end
 ---@param root string
 ---@return boolean
 function M.exists(root)
-  return fsio.is_dir(M.dir(root))
+  if not fsio.is_dir(M.dir(root)) then
+    return false
+  end
+  -- the answers to the questions of the paths lie in the same folder: they alone are no wish for the figures
+  local answers, others = false, false
+  for name in fsio.dir(M.dir(root)) do
+    if require("tasks_nvim.question_answers").is_file_name(name) then
+      answers = true
+    elseif name:match("%.jsonl$") then
+      others = true
+    end
+  end
+  return others or not answers
 end
 
 ---The month files of the series, oldest first; nil and why when the folder leads out of the vault.
