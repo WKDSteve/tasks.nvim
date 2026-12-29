@@ -6,6 +6,8 @@
 --- verb that changes something (`commit`, `add`, `push`) keeps the hooks and filters of the repository. With a lib.nvim
 --- that does not have it yet the command is the plain one.
 
+local start_argv = require("tasks_nvim.start_argv")
+
 local M = {}
 
 local has_safe, safe = pcall(require, "lib.nvim.git.safe")
@@ -18,7 +20,7 @@ function M.cmd(args, env)
   if has_safe then
     args = safe.args(safe.purpose(args), args, { env = env })
   end
-  return vim.list_extend({ "git" }, args)
+  return start_argv(vim.list_extend({ "git" }, args), env)
 end
 
 return M

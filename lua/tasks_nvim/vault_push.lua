@@ -194,7 +194,7 @@ local function merge_body(base, ours, theirs)
   local b, o, t = vim.fn.tempname(), vim.fn.tempname(), vim.fn.tempname()
   local merged
   if fsio.write_atomic(b, base) and fsio.write_atomic(o, ours) and fsio.write_atomic(t, theirs) then
-    local res = vim.system({ "git", "merge-file", "-p", o, b, t }, { text = true }):wait()
+    local res = vim.system(git_cmd.cmd({ "merge-file", "-p", o, b, t }), { text = true }):wait()
     merged = proc.code(res) == 0 and res.stdout or nil
   end
   os.remove(b)

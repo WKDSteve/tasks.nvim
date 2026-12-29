@@ -15,6 +15,7 @@
 ---
 --- Not its job: the files of the vault (the caller names them), checking local files, the exit status.
 
+local start_argv = require("tasks_nvim.start_argv")
 local fsio = require("tasks_nvim.fsio")
 local mdlinks = require("tasks_nvim.mdlinks")
 
@@ -220,7 +221,8 @@ end
 ---@param timeout integer
 ---@param done fun(p: Tasks.SourceProbe)
 local function request(url, method, timeout, done)
-  local ok, err = pcall(vim.system, curl_args(url, method, timeout), { text = true }, function(res)
+  local argv = start_argv(curl_args(url, method, timeout))
+  local ok, err = pcall(vim.system, argv, { text = true }, function(res)
     local code, redirects, final = (res.stdout or ""):match("^(%d+) (%d+) (.*)$")
     done({
       code = tonumber(code) or 0,
@@ -278,7 +280,7 @@ local function hop(url, timeout, done)
     "--url",
     url,
   }
-  local ok = pcall(vim.system, args, { text = true }, function(res)
+  local ok = pcall(vim.system, start_argv(args), { text = true }, function(res)
     local code, loc = (res.stdout or ""):match("^(%d+) ?(.*)$")
     done(tonumber(code) or 0, loc or "")
   end)
