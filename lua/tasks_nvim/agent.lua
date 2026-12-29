@@ -254,7 +254,7 @@ local function answer_error(res)
   if type(message) ~= "string" or message == "" then
     message = "HTTP " .. res.status
   end
-  return (message:gsub("[\r\n].*$", ""):sub(1, 300))
+  return require("tasks_nvim.cut")((message:gsub("[\r\n].*$", "")), 300)
 end
 
 ---@class Tasks.AgentPeer

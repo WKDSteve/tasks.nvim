@@ -29,6 +29,7 @@
 
 local contacts = require("tasks_nvim.contacts")
 local contact_write = require("tasks_nvim.contact_write")
+local cut = require("tasks_nvim.cut")
 local fsio = require("tasks_nvim.fsio")
 local meetings = require("tasks_nvim.meetings")
 
@@ -662,7 +663,7 @@ function M.parse_csv(text, opts)
     if field and not vim.tbl_contains(cols, field) then
       cols[ci] = field
     elseif vim.trim(h) ~= "" then
-      ignored[#ignored + 1] = fsio.clean(vim.trim(h)):sub(1, 40)
+      ignored[#ignored + 1] = cut(fsio.clean(vim.trim(h)), 40)
     end
   end
   if not vim.tbl_contains(cols, "name") then

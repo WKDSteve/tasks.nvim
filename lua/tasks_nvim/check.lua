@@ -201,6 +201,7 @@ local collect = require("lib.nvim.fs.collect_recursive")
 local code_places = require("tasks_nvim.code_places")
 local contacts = require("tasks_nvim.contacts")
 local exercise = require("tasks_nvim.exercise")
+local cut = require("tasks_nvim.cut")
 local fsio = require("tasks_nvim.fsio")
 
 ---Image extensions (as `mutate.attach` links them with `![]()`).
@@ -444,7 +445,7 @@ local function checklist_class_findings(findings, root)
         { area = "", path = l.path },
         ("checklist %s: class '%s' is none of %s"):format(
           l.id,
-          fsio.clean(l.class):sub(1, 40),
+          cut(fsio.clean(l.class), 40),
           table.concat(checklist.CLASSES, ", ")
         )
       )
