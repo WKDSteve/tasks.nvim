@@ -64,7 +64,7 @@ return function(H)
   local plain =
     assert(plans.new("lib.nvim", vim.tbl_extend("force", o, { title = "Ohne Vorlage" })))
   local ptext = H.read(plain.path)
-  has(ptext, "## Ziel und Abgrenzung\n", "without a template a plan is what it was")
+  has(ptext, "## Ziel und Abgrenzung\n", "without a template a plan has the usual sections")
   lacks(ptext, "phase_order")
 
   -- ── a learning path ───────────────────────────────────────────────────────

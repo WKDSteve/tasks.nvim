@@ -12,6 +12,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A new plan asks for a line `Cloud:`: a hint in `## Ziel und Abgrenzung` names its two forms, whether the undertaking
+  touches access through a server and what is decided about it now. Not in a plan of the learning template and not in a
+  project. Spec `tasks_plans_spec`.
 - `tasks notes-index [area]` writes a generated table of an area's notes (`ROADMAP/nachschlagewerke/README.md`), `note-new`
   keeps it up to date, and `:Tasks notes [area] [words] [--tag=]` lists the notes in the editor. Spec
   `tasks_notes_index_spec`.

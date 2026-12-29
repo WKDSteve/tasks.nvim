@@ -11,6 +11,7 @@ Ship a first usable version: the core, then the polish.
 ## Ziel und Abgrenzung
 
 <!-- Was dieses Vorhaben erreichen soll, und was nicht dazugehoert. -->
+<!-- Eine Zeile zum Serverzugriff: „Cloud: nicht berührt.“ oder „Cloud: <was berührt ist>, <was festgelegt wird>; später teuer: <was>.“ -->
 
 ## Definition of done
 
