@@ -21,6 +21,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- `check` hints at levels of a learning path whose badges are the same picture (`level-badge-same`), also when two SVG
+  files differ only in what is not drawn (title, `aria-label`). Spec `tasks_badge_same_spec`.
 - `tasks notes-index [area]` writes a generated table of an area's notes (`ROADMAP/nachschlagewerke/README.md`), `note-new`
   keeps it up to date, and `:Tasks notes [area] [words] [--tag=]` lists the notes in the editor. Spec
   `tasks_notes_index_spec`.

@@ -1327,7 +1327,9 @@ done`) is the line for the whole path, reached when every point is closed. `task
 and evaluates it: the level is the run of levels reached from level 1 on, `next` names the first one not reached with
 the XP (or percent) missing, `open_rewards` the rewards reached but not granted. `check` reports `level-bad-line`,
 `level-bad-mark`, `level-order` (thresholds that do not rise), `level-badge-outside`, `level-badge-missing`
-(warnings) and, for a path with levels, the hint `xp-missing` (points without XP count nothing towards them).
+(warnings), the hint `level-badge-same` (two or more levels show the same picture, also when SVG files differ in their
+title or `aria-label` only) and, for a path with levels, the hint `xp-missing` (points without XP count nothing towards
+them).
 
 Many XP and rewards at once are written by `paths.set_xp(id, { points = { [key] = xp }, rewards = { ["1"] = text, done = text } })`
 (the op `path_xp`): one write under the lock, all or nothing, `""` takes a value away. It makes no level and does not touch

@@ -166,7 +166,8 @@
 ---    (warning): a relative link of the path that leads to no file (as `link-missing`; into a neighbour repo that
 ---    is not checked out: `link-repo-absent`); `level-bad-line`,
 ---    `level-bad-mark`, `level-order`, `level-badge-outside`, `level-badge-missing` (warnings): the levels of
----    `## Level`; `xp-missing` (a hint): points without XP in a path with levels
+---    `## Level`; `level-badge-same` (a hint): levels whose badges are one picture; `xp-missing` (a hint): points
+---    without XP in a path with levels
 ---    `path-unknown-topic` (warning): a `topics:` word of a path that `<vault>/topics.json` does not list;
 ---    `path-topics-invalid` (error): that file cannot be used.
 ---  - what learning paths and projects build on (`requires`, `tasks_nvim.requires`): `requires-unknown`,
@@ -1664,6 +1665,60 @@ end
 ---(`path_draft` copies it along).
 ---@field repos? Tasks.AbsentRepos  # The run's count of links into absent neighbour repos; without it the path gives its own `link-repo-absent` hints.
 
+---A picture as it is compared: an SVG without what is not drawn (title, description, comments, `aria-label`) and without
+---the blanks between its elements; any other file byte for byte.
+---@param file string
+---@param text string
+---@return string
+local function drawn(file, text)
+  if not file:lower():match("%.svg$") then
+    return text
+  end
+  text = text:gsub("<!%-%-.-%-%->", "")
+  for _, tag in ipairs({ "title", "desc" }) do
+    text = text
+      :gsub("<" .. tag .. "[%s>].-</" .. tag .. ">", "")
+      :gsub("<" .. tag .. ">.-</" .. tag .. ">", "")
+  end
+  text = text:gsub('%s+aria%-label="[^"]*"', ""):gsub("%s+aria%-label='[^']*'", "")
+  return vim.trim((text:gsub("%s+", " "):gsub("> <", "><")))
+end
+
+---The levels of a path that show the same picture, as groups of two or more in the order of `## Level`. A badge that is
+---not there or lies outside `assets/badges/` has its own finding and takes no part.
+---@param p Tasks.PlanFile
+---@param c Tasks.PathCheckCtx
+---@param lv Tasks.Levels
+---@param dir string
+---@return table[][]
+local function same_badges(p, c, lv, dir)
+  local by_picture, order = {}, {}
+  for _, l in ipairs(vim.list_extend(vim.list_slice(lv.levels, 1), { lv.final })) do
+    if l.badge and l.badge:match("^assets/badges/") and not l.badge:find("..", 1, true) then
+      local text = p.folder and fsio.read(dir .. "/" .. l.badge) or nil
+      if not text and c.assets_dir then
+        local rel = M.asset_file(c.assets_dir, l.badge)
+        text = rel and fsio.read(c.assets_dir .. "/" .. rel) or nil
+      end
+      if text then
+        local key = drawn(l.badge, text)
+        if not by_picture[key] then
+          by_picture[key] = {}
+          order[#order + 1] = key
+        end
+        table.insert(by_picture[key], l)
+      end
+    end
+  end
+  local out = {}
+  for _, key in ipairs(order) do
+    if #by_picture[key] > 1 then
+      out[#out + 1] = by_picture[key]
+    end
+  end
+  return out
+end
+
 ---The findings of ONE learning path (`Tasks.PlanFile` of kind `path`), as `check` reports them for an area: a broken
 ---file with its codes (errors), an id another file of the area has (error), and as warnings the problems of the tree
 ---(`path-reason-missing`, `path-duplicate-key`, `path-bad-key`, `path-bad-mark`, `path-image-outside`), as a hint an
@@ -1672,7 +1727,8 @@ end
 ---paths and the `## Lernpunkte` of tasks (`path-cycle`). The levels of `## Level` (`tasks_nvim.lernlevel`): their
 ---problems (`level-bad-line`, `level-bad-mark`, `level-order`, `level-badge-outside`) and a badge that is not there
 ---(`level-badge-missing`) as warnings, an `{xp=…}` that is no XP (`path-bad-xp`, a problem of the tree), and as a hint
----(`xp-missing`) the points without XP of a path with levels. Every `line N` is a line of the file (the body's line
+---(`level-badge-same`) the levels that show one and the same picture and (`xp-missing`) the points without XP of a path
+---with levels. Every `line N` is a line of the file (the body's line
 ---plus `body_offset`). `c.text` checks a draft whose file does not exist yet (its links and images are judged from the
 ---folder it would have).
 ---@param findings Tasks.Finding[]
@@ -1785,6 +1841,29 @@ function M.path_file_findings(findings, hints, p, c)
           ("line %d: the badge %s is not there"):format(l.line + off, l.badge)
         )
       end
+    end
+    for _, same in ipairs(same_badges(p, c, lv, dir)) do
+      hints[#hints + 1] = {
+        code = "level-badge-same",
+        severity = "info",
+        area = p.area,
+        path = p.path,
+        id = p.id,
+        message = ("line %s: the badges of these levels are the same picture (%s): a level should show its rank"):format(
+          table.concat(
+            vim.tbl_map(function(l)
+              return tostring(l.line + off)
+            end, same),
+            ", "
+          ),
+          table.concat(
+            vim.tbl_map(function(l)
+              return (l.badge:gsub("^assets/badges/", ""))
+            end, same),
+            ", "
+          )
+        ),
+      }
     end
     -- a path with levels counts XP: a point without any is worth a word, never a warning
     if #lv.levels > 0 and tree.xp.missing > 0 then
