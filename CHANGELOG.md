@@ -20,6 +20,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A finding of the kind `usage` (testing.nvim: a function that is used often and that no spec names) becomes a `task`, not a
+  `bug`. Its acceptance asks for a spec or a reason why none is needed, its text names function, place and numbers. Spec
+  `tasks_intent_usage_spec`.
 - `tasks notes-index [area]` writes a generated table of an area's notes (`ROADMAP/nachschlagewerke/README.md`), `note-new`
   keeps it up to date, and `:Tasks notes [area] [words] [--tag=]` lists the notes in the editor. Spec
   `tasks_notes_index_spec`.

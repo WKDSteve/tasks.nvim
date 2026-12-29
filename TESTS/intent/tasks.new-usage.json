@@ -1,0 +1,22 @@
+{
+  "schema": "wkd-intent/1",
+  "action": "tasks.new",
+  "mode": "form",
+  "source": { "app": "testing", "finding": "00000000000000ab" },
+  "finding": {
+    "schema": "testing-finding/1",
+    "fp": "00000000000000ab",
+    "kind": "usage",
+    "repo": "example.nvim",
+    "area": "example.nvim",
+    "sha": "0123456789abcdef0123456789abcdef01234567",
+    "class": "internal",
+    "where": { "file": "lua/example/math.lua", "line": 12 },
+    "run": null,
+    "title": "used, no spec names it: example.math#M.mul",
+    "excerpt": "EXAMPLE-PC, 2026-10-01 to 2026-10-20: 100 calls in 4 sessions (25 per session), mean 0.1 ms, max 0.5 ms\nNo spec names it.",
+    "repro": "testing call usage --root . --finding 'example.math#M.mul'",
+    "rule": null
+  },
+  "target": null
+}
