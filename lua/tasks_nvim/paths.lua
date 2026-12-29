@@ -200,15 +200,6 @@ function M.set(id, patch, opts)
   return plans.set(id, patch, vim.tbl_extend("force", opts or {}, { kind = "path" }))
 end
 
----Finish a path by hand: moved to `Backlog/FEATURES/<date>_<slug>.md` (`closed_kind: path`), a row in the README.
----Starts the routines that waited for the path (`routine_after.settle`: `routines_started`, `notes`). A path that waits
----for what it `requires` (`tasks_nvim.requires`) is refused under `requires_gate: hard` (`invalid_argument` with
----`waiting_on`); under the soft gate it is finished with a note first in `notes`.
----@param id string
----@param opts? table
----@return { id: string, from: string, to: string, readme: string, routines_started?: table[], notes?: string[] }|nil result
----@return string|nil err
----@return table|nil info
 ---Whether an open path may be finished now, by what it builds on (`requires`, `tasks_nvim.requires`, its own and the
 ---hard ones of its project): under `requires_gate: hard` a requirement not finished yet refuses it (an error and `{ code = "invalid_argument",
 ---waiting_on }`); under the soft gate it may, with a note. Nothing to say: all nil.
@@ -235,6 +226,15 @@ function M.close_gate(file, root)
   return nil
 end
 
+---Finish a path by hand: moved to `Backlog/FEATURES/<date>_<slug>.md` (`closed_kind: path`), a row in the README.
+---Starts the routines that waited for the path (`routine_after.settle`: `routines_started`, `notes`). A path that waits
+---for what it `requires` (`tasks_nvim.requires`) is refused under `requires_gate: hard` (`invalid_argument` with
+---`waiting_on`); under the soft gate it is finished with a note first in `notes`.
+---@param id string
+---@param opts? table
+---@return { id: string, from: string, to: string, readme: string, routines_started?: table[], notes?: string[] }|nil result
+---@return string|nil err
+---@return table|nil info
 function M.close(id, opts)
   opts = opts or {}
   -- what the path builds on: a hard gate keeps it open, a soft one says so

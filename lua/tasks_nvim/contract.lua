@@ -705,7 +705,7 @@ local function brief(t)
   return { id = t.id, title = t.title, status = t.status, prio = t.prio, effort = t.effort }
 end
 
----@param s string[]|nil
+---@param statuses string[]
 ---@return table
 local function counts_of(statuses)
   local by = json.object({})
