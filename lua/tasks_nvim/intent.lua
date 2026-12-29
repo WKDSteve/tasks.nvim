@@ -375,6 +375,20 @@ local function place_of(finding)
   return where.file
 end
 
+---Is it a function that is used and that no spec names (`usage`): work to do, not a bug.
+---@param finding table
+---@return boolean
+local function is_usage(finding)
+  return finding.kind == "usage"
+end
+
+---The kind of the task a finding becomes.
+---@param finding table
+---@return "bug"|"task"
+local function kind_of(finding)
+  return is_usage(finding) and "task" or "bug"
+end
+
 ---The refs of the task a finding becomes: the dedupe key, the place in the repo (`file:line`) and `repo@sha`.
 ---@param finding table
 ---@return string[]
@@ -430,7 +444,7 @@ function M.form_of(finding, lang)
     area = finding.area,
     title = finding.title,
     summary = first_line(finding.excerpt or "", 300),
-    kind = "bug",
+    kind = kind_of(finding),
     tags = "testing",
     refs = table.concat(refs, " "),
     ref_list = refs,
@@ -438,6 +452,12 @@ function M.form_of(finding, lang)
     acceptance = section(acceptance, notes),
   }
 end
+
+---The acceptance of a task from a `usage` finding, one sentence per language.
+local USAGE_ACCEPTANCE = {
+  de = "Ein Spec prüft die genannte Funktion und wird rot, wenn sie falsch arbeitet; oder die Notizen begründen, warum keiner nötig ist.",
+  en = "A spec checks the named function and turns red when it works wrongly; or the notes say why none is needed.",
+}
 
 ---What a model reads of a finding in mode `ai-draft`: title, excerpt, place and the command that shows it again.
 ---Never empty, whatever the finding holds.
@@ -451,6 +471,9 @@ function M.draft_text(finding)
   end
   if type(finding.repro) == "string" and finding.repro ~= "" then
     vim.list_extend(lines, { "", "Reproduce: " .. finding.repro })
+  end
+  if is_usage(finding) then
+    vim.list_extend(lines, { "", "This is no bug. " .. USAGE_ACCEPTANCE.en })
   end
   return table.concat(lines, "\n")
 end
@@ -479,6 +502,11 @@ end
 ---@return string
 function M.body_of(finding, lang)
   local en = lang == "en"
+  local excerpt = finding.excerpt or ""
+  if is_usage(finding) then
+    -- only the title names the function
+    excerpt = finding.title .. "\n" .. excerpt
+  end
   local lines = {
     "",
     first_line(finding.excerpt or "", 300),
@@ -489,9 +517,14 @@ function M.body_of(finding, lang)
       or "Ein Befund von testing.nvim (`" .. finding.fp .. "`):",
     "",
     "```",
-    (finding.excerpt or ""):gsub("```", "'''"),
+    excerpt:gsub("```", "'''"),
     "```",
   }
+  local place = is_usage(finding) and place_of(finding) or nil
+  if place then
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = (en and "Place: `" or "Stelle: `") .. place:gsub("`", "'") .. "`"
+  end
   if type(finding.repro) == "string" and finding.repro ~= "" then
     lines[#lines + 1] = ""
     lines[#lines + 1] = (en and "Reproduce: `" or "Nachstellen: `")
@@ -503,12 +536,16 @@ function M.body_of(finding, lang)
     lines[#lines + 1] = ""
     lines[#lines + 1] = (en and "Run: " or "Lauf: ") .. run.url
   end
+  local acceptance = en and "- [ ] the finding is gone (its test is green)"
+    or "- [ ] der Befund ist behoben (der Test ist grün)"
+  if is_usage(finding) then
+    acceptance = "- [ ] " .. USAGE_ACCEPTANCE[en and "en" or "de"]
+  end
   vim.list_extend(lines, {
     "",
     en and "## Acceptance" or "## Akzeptanz",
     "",
-    en and "- [ ] the finding is gone (its test is green)"
-      or "- [ ] der Befund ist behoben (der Test ist grün)",
+    acceptance,
     "",
     en and "## Notes" or "## Notizen",
     "",
@@ -603,7 +640,7 @@ function M.run(input, opts)
       root = root,
       today = opts.today,
       title = finding.title,
-      kind = "bug",
+      kind = kind_of(finding),
       tags = { "testing" },
       refs = M.refs_of(finding),
       summary = first_line(finding.excerpt or "", 300),

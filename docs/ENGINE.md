@@ -312,7 +312,9 @@ modes `ai-draft` and `agent` too (below).
 - `tasks.new`: the finding's `area` has to be an area of the vault. The key is the ref `testing-finding:<fp>`: a task (open or
   finished) that holds it makes the answer `exists` (with `matches`), never a second task. Else `would_create`, or with `yes`
   `created`: a `bug` task tagged `testing`, refs `testing-finding:<fp>`, `<file>:<line>` and `<repo>@<sha>`, the excerpt, the
-  repro command and the run url in the body, the acceptance "the finding is gone".
+  repro command and the run url in the body, the acceptance "the finding is gone". A finding of the kind `usage` (a function
+  that is used often and that no spec names) is no bug: a `task` whose text also has the title and the place, with the
+  acceptance "a spec checks the function, or the notes say why none is needed".
 - `tasks.show`: `shown` (id, area, status, `open` or `done`) or `not_found`; the engine has no form to open, the editor
   does that from the answer.
 - the CLI prints `would_create<TAB>area<TAB>title`, `created<TAB>id`, `exists|shown<TAB>id<TAB>status<TAB>location`.
