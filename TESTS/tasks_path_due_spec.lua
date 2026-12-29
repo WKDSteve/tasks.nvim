@@ -102,8 +102,10 @@ return function(H)
   ok(vim.tbl_contains(contract.CAPABILITIES, "path_due"))
 
   -- whether a forecast ends by the day
-  local function outlook(fc, due)
-    return path_due.outlook(due or "2027-01-19", "2027-01-05", fc)
+  local lernbaum = require("tasks_nvim.lernbaum")
+  local function outlook(fc, due, points)
+    local tree = lernbaum.parse("## Lernpunkte\n\n" .. (points or "- [ ] Eins {h=4-6}\n"))
+    return path_due.outlook({ due = due or "2027-01-19", tree = tree }, "2027-01-05", fc)
   end
   eq(outlook({ hours_min = 1, hours_max = 2 }), "in_time", "two weeks to the day")
   eq(outlook({ hours_min = 2, hours_max = 3 }), "tight")
@@ -113,5 +115,9 @@ return function(H)
   eq(outlook({ points = 1 }, "2027-01-01"), "late", "a day that has passed")
   eq(outlook(nil), nil)
   eq(outlook({}), nil)
-  eq(path_due.outlook(nil, "2027-01-05", { points = 1 }), nil)
+  eq(path_due.outlook({}, "2027-01-05", { points = 1 }), nil, "no day")
+  -- hours noted without a plan: the rest of 0 hours is no rest that is done, the points speak
+  local noted = "- [ ] Eins {done_h=2}\n"
+  eq(outlook({ hours_min = 0, hours_max = 0, points = 9 }, nil, noted), "late")
+  eq(outlook({ hours_min = 0, hours_max = 0 }, nil, noted), nil)
 end

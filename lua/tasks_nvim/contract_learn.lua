@@ -762,7 +762,7 @@ function M.history(params, opts)
             if next(fc) then
               entry.forecast_weeks = json.object(fc)
               -- capability `path_due`: whether that ends by the day the path is aimed at
-              entry.due_outlook = require("tasks_nvim.path_due").outlook(f.due, until_, fc)
+              entry.due_outlook = require("tasks_nvim.path_due").outlook(f, until_, fc)
             end
           end
         end

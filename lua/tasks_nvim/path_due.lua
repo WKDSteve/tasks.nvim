@@ -42,16 +42,22 @@ function M.of(f, today)
   return out
 end
 
----Whether a forecast ends by the day: `in_time`, `tight` (only the lower end does) or `late`; nil without a forecast.
----@param due string|nil
+---Whether a forecast ends by the day of the path: `in_time`, `tight` (only the lower end does) or `late`; nil without a
+---forecast. The hours of a path that only notes some and plans none say nothing: their rest is 0 for want of a plan.
+---@param f Tasks.PlanFile
 ---@param from string  # The day the forecast counts from.
 ---@param fc { points?: integer, hours_min?: integer, hours_max?: integer }|nil
 ---@return "in_time"|"tight"|"late"|nil
-function M.outlook(due, from, fc)
-  local days = due and model.days_between(from, due) or nil
-  local low = fc and (fc.hours_min or fc.points)
-  local high = fc and (fc.hours_max or fc.points)
-  if not (days and low and high) then
+function M.outlook(f, from, fc)
+  local days = f.due and model.days_between(from, f.due) or nil
+  if not (days and fc) then
+    return nil
+  end
+  local h = f.tree and require("tasks_nvim.learn").hours(f.tree) or nil
+  local planned = h ~= nil and h.planned_max > 0
+  local low = planned and fc.hours_min or fc.points
+  local high = planned and fc.hours_max or fc.points
+  if not (low and high) then
     return nil
   end
   if high * 7 <= days then
