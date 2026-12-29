@@ -36,6 +36,7 @@ local json = require("lib.nvim.json.canonical")
 local links = require("tasks_nvim.links")
 local code_places = require("tasks_nvim.code_places")
 local contacts = require("tasks_nvim.contacts")
+local cut_text = require("tasks_nvim.cut")
 local machines = require("tasks_nvim.machines")
 local checked = require("tasks_nvim.checked")
 local meetings = require("tasks_nvim.meetings")
@@ -2066,7 +2067,7 @@ function M.task(id, opts)
   end
   local truncated = #body > M.LIMITS.body_bytes
   if truncated then
-    body = body:sub(1, M.LIMITS.body_bytes)
+    body = cut_text(body, M.LIMITS.body_bytes)
   end
   local doc = M.head("tasks.task", view.root)
   if finished then
@@ -2219,7 +2220,7 @@ function M.bodies(params, opts)
     end
     local truncated = #body > M.LIMITS.body_bytes
     if truncated then
-      body = body:sub(1, M.LIMITS.body_bytes)
+      body = cut_text(body, M.LIMITS.body_bytes)
     end
     if #items > 0 and bytes + #body > M.BODIES_PAGE_BYTES then
       break
@@ -2331,7 +2332,7 @@ function M.estimate(params, opts)
       return bad(
         ("%s.effort: '%s' is not an effort (XS S M L XL, or <n>d up to %d days)"):format(
           where,
-          tostring(entry.effort):sub(1, 40),
+          cut_text(tostring(entry.effort), 40),
           model.MAX_EFFORT_DAYS
         )
       )
@@ -4558,7 +4559,7 @@ function M.meeting_bodies(params, opts)
       local body = m.body or ""
       local truncated = #body > M.LIMITS.body_bytes
       if truncated then
-        body = body:sub(1, M.LIMITS.body_bytes)
+        body = cut_text(body, M.LIMITS.body_bytes)
       end
       if #items > 0 and bytes + #body > M.BODIES_PAGE_BYTES then
         break
@@ -4660,7 +4661,7 @@ function M.meeting(id, opts)
     local body = m.body or ""
     local truncated = #body > M.LIMITS.body_bytes
     if truncated then
-      body = body:sub(1, M.LIMITS.body_bytes)
+      body = cut_text(body, M.LIMITS.body_bytes)
     end
     local doc = M.head("tasks.meeting", root)
     doc.meeting = meeting_entry(root, m)
@@ -5737,7 +5738,7 @@ function M.contact(id, opts)
     local body = c.body or ""
     local truncated = #body > M.LIMITS.body_bytes
     if truncated then
-      body = body:sub(1, M.LIMITS.body_bytes)
+      body = cut_text(body, M.LIMITS.body_bytes)
     end
     local doc = M.head("tasks.contact", root)
     doc.contact = contact_entry(root, c)
@@ -6686,7 +6687,7 @@ function M.report(id, opts)
     local refs, refs_cut = reports.refs(root, r, text)
     local truncated = #text > M.LIMITS.body_bytes
     if truncated then
-      text = text:sub(1, M.LIMITS.body_bytes)
+      text = cut_text(text, M.LIMITS.body_bytes)
     end
     local doc = M.head("tasks.report", root)
     doc.report = report_entry(root, r)
@@ -6806,7 +6807,7 @@ function M.rule(id, opts)
     local text = r.text
     local truncated = #text > M.LIMITS.body_bytes
     if truncated then
-      text = text:sub(1, M.LIMITS.body_bytes)
+      text = cut_text(text, M.LIMITS.body_bytes)
     end
     local doc = M.head("tasks.rule", root)
     doc.rule = {
@@ -7110,7 +7111,7 @@ function M.path(id, opts)
     local questions = selfcheck.texts(body)
     local truncated = #body > M.LIMITS.body_bytes
     if truncated then
-      body = body:sub(1, M.LIMITS.body_bytes)
+      body = cut_text(body, M.LIMITS.body_bytes)
     end
     local lernbaum = require("tasks_nvim.lernbaum")
     local tree = f.tree or lernbaum.parse("")
@@ -7371,7 +7372,7 @@ function M.milestone(id, opts)
     local body = parsed and parsed.body or ""
     local truncated = #body > M.LIMITS.body_bytes
     if truncated then
-      body = body:sub(1, M.LIMITS.body_bytes)
+      body = cut_text(body, M.LIMITS.body_bytes)
     end
     local cache, counts = mod.cache(root), mod.counts(root)
     local today = (opts and opts.today) or model.today()
