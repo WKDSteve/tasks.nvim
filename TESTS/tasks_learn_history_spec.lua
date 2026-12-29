@@ -164,6 +164,7 @@ return function(H)
   eq(proz.pace, { points = 0.75, hours = 0.88 }, "3 points and 3.5 hours over 4 weeks")
   eq(proz.forecast_weeks.points, 7, "5 open points of the file at 0.75 a week")
   ok(proz.forecast_weeks.hours_min ~= nil)
+  eq(proz.due_outlook, "late", "five to seven weeks of hours, four to the day the path is aimed at")
   -- the refusals
   eq(select(2, call({ step = "year" })), "invalid_argument")
   eq(select(2, call({ since = "2026-02-01", ["until"] = "2026-01-01" })), "invalid_argument")

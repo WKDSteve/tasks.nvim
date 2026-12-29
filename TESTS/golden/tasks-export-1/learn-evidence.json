@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:9dd9ed15217c5fe9",
+  "digest": "sha256:866df2ba17a37f9e",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -76,7 +76,7 @@
   ],
   "kind": "tasks.learn_evidence",
   "plugin": "tasks.nvim",
-  "rev": "rev:b69244",
+  "rev": "rev:1a43bb",
   "schema": 1,
   "vault": {
     "id": "vault"

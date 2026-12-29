@@ -1,7 +1,7 @@
 {
   "body": "\n## Lernpunkte\n\n- [ ] Stufe 1 · Grundlagen {#s1}\n  - [x] Was ist ein Prozess {xp=10}\n  - [!] Scheduler {#sched}\n  - [ ] Woche 1: fork und exec {h=4-6} {done_h=2} {xp=20} {#w1}\n    - [ ] [man fork](https://man7.org/linux/man-pages/man2/fork.2.html) {xp=5}\n      > Notiz: Rückgabewert prüfen.\n    - [ ] Nachweis: eine Shell in C {for=p3} {#shell}\n  - [ ] Treiber laden {machine=private} {safety} {#drv}\n- [ ] Stufe 2 · Speicher {#s2}\n  - [ ] Seitentabellen {h=2} {#pt}\n  - [ ] Extras {optional}\n    - [ ] Huge Pages\n",
   "body_truncated": false,
-  "digest": "sha256:3f7dce6a4ff0fc4f",
+  "digest": "sha256:a9669dd7f0f72c2b",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -358,7 +358,13 @@
       "t": 4
     },
     "created": "2026-01-01",
-    "etag": "sha256:9ad69768e172ea11",
+    "due": "2026-02-27",
+    "due_plan": {
+      "in_days": 56,
+      "weekly_max": 0.75,
+      "weekly_min": 0.5
+    },
+    "etag": "sha256:c63785ba845f0293",
     "file": "lib.nvim/ROADMAP/paths/prozesse.md",
     "has_tree": true,
     "hours": {
@@ -429,7 +435,7 @@
     "seen": 0,
     "total": 6
   },
-  "rev": "rev:db2b55",
+  "rev": "rev:22111c",
   "schedule": [
     {
       "closed": 0,

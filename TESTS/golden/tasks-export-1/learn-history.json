@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:3d63660c1dcfa072",
+  "digest": "sha256:0eeb0721c4981bd2",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -123,7 +123,7 @@
       "xp": 0
     }
   ],
-  "rev": "rev:e7a43f",
+  "rev": "rev:41a1b7",
   "schema": 1,
   "since": "2026-01-01",
   "step": "day",

@@ -74,6 +74,7 @@ plan: <area>/<plan>         # optional: the plan whose work it prepares; it does
 phase: grundlagen           # optional: its stage in that plan (without plan: in the project)
 competence: [<area>/<field>] # the field of knowledge it serves (`tasks competences` lists them)
 competence_target: {t: 3, p: 2} # the stage it aims at
+due: 2027-01-05                 # optional: the day it is aimed at (hours a week until then, needs {h=N})
 links: [https://…]
 icon: 🖥️                    # emoji, assets/icon.svg or a word of the list
 created: 2026-11-23

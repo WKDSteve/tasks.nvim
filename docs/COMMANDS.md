@@ -678,7 +678,7 @@ sources with the column `Geprüft`, `## Lernpunkte` with the stages and the lite
 `LP-06`, `LP-07`, `LP-11`, `LP-15`, `LP-18` of the rules vault). `--tags=not-on-workstation` (or `on-workstation`) goes to
 every task promoted from the path. `--summary`, `--slug`, `--links`, `--icon` and `--cover` as for a plan; `--title=` names it when no words follow the area. A taken slug gets `-2`. Headless: `path-new` with the same
 options. `--plan` names the plan the path prepares and `--phase` its stage there (without `--plan`: the stage in its
-project); later with `set <path> plan=<id> phase=<stage>`. Then `:Tasks learn` shows the tree, and `:Tasks point` and `:Tasks promote` work on its points.
+project); later with `set <path> plan=<id> phase=<stage>`. `set <path> due=2027-01-05` gives it the day it is aimed at (`due=` alone takes it away): with `{h=N}` on the points the programs then show the hours a week the open rest takes until then. Then `:Tasks learn` shows the tree, and `:Tasks point` and `:Tasks promote` work on its points.
 
 **Paths and projects that build on each other.** `--requires=<id,id>` names the learning paths and projects the new
 path builds on (`requires:` in its file; known ids only), `--requires-gate=hard` makes them a condition for finishing

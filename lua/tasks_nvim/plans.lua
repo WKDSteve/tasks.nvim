@@ -80,6 +80,7 @@ M.PROJECT_KINDS = { "learning" }
 ---@field release_raw? string[]       # `release` as the file writes it (`<repo>@<target>`).
 ---@field competence? string[]       # A path: the competences it serves (`tasks_nvim.competences`).
 ---@field competence_target? Tasks.CompetenceTarget  # A path: the stages it aims at.
+---@field due? string                 # A path only: the day it is aimed at (`YYYY-MM-DD`; `tasks_nvim.path_due`).
 ---@field created? string
 ---@field updated? string
 ---@field summary string
@@ -404,6 +405,15 @@ function M.parse(text, ctx)
         if not model.is_date(date) then
           bad("bad-date", ("%s '%s' is not a date (YYYY-MM-DD)"):format(field, date))
         end
+      end
+    end
+    if file_kind == "path" then
+      -- a day that is none is a fault of the file and no day of the path: nothing counts from it
+      local due = model.field_text(meta.due, "due", bad)
+      if due and model.is_date(due) then
+        plan.due = due
+      elseif due then
+        bad("bad-date", ("due '%s' is not a date (YYYY-MM-DD)"):format(due))
       end
     end
     plan.summary = model.field_text(meta.summary, "summary", bad)
@@ -1323,6 +1333,7 @@ M.SET_KEYS = {
     "requires_gate",
     "competence",
     "competence_target",
+    "due",
   },
 }
 
@@ -1543,6 +1554,8 @@ local function set_impl(id, patch, opts)
           return nil, perr, { code = "invalid_argument" }
         end
         pairs_[#pairs_ + 1] = { key, wikilinks.is_wikilink(text) and text or pid }
+      elseif key == "due" and not model.is_date(text) then
+        return nil, "due must be a day, YYYY-MM-DD", { code = "invalid_argument" }
       elseif key == "phase" then
         local serr, details = vault.slug_error("phase", text)
         if serr then

@@ -597,6 +597,7 @@ function G.write_learn_paths(root)
       "project: lib.nvim/os",
       "competence: lib.nvim/betriebssysteme",
       "competence_target: {t: 4, p: 3.5}",
+      "due: 2026-02-27",
       'icon: "\240\159\167\160"',
       "created: 2026-01-01",
       "updated: 2026-01-03",

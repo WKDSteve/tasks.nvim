@@ -1676,9 +1676,7 @@ local function drawn(file, text)
   end
   text = text:gsub("<!%-%-.-%-%->", "")
   for _, tag in ipairs({ "title", "desc" }) do
-    text = text
-      :gsub("<" .. tag .. "[%s>].-</" .. tag .. ">", "")
-      :gsub("<" .. tag .. ">.-</" .. tag .. ">", "")
+    text = text:gsub("<" .. tag .. "[%s>].-</" .. tag .. ">", "")
   end
   text = text:gsub('%s+aria%-label="[^"]*"', ""):gsub("%s+aria%-label='[^']*'", "")
   return vim.trim((text:gsub("%s+", " "):gsub("> <", "><")))

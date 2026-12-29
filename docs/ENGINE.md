@@ -1358,6 +1358,10 @@ and taken), `Ergebnis` (the first child `Nachweis:`, `Aufgabe:` or `Ergebnis:`),
 between `<!-- GENERATED:schedule start -->` and `<!-- GENERATED:schedule end -->`; the first time it takes the place
 of the hand-kept table of the section. A path without hours has no schedule and no finding about it.
 
+`due: 2027-01-05` in the head is the day the path is aimed at (`tasks_nvim.path_due`, capability `path_due`): the documents
+say the days left and, from the open planned hours, the hours a week until then (`due_plan`), and whether the pace of the
+last four weeks is enough (`due_outlook` of `tasks.learn_history`). A day that is none is `bad-date`.
+
 #### Optional subtrees
 
 `{optional}` on a node (beside `{xp=N}` and `{#key}`, in any order; mostly the group of books, `LP-11`) makes it and

@@ -3253,6 +3253,10 @@ export type LearnHistory = Head & {
       hours_min?: number;
       hours_max?: number;
     };
+    /**
+     * Whether `forecast_weeks`, counted from `until`, ends by the `due` of the path: `tight` when only the lower end of the hours does. Absent without a day or a forecast. Capability `path_due`.
+     */
+    due_outlook?: "in_time" | "tight" | "late";
   }[];
   /**
    * Lines and files of the series that were skipped, relative to the vault.
@@ -5459,6 +5463,18 @@ export interface PathEntry {
    * @minItems 1
    */
   competence?: [string, ...string[]];
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  due?: string;
+  /**
+   * What `due` asks for while the path is open: the days from today (negative when it has passed) and the hours a week the open planned hours take until then (the whole rest when less than a week is left; absent when the path plans no hours or the day has passed). Capability `path_due`.
+   */
+  due_plan?: {
+    in_days: number;
+    weekly_min?: number;
+    weekly_max?: number;
+  };
   competence_target?: CompetenceTarget;
   /**
    * The hours of the path; only when a point carries `{h=…}` or `{done_h=…}`. Capability `path_hours`.

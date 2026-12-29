@@ -174,6 +174,7 @@ M.CAPABILITIES = {
   "participant_contacts",
   "path",
   "path_close",
+  "path_due",
   "path_from_draft",
   "path_hours",
   "path_levels",
@@ -6431,8 +6432,9 @@ end
 ---@param idx? Tasks.RequiresIndex
 ---@param finished? boolean  # A finished path, read from its Backlog (`include_done`).
 ---@param levels? { dates?: { reached_on: table<string, string>, given_on: table<string, string> } }  # `levels: true`
+---@param today? string  # The day `due_plan` counts from; none for a finished path.
 ---@return table
-local function path_entry(root, f, text, idx, finished, levels)
+local function path_entry(root, f, text, idx, finished, levels, today)
   local tree = f.tree or require("tasks_nvim.lernbaum").parse("")
   local req = require("tasks_nvim.requires")
   local rst = (idx and not finished) and req.state(f, idx) or nil
@@ -6444,6 +6446,7 @@ local function path_entry(root, f, text, idx, finished, levels)
   local marks_safety, marks_machines = require("tasks_nvim.path_stats").counts(tree)
   marks_safety = marks_safety > 0 and marks_safety or nil
   marks_machines = next(marks_machines) and json.object(marks_machines) or nil
+  local due_plan = not finished and today and require("tasks_nvim.path_due").of(f, today) or nil
   local entry = {
     stage = req.stage(f, rst, finished),
     -- capability `xp`: only when there is something to say, so a path without XP and levels reads as before
@@ -6471,6 +6474,9 @@ local function path_entry(root, f, text, idx, finished, levels)
     status = vim.tbl_contains(require("tasks_nvim.plans").STATUSES, f.status) and f.status or nil,
     areas = vim.list_slice(f.areas or {}, 1),
     target = f.target,
+    -- capability `path_due`: the day it is aimed at, and while it is open what that asks for
+    due = f.due,
+    due_plan = due_plan and json.object(due_plan) or nil,
     project = f.project,
     -- capability `path_plan`: the plan it is part of and its stage there (or in its project)
     plan = f.plan,
@@ -6881,6 +6887,7 @@ end
 ---@return Tasks.ContractError|string|nil err
 function M.paths(params, opts)
   params = params or {}
+  local today = opts and opts.today or model.today()
   return fsio.read_scope(function()
     local root, rerr = vault.root(opts)
     if not root then
@@ -6968,9 +6975,12 @@ function M.paths(params, opts)
     end
     for _, f in ipairs(files) do
       local text = fsio.read(f.path)
-      local entry = path_entry(root, f, text, idx, nil, levels_of(f))
+      local entry = path_entry(root, f, text, idx, nil, levels_of(f), today)
       items[#items + 1] = json.object(entry)
       lines[#lines + 1] = f.id .. "\t" .. (entry.etag or "")
+      if entry.due_plan then
+        lines[#lines + 1] = "due:" .. f.id .. "\t" .. entry.due_plan.in_days
+      end
       vim.list_extend(lines, task_xp_lines(f))
     end
     for _, f in ipairs(finished_files) do
@@ -7094,6 +7104,7 @@ function M.path(id, opts)
   if not area or not slug then
     return nil, bad_argument(perr or "expected <area>/<slug>")
   end
+  local today = opts and opts.today or model.today()
   return fsio.read_scope(function()
     local root, rerr = vault.root(opts)
     if not root then
@@ -7118,7 +7129,7 @@ function M.path(id, opts)
     local doc = M.head("tasks.path", root)
     local req = require("tasks_nvim.requires")
     local idx = (req.names(f) or f.project) and req.index({ root = root }) or nil
-    doc.path = json.object(path_entry(root, f, text, idx))
+    doc.path = json.object(path_entry(root, f, text, idx, nil, nil, today))
     doc.body = body
     doc.body_truncated = truncated
     doc.nodes = node_entries(tree, lernbaum)
@@ -7173,6 +7184,9 @@ function M.path(id, opts)
       end, problems)
     end
     local rev_lines = { f.id .. "\t" .. fsio.etag(text) }
+    if doc.path.due_plan then
+      rev_lines[#rev_lines + 1] = "due\t" .. doc.path.due_plan.in_days
+    end
     vim.list_extend(rev_lines, task_xp_lines(f))
     vim.list_extend(rev_lines, requires_rev_lines({ f }, idx))
     return seal(doc, builder.rev_of(rev_lines)), nil

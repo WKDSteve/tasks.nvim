@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:09dcb7986ce4e4e6",
+  "digest": "sha256:05644c9f4d9ecc37",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -45,7 +45,13 @@
         "t": 4
       },
       "created": "2026-01-01",
-      "etag": "sha256:9ad69768e172ea11",
+      "due": "2026-02-27",
+      "due_plan": {
+        "in_days": 56,
+        "weekly_max": 0.75,
+        "weekly_min": 0.5
+      },
+      "etag": "sha256:c63785ba845f0293",
       "file": "lib.nvim/ROADMAP/paths/prozesse.md",
       "has_tree": true,
       "hours": {
@@ -291,7 +297,7 @@
   ],
   "kind": "tasks.paths",
   "plugin": "tasks.nvim",
-  "rev": "rev:f6907f",
+  "rev": "rev:c00e89",
   "schema": 1,
   "vault": {
     "id": "vault"

@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:c604b4fd49f894dd",
+  "digest": "sha256:4f45d7737e0417ca",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -10,7 +10,7 @@
   "items": [
     {
       "area": "lib.nvim",
-      "etag": "sha256:9ad69768e172ea11",
+      "etag": "sha256:c63785ba845f0293",
       "icon": {
         "kind": "emoji",
         "value": "🧠"
@@ -89,7 +89,7 @@
   "kind": "tasks.learn_next",
   "machine": "workstation",
   "plugin": "tasks.nvim",
-  "rev": "rev:2f6d88",
+  "rev": "rev:380602",
   "schema": 1,
   "vault": {
     "id": "vault"

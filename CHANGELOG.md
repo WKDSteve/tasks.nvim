@@ -21,6 +21,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A learning path can have a day it is aimed at: `due: 2027-01-05` in its head, set with `tasks set <path> due=` or
+  `path_set` (capability `path_due`). `tasks.paths` and `tasks.path` say the days left and the hours a week the open
+  planned hours take until then (`due_plan`), `tasks.learn_history` whether the pace of the last weeks is enough
+  (`due_outlook`: `in_time`, `tight`, `late`). A path without hours or a forecast gets no figure. Spec
+  `tasks_path_due_spec`.
 - `check` hints at levels of a learning path whose badges are the same picture (`level-badge-same`), also when two SVG
   files differ only in what is not drawn (title, `aria-label`). Spec `tasks_badge_same_spec`.
 - `tasks notes-index [area]` writes a generated table of an area's notes (`ROADMAP/nachschlagewerke/README.md`), `note-new`

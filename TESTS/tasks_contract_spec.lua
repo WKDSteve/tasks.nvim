@@ -132,6 +132,7 @@ return function(H)
     "optional_points",
     "outcome",
     "path_close",
+    "path_due",
     "path_from_draft",
     "path_hours",
     "paths_levels",
