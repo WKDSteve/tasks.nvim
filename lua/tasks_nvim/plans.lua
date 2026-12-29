@@ -761,6 +761,11 @@ M.TEMPLATES = {
   },
 }
 
+---The hint for the line `Cloud:` in `## Ziel und Abgrenzung` of a new plan: whether the undertaking touches access to
+---the data through a server, and what is decided about it now. A learning plan and a project do not get it.
+M.CLOUD_HINT =
+  "<!-- Eine Zeile zum Serverzugriff: „Cloud: nicht berührt.“ oder „Cloud: <was berührt ist>, <was festgelegt wird>; später teuer: <was>.“ -->"
+
 ---Make the generated overview block of a new project (the slot of the learning template): the marker pair with the
 ---project's id (`overview=<id>`, scope its slug, the name `projects --of` takes by default) around the overview of an
 ---empty project, so the first `projects --of=<id> --write=<file>` finds the block. Pure.
@@ -1178,9 +1183,8 @@ local function new_impl(area, opts)
       "",
     }
     or nil
-  local body = "\n"
-    .. lead
-    .. table.concat(sections or {
+  if not sections then
+    sections = {
       "## Ziel und Abgrenzung",
       "",
       "<!-- Was dieses Vorhaben erreichen soll, und was nicht dazugehoert. -->",
@@ -1195,7 +1199,12 @@ local function new_impl(area, opts)
       "",
       "## Notizen",
       "",
-    }, "\n")
+    }
+    if file_kind == "plan" then
+      table.insert(sections, 4, M.CLOUD_HINT)
+    end
+  end
+  local body = "\n" .. lead .. table.concat(sections, "\n")
   local text, ferr = fm.update_text(body, pairs_, { create = true })
   if not text then
     return nil, "cannot build the plan file: " .. tostring(ferr)

@@ -99,6 +99,7 @@ return function(H)
   local plain = H.read(root .. "/" .. A .. "/ROADMAP/projects/schlicht.md")
   lacks(plain, "GENERATED:plan")
   has(plain, "## Ziel und Abgrenzung")
+  lacks(plain, "Cloud:", "the hint belongs to a plan")
 
   -- ── the write door: project_new takes template; a dry run writes nothing ──
   local doc = assert(ops_mod.run({

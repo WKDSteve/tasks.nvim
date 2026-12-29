@@ -96,7 +96,15 @@ return function(H)
   eq(made.id, "lib.nvim/ship-the-thing")
   ok(H.exists(made.path))
   has(H.read(made.path), "phase_order: [clarify, build, ship]")
-  has(H.read(made.path), "## Ziel und Abgrenzung")
+  -- the hint for the line `Cloud:` stands in the section of the goal, whole and once
+  local goal =
+    assert(H.read(made.path):match("## Ziel und Abgrenzung\n(.-)\n## Definition of done\n"))
+  has(goal, "Was dieses Vorhaben erreichen soll")
+  has(goal, "„Cloud: nicht berührt.“")
+  has(goal, "später teuer:")
+  eq(select(2, goal:gsub("<!%-%-", "")), 2, "two hints, each a comment of its own")
+  eq(select(2, goal:gsub("%-%->", "")), 2)
+  eq(assert(plans.find(made.id, { root = root })).error_codes, {}, "the hint is no finding")
   local second =
     assert(plans.new("lib.nvim", { root = root, today = F.TODAY, title = "Ship the thing" }))
   eq(second.id, "lib.nvim/ship-the-thing-2", "a taken slug is never overwritten")
