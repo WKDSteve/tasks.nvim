@@ -142,6 +142,7 @@ local function add_made(b, m)
 end
 
 ---A bucket as a row.
+---@param b table  # a `bucket`
 ---@param narrowed boolean|nil
 ---@return Tasks.ActivityRow
 local function row_of(b, narrowed)

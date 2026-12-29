@@ -4684,6 +4684,7 @@ end
 ---@param job table The job of ai-desktop.
 ---@param confirm_fn fun(msg: string, label: string, cb: fun(yes: boolean))
 ---@param asked Tasks.Asked
+---@param root string
 ---@param deps table
 local function split_came_back(plan, job, confirm_fn, asked, root, deps)
   local review = require("tasks_nvim.review")
