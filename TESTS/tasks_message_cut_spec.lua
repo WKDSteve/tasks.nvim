@@ -51,6 +51,13 @@ return function(H)
       return table.concat(messages, "\n")
     end)
 
+    whole("contacts, the version of a vCard", 10, function(word)
+      local records = require("tasks_nvim.contacts_io").parse_vcf(
+        "BEGIN:VCARD\r\nVERSION:" .. word .. "\r\nFN:Ada\r\nEND:VCARD\r\n"
+      )
+      return table.concat(records[1].problems, "\n")
+    end)
+
     whole("review, why there is no summary", 200, function(word)
       local _, why = require("tasks_nvim.review").handoff_summary({ summary_error = word })
       return why

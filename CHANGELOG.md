@@ -13,8 +13,9 @@ the version is not tagged yet (the repository is not published).
   between two characters in its document, and so in `bodies` and `meeting_bodies`. The limit is never passed. Spec
   `tasks_contract_cut_spec`. The text of a competence (16 KiB in `competences`) as well.
 - A foreign word in a message is cut between two characters too: an unknown area of `path_from_draft` and
-  `contacts_import`, a column of a CSV, a time zone of a calendar, the class of a checklist, an error of ai-desktop. Half
-  a character went out in the text of `tasks check`. Spec `tasks_message_cut_spec`.
+  `contacts_import`, a column of a CSV, the version of a vCard, a time zone of a calendar, the class of a checklist, an
+  error of ai-desktop, a failed command of `scripts/tasks-html.lua`. Half a character went out in the text of
+  `tasks check`. Specs `tasks_message_cut_spec`, `tasks_html_spec`.
 - `tasks-export/1`: the schema and the TypeScript types declare `tags` of a report (`tasks.reports`, `tasks.report`);
   the engine already gave them, so a document with a tagged note broke its own schema.
 

@@ -88,6 +88,30 @@ dofile(%q)
     ok(not H.exists(none), "and no page is written")
   end
 
+  -- what a failed command said is cut between two characters: shifted by a byte each, the limit of 500 lies within one
+  -- in two of the three
+  local failing = H.tmpdir() .. "/failing.lua"
+  H.write(
+    failing,
+    ([[
+local said = ("a"):rep(tonumber(vim.env.TOLD_PAD)) .. ("\226\130\172"):rep(200)
+vim.system = function()
+  return { wait = function() return { code = 3, signal = 0, stdout = "", stderr = said } end }
+end
+dofile(%q)
+]]):format(script)
+  )
+  for pad = 0, 2 do
+    local cmd = { vim.v.progpath, "-n", "-i", "NONE", "--headless", "-u", "NONE", "-l", failing }
+    vim.list_extend(cmd, { "--vault=" .. root, "--out=" .. H.tmpdir() .. "/none.html" })
+    r = vim
+      .system(cmd, { env = { NVIM = "", NVIM_LISTEN_ADDRESS = "", TOLD_PAD = tostring(pad) } })
+      :wait(60000)
+    eq(r.code, 1, "a failed command ends the script; stderr: " .. tostring(r.stderr))
+    local whole = ("a"):rep(pad) .. ("\226\130\172"):rep(math.floor((500 - pad) / 3))
+    has(r.stderr, "(exit 3: " .. whole .. ")", ("no half character, %d in front"):format(pad))
+  end
+
   -- --area narrows the listing; a bad argument is a usage error.
   local out2 = H.tmpdir() .. "/cascade.html"
   r = child({ "--vault=" .. root, "--out=" .. out2, "--area=cascade.nvim" })
