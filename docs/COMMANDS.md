@@ -660,7 +660,9 @@ More than `blocked_by` shapes the plan, all of it optional:
 
 Creates `<area>/ROADMAP/plans/<slug>.md`, the plan file of an undertaking: the goal, the boundaries, the definition of
 done and the names of the stages. It holds **no task list**: tasks join with `plan=<area>/<slug> phase=<word>` (so two
-tasks edited on two machines never collide on a list). `--areas` names the areas whose tasks belong (`check` warns
+tasks edited on two machines never collide on a list). A hint in `## Ziel und Abgrenzung` asks for a line `Cloud:`:
+whether the undertaking touches access through a server, and what is decided about it now (not in a plan made with
+`--template=learning`, and not in a project). `--areas` names the areas whose tasks belong (`check` warns
 about another), `--phases` the stages in order (a later stage follows the earlier one in the plan), `--gate=hard` makes
 that a real rule (a task of a stage waits until the earlier stage is finished, and `list --ready`, `next` and the plan
 all see it), `--target` the task that means "done". When the last member task is finished the plan is finished too (see

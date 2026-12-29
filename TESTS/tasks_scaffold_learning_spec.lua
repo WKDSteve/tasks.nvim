@@ -45,6 +45,7 @@ return function(H)
   has(text, "## Ziel und Kompetenzstufe\n")
   has(text, "## Definition of done\n")
   lacks(text, "## Lernpunkte", "the tree belongs to the path, not the plan")
+  lacks(text, "Cloud:", "a learning plan is asked nothing about a server")
 
   local own = assert(plans.new(
     "lib.nvim",
