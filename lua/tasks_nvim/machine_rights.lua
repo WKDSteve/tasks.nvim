@@ -23,6 +23,7 @@ local fsio = require("tasks_nvim.fsio")
 local machines = require("tasks_nvim.machines")
 local matcher = require("lib.nvim.fs.find_upward_dir.matcher")
 local model = require("tasks_nvim.model")
+local shown = require("tasks_nvim.shown")
 
 local uv = vim.uv or vim.loop
 
@@ -86,13 +87,6 @@ M.REASONS = {
 ---@field machines Tasks.MachineRights[]
 ---@field is_public fun(area: string): boolean
 ---@field patterns { public_areas: string[], private_areas: string[] }
-
----@param v any
----@return string
-local function shown(v)
-  local s = fsio.clean(tostring(v))
-  return #s > 40 and (s:sub(1, 40) .. "...") or s
-end
 
 ---@param v any
 ---@param known string[]

@@ -23,6 +23,7 @@ comma separated). `extra_areas` names folders that are areas although they hold 
 lua/tasks_nvim/
 ├── init.lua      lazy aggregator (tasks_nvim.vault, ...) and `setup`
 ├── fsio.lua      byte-exact file primitives (atomic write, O_EXCL create, CRLF helpers)
+├── shown.lua     a value from a file as a message shows it: one line, cut between two characters
 ├── vault.lua     vault root, areas, paths, id/slug validation
 ├── vault_marker.lua  the optional marker file `tasks-vault.json` (read strictly, written once)
 ├── model.lua     task record, enums, ranking, filters (parsed files cached by mtime + size)
