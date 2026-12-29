@@ -21,6 +21,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A finding of the kind `usage` (testing.nvim: a function that is used often and that no spec names) becomes a `task`, not a
+  `bug`. Its acceptance asks for a spec or a reason why none is needed, its text names function, place and numbers. Spec
+  `tasks_intent_usage_spec`.
 - A new plan asks for a line `Cloud:`: a hint in `## Ziel und Abgrenzung` names its two forms, whether the undertaking
   touches access through a server (rule APP-16) and what is decided about it now. Not in a plan of the learning template and not in a
   project. Spec `tasks_plans_spec`.
