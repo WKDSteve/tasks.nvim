@@ -8,6 +8,7 @@
 -- @scans-data
 
 local contract = require("tasks_nvim.contract")
+local cut = require("tasks_nvim.cut")
 local fsio = require("tasks_nvim.fsio")
 local json = require("lib.nvim.json.canonical")
 local exercise = require("tasks_nvim.exercise")
@@ -412,7 +413,7 @@ function M.competences(params, opts)
             target_12 = target(c.target_12),
             target_24 = target(c.target_24),
             assessed = c.assessed,
-            body = truncated and body:sub(1, M.MAX_COMPETENCE_BODY) or body,
+            body = cut(body, M.MAX_COMPETENCE_BODY),
             body_truncated = truncated or nil,
             paths = json.array(paths),
             file = contract.relative(root, c.path) or vim.fs.basename(c.path),

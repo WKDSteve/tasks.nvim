@@ -35,6 +35,8 @@ return function(H)
   file("ROADMAP/milestones/first.md", "title: First\nstatus: open", text)
   H.write(root .. "/rules/rulesets/work/_rules/ABC/ABC-12.md", "---\nid: ABC-12\n---\n" .. text)
 
+  file("ROADMAP/competences/os.md", 'title: "OS"', text)
+
   local opts = { root = root }
   local docs = {
     task = function()
@@ -86,6 +88,20 @@ return function(H)
         ok(#got <= max and #got > max - 3, what .. ": within the limit, got " .. #got)
         eq(part.body_truncated or part.text_truncated, true, what .. ": says so")
       end
+    end
+
+    -- the competences have a limit of their own
+    local learn = require("tasks_nvim.contract_learn")
+    local learn_limit = learn.MAX_COMPETENCE_BODY
+    for max = 30, 32 do
+      learn.MAX_COMPETENCE_BODY = max
+      local doc, derr = learn.competences({}, opts)
+      learn.MAX_COMPETENCE_BODY = learn_limit
+      ok(doc, "competences: " .. vim.inspect(derr))
+      local got = doc.items[1].body
+      ok(valid_utf8(got), ("competences at %d bytes: no half character"):format(max))
+      ok(#got <= max and #got > max - 3, "competences: within the limit, got " .. #got)
+      eq(doc.items[1].body_truncated, true, "competences: says so")
     end
 
     -- the limit as it is: 262144 = 3 * 87381 + 1
