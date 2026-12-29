@@ -21,6 +21,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- A new plan asks for a line `Cloud:`: a hint in `## Ziel und Abgrenzung` names its two forms, whether the undertaking
+  touches access through a server (rule APP-16) and what is decided about it now. Not in a plan of the learning template and not in a
+  project. Spec `tasks_plans_spec`.
 - The self check of a learning path, question by question: `tasks learn questions` lists what is due today over all paths,
   `tasks learn answer <path> <key> --known|--missed` writes the answer down (capability `learn_questions`,
   `tasks.learn_questions`, the operation `question_answer`). A missed question comes again the next day, a known one after

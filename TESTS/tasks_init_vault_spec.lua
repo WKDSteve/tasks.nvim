@@ -134,6 +134,11 @@ return function(H)
     0,
     "examples/vault has a stale TASKS.md"
   )
+  -- its plan has the hints a new plan gets, the one for the line `Cloud:` among them
+  has(
+    H.read(example .. "/demo.nvim/ROADMAP/plans/first-release.md"),
+    require("tasks_nvim.plans").CLOUD_HINT
+  )
   -- every link of a generated index opens a file (what Obsidian follows from `ROADMAP/TASKS.md`; the hand check of
   -- docs/OBSIDIAN.md keeps only what needs the app itself)
   local vault = require("tasks_nvim.vault")
