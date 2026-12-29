@@ -14,6 +14,7 @@
 --- The format is `schemas/tasks-vault/1/tasks-vault.schema.json`; `contract/check.mjs` holds the same rules against it.
 
 local fsio = require("tasks_nvim.fsio")
+local shown = require("tasks_nvim.shown")
 
 local M = {}
 
@@ -65,14 +66,6 @@ end
 ---@return string
 local function words(set)
   return table.concat(set, ", ")
-end
-
----Text from the file as it may appear in a message: control characters gone, 40 characters at most.
----@param v any
----@return string
-local function shown(v)
-  local s = fsio.clean(tostring(v))
-  return #s > 40 and (s:sub(1, 40) .. "...") or s
 end
 
 ---@param reason string

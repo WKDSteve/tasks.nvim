@@ -7,6 +7,8 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- A long value in `tasks-vault.json` or `tasks/machines.json` is cut between two characters when a message names it. An
+  `ä` at the limit left half a character, and `tasks.hello` was no valid UTF-8 then. Spec `tasks_shown_spec`.
 - `tasks-export/1`: the schema and the TypeScript types declare `tags` of a report (`tasks.reports`, `tasks.report`);
   the engine already gave them, so a document with a tagged note broke its own schema.
 
