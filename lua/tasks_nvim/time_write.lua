@@ -303,6 +303,7 @@ function M.fields_of(e, book)
   out.note = e.note ~= "" and e.note or nil
   out.source, out.key, out.certainty, out.sum = e.source, e.key, e.certainty, e.sum
   out.path = e.path
+  out.project, out.case_kind, out.case_flow = e.project, e.case_kind, e.case_flow
   out.extra = e.extra and vim.list_slice(e.extra, 1) or nil
   out.unknown_type = not te.is_type(e.type, book) or nil
   return out
@@ -457,7 +458,7 @@ function M.log(area, date, fields, opts)
 end
 
 ---Change entry `n` of a day: `patch` maps fields to their new value (`vim.NIL` removes `reason`, `note`, `title`,
----`tags`, `path`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
+---`tags`, `path`, `project`, `case_kind`, `case_flow`). Where the entry came from stays; an imported entry changed this way counts as changed by hand. An `end`
 ---closes an open entry; `open = true` opens a closed one again (its end goes). The same for the other side: a `start`
 ---closes an open beginning, `open_start = true` opens it (the start goes). A `type` the engine does not know is taken with
 ---`unknown_type = true` beside it only (an undo); the unknown attributes of the entry stay whatever is changed.

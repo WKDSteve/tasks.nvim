@@ -274,16 +274,19 @@ commands:
   time [list] [area] [--since=] [--until=] [--type=] [--tag=] [--source=] [--calendar=work|study] [--format=json]
                                           the calendar entries that are no meetings (default: today), then the minutes
                                           per type (tasks.time_entries); --calendar=study: the private study time
-  time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]
-                                          the figures of a window (default: this month to today, by week): work and
-                                          minutes per type per period, then per tag (tasks.time_stats)
+  time stats [area] [--since=] [--until=] [--month=YYYY-MM] [--by=day|week|month|year] [--format=json]
+                                          the figures of a window (default: this month to today, by week; --month: that
+                                          whole month): work and minutes per type per period, then tags, projects, cases (tasks.time_stats)
+  time summary [area] [--month=YYYY-MM] [--since=] [--until=] [--by=project|case] [--format=json]
+                                          the hours of a window (default: this month) per project (default) or per case
+                                          kind and flow (--by=case): name, hours, number of entries (tasks.time_stats)
   time paths [area] [--since=] [--until=] [--format=json]
                                           the time per learning path and point (default: this month to today): from the
                                           work time, from the private study time, and the sum (tasks.time_by_path)
   time gaps [area] [--since=] [--until=] [--format=json]
                                           the stretches between the entries of a day no entry covers (default: today)
   time log <area> "[HH:MM] <title> [beginnen] [#tag]" [--date=<YYYY-MM-DD>] [--type=] [--calendar=work|study] [--dry-run]
-  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--calendar=work|study] [--dry-run]
+  time add <area> <YYYY-MM-DD> <HH:MM-HH:MM|HH:MM-|-HH:MM|all-day> <type>[/<reason>] ["<title>"] [--tags=a,b] [--note=] [--path=<area>/<slug>(#<key>)] [--point=<key|#n>] [--project=<slug>] [--case-kind=sap|cs] [--case-flow=handover|fts] [--calendar=work|study] [--dry-run]
                                           add an entry to <area>/TIME/<day>.md, with --calendar=study to the study time
                                           (<area>/STUDY/<day>.md, id <area>/STUDY/<day>#<n>, never work time); types: work, meeting, customer_call, internal_call, online_meeting, training, online_training, administrative, break, lunch_break, away,
                                           absence (vacation, sick, holiday, comp_time), pto, vacation, paid_absence, unpaid, travel, note,
@@ -291,9 +294,9 @@ commands:
                                           --path: the learning path, or its point, the time was spent on; --point
                                           beside a --path without #<key> names the point by key or position (#3) and
                                           gives it a key when it has none
-  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--point=<key|#n>] [--dry-run]
+  time set <area>/<YYYY-MM-DD>#<n> [--time=HH:MM-HH:MM|HH:MM-|-HH:MM|all-day] [--start=HH:MM] [--end=HH:MM] [--type=<type>|absence/<reason>] [--title=] [--tags=a,b] [--note=] [--path=] [--project=<slug>] [--case-kind=sap|cs] [--case-flow=handover|fts] [--point=<key|#n>] [--dry-run]
                                           change an entry; --end closes an open one, --start an open beginning; an empty --title=, --tags=,
-                                          --note= or --path= removes it
+                                          --note=, --path=, --project=, --case-kind= or --case-flow= removes it
   time remove <area>/<YYYY-MM-DD>#<n> [--dry-run]
                                           remove an entry (the answer carries the way back)
   time types [--format=json]              the types and categories of the entries, built-in and of the vault (tasks.time_type_list)
@@ -972,6 +975,10 @@ local SPECS = {
       "calendar",
       "path",
       "point",
+      "project",
+      "case-kind",
+      "case-flow",
+      "month",
       "category",
       "label-de",
       "label-en",
@@ -3869,6 +3876,19 @@ end
 local function figures_window(ctx)
   local opt = ctx.args.opt
   local since, until_ = opt.since, opt["until"]
+  -- `--month=YYYY-MM` is a window over that whole month, unless --since/--until say otherwise
+  if type(opt.month) == "string" and since == nil and until_ == nil then
+    local y, m = opt.month:match("^(%d%d%d%d)%-(%d%d)$")
+    local mn = m and tonumber(m)
+    if y and mn and mn >= 1 and mn <= 12 then
+      since = opt.month .. "-01"
+      local ny, nm = tonumber(y), mn + 1
+      if nm == 13 then
+        ny, nm = ny + 1, 1
+      end
+      until_ = model.add_days(("%04d-%02d-01"):format(ny, nm), -1)
+    end
+  end
   if since == nil then
     -- the first of the month the window ends in (of today when --until is not given either)
     local last = type(until_) == "string" and until_ or ctx.eo.today
@@ -3942,10 +3962,10 @@ TIME_SUBS.paths = function(ctx, rest)
   return 0
 end
 
----`time stats [area] [--since=] [--until=] [--by=day|week|month|year] [--format=json]`: the figures of a window
----(default: the first of this month to today, by week; without `--since` the window begins on the first of the month
----of `--until`; a `--since` after today without `--until` is that one day; `tasks.time_stats`): a line per period
----with the work and the minutes per type, then the tags.
+---`time stats [area] [--since=] [--until=] [--month=YYYY-MM] [--by=day|week|month|year] [--format=json]`: the figures of a
+---window (default: the first of this month to today, by week; `--month` is that whole month; without `--since` the window
+---begins on the first of the month of `--until`; a `--since` after today without `--until` is that one day;
+---`tasks.time_stats`): a line per period with the work and the minutes per type, then the tags, the projects and the cases.
 TIME_SUBS.stats = function(ctx, rest)
   if foreign_opts(ctx, "stats") then
     return 2
@@ -3989,6 +4009,62 @@ TIME_SUBS.stats = function(ctx, rest)
   for _, t in ipairs(doc.tags) do
     ctx.say(("tag\t%s\t%s\t%s"):format(t.tag or "(none)", h_mm(t.minutes), kinds(t.by_type)))
   end
+  for _, p in ipairs(doc.projects or {}) do
+    ctx.say(("project\t%s\t%s\t%s"):format(p.project, h_mm(p.minutes), kinds(p.by_type)))
+  end
+  for _, c in ipairs(doc.cases or {}) do
+    ctx.say(
+      ("case\t%s%s\t%s"):format(
+        c.case_kind,
+        c.case_flow and ("/" .. c.case_flow) or "",
+        h_mm(c.minutes)
+      )
+    )
+  end
+  for _, p in ipairs(doc.problems) do
+    ctx.warn(("warn: %s: %s"):format(p.file, p.msg))
+  end
+  return 0
+end
+
+---`time summary [area] [--month=YYYY-MM] [--since=] [--until=] [--by=project|case] [--format=json]`: the hours of a window
+---(default: this month) summed per project (default; most hours first) or per case kind and flow (`--by=case`); one line
+---each: the name, the hours, the number of entries. The window is as in `time stats` (`tasks.time_stats`). For the figures
+---per type and period use `time stats`.
+TIME_SUBS.summary = function(ctx, rest)
+  if foreign_opts(ctx, "summary") then
+    return 2
+  end
+  local opt = ctx.args.opt
+  local by = opt.by or "project"
+  if by ~= "project" and by ~= "case" then
+    ctx.warn("error: --by must be project or case")
+    return 2
+  end
+  local since, until_ = figures_window(ctx)
+  local doc, err = contract.time_stats({
+    since = since,
+    ["until"] = until_,
+    area = rest[1] or opt.area,
+  }, { root = ctx.eo.root })
+  if not doc then
+    ctx.warn("error: " .. tostring(type(err) == "table" and err.message or err))
+    return type(err) == "table" and err.code == "invalid_argument" and 2 or 1
+  end
+  if opt.format == "json" then
+    ctx.out(vim.json.encode(doc) .. "\n")
+    return 0
+  end
+  if by == "project" then
+    for _, p in ipairs(doc.projects or {}) do
+      ctx.say(("%s\t%s\t%dx"):format(p.project, h_mm(p.minutes), p.count))
+    end
+  else
+    for _, c in ipairs(doc.cases or {}) do
+      local name = c.case_kind .. (c.case_flow and ("/" .. c.case_flow) or "")
+      ctx.say(("%s\t%s\t%dx"):format(name, h_mm(c.minutes), c.count))
+    end
+  end
   for _, p in ipairs(doc.problems) do
     ctx.warn(("warn: %s: %s"):format(p.file, p.msg))
   end
@@ -4026,6 +4102,7 @@ TIME_SUBS.add = function(ctx, rest)
   end
   local entry = require("tasks_nvim.time_entries").time_fields(time) or {}
   entry.title, entry.note, entry.path = title, opt.note, opt.path
+  entry.project, entry.case_kind, entry.case_flow = opt.project, opt["case-kind"], opt["case-flow"]
   entry.type, entry.reason = kind:match("^([^/]+)/?(.*)$")
   if entry.reason == "" then
     entry.reason = nil
@@ -4070,7 +4147,19 @@ TIME_SUBS.log = function(ctx, rest)
 end
 
 ---The options `time set` changes an entry by, in the order the messages name them.
-local TIME_SET_OPTS = { "time", "start", "end", "type", "title", "tags", "note", "path" }
+local TIME_SET_OPTS = {
+  "time",
+  "start",
+  "end",
+  "type",
+  "title",
+  "tags",
+  "note",
+  "path",
+  "project",
+  "case-kind",
+  "case-flow",
+}
 
 ---The patch of `time_set` the options describe; an empty `--title=`, `--tags=`, `--note=` or `--path=` removes the field.
 ---@param opt table
@@ -4111,9 +4200,15 @@ local function time_patch(opt)
     end
     patch.type, patch.reason = kind, reason ~= "" and reason or vim.NIL
   end
-  for _, k in ipairs({ "title", "note", "path" }) do
+  for _, k in ipairs({ "title", "note", "path", "project" }) do
     if opt[k] then
       patch[k] = opt[k] ~= "" and opt[k] or vim.NIL
+    end
+  end
+  -- the case fields: the option has a hyphen, the field an underscore
+  for _, k in ipairs({ "case-kind", "case-flow" }) do
+    if opt[k] then
+      patch[(k:gsub("%-", "_"))] = opt[k] ~= "" and opt[k] or vim.NIL
     end
   end
   if opt.tags then

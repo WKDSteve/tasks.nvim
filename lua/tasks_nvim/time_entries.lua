@@ -256,6 +256,15 @@ M.REASONS = { "vacation", "sick", "holiday", "comp_time" }
 ---@type string[]
 M.CERTAINTIES = { "measured", "likely", "manual" }
 
+---The kinds of case an entry can name (`case_kind`): a SAP case or a Customer Support case. A free-form engine field;
+---how a vault maps it to its own cases is the vault's affair.
+---@type string[]
+M.CASE_KINDS = { "sap", "cs" }
+
+---The flow markers of a case entry (`case_flow`): a handover, or Follow the Sun.
+---@type string[]
+M.CASE_FLOWS = { "handover", "fts" }
+
 ---The word of a day-long entry.
 M.ALL_DAY = "all-day"
 
@@ -270,6 +279,7 @@ M.MAX_TAG = 60
 M.MAX_KEY = 120
 M.MAX_SOURCE = 40
 M.MAX_PATH = 300
+M.MAX_PROJECT = 60
 
 ---Most entries of one day, and of one import.
 M.MAX_DAY = 500
@@ -337,6 +347,27 @@ end
 ---@return boolean
 function M.is_key(s)
   return type(s) == "string" and #s >= 1 and #s <= M.MAX_KEY and s:match("^[%w_.:/%-]+$") ~= nil
+end
+
+---A project claim/slug (`project`): letters, digits, `_`, `.`, `-`, no blank, so it reads back as one attribute word.
+---@param s any
+---@return boolean
+function M.is_project(s)
+  return type(s) == "string" and #s >= 1 and #s <= M.MAX_PROJECT and s:match("^[%w_.%-]+$") ~= nil
+end
+
+---Whether `s` is one of `M.CASE_KINDS` (`sap` | `cs`).
+---@param s any
+---@return boolean
+function M.is_case_kind(s)
+  return type(s) == "string" and vim.tbl_contains(M.CASE_KINDS, s)
+end
+
+---Whether `s` is one of `M.CASE_FLOWS` (`handover` | `fts`).
+---@param s any
+---@return boolean
+function M.is_case_flow(s)
+  return type(s) == "string" and vim.tbl_contains(M.CASE_FLOWS, s)
 end
 
 ---The learning path an entry names, `<area>/<slug>`, or one point of it, `<area>/<slug>#<key>` (the form only: whether it
@@ -455,13 +486,16 @@ end
 ---@field certainty? string
 ---@field sum? string             # The check sum the entry had when it was imported.
 ---@field path? string            # The learning path (`<area>/<slug>`) or point (`<area>/<slug>#<key>`) it was spent on.
+---@field project? string         # The project/working area it belongs to (a claim/slug, `M.is_project`).
+---@field case_kind? string       # The kind of case (`M.CASE_KINDS`: `sap` | `cs`).
+---@field case_flow? string       # The flow marker of a case (`M.CASE_FLOWS`: `handover` | `fts`).
 ---@field edited boolean          # Imported and changed since (`sum` differs).
 ---@field extra? string[]         # Attributes the engine does not know (`key=value`), kept as they were.
 ---@field line integer            # Line of the file (1-based, counted from the start of the file).
 
 ---The check sum of what an entry says (time, type, reason, title, tags, note): 12 hex digits. Where it came from does
----not count, so an entry with the same text from another key has the same sum. A learning path counts only when there is one:
----the sum of every entry without is what it was before entries could name one.
+---not count, so an entry with the same text from another key has the same sum. A learning path, a project and the case
+---fields count only when there are some: the sum of every entry without is what it was before entries could name one.
 ---@param e table
 ---@return string
 function M.sum_of(e)
@@ -476,6 +510,13 @@ function M.sum_of(e)
   if e.path then
     -- no note can hold this byte (`M.validate`), so no note reads like a path
     parts[#parts + 1] = "\31path=" .. e.path
+  end
+  -- project and the case fields count only when there are some, each with its own byte, so that the sum of an entry
+  -- without them is what it was before entries could name one (an import's edit check stays stable)
+  for _, field in ipairs({ "project", "case_kind", "case_flow" }) do
+    if e[field] then
+      parts[#parts + 1] = "\31" .. field .. "=" .. e[field]
+    end
   end
   return fsio.sha256(table.concat(parts, "\n")):sub(1, 12)
 end
@@ -511,6 +552,15 @@ function M.entry_line(e)
   if e.path then
     attrs[#attrs + 1] = "path=" .. e.path
   end
+  if e.project then
+    attrs[#attrs + 1] = "project=" .. e.project
+  end
+  if e.case_kind then
+    attrs[#attrs + 1] = "case_kind=" .. e.case_kind
+  end
+  if e.case_flow then
+    attrs[#attrs + 1] = "case_flow=" .. e.case_flow
+  end
   vim.list_extend(attrs, e.extra or {})
   if #attrs > 0 then
     line = line .. " {" .. table.concat(attrs, " ") .. "}"
@@ -525,7 +575,15 @@ end
 
 local BAD_TIME = "the time is not HH:MM-HH:MM, HH:MM-, -HH:MM or all-day"
 
-local KNOWN_ATTRS = { source = true, key = true, certainty = true, sum = true }
+local KNOWN_ATTRS = {
+  source = true,
+  key = true,
+  certainty = true,
+  sum = true,
+  project = true,
+  case_kind = true,
+  case_flow = true,
+}
 
 ---Read one list line (without its note). A line that is no entry gives nil and why.
 ---@param line string
@@ -593,6 +651,12 @@ function M.parse_line(line)
         e.sum = v:lower()
       elseif k == "path" and not e.path and M.is_path_ref(v) then
         e.path = v
+      elseif k == "project" and M.is_project(v) then
+        e.project = v
+      elseif k == "case_kind" and M.is_case_kind(v) then
+        e.case_kind = v
+      elseif k == "case_flow" and M.is_case_flow(v) then
+        e.case_flow = v
       elseif not KNOWN_ATTRS[k] then
         e.extra = e.extra or {}
         e.extra[#e.extra + 1] = pair
@@ -947,6 +1011,9 @@ function M.validate(raw, opts)
     certainty = true,
     sum = true,
     path = true,
+    project = true,
+    case_kind = true,
+    case_flow = true,
     open = true,
     open_start = true,
     unknown_type = opts.unknown_type or opts.restore,
@@ -1114,6 +1181,24 @@ function M.validate(raw, opts)
       return nil, "path must be a learning path <area>/<slug>, or a point of it <area>/<slug>#<key>"
     end
     e.path = raw.path
+  end
+  if raw.project ~= nil and raw.project ~= vim.NIL then
+    if not M.is_project(raw.project) then
+      return nil, ("project holds letters, digits, _ . - only, at most %d"):format(M.MAX_PROJECT)
+    end
+    e.project = raw.project
+  end
+  if raw.case_kind ~= nil and raw.case_kind ~= vim.NIL then
+    if not M.is_case_kind(raw.case_kind) then
+      return nil, ("case_kind must be one of %s"):format(table.concat(M.CASE_KINDS, ", "))
+    end
+    e.case_kind = raw.case_kind
+  end
+  if raw.case_flow ~= nil and raw.case_flow ~= vim.NIL then
+    if not M.is_case_flow(raw.case_flow) then
+      return nil, ("case_flow must be one of %s"):format(table.concat(M.CASE_FLOWS, ", "))
+    end
+    e.case_flow = raw.case_flow
   end
   if raw.extra ~= nil then
     local fine, xerr = take_extra(e, raw.extra)

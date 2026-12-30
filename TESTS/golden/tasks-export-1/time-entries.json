@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:c64c9c3740076c5d",
+  "digest": "sha256:29d9d52912a1902f",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -17,6 +17,12 @@
       "end": "12:00",
       "minutes": 105,
       "start": "10:15"
+    },
+    {
+      "date": "2026-01-05",
+      "end": "13:00",
+      "minutes": 30,
+      "start": "12:30"
     }
   ],
   "generated_at": "2026-01-01T00:00:00Z",
@@ -30,7 +36,7 @@
       "day": "lib.nvim/2026-01-05",
       "edited": false,
       "end": "08:30",
-      "etag": "sha256:1879306d74f8228e",
+      "etag": "sha256:3d4841cea59a8748",
       "id": "lib.nvim/2026-01-05#1",
       "minutes": 30,
       "note": "late again",
@@ -49,7 +55,7 @@
       "day": "lib.nvim/2026-01-05",
       "edited": true,
       "end": "10:15",
-      "etag": "sha256:1879306d74f8228e",
+      "etag": "sha256:3d4841cea59a8748",
       "id": "lib.nvim/2026-01-05#2",
       "key": "pc1:1",
       "minutes": 75,
@@ -70,7 +76,7 @@
       "day": "lib.nvim/2026-01-05",
       "edited": false,
       "end": "12:30",
-      "etag": "sha256:1879306d74f8228e",
+      "etag": "sha256:3d4841cea59a8748",
       "id": "lib.nvim/2026-01-05#3",
       "key": "pc1:2",
       "minutes": 30,
@@ -79,6 +85,45 @@
       "tags": [],
       "title": "",
       "type": "break",
+      "tz": "Europe/Vienna"
+    },
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "case_flow": "fts",
+      "case_kind": "sap",
+      "counted": 60,
+      "date": "2026-01-05",
+      "day": "lib.nvim/2026-01-05",
+      "edited": false,
+      "end": "14:00",
+      "etag": "sha256:3d4841cea59a8748",
+      "id": "lib.nvim/2026-01-05#4",
+      "minutes": 60,
+      "project": "xdu-migration",
+      "start": "13:00",
+      "tags": [],
+      "title": "XDU standup",
+      "type": "online_meeting",
+      "tz": "Europe/Vienna"
+    },
+    {
+      "all_day": false,
+      "area": "lib.nvim",
+      "case_kind": "cs",
+      "counted": 30,
+      "date": "2026-01-05",
+      "day": "lib.nvim/2026-01-05",
+      "edited": false,
+      "end": "14:30",
+      "etag": "sha256:3d4841cea59a8748",
+      "id": "lib.nvim/2026-01-05#5",
+      "minutes": 30,
+      "project": "xdu-migration",
+      "start": "14:00",
+      "tags": [],
+      "title": "XDU test",
+      "type": "customer_call",
       "tz": "Europe/Vienna"
     },
     {
@@ -112,7 +157,7 @@
     "holiday",
     "comp_time"
   ],
-  "rev": "rev:1ca648",
+  "rev": "rev:7b1d6b",
   "schema": 1,
   "since": "2026-01-01",
   "sums": [
@@ -136,6 +181,20 @@
       "days": 0,
       "minutes": 30,
       "type": "break"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-05",
+      "days": 0,
+      "minutes": 60,
+      "type": "online_meeting"
+    },
+    {
+      "count": 1,
+      "date": "2026-01-05",
+      "days": 0,
+      "minutes": 30,
+      "type": "customer_call"
     },
     {
       "count": 1,
@@ -359,6 +418,18 @@
       "days": 0,
       "minutes": 30,
       "type": "break"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 30,
+      "type": "customer_call"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 60,
+      "type": "online_meeting"
     },
     {
       "count": 1,

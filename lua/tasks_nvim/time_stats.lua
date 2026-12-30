@@ -28,6 +28,8 @@
 ---     `reduces_target` in `time_types`) are in `by_type` as days (day-long) or minutes; `unpaid` is summed apart;
 ---   - the tags: one row per tag (an entry with two tags counts in both rows), the entries without a tag in one row
 ---     without `tag`;
+---   - the projects: one row per `project` (an entry without one is in no row), sorted by minutes; the cases: one row
+---     per `case_kind` and `case_flow` (an entry without a `case_kind` is in no row);
 ---   - the patterns: per ISO weekday (1 Monday .. 7 Sunday) and per quarter hour of the day (96 slots, an entry counts
 ---     in each slot with the minutes it covers there; `first`/`last`: the days whose first `work` begins or whose last
 ---     `work` ends in the slot).
@@ -222,6 +224,8 @@ end
 ---@field years table[]
 ---@field tags table[]
 ---@field tags_truncated? boolean
+---@field projects table[]        # One row per project (an entry without a project is in no row): minutes, days, count, by_type.
+---@field cases table[]           # One row per case kind and flow (`case_kind` + `case_flow`): minutes, days, count.
 ---@field weekdays table[]
 ---@field quarters table[]
 
@@ -338,6 +342,63 @@ function M.build(days, since, until_, types, book)
     end
     tag_add[k](e)
   end
+  -- the projects: one row per project (an entry without one is in no row), with the minutes per type as the tags have
+  local project_rows, project_add = {}, {}
+  local function add_project(e)
+    local p = e.project
+    if not p then
+      return
+    end
+    if not project_add[p] then
+      local by_type, add = sums(types)
+      local row = { project = p, minutes = 0, days = 0, count = 0, by_type = by_type }
+      project_add[p] = function(x)
+        add(x)
+        row.count = row.count + 1
+        if x.live then
+          row.open = true
+        end
+        if x.open_start then
+          row.open_start = true
+        end
+        if x.all_day then
+          row.days = row.days + 1
+        else
+          row.minutes = row.minutes + (x.counted or x.minutes)
+        end
+      end
+      project_rows[#project_rows + 1] = row
+    end
+    project_add[p](e)
+  end
+  -- the cases: one row per case kind and flow (an entry without a `case_kind` is in no row)
+  local case_rows, case_add = {}, {}
+  local function add_case(e)
+    if not e.case_kind then
+      return
+    end
+    local k = e.case_kind .. "\0" .. (e.case_flow or "")
+    if not case_add[k] then
+      local row =
+        { case_kind = e.case_kind, case_flow = e.case_flow, minutes = 0, days = 0, count = 0 }
+      case_add[k] = function(x)
+        row.count = row.count + 1
+        if x.live then
+          row.open = true
+        end
+        if x.open_start then
+          row.open_start = true
+        end
+        if x.all_day then
+          row.days = row.days + 1
+        else
+          row.minutes = row.minutes + (x.counted or x.minutes)
+        end
+      end
+      case_rows[#case_rows + 1] = row
+    end
+    case_add[k](e)
+  end
   for _, day in ipairs(days) do
     local d = day_add[day.date]
     if d and model.is_date(day.date) then
@@ -364,6 +425,8 @@ function M.build(days, since, until_, types, book)
             add_tag(tag, e)
           end
         end
+        add_project(e)
+        add_case(e)
         if e.all_day then
           d.row.all_day[#d.row.all_day + 1] = {
             id = day.id .. "#" .. e.n,
@@ -436,6 +499,25 @@ function M.build(days, since, until_, types, book)
     tag_rows[#tag_rows + 1] = untagged
   end
   out.tags = tag_rows
+  -- the projects: most minutes first, then most days, then by name
+  table.sort(project_rows, function(a, b)
+    if a.minutes ~= b.minutes then
+      return a.minutes > b.minutes
+    end
+    if a.days ~= b.days then
+      return a.days > b.days
+    end
+    return a.project < b.project
+  end)
+  out.projects = project_rows
+  -- the cases: by kind, then by flow (no flow last)
+  table.sort(case_rows, function(a, b)
+    if a.case_kind ~= b.case_kind then
+      return a.case_kind < b.case_kind
+    end
+    return (a.case_flow or "~") < (b.case_flow or "~")
+  end)
+  out.cases = case_rows
   return out
 end
 

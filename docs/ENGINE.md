@@ -850,7 +850,12 @@ A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
 - **the tags**: the `#words` at the end of the title (a `#` inside the title, `C#`, is text).
 - **the braces**: where an imported entry came from (`source`, `key`, `certainty`: `measured`, `likely`, `manual`)
   and `sum`, the check sum of what it said when it came. An entry whose text no longer has that sum was **changed by
-  hand**: an import leaves it as it is.
+  hand**: an import leaves it as it is. The braces also hold the worklog fields: `path` (the learning path or point),
+  `project` (a claim/slug, e.g. `project=xdu-migration`), `case_kind` (`sap` or `cs`) and `case_flow` (`handover` or
+  `fts`). They are optional and need no migration; `project` and the case fields count in `sum_of` only when an entry
+  names them, so the sum of every entry without them is what it was before. The project's known values are the
+  autocomplete source; the case fields are free-form engine fields that sit beside the tags `sap-<nr>`/`cs-<nr>`, and
+  `tasks.time_stats` sums the hours per `project` and per case kind and flow (`projects`, `cases`).
 
 The id of a day is `<area>/<date>`, of an entry `<area>/<date>#<n>`, `n` its place in the file. The engine writes the
 file in order (day-long first, then by beginning), so `n` moves when an entry is added before it: every change is made

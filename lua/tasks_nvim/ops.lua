@@ -5278,6 +5278,9 @@ local TIME_PATCH_KEYS = {
   "tags",
   "note",
   "path",
+  "project",
+  "case_kind",
+  "case_flow",
 }
 
 ---`time_set` { id, patch, if_match?, point?, path_if_match? }: change a calendar entry (`time_write.set`); an imported

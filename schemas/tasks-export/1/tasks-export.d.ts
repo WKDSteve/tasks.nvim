@@ -2724,6 +2724,14 @@ export type TimeStats = Head & {
    * More than 500 tags: the ones with the fewest minutes are left out (the row without a tag stays).
    */
   tags_truncated?: true;
+  /**
+   * The time per project over the window (capability `time_projects`): an entry without a project is in no row, most minutes first.
+   */
+  projects: TimeProjectRow[];
+  /**
+   * The time per case kind and flow over the window (capability `time_cases`): an entry without a `case_kind` is in no row.
+   */
+  cases: TimeCaseRow[];
   weekdays: {
     weekday: number;
     /**
@@ -5072,6 +5080,18 @@ export interface TimeEntryItem {
    */
   path?: string;
   /**
+   * The project/working area the entry belongs to (a claim/slug; capability `time_projects`). Its known values are the autocomplete source; the engine does not check it against a list.
+   */
+  project?: string;
+  /**
+   * The kind of case (capability `time_cases`): a SAP case or a Customer Support case. A free-form engine field that sits beside the tags `sap-<nr>`/`cs-<nr>`; how a vault maps it to its cases is the vault's affair, no customer data here.
+   */
+  case_kind?: "sap" | "cs";
+  /**
+   * The flow marker of a case entry (capability `time_cases`): a handover, or Follow the Sun.
+   */
+  case_flow?: "handover" | "fts";
+  /**
    * Imported and changed by hand since: an import leaves it as it is.
    */
   edited: boolean;
@@ -5196,6 +5216,39 @@ export interface TimeStatsPeriod {
     reason?: string;
     title: string;
   }[];
+}
+/**
+ * The time of one project over the window (capability `time_projects`): an entry without a project is in no row. Rows come most minutes first, then most days, then by name.
+ */
+export interface TimeProjectRow {
+  project: string;
+  minutes: number;
+  /**
+   * The day-long entries of the project.
+   */
+  days: number;
+  count: number;
+  open?: true;
+  open_start?: true;
+  /**
+   * The minutes per type within the project.
+   */
+  by_type: TimeStatsSum[];
+}
+/**
+ * The time of one case kind and flow over the window (capability `time_cases`): an entry without a `case_kind` is in no row. Rows come by kind, then by flow (no flow last).
+ */
+export interface TimeCaseRow {
+  case_kind: "sap" | "cs";
+  /**
+   * Absent when the entries of this kind name no flow.
+   */
+  case_flow?: "handover" | "fts";
+  minutes: number;
+  days: number;
+  count: number;
+  open?: true;
+  open_start?: true;
 }
 /**
  * The time of every entry of the window that names a learning path, also of the paths a truncated list leaves out.

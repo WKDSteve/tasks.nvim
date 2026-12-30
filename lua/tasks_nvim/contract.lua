@@ -239,6 +239,7 @@ M.CAPABILITIES = {
   "task_tree",
   "tick_step",
   "time_by_path",
+  "time_cases",
   "time_custom_types",
   "time_entries",
   "time_export_calendars",
@@ -251,6 +252,7 @@ M.CAPABILITIES = {
   "time_ops",
   "time_path",
   "time_point",
+  "time_projects",
   "time_read_ics",
   "time_restore",
   "time_stats",
@@ -5175,6 +5177,9 @@ function M.time_entries(params, opts)
           key = e.key,
           certainty = e.certainty,
           path = e.path,
+          project = e.project,
+          case_kind = e.case_kind,
+          case_flow = e.case_flow,
           edited = e.edited,
           tz = day.tz,
           etag = day.etag,
@@ -5370,6 +5375,28 @@ function M.time_stats(params, opts)
       })
     end, s.tags)
     doc.tags_truncated = s.tags_truncated
+    doc.projects = vim.tbl_map(function(r)
+      return json.object({
+        project = r.project,
+        minutes = r.minutes,
+        days = r.days,
+        count = r.count,
+        open = r.open,
+        open_start = r.open_start,
+        by_type = vim.tbl_map(time_sum, r.by_type),
+      })
+    end, s.projects)
+    doc.cases = vim.tbl_map(function(r)
+      return json.object({
+        case_kind = r.case_kind,
+        case_flow = r.case_flow,
+        minutes = r.minutes,
+        days = r.days,
+        count = r.count,
+        open = r.open,
+        open_start = r.open_start,
+      })
+    end, s.cases)
     doc.weekdays = vim.tbl_map(function(r)
       return json.object({
         weekday = r.weekday,

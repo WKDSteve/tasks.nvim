@@ -1655,6 +1655,9 @@
           "pattern": "^[^/#]+/[a-z0-9-]+(#[a-z0-9-]+)?$",
           "description": "The learning path the time was spent on, `<area>/<slug>`, or one point of it, `<area>/<slug>#<key>` (capability `time_path`). It may name a path that is gone: `check` says so."
         },
+        "project": { "type": "string", "pattern": "^[0-9A-Za-z_.-]+$", "description": "The project/working area the entry belongs to (a claim/slug; capability `time_projects`). Its known values are the autocomplete source; the engine does not check it against a list." },
+        "case_kind": { "enum": ["sap", "cs"], "description": "The kind of case (capability `time_cases`): a SAP case or a Customer Support case. A free-form engine field that sits beside the tags `sap-<nr>`/`cs-<nr>`; how a vault maps it to its cases is the vault's affair, no customer data here." },
+        "case_flow": { "enum": ["handover", "fts"], "description": "The flow marker of a case entry (capability `time_cases`): a handover, or Follow the Sun." },
         "edited": { "type": "boolean", "description": "Imported and changed by hand since: an import leaves it as it is." },
         "tz": { "type": "string", "description": "The zone of the day file, when it names one." },
         "etag": { "$ref": "#/$defs/Etag" }
@@ -1672,6 +1675,36 @@
         "count": { "type": "integer", "minimum": 0 },
         "open": { "const": true, "description": "An open entry of today counts in here, with its minutes up to now: they grow until it has its end." },
         "open_start": { "const": true, "description": "An entry with an open beginning is in here, of any day: its length is not known and missing in the minutes (capability `time_open_start`)." }
+      },
+      "additionalProperties": false
+    },
+    "TimeProjectRow": {
+      "description": "The time of one project over the window (capability `time_projects`): an entry without a project is in no row. Rows come most minutes first, then most days, then by name.",
+      "type": "object",
+      "required": ["project", "minutes", "days", "count", "by_type"],
+      "properties": {
+        "project": { "type": "string", "pattern": "^[0-9A-Za-z_.-]+$" },
+        "minutes": { "type": "integer", "minimum": 0 },
+        "days": { "type": "integer", "minimum": 0, "description": "The day-long entries of the project." },
+        "count": { "type": "integer", "minimum": 0 },
+        "open": { "const": true },
+        "open_start": { "const": true },
+        "by_type": { "type": "array", "items": { "$ref": "#/$defs/TimeStatsSum" }, "description": "The minutes per type within the project." }
+      },
+      "additionalProperties": false
+    },
+    "TimeCaseRow": {
+      "description": "The time of one case kind and flow over the window (capability `time_cases`): an entry without a `case_kind` is in no row. Rows come by kind, then by flow (no flow last).",
+      "type": "object",
+      "required": ["case_kind", "minutes", "days", "count"],
+      "properties": {
+        "case_kind": { "enum": ["sap", "cs"] },
+        "case_flow": { "enum": ["handover", "fts"], "description": "Absent when the entries of this kind name no flow." },
+        "minutes": { "type": "integer", "minimum": 0 },
+        "days": { "type": "integer", "minimum": 0 },
+        "count": { "type": "integer", "minimum": 0 },
+        "open": { "const": true },
+        "open_start": { "const": true }
       },
       "additionalProperties": false
     },
@@ -1961,7 +1994,7 @@
       "description": "tasks.time_stats: the figures of the calendar entries that are no meetings of a window of days (at most 400): the sums per day, ISO week, month and year by type (`days`, `weeks`, `months`, `years`: the series for a heatmap and a trend), per tag (`tags`, the entries without a tag in the last row, which has no `tag`; an entry with two tags counts in both), per ISO weekday (`weekdays`, 1 Monday .. 7 Sunday) and per quarter hour of the day (`quarters`, 96 slots, `first`/`last`: the days whose first `work` begins or whose last `work` ends there). The times are the wall times of the day files as written; `zones` names the zones the window's days give. A day file with a line the engine cannot read counts with the entries it could read and is named in `problems`. Capability `time_stats`.",
       "allOf": [{ "$ref": "#/$defs/Head" }],
       "type": "object",
-      "required": ["kind", "rev", "digest", "since", "until", "types", "time_types", "time_categories", "reasons", "zones", "totals", "days", "weeks", "months", "years", "tags", "weekdays", "quarters", "problems", "incomplete"],
+      "required": ["kind", "rev", "digest", "since", "until", "types", "time_types", "time_categories", "reasons", "zones", "totals", "days", "weeks", "months", "years", "tags", "projects", "cases", "weekdays", "quarters", "problems", "incomplete"],
       "properties": {
         "kind": { "const": "tasks.time_stats" },
         "rev": { "$ref": "#/$defs/Rev" },
@@ -1998,6 +2031,8 @@
           }
         },
         "tags_truncated": { "const": true, "description": "More than 500 tags: the ones with the fewest minutes are left out (the row without a tag stays)." },
+        "projects": { "type": "array", "items": { "$ref": "#/$defs/TimeProjectRow" }, "description": "The time per project over the window (capability `time_projects`): an entry without a project is in no row, most minutes first." },
+        "cases": { "type": "array", "items": { "$ref": "#/$defs/TimeCaseRow" }, "description": "The time per case kind and flow over the window (capability `time_cases`): an entry without a `case_kind` is in no row." },
         "weekdays": {
           "type": "array",
           "items": {

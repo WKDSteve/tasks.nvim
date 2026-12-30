@@ -20,6 +20,7 @@
       "minutes": 0
     }
   ],
+  "cases": [],
   "days": [
     {
       "all_day": [],
@@ -110,7 +111,7 @@
       "work": 30
     }
   ],
-  "digest": "sha256:0ebce294121546fd",
+  "digest": "sha256:1b105b5d4e2a6f92",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -169,6 +170,7 @@
   "open_start": true,
   "plugin": "tasks.nvim",
   "problems": [],
+  "projects": [],
   "quarters": [
     {
       "by_type": [],

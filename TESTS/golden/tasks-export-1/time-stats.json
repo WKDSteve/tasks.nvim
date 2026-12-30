@@ -2,9 +2,9 @@
   "by_category": [
     {
       "category": "work_time",
-      "count": 1,
+      "count": 3,
       "days": 0,
-      "minutes": 75
+      "minutes": 165
     },
     {
       "category": "break",
@@ -17,6 +17,21 @@
       "count": 1,
       "days": 1,
       "minutes": 0
+    }
+  ],
+  "cases": [
+    {
+      "case_kind": "cs",
+      "count": 1,
+      "days": 0,
+      "minutes": 30
+    },
+    {
+      "case_flow": "fts",
+      "case_kind": "sap",
+      "count": 1,
+      "days": 0,
+      "minutes": 60
     }
   ],
   "days": [
@@ -54,9 +69,9 @@
       "by_category": [
         {
           "category": "work_time",
-          "count": 1,
+          "count": 3,
           "days": 0,
-          "minutes": 75
+          "minutes": 165
         },
         {
           "category": "break",
@@ -82,6 +97,18 @@
           "count": 1,
           "days": 0,
           "minutes": 30,
+          "type": "customer_call"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "online_meeting"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 30,
           "type": "break"
         },
         {
@@ -94,10 +121,10 @@
       "dates": 1,
       "first": "09:00",
       "from": "2026-01-05",
-      "last": "12:30",
+      "last": "14:30",
       "period": "2026-01-05",
       "to": "2026-01-05",
-      "work": 105
+      "work": 195
     },
     {
       "all_day": [
@@ -174,7 +201,7 @@
       "work": 0
     }
   ],
-  "digest": "sha256:59d21e1a364d94d9",
+  "digest": "sha256:ced9221cd9c08a2e",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -188,9 +215,9 @@
       "by_category": [
         {
           "category": "work_time",
-          "count": 1,
+          "count": 3,
           "days": 0,
-          "minutes": 75
+          "minutes": 165
         },
         {
           "category": "break",
@@ -211,6 +238,18 @@
           "days": 0,
           "minutes": 75,
           "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 30,
+          "type": "customer_call"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "online_meeting"
         },
         {
           "count": 1,
@@ -237,7 +276,7 @@
       "partial": true,
       "period": "2026-01",
       "to": "2026-01-07",
-      "work": 105
+      "work": 195
     }
   ],
   "plugin": "tasks.nvim",
@@ -247,6 +286,28 @@
       "file": "lib.nvim/TIME/2026-01-06.md",
       "id": "lib.nvim/2026-01-06",
       "msg": "line 6: the time is not HH:MM-HH:MM, HH:MM-, -HH:MM or all-day"
+    }
+  ],
+  "projects": [
+    {
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 30,
+          "type": "customer_call"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "online_meeting"
+        }
+      ],
+      "count": 2,
+      "days": 0,
+      "minutes": 90,
+      "project": "xdu-migration"
     }
   ],
   "quarters": [
@@ -659,7 +720,7 @@
         }
       ],
       "first": 0,
-      "last": 1,
+      "last": 0,
       "slot": 49,
       "start": "12:15"
     },
@@ -678,44 +739,86 @@
       "start": "12:45"
     },
     {
-      "by_type": [],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "online_meeting"
+        }
+      ],
       "first": 0,
       "last": 0,
       "slot": 52,
       "start": "13:00"
     },
     {
-      "by_type": [],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "online_meeting"
+        }
+      ],
       "first": 0,
       "last": 0,
       "slot": 53,
       "start": "13:15"
     },
     {
-      "by_type": [],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "online_meeting"
+        }
+      ],
       "first": 0,
       "last": 0,
       "slot": 54,
       "start": "13:30"
     },
     {
-      "by_type": [],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "online_meeting"
+        }
+      ],
       "first": 0,
       "last": 0,
       "slot": 55,
       "start": "13:45"
     },
     {
-      "by_type": [],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "customer_call"
+        }
+      ],
       "first": 0,
       "last": 0,
       "slot": 56,
       "start": "14:00"
     },
     {
-      "by_type": [],
+      "by_type": [
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 15,
+          "type": "customer_call"
+        }
+      ],
       "first": 0,
-      "last": 0,
+      "last": 1,
       "slot": 57,
       "start": "14:15"
     },
@@ -992,7 +1095,7 @@
     "holiday",
     "comp_time"
   ],
-  "rev": "rev:1ca648",
+  "rev": "rev:7b1d6b",
   "schema": 1,
   "since": "2026-01-04",
   "tags": [
@@ -1016,6 +1119,18 @@
           "count": 1,
           "days": 0,
           "minutes": 30,
+          "type": "customer_call"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "online_meeting"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 30,
           "type": "break"
         },
         {
@@ -1032,9 +1147,9 @@
           "type": "travel"
         }
       ],
-      "count": 3,
+      "count": 5,
       "days": 1,
-      "minutes": 60
+      "minutes": 150
     }
   ],
   "time_categories": [
@@ -1250,6 +1365,18 @@
       "count": 1,
       "days": 0,
       "minutes": 30,
+      "type": "customer_call"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 60,
+      "type": "online_meeting"
+    },
+    {
+      "count": 1,
+      "days": 0,
+      "minutes": 30,
       "type": "break"
     },
     {
@@ -1303,6 +1430,18 @@
           "count": 1,
           "days": 0,
           "minutes": 30,
+          "type": "customer_call"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "online_meeting"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 30,
           "type": "break"
         },
         {
@@ -1314,7 +1453,7 @@
       ],
       "dates": 1,
       "weekday": 1,
-      "work": 105,
+      "work": 195,
       "worked": 1
     },
     {
@@ -1402,9 +1541,9 @@
       "by_category": [
         {
           "category": "work_time",
-          "count": 1,
+          "count": 3,
           "days": 0,
-          "minutes": 75
+          "minutes": 165
         },
         {
           "category": "break",
@@ -1425,6 +1564,18 @@
           "days": 0,
           "minutes": 75,
           "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 30,
+          "type": "customer_call"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "online_meeting"
         },
         {
           "count": 1,
@@ -1451,7 +1602,7 @@
       "partial": true,
       "period": "2026-W02",
       "to": "2026-01-07",
-      "work": 105
+      "work": 195
     }
   ],
   "years": [
@@ -1459,9 +1610,9 @@
       "by_category": [
         {
           "category": "work_time",
-          "count": 1,
+          "count": 3,
           "days": 0,
-          "minutes": 75
+          "minutes": 165
         },
         {
           "category": "break",
@@ -1482,6 +1633,18 @@
           "days": 0,
           "minutes": 75,
           "type": "work"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 30,
+          "type": "customer_call"
+        },
+        {
+          "count": 1,
+          "days": 0,
+          "minutes": 60,
+          "type": "online_meeting"
         },
         {
           "count": 1,
@@ -1508,7 +1671,7 @@
       "partial": true,
       "period": "2026",
       "to": "2026-01-07",
-      "work": 105
+      "work": 195
     }
   ],
   "zones": [

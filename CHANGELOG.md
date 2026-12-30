@@ -21,6 +21,15 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Worklog fields on a calendar entry: `project` (a claim/slug, e.g. `xdu-migration`), `case_kind` (`sap` | `cs`) and
+  `case_flow` (`handover` | `fts`). They ride in the braces of the day line (`{project=… case_kind=… case_flow=…}`),
+  are optional and need no migration, and are written and read by `time_add`/`time_set` (`--project`, `--case-kind`,
+  `--case-flow`; an empty value clears one). `project` and the case fields count in an entry's check sum only when it
+  names them, so the sum of every entry without them is unchanged. `tasks.time_entries` carries the three fields per
+  item; `tasks.time_stats` gains `projects` (the hours per project, most minutes first, with the minutes per type) and
+  `cases` (the hours per case kind and flow). `tasks time summary [--month=YYYY-MM] [--by=project|case]` sums the hours
+  per project or case for a window (and `time stats` lists the projects and cases too). Capabilities `time_projects`
+  and `time_cases`. Specs `tasks_time_worklog_spec`, golden `time-entries`/`time-stats`.
 - How a plan grew, day by day: `tasks.plan_history` gives its tasks and the finished ones for every day on which a figure
   changed, for an open or a finished plan (capability and method `plan_history`). The day a task joined on comes from the
   history of the vault, without one from `created`; `basis` says which. Spec `tasks_plan_stats_spec`.

@@ -138,6 +138,11 @@ mutate("an included project without its kind", "snapshot-project-includes", (d) 
 mutate("sums of an overview without paths_done", "snapshot-project-includes", (d) => delete overview(d).with_included.paths_done);
 mutate("a grouping field nobody defined", "groupings-touches", (d) => (d.fields[0].field = "touched"));
 mutate("study time that calls itself work", "time-study", (d) => (d.calendar = "work"));
+mutate("a case kind nobody defined", "time-entries", (d) => (d.items.find((e) => e.case_kind).case_kind = "jira"));
+mutate("a case flow nobody defined", "time-entries", (d) => (d.items.find((e) => e.case_flow).case_flow = "weekly"));
+mutate("a project with a blank", "time-entries", (d) => (d.items.find((e) => e.project).project = "two words"));
+mutate("a case row kind nobody defined", "time-stats", (d) => (d.cases[0].case_kind = "jira"));
+mutate("a project row with a field nobody defined", "time-stats", (d) => (d.projects[0].surprise = 1));
 mutate("a study entry with an id of another folder", "time-study", (d) => (d.items[0].id = "lib.nvim/TIME/2026-01-05#1"));
 mutate("time per path without the study time", "time-by-path", (d) => delete d.paths[0].study);
 mutate("time per path of a point as a path", "time-by-path", (d) => (d.paths[0].id = "lib.nvim/rust#ownership"));
