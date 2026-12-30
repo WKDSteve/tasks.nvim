@@ -178,4 +178,15 @@ return function(H)
   local miss = run({ op = "time_detach", id = added.id, name = "nope.png" })
   eq(miss.ok, false, "detaching a missing asset is refused")
   eq(miss.error.code, "not_found")
+
+  -- a detach name with a path step is refused up front, in a dry run too: no existence probe of a path with `..`
+  local trav = run({ op = "time_detach", id = added.id, name = "../../secret.png" })
+  eq(trav.ok, false, "a traversal name is refused")
+  eq(trav.error.code, "invalid_argument", "a traversal name is an invalid argument, not not_found")
+  local trav_dry = ops_mod.run(
+    { ops = { { op = "time_detach", id = added.id, name = "../../secret.png" } }, dry_run = true },
+    { root = root, today = F.TODAY }
+  ).results[1]
+  eq(trav_dry.ok, false, "a traversal name is refused in a dry run too")
+  eq(trav_dry.error.code, "invalid_argument", "the dry run does not probe a `..` path")
 end

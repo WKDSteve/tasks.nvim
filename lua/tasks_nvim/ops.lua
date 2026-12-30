@@ -5635,6 +5635,13 @@ local function do_time_detach(op, ctx)
     return refuse("invalid_argument", "time_detach needs id and name")
   end
   local kind = op.kind or "screenshot"
+  local assets = require("tasks_nvim.time_assets")
+  if not assets.is_name(op.name) then
+    return refuse(
+      "invalid_argument",
+      "time_detach: name must be a plain file name with an extension"
+    )
+  end
   local te = require("tasks_nvim.time_entries")
   local area, date, n, calendar = te.parse_id(op.id)
   if not area or not n then
@@ -5654,7 +5661,6 @@ local function do_time_detach(op, ctx)
     return refuse("not_found", "time_detach: the entry has no attachments")
   end
   if ctx.dry then
-    local assets = require("tasks_nvim.time_assets")
     local dir = select(1, assets.entry_dir(ctx.root, area, calendar, old.aid, kind))
     local there = dir and require("tasks_nvim.fsio").is_file(dir .. "/" .. op.name)
     if not there then
