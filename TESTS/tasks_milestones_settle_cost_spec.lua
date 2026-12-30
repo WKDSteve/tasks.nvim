@@ -1,5 +1,6 @@
--- TESTS/tasks_milestones_settle_cost_spec.lua -- `milestones.settle` lists a Backlog folder once, however many finished
--- members the milestones have, and still judges by what is on the disk: a second call sees what changed in between.
+-- TESTS/tasks_milestones_settle_cost_spec.lua -- `milestones.settle` and the document `tasks.milestones` list a Backlog
+-- folder once, however many finished members the milestones have, and still judge by what is on the disk: a second call
+-- sees what changed in between. The document reads all tasks only for a member that counts them (a plan, a project).
 
 ---@diagnostic disable: need-check-nil
 
@@ -48,8 +49,7 @@ return function(H)
   local ran, failure = pcall(function()
     local res, times = settle({ dry_run = true })
     eq(res.reached, { "a/eins" })
-    -- once for the ids of what is finished, once for the files by name
-    H.ok(times <= 2, ("the folder is listed %d times for %d members"):format(times, MEMBERS))
+    eq(times, 1, ("the folder is listed %d times for %d members"):format(times, MEMBERS))
 
     eq(settle().reached, { "a/eins" })
     vim.uv.fs_rename(
@@ -62,6 +62,46 @@ return function(H)
       root .. "/a/ROADMAP/tasks/offen.md"
     )
     eq(settle().reopened, { "a/zwei" }, "and what was opened again")
+
+    local contract = require("tasks_nvim.contract")
+    local backlog, tasks = "/a/Backlog/TASKS", "/a/ROADMAP/tasks"
+    local function document()
+      listed = {}
+      local doc = assert(contract.milestones({}, { root = root, today = "2026-01-02" }))
+      local progress = {}
+      for _, m in ipairs(doc.items) do
+        progress[m.slug] = { m.progress.done, m.progress.total }
+      end
+      return progress,
+        function(folder)
+          return listed[vim.fs.normalize(root) .. folder] or 0
+        end
+    end
+    local progress, count = document()
+    eq(progress, { eins = { MEMBERS, MEMBERS }, zwei = { MEMBERS, MEMBERS + 1 } })
+    eq(count(backlog), 1, "the document lists the Backlog once")
+    eq(count(tasks), 0, "members that are tasks need no list of all tasks")
+
+    -- a plan counts its tasks, a project those of its plans: the open and the finished ones are read for them
+    H.write(root .. "/a/ROADMAP/projects/pro.md", "---\ntitle: Pro\nstatus: doing\n---\n")
+    H.write(
+      root .. "/a/ROADMAP/plans/plan.md",
+      "---\ntitle: Plan\nstatus: doing\nproject: a/pro\n---\n"
+    )
+    H.write(
+      root .. "/a/ROADMAP/tasks/im-plan.md",
+      "---\ntitle: Im Plan\nstatus: open\nplan: a/plan\n---\n"
+    )
+    H.write(
+      root .. "/a/Backlog/TASKS/2026-01-01_im-plan-fertig.md",
+      "---\ntitle: Fertig im Plan\nstatus: done\nplan: a/plan\n---\n"
+    )
+    milestone("drei", { "a/plan" })
+    milestone("vier", { "a/pro" })
+    progress, count = document()
+    eq(progress.drei, { 1, 2 }, "the plan counts its open and its finished task")
+    eq(progress.vier, { 1, 2 }, "the project counts the tasks of its plan")
+    eq(count(tasks), 1, "all tasks are read once for both")
   end)
   collect.files = real
   assert(ran, failure)

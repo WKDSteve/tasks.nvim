@@ -123,6 +123,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Changed
 
+- `tasks.milestones` takes about half the time in a large vault, with the same answer: the Backlog is listed once instead
+  of twice, and all tasks are read only when a milestone names a plan or a project. Spec
+  `tasks_milestones_settle_cost_spec`.
 - The tree badges open an index file only when it changed since the last read, and listing the areas of a vault no
   longer asks twice about what the directory listing already named.
 - `check` (and so the vault gate) parses the tree of a learning path once per body instead of once for every time it asks

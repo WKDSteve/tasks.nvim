@@ -429,20 +429,38 @@ end
 ---@field plans Tasks.PlanFile[]     # Every open plan file.
 ---@field finished Tasks.Task[]      # Every finished item of the Backlogs.
 
----What the tasks of the vault and the Backlogs are, for the progress of plans and projects (read once per document).
+---What the tasks of the vault and the Backlogs are, for the progress of plans and projects. Each field is read when it is
+---first asked for, and then kept: milestones that name only tasks, paths and meetings need none of them (`units`).
 ---@param root string
 ---@return Tasks.MilestoneCounts
 function M.counts(root)
-  local scan = require("tasks_nvim.scan")
-  local open = {}
-  for _, a in ipairs(vault.areas(root)) do
-    vim.list_extend(open, scan.area(a.name, { root = root }) or {})
-  end
-  return {
-    open = open,
-    plans = require("tasks_nvim.plans").all({ root = root }) or {},
-    finished = require("tasks_nvim.projects").finished_items({ root = root }),
+  local read = {
+    open = function()
+      local scan = require("tasks_nvim.scan")
+      local open = {}
+      for _, a in ipairs(vault.areas(root)) do
+        vim.list_extend(open, scan.area(a.name, { root = root }) or {})
+      end
+      return open
+    end,
+    plans = function()
+      return require("tasks_nvim.plans").all({ root = root }) or {}
+    end,
+    finished = function()
+      return require("tasks_nvim.projects").finished_items({ root = root })
+    end,
   }
+  return setmetatable({}, {
+    __index = function(t, field)
+      local get = read[field]
+      if not get then
+        return nil
+      end
+      local value = get()
+      rawset(t, field, value)
+      return value
+    end,
+  }) --[[@as Tasks.MilestoneCounts]]
 end
 
 ---What one member adds to the progress: a plan or project counts its tasks (open and finished; one without any counts

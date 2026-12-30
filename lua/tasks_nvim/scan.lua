@@ -334,6 +334,29 @@ function M.backlog_slugs(area, opts)
   return slugs, nil
 end
 
+---The entries of a Backlog bucket `dir` by slug, each slug's in path order. In a read scope the folder is listed once,
+---for the ids of what is finished (`finished_lookup`) and the files of one (`find_done`) alike: the gate and the
+---milestones resolve hundreds of finished ids, each listing the whole Backlog again otherwise.
+---@param dir string
+---@param opts Tasks.ScanOpts
+---@param root string
+---@return table<string, { path: string, folder: boolean, nested: boolean }[]>
+local function backlog_by_slug(dir, opts, root)
+  local function by_slug()
+    local index = {}
+    for _, entry in ipairs(classify(dir, (markdown_files(dir, opts, root)))) do
+      local s = model.slug_of(entry.path, "backlog")
+      index[s] = index[s] or {}
+      table.insert(index[s], entry)
+    end
+    return index
+  end
+  if opts.ttl_seconds or not fsio.in_scope() then
+    return by_slug()
+  end
+  return fsio.scope_memo("backlog-slugs:" .. dir, by_slug)
+end
+
 ---A finished-id lookup (`function(id): boolean`, the same answer as `find_done(id) ~= nil`) that lists each area's
 ---Backlog ONCE. `find_done` walks, sorts and classifies both buckets of the area for every single id; a pass that asks
 ---for hundreds of blockers (`check`, `plan`, `next`, `list --ready`) paid that for each of them.
@@ -360,8 +383,8 @@ function M.finished_lookup(opts)
         found = {}
         for _, bucket in ipairs({ "FEATURES", "TASKS" }) do
           local dir = vault.backlog_dir(root, area, bucket)
-          for _, entry in ipairs(classify(dir, markdown_files(dir, opts, root))) do
-            found[model.slug_of(entry.path, "backlog")] = true
+          for name in pairs(backlog_by_slug(dir, opts, root)) do
+            found[name] = true
           end
         end
       end
@@ -564,29 +587,6 @@ function M.backlog_reminders(opts)
   return linked(out, root, opts), nil, errors
 end
 
----The entries of a Backlog bucket `dir` whose slug is `slug`, in path order. In a read scope the folder is listed once
----and indexed by slug (the gate resolves hundreds of finished ids, each listing the whole Backlog again otherwise).
----@param dir string
----@param slug string
----@param opts Tasks.ScanOpts
----@param root string
----@return { path: string, folder: boolean, nested: boolean }[]
-local function backlog_entries_of(dir, slug, opts, root)
-  local function by_slug()
-    local index = {}
-    for _, entry in ipairs(classify(dir, markdown_files(dir, opts, root))) do
-      local s = model.slug_of(entry.path, "backlog")
-      index[s] = index[s] or {}
-      table.insert(index[s], entry)
-    end
-    return index
-  end
-  if opts.ttl_seconds or not fsio.in_scope() then
-    return by_slug()[slug] or {}
-  end
-  return fsio.scope_memo("backlog-slugs:" .. dir, by_slug)[slug] or {}
-end
-
 ---The day a file was finished: the date its name starts with, or that of its folder (a folder task whose file was not
 ---renamed). An undated one (made by hand) is `""` and counts as the oldest.
 ---@param path string
@@ -624,7 +624,7 @@ function M.find_done(id, opts)
   local last
   for _, bucket in ipairs({ "FEATURES", "TASKS" }) do
     local dir = vault.backlog_dir(root, area, bucket)
-    for _, entry in ipairs(backlog_entries_of(dir, slug, opts or {}, root)) do
+    for _, entry in ipairs(backlog_by_slug(dir, opts or {}, root)[slug] or {}) do
       if not last or newer(entry, last) then
         last = entry
       end
@@ -658,7 +658,7 @@ function M.find_done_all(id, opts)
   local found = {}
   for _, bucket in ipairs({ "FEATURES", "TASKS" }) do
     local dir = vault.backlog_dir(root, area, bucket)
-    for _, entry in ipairs(backlog_entries_of(dir, slug, opts or {}, root)) do
+    for _, entry in ipairs(backlog_by_slug(dir, opts or {}, root)[slug] or {}) do
       found[#found + 1] = model.from_file(entry.path, {
         area = area,
         location = "backlog",
