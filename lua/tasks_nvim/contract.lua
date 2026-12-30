@@ -194,6 +194,7 @@ M.CAPABILITIES = {
   "plan_close",
   "plan_compare",
   "plan_for",
+  "plan_history",
   "plan_links",
   "plan_milestone",
   "plan_new",
@@ -2473,6 +2474,52 @@ function M.plan_compare(params, opts)
   end, rows)
   doc.incomplete = view.errors
   return seal(doc, rev_of(view, entries)), nil
+end
+
+---How a plan grew (`tasks_nvim.plan_history`), open or finished: a point per day on which a task joined it or was
+---finished, oldest first. The day a task joined on comes from the history of the vault's repository; without one it is
+---the `created` of the file (`basis`, and `unavailable` says why). Lies outside the revision, as `tasks.activity` does.
+---@param params? { id?: string }
+---@param opts? { root?: string, today?: string }
+---@return table|nil doc
+---@return Tasks.ContractError|string|nil err
+function M.plan_history(params, opts)
+  params = params or {}
+  opts = opts or {}
+  local function bad(code, message)
+    return nil, { code = code, message = message, retryable = false }
+  end
+  if type(params.id) ~= "string" or params.id == "" then
+    return bad("invalid_argument", "plan_history needs the parameter id")
+  end
+  if opts.today ~= nil and not model.is_date(opts.today) then
+    return bad("invalid_argument", "today must be YYYY-MM-DD")
+  end
+  local root, rerr = vault.root(opts)
+  if not root then
+    return nil, rerr
+  end
+  return fsio.read_scope(function()
+    local res, err =
+      require("tasks_nvim.plan_history").series(params.id, { root = root, today = opts.today })
+    if not res then
+      return bad("not_found", redact(root, cut_text(tostring(err), 200)))
+    end
+    local doc = M.head("tasks.plan_history", root)
+    doc.id = res.id
+    doc.title = res.title
+    doc.finished = res.finished
+    doc.start = res.start
+    doc.closed = res.closed
+    doc.basis = res.basis
+    doc.unavailable = res.unavailable
+    doc.undated = res.undated
+    doc.points = json.memo(vim.tbl_map(json.object, res.points))
+    doc.incomplete = vim.tbl_map(function(e)
+      return redact(root, tostring(e))
+    end, res.errors)
+    return seal(doc, nil), nil
+  end)
 end
 
 ---The most tasks one `plan_for` document names (the rest is counted in `total` and `truncated` says so).

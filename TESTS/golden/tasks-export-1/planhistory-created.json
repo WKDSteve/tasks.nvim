@@ -1,0 +1,35 @@
+{
+  "basis": "created",
+  "digest": "sha256:7ac3cd81150cc7b4",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "finished": false,
+  "generated_at": "2026-01-01T00:00:00Z",
+  "id": "lib.nvim/the-plan",
+  "incomplete": [],
+  "kind": "tasks.plan_history",
+  "plugin": "tasks.nvim",
+  "points": [
+    {
+      "day": "2026-01-01",
+      "done": 1,
+      "total": 3
+    },
+    {
+      "day": "2026-01-02",
+      "done": 1,
+      "total": 3
+    }
+  ],
+  "schema": 1,
+  "start": "2026-01-01",
+  "title": "The plan",
+  "unavailable": "no_repository",
+  "undated": 0,
+  "vault": {
+    "id": "vault"
+  }
+}

@@ -97,13 +97,18 @@ return function(H)
   local plan_file = root .. "/lib.nvim/ROADMAP/plans/way.md"
   H.write(plan_file, "---\ntitle: Way\nstatus: active\nphase_order: [one]\n---\n")
   R.git(root, { "add", "." })
+  H.write(
+    root .. "/lib.nvim/ROADMAP/tasks/on-the-way.md",
+    "---\ntitle: On the way\nstatus: open\nplan: lib.nvim/way\ncreated: 2026-01-01\n---\n"
+  )
+  R.git(root, { "add", "." })
   R.git(root, { "commit", "-q", "-m", "a plan" })
   local function history()
     return assert(require("tasks_nvim.plan_history").of("lib.nvim/way", { root = root }))
   end
   local whole = history()
   ok(whole.history and whole.start, "plan_history: control, a git that ends has the days")
-  for _, word in ipairs({ "rev-parse", "log" }) do
+  for _, word in ipairs({ "rev-parse", "log", "cat-file" }) do
     local half = killed(history, word)
     eq(half.history, false, "plan_history: a killed git " .. word .. " has none")
     ok(half.why and half.why ~= "", "plan_history: and says why")

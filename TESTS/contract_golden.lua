@@ -177,6 +177,52 @@ local function history_of(root)
   commit(11, 14, 5, { ["lib.nvim/NOTES/session.md"] = "A note.\n" })
 end
 
+---A plan that grows over three commits: two tasks with it, one more later, one finished, one parked.
+---@param root string
+local function plan_history_of(root)
+  local tasks = "lib.nvim/ROADMAP/tasks/"
+  local function text(title, status, more)
+    return ("---\ntitle: %s\nstatus: %s\n%screated: 2025-12-01\n---\n"):format(
+      title,
+      status,
+      more or ""
+    )
+  end
+  local member = "plan: lib.nvim/grown\n"
+  local function commit(day, files)
+    for path, content in pairs(files) do
+      vim.fn.mkdir(vim.fs.dirname(root .. "/" .. path), "p")
+      local f = assert(io.open(root .. "/" .. path, "wb"))
+      f:write(content)
+      f:close()
+    end
+    local at = ("%d +0000"):format(os.time({ year = 2025, month = 12, day = day, hour = 12 }))
+    for _, args in ipairs({ { "add", "--", "lib.nvim" }, { "commit", "-q", "-m", "c" } }) do
+      local cmd = { "git", "-C", root, "-c", "user.name=t", "-c", "user.email=t@example.invalid" }
+      vim.list_extend(cmd, { "-c", "commit.gpgsign=false", "-c", "core.hooksPath=none" })
+      vim.list_extend(cmd, { "-c", "core.autocrlf=false", "-c", "core.safecrlf=false" })
+      local res = vim
+        .system(vim.list_extend(cmd, args), {
+          text = true,
+          env = { GIT_AUTHOR_DATE = at, GIT_COMMITTER_DATE = at },
+        })
+        :wait()
+      assert(res.code == 0, table.concat(args, " ") .. ": " .. (res.stderr or ""))
+    end
+  end
+  assert(vim.system({ "git", "init", "-q", root }):wait().code == 0, "git init")
+  commit(10, {
+    ["lib.nvim/ROADMAP/plans/grown.md"] = text("Grown", "doing"),
+    [tasks .. "grown-one.md"] = text("Grown one", "open", member),
+    [tasks .. "grown-two.md"] = text("Grown two", "parked", member),
+  })
+  commit(15, { [tasks .. "grown-three.md"] = text("Grown three", "open", member) })
+  assert(os.remove(root .. "/" .. tasks .. "grown-one.md"))
+  commit(20, {
+    ["lib.nvim/Backlog/TASKS/2025-12-20_grown-one.md"] = text("Grown one", "done", member),
+  })
+end
+
 ---@param root string
 local function write_recordings(root)
   local dir = root .. "/lib.nvim/ROADMAP/tasks/lesson"
@@ -2832,6 +2878,21 @@ G.cases = {
   },
   -- the open plans side by side: the plan of the fixture with a finished member, its pace over the last weeks
   { name = "plancompare", method = "plan_compare" },
+  -- how a plan grew (capability `plan_history`): from the commits, and from `created` where the vault has no repository
+  {
+    name = "planhistory",
+    method = "plan_history",
+    fresh = true,
+    request = function(root)
+      plan_history_of(root)
+      return '{"params":{"id":"lib.nvim/grown"}}'
+    end,
+  },
+  {
+    name = "planhistory-created",
+    method = "plan_history",
+    request = '{"params":{"id":"lib.nvim/the-plan"}}',
+  },
   { name = "planfor", method = "plan_for", request = '{"params":{"id":"cascade.nvim/iota"}}' },
   { name = "check", method = "check", request = '{"params":{"area":"lib.nvim"}}' },
   { name = "next", method = "next", request = '{"params":{"n":3}}' },

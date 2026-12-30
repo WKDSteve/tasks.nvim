@@ -899,6 +899,19 @@ return function(H)
   eq(compared.plans[1].tasks.open, 2, "the two open tasks of the plan")
   ok(vim.tbl_contains(call("hello").capabilities, "plan_compare"), "hello names the capability")
 
+  -- ── plan_history: how one plan grew, here without a repository ──
+  local grown = call("plan_history", { id = "lib.nvim/the-plan" }, { today = "2026-01-02" })
+  eq(
+    { grown.kind, grown.basis, grown.unavailable },
+    { "tasks.plan_history", "created", "no_repository" }
+  )
+  eq(grown.points[#grown.points].day, "2026-01-02", "an open plan reaches today")
+  local ghost, _, ghost_code = call("plan_history", { id = "lib.nvim/no-such-plan" })
+  eq({ ghost.kind, ghost_code }, { "tasks.error", "not_found" })
+  local _, _, no_id = call("plan_history", {})
+  eq(no_id, "invalid_argument")
+  golden("planhistory-created")
+
   -- ── plan_for: what a task needs, and what waits for it ──
   local needs = call("plan_for", { id = "cascade.nvim/iota" })
   eq(

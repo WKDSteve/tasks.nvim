@@ -65,6 +65,20 @@ return function(H)
   eq(bare.start, nil)
   eq(figures(bare.figures), { nil, nil, 1, 0, 0, 1 })
 
+  -- the series without a repository: from `created`, and why
+  local TODAY = "2026-03-25"
+  local function series(vault, today)
+    return assert(plan_history.series(PLAN, { root = vault or root, today = today or TODAY }))
+  end
+  local function points(s)
+    return vim.tbl_map(function(p)
+      return { p.day, p.total, p.done }
+    end, s.points)
+  end
+  local plain = series()
+  eq({ plain.basis, plain.unavailable, plain.undated }, { "created", "no_repository", 0 })
+  eq(plain.points[#plain.points], { day = TODAY, total = 1, done = 0 }, "the last point is today")
+
   -- ── the start: a task before the plan had a file, and two in the commits of its day ──
   git(root, { "init", "-q", "-b", "main" })
   git(root, { "config", "user.name", "t" })
@@ -111,6 +125,74 @@ return function(H)
     { "", 0, 1, 1, 0, 0, 1 },
   })
 
+  -- ── the series: a point per day on which something changed, and today ──
+  local grown = series()
+  eq({ grown.basis, grown.unavailable, grown.finished, grown.closed }, { "git", nil, false, nil })
+  eq(grown.start, "2026-03-05")
+  eq(points(grown), { { "2026-03-05", 3, 0 }, { "2026-03-09", 6, 1 }, { TODAY, 6, 1 } })
+  eq(
+    grown.points[1].total,
+    res.figures.at_start,
+    "the first day is what plan-stats calls the start"
+  )
+
+  -- parked: still a task of the plan; finished as not applicable: finished; without a day in its name: only counted
+  local kept = {}
+  local function add(rel, text)
+    put(rel, text)
+    kept[#kept + 1] = root .. "/" .. AREA .. "/" .. rel
+  end
+  local function member(status, more)
+    return ("---\ntitle: M\nstatus: %s\nplan: %s\n%screated: 2026-03-02\n---\n"):format(
+      status,
+      PLAN,
+      more or ""
+    )
+  end
+  add("ROADMAP/tasks/asleep.md", member("parked"))
+  add(
+    "Backlog/TASKS/2026-03-12_dropped.md",
+    member("done", "outcome: not-applicable\noutcome_reason: gone\n")
+  )
+  add("Backlog/TASKS/nameless.md", member("done"))
+  add("Backlog/TASKS/2026-04-30_ahead.md", member("done"))
+  add("Backlog/TASKS/2026-03-10_boxed/boxed.md", member("done"))
+  local mixed = series()
+  eq(mixed.undated, 1)
+  eq(points(mixed), { { "2026-03-05", 3, 0 }, { "2026-03-09", 6, 1 }, { TODAY, 11, 4 } })
+  -- the same from `created`: older than the plan is the start of the plan, a finish keeps its own day
+  local copy = H.tmpdir() .. "/copy"
+  vim.fn.mkdir(copy, "p")
+  vim.fn.system({ "git", "-C", root, "add", "-A" })
+  git(root, { "checkout-index", "-a", "--prefix=" .. copy .. "/" })
+  git(root, { "reset", "-q" })
+  H.write(
+    copy .. "/" .. AREA .. "/ROADMAP/plans/grow.md",
+    (plan_text:gsub("status: doing", "status: doing\ncreated: 2026-03-03"))
+  )
+  local files = series(copy)
+  eq({ files.basis, files.unavailable, files.start }, { "created", "no_repository", "2026-03-03" })
+  local last = files.points[#files.points]
+  eq({ last.day, last.total, last.done }, { TODAY, 11, 4 })
+  eq({ files.points[2].day, files.points[2].done }, { "2026-03-09", 1 })
+  eq({ files.points[3].day, files.points[3].done }, { "2026-03-10", 2 }, "the day of its folder")
+  local before
+  for _, p in ipairs(files.points) do
+    ok(p.done <= p.total, "never more finished than there are")
+    ok(not before or (p.day > before.day and p.total >= before.total and p.done >= before.done))
+    before = p
+  end
+  for _, path in ipairs(kept) do
+    vim.fn.delete(path)
+  end
+
+  -- many folders (the whole history is read) give what a few give
+  local few = plan_history.MAX_FOLDERS
+  plan_history.MAX_FOLDERS = 0
+  eq(series(), grown)
+  eq(assert(plan_history.of(PLAN, { root = root })), res)
+  plan_history.MAX_FOLDERS = few
+
   -- ── what no commit has yet came today ──
   task("five", PLAN, "ship")
   eq(figures(assert(plan_history.of(PLAN, { root = root })).figures), { 3, 4, 7, 1, 2, 4 })
@@ -144,10 +226,27 @@ return function(H)
   eq(done.start, "2026-03-05", "the day of its file while it was open")
   eq(done.stages, res.stages)
 
+  local over = series()
+  eq({ over.finished, over.closed }, { true, "2026-03-20" })
+  eq(
+    over.points[#over.points],
+    { day = "2026-03-20", total = 6, done = 1 },
+    "it ends where it ended"
+  )
+
   local shallow = H.tmpdir() .. "/shallow"
   git(root, { "clone", "-q", "--depth=1", "file://" .. root, shallow })
   local cut = assert(plan_history.of(PLAN, { root = shallow }))
   eq(cut.history, false)
   ok(cut.why:find("shallow", 1, true), cut.why)
+  eq({ series(shallow).basis, series(shallow).unavailable }, { "created", "shallow" })
   has(run({ "plan-stats", PLAN }).out, "finished")
+
+  -- a file with the line ends of Windows, before others: its bytes are counted as git counts them
+  put("ROADMAP/tasks/aa-windows.md", (member("open"):gsub("\n", "\r\n")))
+  put("ROADMAP/tasks/zz-after.md", member("open"))
+  commit("2026-03-22")
+  local ends = series()
+  eq(ends.basis, "git")
+  eq(ends.points[#ends.points], { day = "2026-03-22", total = 8, done = 1 })
 end

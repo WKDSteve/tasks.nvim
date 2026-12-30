@@ -152,6 +152,12 @@ local methods = {
       return contract.plan_compare(params, opts)
     end,
   },
+  plan_history = {
+    params = { id = "string" },
+    run = function(params, opts)
+      return contract.plan_history(params, opts)
+    end,
+  },
   plan_for = {
     params = { id = "string", direction = "string" },
     run = function(params, opts)

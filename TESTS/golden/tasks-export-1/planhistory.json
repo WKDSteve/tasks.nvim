@@ -1,0 +1,44 @@
+{
+  "basis": "git",
+  "digest": "sha256:390780a9eec2c6bb",
+  "engine": {
+    "git": "0000000",
+    "nvim": "0.0.0",
+    "version": "0.1.0-test"
+  },
+  "finished": false,
+  "generated_at": "2026-01-01T00:00:00Z",
+  "id": "lib.nvim/grown",
+  "incomplete": [],
+  "kind": "tasks.plan_history",
+  "plugin": "tasks.nvim",
+  "points": [
+    {
+      "day": "2025-12-10",
+      "done": 0,
+      "total": 2
+    },
+    {
+      "day": "2025-12-15",
+      "done": 0,
+      "total": 3
+    },
+    {
+      "day": "2025-12-20",
+      "done": 1,
+      "total": 3
+    },
+    {
+      "day": "2026-01-02",
+      "done": 1,
+      "total": 3
+    }
+  ],
+  "schema": 1,
+  "start": "2025-12-10",
+  "title": "Grown",
+  "undated": 0,
+  "vault": {
+    "id": "vault"
+  }
+}

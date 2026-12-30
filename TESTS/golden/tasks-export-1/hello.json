@@ -124,6 +124,7 @@
     "plan_close",
     "plan_compare",
     "plan_for",
+    "plan_history",
     "plan_links",
     "plan_milestone",
     "plan_new",

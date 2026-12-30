@@ -14,6 +14,7 @@ export type TasksExport =
   | Estimate
   | PlanFor
   | PlanCompare
+  | PlanHistory
   | Check
   | TaskDocument
   | AgentAnswer
@@ -1222,6 +1223,43 @@ export type PlanCompare = Head & {
   today: Date;
   weeks: number;
   plans: PlanCompareRow[];
+  incomplete: string[];
+};
+/**
+ * tasks.plan_history (capability `plan_history`): how one plan grew, open or finished. The members are those of today; a task that left the plan is in no point. Lies outside the revision, as `tasks.activity` does.
+ */
+export type PlanHistory = Head & {
+  kind: "tasks.plan_history";
+  digest: Digest;
+  id: string;
+  title: string;
+  finished: boolean;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  start: string;
+  /**
+   * A calendar day, YYYY-MM-DD.
+   */
+  closed?: string;
+  /**
+   * What the day a task joined on is read from: the first commit in which its file names the plan (one that is not committed joined today), or the `created` of the file.
+   */
+  basis: "git" | "created";
+  /**
+   * `basis: created` only: why there is no history to read.
+   */
+  unavailable?: "no_git" | "no_repository" | "shallow" | "git_failed";
+  /**
+   * Finished tasks whose file names no day: in `total` of the points, never in `done`.
+   */
+  undated: number;
+  /**
+   * Oldest first: `start`, every day on which a figure changed, and the last day (today, or `closed`). Between two points nothing changed.
+   *
+   * @minItems 1
+   */
+  points: [PlanHistoryPoint, ...PlanHistoryPoint[]];
   incomplete: string[];
 };
 /**
@@ -4210,6 +4248,14 @@ export interface PlanCompareRow {
   target_due?: Date;
   due_in_days?: number;
   forecast_late?: boolean;
+}
+/**
+ * The end of a day: how many tasks the plan had and how many of them were finished. `done` never exceeds `total`, neither ever falls.
+ */
+export interface PlanHistoryPoint {
+  day: Date;
+  total: number;
+  done: number;
 }
 export interface TaskBrief {
   id: string;

@@ -21,6 +21,11 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- How a plan grew, day by day: `tasks.plan_history` gives its tasks and the finished ones for every day on which a figure
+  changed, for an open or a finished plan (capability and method `plan_history`). The day a task joined on comes from the
+  history of the vault, without one from `created`; `basis` says which. Spec `tasks_plan_stats_spec`.
+- `tasks plan-stats` answers a large plan in about 2 s instead of 15 s (325 tasks, a vault of 12 400 commits). The figures
+  are the same. Spec `tasks_plan_stats_spec`.
 - A finding of the kind `usage` (testing.nvim: a function that is used often and that no spec names) becomes a `task`, not a
   `bug`. Its acceptance asks for a spec or a reason why none is needed, its text names function, place and numbers. Spec
   `tasks_intent_usage_spec`.
