@@ -18,6 +18,7 @@ Worked examples (read one before you start): `tricentis-vault/Learning/ROADMAP/p
 - [5. Writing good learning points](#5-writing-good-learning-points)
 - [6. Sources and literature](#6-sources-and-literature)
 - [7. XP, levels, badges (optional)](#7-xp-levels-badges-optional)
+- [What else a path can say](#what-else-a-path-can-say)
 - [8. Check, commit, finish: checklist](#8-check-commit-finish-checklist)
 - [9. Traps seen so far](#9-traps-seen-so-far)
 - [10. Where you see the result](#10-where-you-see-the-result)
@@ -58,7 +59,9 @@ competence in the head (`competence` with `competence_target`), where the progra
    (`<slug>/<slug>.md`) and puts the file in `assets/`; a badge goes to `assets/badges/` with `--kind=badge`. Relative links
    in the text need one more `../` after the folder form (traps, section 9).
 5. **Link it:** `project:` in the frontmatter (or `path-new … --project=<id>`), `plan:` with `phase:` when it prepares the work of a plan (or `--plan=<id> --phase=<stage>`; both links may stand together), `competence:` if there is a matrix row, `requires:` for paths it builds on.
-6. **Create the follow-up task** the text promises, e.g. the repeat task (`LP-14`) and one task per result artefact; mention them by id, never as a list (`TASKS-03`).
+6. **Create the follow-up task** the text promises, e.g. the repeat task (`LP-14`) and one task per result artefact; mention them by id, never as a list (`TASKS-03`). A repeat that shall start when the path is done is a routine
+   without a due date: `tasks new <area> <title> --repeat=1w,4w,12w --repeat-after=<area>/<slug>` (a point works too:
+   `<area>/<slug>#<key>`). Finishing it writes the first due date ([ENGINE.md](ENGINE.md), routines).
 7. **Check:** `tasks check <area> --vault=…` (own findings to zero), `tasks path <area>/<slug>` (XP per stage, no point without XP unless intended).
 8. **Commit** with `tasks commit <paths…> --message=…` (own index, generated files included); pull and push per the repo rules.
 9. **Report** in the running catalog (`tasks.nvim/ROADMAP/reports/`): what was awkward, what was missing, what ideas came up.
@@ -161,6 +164,23 @@ XP are never computed from a scheme; each point states its own (`LP-18`). A path
 - [ ] Total XP is higher than the highest XP threshold (`tasks path` shows it).
 - [ ] An AI proposes XP and rewards only on request, with reasons; accepting is by hand.
 
+## What else a path can say
+
+- **Topics:** `topics: [caching, resilienz]` in the frontmatter. The words of a vault stand in `<vault>/topics.json`;
+  `check` names an unknown one. `tasks topics` shows paths and gaps per topic, `tasks topics --write=<area>/<project>`
+  writes that map into a project.
+- **Cover and icon:** `cover:` (a file in the path's `assets/`) and `icon:` in the frontmatter, or `--cover` / `--icon`
+  of `path-new`.
+- **Hours:** `{h=N}` or `{h=N-M}` is the plan, `{done_h=N}` what it took. With `due:` the programs show the hours a week
+  the rest takes. For a fixed rhythm put the hours at the stages, e.g. `- [ ] Stufe 1 · Grundlagen {h=8-10}`, and let
+  `tasks path <area>/<slug> --schedule --write` make the table of `## Zeitplan`.
+- **Points a command can prove:** mark them `{check}`, give the command in a note line `Prüfung: `…``, and run
+  `tasks path <area>/<slug> --verify` (prints the commands), then with `--yes` or `--point=<key>`, and `--write` to tick
+  them. Read the commands first: they run with your rights ([COMMANDS.md](COMMANDS.md)).
+- **Self check, one question at a time:** `tasks learn questions` lists what is due,
+  `tasks learn answer <path> <key> --known|--missed` writes the answer down.
+- **Taking the study time out of the vault:** `tasks learn export --to=<folder> --dry-run` first, then without it.
+
 ## 8. Check, commit, finish: checklist
 
 - [ ] `tasks path-new … --dry-run` gave `would-create`; after creating, `tasks check <area>` shows no finding of your own.
@@ -192,7 +212,7 @@ XP are never computed from a scheme; each point states its own (`LP-18`). A path
 | --- | --- |
 | Editor | `:Tasks path <area>/<slug>`, the dashboard; `tasks learn next` for the next points |
 | CLI | `tasks path`, `tasks paths`, `tasks learn next|notes|evidence|history`, `tasks competences` |
-| Desktop | tab **Learning plans** (paths with progress, map, next points, XP and levels; badges as images) |
+| Desktop | tab **Learning plans**: Learning paths, Competence map, Competence catalogue, Learning time, Learning statistics, Badges, Rewards, Evidence, Overview, Next learning step, Notes & sources (an entry shows only where the engine can serve it) |
 | Web variant | the same views, `#view=paths`, `#view=pathmap` |
 | Mobile page | through the hub of the PC: page **Learn** (figures, next steps), the paths as a tree to tick; an exercise point opens its task, "done when" and proof as a sheet with the result field (`tasks-mobile/docs/USAGE.md`, section 9) |
 
