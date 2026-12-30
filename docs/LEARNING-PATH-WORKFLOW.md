@@ -2,7 +2,7 @@
 
 Everything you need in one place to create a learning path (and, where it applies, a plan or project around it), with
 checklists. The reference documents say *what* each command does ([COMMANDS.md](COMMANDS.md), [ENGINE.md](ENGINE.md));
-the rules are `LP-01` to `LP-21` in `$RULES_VAULT/rulesets/arbeit/regeln/LERNPLAENE.md`; this document says *in which order
+the rules are `LP-01` to `LP-22` in `$RULES_VAULT/rulesets/arbeit/regeln/LERNPLAENE.md`; this document says *in which order
 you do things, what to look up first and how you know you are done*. It is the same for the editor, the CLI, the desktop
 app, the web variant and the mobile page: they all read the same file, `<area>/ROADMAP/paths/<slug>.md`.
 
@@ -45,6 +45,7 @@ competence in the head (`competence` with `competence_target`), where the progra
 - [ ] **Goal sentence** written: "Be able to … without notes (T n, P n)".
 - [ ] **Access list** made: licence, system, login; what is not available gets a substitute (`LP-09`).
 - [ ] **Literature checked in the stock** first (`LP-11`, section 6) and gaps noted for the shopping list.
+- [ ] **Own tools listed** that take over a step of the path (section 5, `LP-22`): which plugin, web, desktop or mobile variant, and is it allowed on the machine the point is for.
 - [ ] **Sources opened**, or marked "unchecked" with the date (`LP-07`).
 - [ ] **A task to claim** if one exists (`tasks claim <id> --by=<chat>`).
 
@@ -137,6 +138,24 @@ Checklist for **every exercise point** (`LP-21`; labels starting with "Üben:", 
   `tasks check` lists such points per path as the hint `path-exercise-vague`.
 - [ ] A new path, or one made by a generator from an old note, gets its blocks right away. An existing path with
   `path-exercise-vague` gets them **when it is started** (status `doing`), not all paths in advance (decided 2026-11-24).
+
+Checklist for **every step one of the own tools takes over** (`LP-22`), only where it really helps, never a list of tools up front:
+
+- [ ] The tool is named **at the step**, with the exact way: command, menu or key, and what is seen then. Not "use casedesk", but
+  "open the log in casedesk-web, `]e` jumps to the first error".
+- [ ] The **variant fits the machine**: on the workstation the web variant or Neovim, no native desktop app (`MASCHINE-04`).
+- [ ] There is **something to try it on**: a practice file under `assets/`, invented but built like a real one, marked as invented,
+  without customer data (`LP-12`), linked in the exercise itself.
+- [ ] The steps were **run on that file** before they were written down; a weakness found on the way is a trap in the path and a task.
+
+| The step is | Tool that takes it over |
+| --- | --- |
+| read a log, find the first error, compare two logs | casedesk-web (log viewer) or `:Case log view`, `:Log view <file>` without a case, `:Case log diff` |
+| find a message in one case or in all | `:Case grep`, `:Cases livegrep` |
+| know what a message means | the catalogue of known messages (`:Case log catalog`, *Katalog* in casedesk-web) |
+| tick points, write a result, repeat questions | tasks-web, tasks-desktop, the mobile page, `tasks learn questions` |
+
+Worked example: `tricentis-vault/Learning/ROADMAP/paths/dex-rdp-call-vorbereitung/` (section "Pflichtstoff 3", four practice logs).
 
 Closing a stage: a point `Ergebnis: …` with the artefact. Closing the path: the self-check, then the write-back list.
 
