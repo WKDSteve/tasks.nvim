@@ -1025,7 +1025,7 @@ function G.write_time(root)
       "",
       "- 08:00-08:30 travel: Train",
       "  late again",
-      "- 09:00-10:15 work: Case 100001 #sap-100001 {source=demo key=pc1:1 certainty=likely sum=6f1d1f0c0c11}",
+      "- 09:00-10:15 work: Case 100001 #sap-100001 {aid=ab12cd34ef56 source=demo key=pc1:1 certainty=likely sum=6f1d1f0c0c11}",
       "- 12:00-12:30 break {source=demo key=pc1:2 sum=df7aa3dc42ac}",
       "- 13:00-14:00 online_meeting: XDU standup {project=xdu-migration case_kind=sap case_flow=fts}",
       "- 14:00-14:30 customer_call: XDU test {project=xdu-migration case_kind=cs}",
@@ -1044,6 +1044,11 @@ function G.write_time(root)
       "",
     }, "\n")
   )
+  -- an attachment of the entry with the stable key `ab12cd34ef56`: it shows in `assets` of that item
+  vim.fn.mkdir(dir .. "/assets/ab12cd34ef56/screenshots", "p")
+  local shot = assert(io.open(dir .. "/assets/ab12cd34ef56/screenshots/shot.png", "wb"))
+  shot:write("PNG-golden")
+  shot:close()
 end
 
 ---Write the types file of the golden cases `time-custom-types` and `time-custom-stats` into `root` (`time-types.json`: a

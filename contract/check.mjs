@@ -143,6 +143,9 @@ mutate("a case flow nobody defined", "time-entries", (d) => (d.items.find((e) =>
 mutate("a project with a blank", "time-entries", (d) => (d.items.find((e) => e.project).project = "two words"));
 mutate("a case row kind nobody defined", "time-stats", (d) => (d.cases[0].case_kind = "jira"));
 mutate("a project row with a field nobody defined", "time-stats", (d) => (d.projects[0].surprise = 1));
+mutate("an entry key with a capital letter", "time-entries", (d) => (d.items.find((e) => e.aid).aid = "AB12cd34"));
+mutate("a time asset without its link", "time-entries", (d) => delete d.items.find((e) => e.assets).assets[0].link);
+mutate("a time asset kind nobody defined", "time-entries", (d) => (d.items.find((e) => e.assets).assets[0].kind = "pdf"));
 mutate("a study entry with an id of another folder", "time-study", (d) => (d.items[0].id = "lib.nvim/TIME/2026-01-05#1"));
 mutate("time per path without the study time", "time-by-path", (d) => delete d.paths[0].study);
 mutate("time per path of a point as a path", "time-by-path", (d) => (d.paths[0].id = "lib.nvim/rust#ownership"));

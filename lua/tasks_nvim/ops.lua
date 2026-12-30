@@ -239,6 +239,8 @@ M.OPS = {
   "time_add",
   "time_set",
   "time_remove",
+  "time_attach",
+  "time_detach",
   "time_log",
   "time_import",
   "time_type_set",
@@ -512,6 +514,22 @@ local FIELDS = {
     path_if_match = "string",
   },
   time_remove = { id = "string", if_match = "string", previous = "object" },
+  time_attach = {
+    id = "string",
+    from = "string",
+    upload = "string",
+    name = "string",
+    kind = "string",
+    exact = "boolean",
+    if_match = "string",
+    aid = "string",
+  },
+  time_detach = {
+    id = "string",
+    name = "string",
+    kind = "string",
+    if_match = "string",
+  },
   time_log = {
     area = "string",
     date = "string",
@@ -5521,6 +5539,140 @@ local function do_time_import(op, ctx)
   }
 end
 
+---`time_attach` { id, from, upload, name?, kind?, exact?, if_match? }: attach a file to a calendar entry (`time_assets`).
+---The entry gets a stable key (`aid`) the first time, written to the day file on `if_match` under its lock; then the
+---file the caller put ready (`from: "upload"`, the file `upload` of the upload folder) is copied into the entry's asset
+---folder (`<area>/<TIME|STUDY>/assets/<aid>/<kind>/<name>`; `kind` default `screenshot`). The answer has `aid`, `asset`
+---({ name, kind, link }, the link vault-relative, never a path of this machine) and `changed_ids`; the inverse detaches.
+---A dry run checks the request and the entry and reads no file. `from` `clipboard`/`latest` is not here yet: a page
+---hands the file over as `upload` (the editor's clipboard/screenshot sources are a follow-up).
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_time_attach(op, ctx)
+  if op.id == nil then
+    return refuse("invalid_argument", "time_attach needs id")
+  end
+  if op.from ~= "upload" then
+    return refuse(
+      "invalid_argument",
+      "time_attach needs from: 'upload' (a file handed over; clipboard and screenshot sources are not here yet)"
+    )
+  end
+  if not require("tasks_nvim.attach_source").plain_upload_name(op.upload) then
+    return refuse("invalid_argument", "time_attach: upload must be a plain file name")
+  end
+  if not (ctx.attach and ctx.attach.upload_dir) then
+    return refuse("invalid_argument", "time_attach: no upload folder was given")
+  end
+  local name = op.name
+  if name == nil or name == "" then
+    name = op.upload
+  end
+  local kind = op.kind or "screenshot"
+  local assets = require("tasks_nvim.time_assets")
+  if not assets.is_name(name) then
+    return refuse(
+      "invalid_argument",
+      "time_attach: name must be a plain file name with an extension"
+    )
+  end
+  -- give the entry its stable key (writes the day file when it has none), then copy the file into its folder
+  local r, err, info = require("tasks_nvim.time_write").ensure_aid(op.id, {
+    root = ctx.root,
+    today = ctx.today,
+    if_match = op.if_match,
+    dry_run = ctx.dry,
+    aid = op.aid,
+  })
+  if not r then
+    return time_failure(ctx, err, info)
+  end
+  local entry = {
+    ok = true,
+    id = op.id,
+    aid = r.aid,
+    outcome = ctx.dry and "would_change" or "changed",
+    etag_after = r.etag_after,
+    changed_ids = (not ctx.dry) and { r.id } or {},
+  }
+  if ctx.dry then
+    return entry
+  end
+  local src = ctx.attach.upload_dir .. "/" .. op.upload
+  local placed, perr, code =
+    assets.place(ctx.root, r.area, r.calendar, r.aid, kind, src, name, op.exact == true)
+  if not placed then
+    if code == "exists" then
+      return refuse("exists", "time_attach: the entry has an asset of this name already")
+    end
+    if code == "io" and tostring(perr):find("ENOENT") then
+      return refuse("invalid_argument", "time_attach: the upload is not there")
+    end
+    return refuse(
+      code or "invalid_argument",
+      "time_attach: " .. contract.redact(ctx.root, tostring(perr))
+    )
+  end
+  entry.asset = json.object(placed)
+  entry.inverse = json.object({
+    op = "time_detach",
+    id = op.id,
+    name = placed.name,
+    kind = placed.kind,
+  })
+  return entry
+end
+
+---`time_detach` { id, name, kind?, if_match? }: remove an attachment of a calendar entry (`time_assets.remove`). The
+---entry is found by `id`, its asset folder by its stable key (`aid`); an entry without a key or asset is `not_found`.
+---The day file is not changed (the key stays). No inverse (the file is gone; the vault's history has it).
+---@param op table
+---@param ctx Tasks.OpsCtx
+---@return table entry
+local function do_time_detach(op, ctx)
+  if op.id == nil or op.name == nil then
+    return refuse("invalid_argument", "time_detach needs id and name")
+  end
+  local kind = op.kind or "screenshot"
+  local te = require("tasks_nvim.time_entries")
+  local area, date, n, calendar = te.parse_id(op.id)
+  if not area or not n then
+    return refuse("invalid_argument", "time_detach: id must be <area>/<YYYY-MM-DD>#<n>")
+  end
+  ---@cast area string
+  ---@cast date string
+  local day = te.from_file(
+    te.day_path(ctx.root, area, date, calendar),
+    { area = area, date = date, calendar = calendar }
+  )
+  local old = day.entries and day.entries[n]
+  if not old then
+    return refuse("not_found", "time_detach: no such entry")
+  end
+  if not old.aid then
+    return refuse("not_found", "time_detach: the entry has no attachments")
+  end
+  if ctx.dry then
+    local assets = require("tasks_nvim.time_assets")
+    local dir = select(1, assets.entry_dir(ctx.root, area, calendar, old.aid, kind))
+    local there = dir and require("tasks_nvim.fsio").is_file(dir .. "/" .. op.name)
+    if not there then
+      return refuse("not_found", "time_detach: no such asset")
+    end
+    return { ok = true, id = op.id, outcome = "would_change", changed_ids = {} }
+  end
+  local ok, derr, code =
+    require("tasks_nvim.time_assets").remove(ctx.root, area, calendar, old.aid, kind, op.name)
+  if not ok then
+    return refuse(
+      code or "invalid_argument",
+      "time_detach: " .. contract.redact(ctx.root, tostring(derr))
+    )
+  end
+  return { ok = true, id = op.id, outcome = "changed", changed_ids = { area .. "/" .. date } }
+end
+
 ---`task_delete` { id, if_match }: delete the open task `id` (its file, or its folder form whole with the attachments) on
 ---the version `if_match` (`mutate.delete`). Made to take back a task just made when a later step of the caller failed;
 ---no inverse (the files are gone; the vault's history has them).
@@ -5708,6 +5860,8 @@ local HANDLERS = {
   time_log = do_time_log,
   time_set = do_time_set,
   time_remove = do_time_remove,
+  time_attach = do_time_attach,
+  time_detach = do_time_detach,
   time_import = do_time_import,
   time_type_set = time_types_op("type", false),
   time_type_remove = time_types_op("type", true),

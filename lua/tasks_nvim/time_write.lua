@@ -302,6 +302,7 @@ function M.fields_of(e, book)
   out.reason = e.reason
   out.note = e.note ~= "" and e.note or nil
   out.source, out.key, out.certainty, out.sum = e.source, e.key, e.certainty, e.sum
+  out.aid = e.aid
   out.path = e.path
   out.project, out.case_kind, out.case_flow = e.project, e.case_kind, e.case_flow
   out.extra = e.extra and vim.list_slice(e.extra, 1) or nil
@@ -482,6 +483,11 @@ function M.set(id, patch, opts)
     if k == "source" or k == "key" or k == "sum" or k == "certainty" then
       return nil,
         "where an entry came from is not changed (" .. k .. ")",
+        { code = "invalid_argument" }
+    end
+    if k == "aid" then
+      return nil,
+        "the entry key is engine-assigned and not changed by a patch (aid)",
         { code = "invalid_argument" }
     end
     if k == "extra" then
@@ -727,6 +733,71 @@ function M.import(area, doc, opts)
     end
   end
   return rep, nil
+end
+
+local seeded = false
+local function seed()
+  if not seeded then
+    math.randomseed((os.time() * 1000 + math.floor(((vim.uv or vim.loop).hrtime() / 1e6) % 1e6)))
+    seeded = true
+  end
+end
+
+---Make sure the entry `id` has a stable key (`aid`). When it has none, one is assigned and the day file is written on
+---`if_match` under its lock; when it has one, nothing is written. The caller binds attachments to the returned `aid`.
+---@param id string                         # `<area>/<YYYY-MM-DD>#<n>`
+---@param opts { root?: string, today?: string, if_match?: string, dry_run?: boolean, aid?: string }  # `aid`: use this id when assigning (tests)
+---@return table|nil res                    # { id, area, date, aid, calendar, changed, etag_after }
+---@return string|nil err
+---@return table|nil info
+function M.ensure_aid(id, opts)
+  opts = opts or {}
+  local area, date, n, calendar = te.parse_id(id)
+  if not area or not n then
+    return nil, "id: expected <area>/<YYYY-MM-DD>#<n>", { code = "invalid_argument" }
+  end
+  local aid, had
+  ---@cast area string
+  ---@cast date string
+  local r, err, info = M.edit_day(area, date, function(day)
+    local old, eerr = entry_at(day, n)
+    if not old then
+      return nil, eerr, { code = "not_found" }
+    end
+    if old.aid then
+      aid, had = old.aid, true
+      return false
+    end
+    if opts.aid then
+      if not te.is_aid(opts.aid) then
+        return nil, "aid holds 6 to 32 lowercase letters and digits", { code = "invalid_argument" }
+      end
+      aid = opts.aid
+    else
+      seed()
+      aid = te.new_aid()
+    end
+    old.aid = aid
+    return day.entries
+  end, {
+    root = opts.root,
+    today = opts.today,
+    if_match = opts.if_match,
+    dry_run = opts.dry_run,
+    calendar = calendar,
+  })
+  if not r then
+    return nil, err, info
+  end
+  return {
+    id = id,
+    area = area,
+    date = date,
+    aid = aid,
+    calendar = calendar,
+    changed = r.changed and not had or false,
+    etag_after = (not opts.dry_run and r.changed) and r.etag_after or nil,
+  }
 end
 
 return M

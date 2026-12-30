@@ -1650,6 +1650,12 @@
         "source": { "type": "string", "description": "Where an imported entry came from (`time_import`); absent for an entry made here." },
         "key": { "type": "string", "description": "The key of the entry at its source: an import replaces by it." },
         "certainty": { "enum": ["measured", "likely", "manual"] },
+        "aid": { "type": "string", "pattern": "^[0-9a-z]{6,32}$", "description": "The stable key of the entry (capability `time_assets`): engine-assigned the first time a file is attached, kept when the entry moves (`#n` changes) or an import rewrites its line. Attachments are bound to it, not to `#n`." },
+        "assets": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/TimeAsset" },
+          "description": "The files attached to the entry (capability `time_assets`), by kind then name; absent when there are none. Each `link` is a vault-relative path, never a path of a machine."
+        },
         "path": {
           "type": "string",
           "pattern": "^[^/#]+/[a-z0-9-]+(#[a-z0-9-]+)?$",
@@ -1661,6 +1667,17 @@
         "edited": { "type": "boolean", "description": "Imported and changed by hand since: an import leaves it as it is." },
         "tz": { "type": "string", "description": "The zone of the day file, when it names one." },
         "etag": { "$ref": "#/$defs/Etag" }
+      },
+      "additionalProperties": false
+    },
+    "TimeAsset": {
+      "description": "One file attached to a calendar entry (capability `time_assets`): a screenshot or another file in the entry's asset folder.",
+      "type": "object",
+      "required": ["name", "kind", "link"],
+      "properties": {
+        "name": { "type": "string", "description": "The file name within its kind folder." },
+        "kind": { "enum": ["video", "image", "screenshot", "audio", "board", "transcript", "badge"], "description": "The kind of asset; it is the subfolder the file lies in." },
+        "link": { "type": "string", "description": "The vault-relative path of the file (`<area>/<TIME|STUDY>/assets/<aid>/<kind>/<name>`), never a path of a machine." }
       },
       "additionalProperties": false
     },

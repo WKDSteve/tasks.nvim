@@ -21,6 +21,15 @@ the version is not tagged yet (the repository is not published).
 
 ### Added
 
+- Attachments on a calendar entry. Each entry can carry files (screenshots and others), bound to a **stable key**
+  `aid` the engine assigns the first time one is attached — not the running place `#n`, so the binding survives a move
+  or an import that rewrites the line (`time_entries.merge` keeps the `aid` of the entry it replaces, so an import
+  never unbinds an attachment; only `time_detach` removes one). The files lie in a folder of their own per entry,
+  `<area>/<TIME|STUDY>/assets/<aid>/<kind>/<name>`, and stay in the vault. Ops `time_attach` (`from: upload`, a file
+  the caller hands over; `name`, `kind` default `screenshot`, `exact`, `if_match`) and `time_detach` (`id`, `name`,
+  `kind`). `tasks.time_entries` carries `aid`? and `assets`? (`{ name, kind, link }`, the link vault-relative) per
+  item, both additive. Capabilities `time_assets`, `time_attach`, `time_detach`. Schema `TimeAsset`; golden
+  `time-entries`; contract mutations.
 - Worklog fields on a calendar entry: `project` (a claim/slug, e.g. `xdu-migration`), `case_kind` (`sap` | `cs`) and
   `case_flow` (`handover` | `fts`). They ride in the braces of the day line (`{project=… case_kind=… case_flow=…}`),
   are optional and need no migration, and are written and read by `time_add`/`time_set` (`--project`, `--case-kind`,

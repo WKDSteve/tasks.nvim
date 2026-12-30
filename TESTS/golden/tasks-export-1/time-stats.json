@@ -201,7 +201,7 @@
       "work": 0
     }
   ],
-  "digest": "sha256:ced9221cd9c08a2e",
+  "digest": "sha256:cde35916de645e8e",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -1095,7 +1095,7 @@
     "holiday",
     "comp_time"
   ],
-  "rev": "rev:7b1d6b",
+  "rev": "rev:9ae79c",
   "schema": 1,
   "since": "2026-01-04",
   "tags": [

@@ -1,5 +1,5 @@
 {
-  "digest": "sha256:29d9d52912a1902f",
+  "digest": "sha256:7152183fd6569cb0",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -36,7 +36,7 @@
       "day": "lib.nvim/2026-01-05",
       "edited": false,
       "end": "08:30",
-      "etag": "sha256:3d4841cea59a8748",
+      "etag": "sha256:7a65e50a64fa29d7",
       "id": "lib.nvim/2026-01-05#1",
       "minutes": 30,
       "note": "late again",
@@ -47,15 +47,23 @@
       "tz": "Europe/Vienna"
     },
     {
+      "aid": "ab12cd34ef56",
       "all_day": false,
       "area": "lib.nvim",
+      "assets": [
+        {
+          "kind": "screenshot",
+          "link": "lib.nvim/TIME/assets/ab12cd34ef56/screenshots/shot.png",
+          "name": "shot.png"
+        }
+      ],
       "certainty": "likely",
       "counted": 75,
       "date": "2026-01-05",
       "day": "lib.nvim/2026-01-05",
       "edited": true,
       "end": "10:15",
-      "etag": "sha256:3d4841cea59a8748",
+      "etag": "sha256:7a65e50a64fa29d7",
       "id": "lib.nvim/2026-01-05#2",
       "key": "pc1:1",
       "minutes": 75,
@@ -76,7 +84,7 @@
       "day": "lib.nvim/2026-01-05",
       "edited": false,
       "end": "12:30",
-      "etag": "sha256:3d4841cea59a8748",
+      "etag": "sha256:7a65e50a64fa29d7",
       "id": "lib.nvim/2026-01-05#3",
       "key": "pc1:2",
       "minutes": 30,
@@ -97,7 +105,7 @@
       "day": "lib.nvim/2026-01-05",
       "edited": false,
       "end": "14:00",
-      "etag": "sha256:3d4841cea59a8748",
+      "etag": "sha256:7a65e50a64fa29d7",
       "id": "lib.nvim/2026-01-05#4",
       "minutes": 60,
       "project": "xdu-migration",
@@ -116,7 +124,7 @@
       "day": "lib.nvim/2026-01-05",
       "edited": false,
       "end": "14:30",
-      "etag": "sha256:3d4841cea59a8748",
+      "etag": "sha256:7a65e50a64fa29d7",
       "id": "lib.nvim/2026-01-05#5",
       "minutes": 30,
       "project": "xdu-migration",
@@ -157,7 +165,7 @@
     "holiday",
     "comp_time"
   ],
-  "rev": "rev:7b1d6b",
+  "rev": "rev:9ae79c",
   "schema": 1,
   "since": "2026-01-01",
   "sums": [

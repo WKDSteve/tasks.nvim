@@ -5076,6 +5076,14 @@ export interface TimeEntryItem {
   key?: string;
   certainty?: "measured" | "likely" | "manual";
   /**
+   * The stable key of the entry (capability `time_assets`): engine-assigned the first time a file is attached, kept when the entry moves (`#n` changes) or an import rewrites its line. Attachments are bound to it, not to `#n`.
+   */
+  aid?: string;
+  /**
+   * The files attached to the entry (capability `time_assets`), by kind then name; absent when there are none. Each `link` is a vault-relative path, never a path of a machine.
+   */
+  assets?: TimeAsset[];
+  /**
    * The learning path the time was spent on, `<area>/<slug>`, or one point of it, `<area>/<slug>#<key>` (capability `time_path`). It may name a path that is gone: `check` says so.
    */
   path?: string;
@@ -5100,6 +5108,23 @@ export interface TimeEntryItem {
    */
   tz?: string;
   etag: Etag;
+}
+/**
+ * One file attached to a calendar entry (capability `time_assets`): a screenshot or another file in the entry's asset folder.
+ */
+export interface TimeAsset {
+  /**
+   * The file name within its kind folder.
+   */
+  name: string;
+  /**
+   * The kind of asset; it is the subfolder the file lies in.
+   */
+  kind: "video" | "image" | "screenshot" | "audio" | "board" | "transcript" | "badge";
+  /**
+   * The vault-relative path of the file (`<area>/<TIME|STUDY>/assets/<aid>/<kind>/<name>`), never a path of a machine.
+   */
+  link: string;
 }
 export interface TimeSum {
   date?: Date;

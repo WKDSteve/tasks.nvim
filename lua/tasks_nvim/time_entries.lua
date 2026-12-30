@@ -356,6 +356,29 @@ function M.is_project(s)
   return type(s) == "string" and #s >= 1 and #s <= M.MAX_PROJECT and s:match("^[%w_.%-]+$") ~= nil
 end
 
+---A stable entry key (`aid`): 6..32 lowercase letters and digits, no blank. The engine assigns it the first time an
+---asset is attached to an entry and never changes it, so attachments keep their binding when the entry moves (`#n`
+---changes) or an import rewrites the line. It is not part of `sum_of`: it is engine metadata, not imported content.
+---@param s any
+---@return boolean
+function M.is_aid(s)
+  return type(s) == "string" and s:match("^[0-9a-z]+$") ~= nil and #s >= 6 and #s <= 32
+end
+
+---Make a fresh `aid`: 16 lowercase base36 characters from `math.random`. The caller seeds `math.randomseed` (the
+---writer does, once) and may pass `rng` for a deterministic id in tests.
+---@param rng? fun(n: integer): integer   # like `math.random`; default `math.random`
+---@return string
+function M.new_aid(rng)
+  rng = rng or math.random
+  local digits, out = "0123456789abcdefghijklmnopqrstuvwxyz", {}
+  for i = 1, 16 do
+    local k = rng(36)
+    out[i] = digits:sub(k, k)
+  end
+  return table.concat(out)
+end
+
 ---Whether `s` is one of `M.CASE_KINDS` (`sap` | `cs`).
 ---@param s any
 ---@return boolean
@@ -485,6 +508,7 @@ end
 ---@field key? string
 ---@field certainty? string
 ---@field sum? string             # The check sum the entry had when it was imported.
+---@field aid? string             # The stable entry key for attachments (`M.is_aid`), engine-assigned, kept across edits and imports.
 ---@field path? string            # The learning path (`<area>/<slug>`) or point (`<area>/<slug>#<key>`) it was spent on.
 ---@field project? string         # The project/working area it belongs to (a claim/slug, `M.is_project`).
 ---@field case_kind? string       # The kind of case (`M.CASE_KINDS`: `sap` | `cs`).
@@ -537,6 +561,9 @@ function M.entry_line(e)
     line = line .. " #" .. tag
   end
   local attrs = {}
+  if e.aid then
+    attrs[#attrs + 1] = "aid=" .. e.aid
+  end
   if e.source then
     attrs[#attrs + 1] = "source=" .. e.source
   end
@@ -580,6 +607,7 @@ local KNOWN_ATTRS = {
   key = true,
   certainty = true,
   sum = true,
+  aid = true,
   project = true,
   case_kind = true,
   case_flow = true,
@@ -643,6 +671,8 @@ function M.parse_line(line)
       end
       if k == "source" and M.is_source(v) then
         e.source = v
+      elseif k == "aid" and M.is_aid(v) then
+        e.aid = v
       elseif k == "key" and M.is_key(v) then
         e.key = v
       elseif k == "certainty" and M.is_certainty(v) then
@@ -1010,6 +1040,7 @@ function M.validate(raw, opts)
     key = true,
     certainty = true,
     sum = true,
+    aid = true,
     path = true,
     project = true,
     case_kind = true,
@@ -1175,6 +1206,12 @@ function M.validate(raw, opts)
       return nil, "sum must be hex digits"
     end
     e.sum = raw.sum:lower()
+  end
+  if raw.aid ~= nil and raw.aid ~= vim.NIL then
+    if not M.is_aid(raw.aid) then
+      return nil, "aid holds 6 to 32 lowercase letters and digits"
+    end
+    e.aid = raw.aid
   end
   if raw.path ~= nil then
     if not M.is_path_ref(raw.path) then
@@ -1616,7 +1653,9 @@ function M.merge(existing, incoming, source)
         else
           res.replaced = res.replaced + 1
           local copy = vim.deepcopy(new)
-          copy.n, copy.extra = old.n, old.extra
+          -- the stable key and the unknown attributes are the entry's, not the source's: an import never drops the
+          -- `aid` (and so never unbinds the attachments) of an entry it rewrites
+          copy.n, copy.extra, copy.aid = old.n, old.extra, old.aid
           res.entries[#res.entries + 1] = copy
         end
       else

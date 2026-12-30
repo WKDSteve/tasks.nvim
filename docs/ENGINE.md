@@ -856,6 +856,14 @@ A line is `- <time> <type>[/<reason>][: <title>] [#tag ...] [{key=value ...}]`:
   names them, so the sum of every entry without them is what it was before. The project's known values are the
   autocomplete source; the case fields are free-form engine fields that sit beside the tags `sap-<nr>`/`cs-<nr>`, and
   `tasks.time_stats` sums the hours per `project` and per case kind and flow (`projects`, `cases`).
+- **the stable key and the attachments**: `aid` is the entry's stable key (`time_assets`), 6..32 lowercase letters and
+  digits. The engine assigns it the first time a file is attached (`time_attach`) and never changes it, so the binding
+  survives a move (the place `#n` changes) or an import that rewrites the line (`time_entries.merge` keeps the `aid` of
+  the entry it replaces, so an import **never unbinds an attachment**). It is not part of `sum_of`: it is engine
+  metadata, not imported content. The files lie in a folder of their own per entry,
+  `<area>/<TIME|STUDY>/assets/<aid>/<kind>/<name>` (the kind is the subfolder, as a task's assets are laid out). They
+  stay in the vault; `tasks.time_entries` lists them as `assets` with a vault-relative `link`, never a path of a
+  machine. Only `time_detach` removes one; an import leaves the files untouched.
 
 The id of a day is `<area>/<date>`, of an entry `<area>/<date>#<n>`, `n` its place in the file. The engine writes the
 file in order (day-long first, then by beginning), so `n` moves when an entry is added before it: every change is made

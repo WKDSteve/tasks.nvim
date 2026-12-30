@@ -238,9 +238,12 @@ M.CAPABILITIES = {
   "task_model",
   "task_tree",
   "tick_step",
+  "time_assets",
+  "time_attach",
   "time_by_path",
   "time_cases",
   "time_custom_types",
+  "time_detach",
   "time_entries",
   "time_export_calendars",
   "time_export_ics",
@@ -5052,6 +5055,28 @@ end
 ---Capability `time_entries`.
 ---@param params table
 ---@param opts? { root?: string }
+---The attachments of a calendar entry, by its stable key `aid` (`time_assets.list`): `{ name, kind, link }` each, the
+---link vault-relative. nil when the entry has no key or no file, so an entry without attachments reads as before
+---(capability `time_assets`). Read from disk once per entry that has a key.
+---@param root string
+---@param day Tasks.TimeDay
+---@param e Tasks.TimeEntry
+---@return table[]|nil
+local function time_entry_assets(root, day, e)
+  if not e.aid then
+    return nil
+  end
+  local list = require("tasks_nvim.time_assets").list(root, day.area, day.calendar, e.aid)
+  if #list == 0 then
+    return nil
+  end
+  local out = {}
+  for _, a in ipairs(list) do
+    out[#out + 1] = json.object(a)
+  end
+  return json.array(out)
+end
+
 ---@return table|nil doc
 ---@return Tasks.ContractError|string|nil err
 function M.time_entries(params, opts)
@@ -5176,6 +5201,8 @@ function M.time_entries(params, opts)
           source = e.source,
           key = e.key,
           certainty = e.certainty,
+          aid = e.aid,
+          assets = time_entry_assets(root, day, e),
           path = e.path,
           project = e.project,
           case_kind = e.case_kind,
