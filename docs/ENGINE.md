@@ -439,8 +439,8 @@ not a series per task under `_Telemetry/` (a second truth beside the file). The 
 - **Not built / limits.** The store is a file per claim on one machine: a vault synced by something that is no git
   (OneDrive, Obsidian Sync) does not carry `.claims/` between machines on purpose, and two clones of the vault on one
   machine are two stores (only the worktrees of one clone share theirs), unless the vault shares its claims through
-  `origin`. The hub of tasks-desktop does not ask `origin` by itself: it shows what a command of this machine last fetched.
-  Not claimed: plans, areas. The module is `tasks_nvim.claims`; its store
+  `origin`. The hub of tasks-desktop asks `origin` only while a page is open (`claims_refresh`); otherwise it shows
+  what a command of this machine last fetched. Not claimed: plans, areas. The module is `tasks_nvim.claims`; its store
   functions (`read`, `list`, `write`, `remove`) are the one place to replace for another backend (a frontmatter field).
 
 ### Routines (`repeat`)
