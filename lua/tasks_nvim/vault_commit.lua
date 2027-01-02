@@ -27,6 +27,7 @@
 --- Not its job: pushing (`tasks_nvim.vault_push`; `tasks commit --push` runs both).
 
 local git_cmd = require("tasks_nvim.git_cmd")
+local start_argv = require("tasks_nvim.start_argv")
 local fsio = require("tasks_nvim.fsio")
 local index = require("tasks_nvim.index")
 local model = require("tasks_nvim.model")
@@ -58,10 +59,11 @@ local function git(dir, args, o)
   return res.stdout or ""
 end
 
----Seam for starting a process (`vim.system`); a spec replaces it to stand in for a git that has no `git hook`.
+---Seam for starting a process (`vim.system` with the program resolved); a spec replaces it to stand in for a git that
+---has no `git hook`.
 ---@type fun(cmd: string[], opts: table): vim.SystemObj
 M.system = function(cmd, opts)
-  return vim.system(cmd, opts)
+  return vim.system(start_argv(cmd, opts.env), opts)
 end
 
 ---The version of git as numbers (`git version 2.34.1`, `2.34.1.windows.1`, `2.39.3 (Apple Git-146)`): read in the C

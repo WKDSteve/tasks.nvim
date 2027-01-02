@@ -15,20 +15,31 @@ return function(H)
     end,
   }
   local resolved = git_cmd.cmd({ "status" })
+  local commit = require("tasks_nvim.vault_commit")
+  local started
+  local system = vim.system
+  vim.system = function(argv) ---@diagnostic disable-line: duplicate-set-field
+    started = argv
+  end
+  commit.system({ "git", "--version" }, { text = true })
+  vim.system = system
   package.loaded[name] = {}
   local plain = git_cmd.cmd({ "status" })
   package.loaded[name] = saved
   eq(resolved[1], "/resolved/git")
   eq(resolved[#resolved], "status")
+  eq(started, { "/resolved/git", "--version" }, "the hooks of a vault commit as well")
   eq(plain[1], "git", "an older lib.nvim leaves the argv as it is")
 
   -- No start in the code with a literal program name.
   local root = vim.fs.dirname(debug.getinfo(1, "S").source:sub(2)) .. "/.."
   local bad = {}
   for _, file in ipairs(vim.fn.globpath(root .. "/lua", "**/*.lua", true, true)) do
-    for n, line in ipairs(vim.fn.readfile(file)) do
-      if line:find('vim%.system%(%s*{%s*"%a') or line:find("pcall%(vim%.system,%s*curl_args") then
-        bad[#bad + 1] = file .. ":" .. n
+    -- the whole text: stylua breaks `vim.system(...)` over several lines
+    local text = table.concat(vim.fn.readfile(file), "\n")
+    for _, pattern in ipairs({ 'vim%s*%.system%(%s*{%s*"%a', "pcall%(vim%.system,%s*curl_args" }) do
+      for at in text:gmatch("()" .. pattern) do
+        bad[#bad + 1] = file .. ":" .. select(2, text:sub(1, at):gsub("\n", "")) + 1
       end
     end
   end

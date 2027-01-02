@@ -70,7 +70,7 @@ function M.driver(ancestor, ours, theirs)
   end
   -- exit code = number of conflicts (>= 127: an error); the file is merged in place
   local res = vim
-    .system({ "git", "merge-file", "-q", work, ancestor, theirs }, { text = true })
+    .system(git_cmd.cmd({ "merge-file", "-q", work, ancestor, theirs }), { text = true })
     :wait()
   local result = "kept-ours"
   if proc.code(res) == 0 then

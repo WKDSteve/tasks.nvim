@@ -336,7 +336,7 @@ local function solve_conflicts(wt, prefix, areas, side)
       local merged
       if ok then
         local res = vim
-          .system({ "git", "merge-file", "-p", "--union", ours, base, theirs }, { text = true })
+          .system(git_cmd.cmd({ "merge-file", "-p", "--union", ours, base, theirs }), { text = true })
           :wait()
         merged = res.code >= 0 and proc.code(res) < 127 and res.stdout or nil
       end
