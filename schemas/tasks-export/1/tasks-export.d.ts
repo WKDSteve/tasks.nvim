@@ -1572,6 +1572,25 @@ export type WorkOrder = Head & {
      * Who holds a valid claim on it.
      */
     claimed_by?: string;
+    /**
+     * The priority that decided: its own or, with `prio_behind`, that of a task that waits for it (capability `work_order_fields`, like the fields below).
+     */
+    prio?: number;
+    /**
+     * `prio` is that of a task that waits for it.
+     */
+    prio_behind?: true;
+    /**
+     * Placed by hand (`order`), and the variant counts it.
+     */
+    placed?: true;
+    effort?: string;
+    value?: number;
+    due?: string;
+    /**
+     * Its status is `doing` and nobody holds a claim.
+     */
+    in_work?: true;
   }[];
   /**
    * What cannot be started, by id.
@@ -1587,6 +1606,10 @@ export type WorkOrder = Head & {
      * With `unknown_blocker`, `external` and `blocked`: the ids it waits for.
      */
     waits_for?: string[];
+    /**
+     * With `start`: the day it may start (capability `work_order_fields`).
+     */
+    start?: string;
   }[];
   incomplete: string[];
 };

@@ -223,6 +223,7 @@ return function(H)
     "checked_on",
     "report_named_by_finished",
     "reports_filter",
+    "work_order_fields",
     "snapshot_sync_conflicts",
     "cloud_refs",
     -- `code_places` is a method now (it also names the field `code:`): it comes with the methods
@@ -537,6 +538,29 @@ return function(H)
   end
   eq(coded["lib.nvim/delta"], { "parked" })
   eq(coded["lib.nvim/epsilon"], { "blocked", { "lib.nvim/delta" } })
+  -- the fields say what the sentence says (capability `work_order_fields`)
+  ok(vim.tbl_contains(call("hello").capabilities, "work_order_fields"), "work_order_fields is told")
+  local with_prio = 0
+  for _, e in ipairs(work.entries) do
+    for _, pair in ipairs({
+      { e.prio, "prio " },
+      { e.effort, "" },
+      { e.value, "value " },
+      { e.due, "due " },
+    }) do
+      if pair[1] then
+        has(e.why, pair[2] .. tostring(pair[1]), e.id)
+      end
+    end
+    eq(
+      e.prio ~= nil,
+      e.why:find("prio %d") ~= nil,
+      e.id .. ": prio as a field when it is in the sentence"
+    )
+    eq(e.due ~= nil, e.why:find("due %d") ~= nil, e.id .. ": due")
+    with_prio = with_prio + (e.prio and 1 or 0)
+  end
+  ok(with_prio > 0, "a line of the fixture has a priority")
   eq(#call("work_order", { area = "lib.nvim", actor = "cdx" }).held, #work.held, "held stays whole")
   for _, e in ipairs(call("work_order", { area = "lib.nvim", actor = "cdx" }).entries) do
     eq(e.actor, "cdx", e.id)

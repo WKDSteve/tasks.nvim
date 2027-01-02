@@ -272,6 +272,7 @@ M.CAPABILITIES = {
   "waits",
   "waits_for",
   "work_order",
+  "work_order_fields",
   "xp",
 }
 
@@ -1875,6 +1876,13 @@ function M.work_order(params, opts)
         why = clip(e.why, M.LIMITS.summary),
         actor = e.actor,
         claimed_by = e.claimed_by,
+        prio = e.prio,
+        prio_behind = e.prio_behind,
+        placed = e.placed,
+        effort = e.effort,
+        value = e.value,
+        due = e.due,
+        in_work = e.in_work,
       })
     end, order.entries)
     doc.held = vim.tbl_map(function(e)
@@ -1883,6 +1891,7 @@ function M.work_order(params, opts)
         code = e.code,
         why = clip(e.why, M.LIMITS.summary),
         waits_for = e.waits_for,
+        start = e.start,
       })
     end, order.held)
     doc.incomplete = vim.tbl_map(function(e)

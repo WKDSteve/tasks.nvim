@@ -1,6 +1,6 @@
 {
   "area": "lib.nvim",
-  "digest": "sha256:c2366524d364adea",
+  "digest": "sha256:94f0b80c4b3b9733",
   "engine": {
     "git": "0000000",
     "nvim": "0.0.0",
@@ -9,22 +9,34 @@
   "entries": [
     {
       "actor": "cdx",
+      "effort": "S",
       "id": "lib.nvim/alpha",
+      "prio": 1,
+      "value": 5,
       "why": "prio 1, S, value 5"
     },
     {
+      "effort": "XS",
       "id": "lib.nvim/alpha-twin",
+      "prio": 1,
       "why": "prio 1, XS"
     },
     {
+      "effort": "M",
       "id": "lib.nvim/order-a",
+      "placed": true,
+      "prio": 2,
       "why": "prio 2, placed by hand, M"
     },
     {
+      "effort": "2d",
       "id": "lib.nvim/beta",
+      "in_work": true,
+      "prio": 2,
       "why": "prio 2, 2d, in work"
     },
     {
+      "effort": "huge",
       "id": "lib.nvim/broken",
       "why": "huge"
     }

@@ -201,6 +201,7 @@
     "waits",
     "waits_for",
     "work_order",
+    "work_order_fields",
     "xp"
   ],
   "engine": {

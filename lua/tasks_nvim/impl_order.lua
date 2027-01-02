@@ -22,7 +22,16 @@ M.VARIANTS = { "default", "quick" }
 
 local EFFORT_UNKNOWN = math.huge
 
----@class Tasks.OrderEntry
+---@class Tasks.OrderFields
+---@field prio? integer         # Its own or, with `prio_behind`, the better one of a task that waits for it.
+---@field prio_behind? boolean
+---@field placed? boolean       # Placed by hand (`order`), and the variant counts it.
+---@field effort? string
+---@field value? number
+---@field due? string
+---@field in_work? boolean      # Status `doing` and nobody holds a claim.
+
+---@class Tasks.OrderEntry : Tasks.OrderFields
 ---@field id string
 ---@field why string
 ---@field actor? "cdx"|"me"|"pair"  # Who it is for, when the task says so.
@@ -33,45 +42,62 @@ local EFFORT_UNKNOWN = math.huge
 ---@field why string
 ---@field code "cycle"|"parked"|"decision"|"unknown_status"|"unknown_blocker"|"external"|"start"|"blocked"
 ---@field waits_for? string[]  # What it waits for (`unknown_blocker`, `external`, `blocked`).
+---@field start? string        # The day it may start (`start`).
 
 ---@class Tasks.Order
 ---@field entries Tasks.OrderEntry[]  # In working order.
 ---@field held Tasks.OrderHeld[]      # Not ordered, with the reason; by id.
 
+---What decided about a line, as fields: a reader words them in its own language. `sentence` words the same fields.
 ---@param node Tasks.PlanNode
 ---@param variant string|nil
 ---@param claimed string|nil
----@return string
-local function why(node, variant, claimed)
+---@return Tasks.OrderFields
+local function fields_of(node, variant, claimed)
   local t = node.task
-  local out = {}
   local prio = node.eff_prio or t.prio
-  if prio then
-    out[#out + 1] = prio == t.prio and ("prio " .. prio)
-      or ("prio %d (a task behind it)"):format(prio)
+  return {
+    prio = prio,
+    prio_behind = (prio and prio ~= t.prio) or nil,
+    placed = (t.order and variant ~= "quick") and true or nil,
+    effort = t.effort,
+    value = t.value,
+    due = t.due,
+    in_work = (not claimed and t.status == "doing") or nil,
+  }
+end
+
+---@param f Tasks.OrderFields
+---@param actor string|nil
+---@param claimed string|nil
+---@return string
+local function sentence(f, actor, claimed)
+  local out = {}
+  if f.prio then
+    out[#out + 1] = f.prio_behind and ("prio %d (a task behind it)"):format(f.prio)
+      or ("prio " .. f.prio)
   end
-  if t.order and variant ~= "quick" then
+  if f.placed then
     out[#out + 1] = "placed by hand"
   end
-  if t.effort then
-    out[#out + 1] = t.effort
+  if f.effort then
+    out[#out + 1] = f.effort
   end
-  if t.value then
-    out[#out + 1] = "value " .. t.value
+  if f.value then
+    out[#out + 1] = "value " .. f.value
   end
-  if t.due then
-    out[#out + 1] = "due " .. t.due
+  if f.due then
+    out[#out + 1] = "due " .. f.due
   end
   if #out == 0 then
     out[1] = "no prio, effort or value"
   end
-  local actor = model.actor(t)
   if actor and actor ~= "cdx" then
     out[#out + 1] = "for " .. actor
   end
   if claimed then
     out[#out + 1] = "claimed by " .. claimed
-  elseif t.status == "doing" then
+  elseif f.in_work then
     out[#out + 1] = "in work"
   end
   return table.concat(out, ", ")
@@ -170,7 +196,7 @@ end
 ---Why a task is not ordered by itself; nil when it can be.
 ---@param node Tasks.PlanNode
 ---@param today string
----@return { why: string, code: string, waits_for?: string[] }|nil
+---@return { why: string, code: string, waits_for?: string[], start?: string }|nil
 local function own_hold(node, today)
   if node.in_cycle or node.behind_cycle then
     return { code = "cycle", why = "in or behind a cycle" }
@@ -193,7 +219,7 @@ local function own_hold(node, today)
       waits_for = vim.list_extend({}, node.external),
     }
   elseif model.not_started(node.task, today) then
-    return { code = "start", why = "starts " .. node.task.start }
+    return { code = "start", why = "starts " .. node.task.start, start = node.task.start }
   end
 end
 
@@ -307,12 +333,13 @@ function M.build(plan, index, opts)
       break
     end
     rest[best], placed[best] = nil, true
-    entries[#entries + 1] = {
-      id = best,
-      why = why(nodes[best], opts.variant, claimed[best]),
-      actor = model.actor(nodes[best].task),
-      claimed_by = claimed[best],
-    }
+    local entry = fields_of(nodes[best], opts.variant, claimed[best])
+    ---@cast entry Tasks.OrderEntry
+    entry.id = best
+    entry.actor = model.actor(nodes[best].task)
+    entry.claimed_by = claimed[best]
+    entry.why = sentence(entry, entry.actor, entry.claimed_by)
+    entries[#entries + 1] = entry
   end
   -- never silently left out: edges that lead in a circle the plan did not call one
   for id in pairs(rest) do

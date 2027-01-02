@@ -5848,7 +5848,14 @@
               "id": { "type": "string" },
               "why": { "type": "string", "description": "The figures that decided, who it is for and who has claimed it, in one line." },
               "actor": { "enum": ["cdx", "me", "pair"], "description": "Who it is for; absent when the task does not say." },
-              "claimed_by": { "type": "string", "description": "Who holds a valid claim on it." }
+              "claimed_by": { "type": "string", "description": "Who holds a valid claim on it." },
+              "prio": { "type": "integer", "description": "The priority that decided: its own or, with `prio_behind`, that of a task that waits for it (capability `work_order_fields`, like the fields below)." },
+              "prio_behind": { "const": true, "description": "`prio` is that of a task that waits for it." },
+              "placed": { "const": true, "description": "Placed by hand (`order`), and the variant counts it." },
+              "effort": { "type": "string" },
+              "value": { "type": "number" },
+              "due": { "type": "string" },
+              "in_work": { "const": true, "description": "Its status is `doing` and nobody holds a claim." }
             },
             "additionalProperties": false
           }
@@ -5863,7 +5870,8 @@
               "id": { "type": "string" },
               "code": { "enum": ["cycle", "parked", "decision", "unknown_status", "unknown_blocker", "external", "start", "blocked"], "description": "`external`: waits for a task outside the area; `start`: its day has not come; `blocked`: waits for another held task." },
               "why": { "type": "string" },
-              "waits_for": { "type": "array", "items": { "type": "string" }, "description": "With `unknown_blocker`, `external` and `blocked`: the ids it waits for." }
+              "waits_for": { "type": "array", "items": { "type": "string" }, "description": "With `unknown_blocker`, `external` and `blocked`: the ids it waits for." },
+              "start": { "type": "string", "description": "With `start`: the day it may start (capability `work_order_fields`)." }
             },
             "additionalProperties": false
           }
