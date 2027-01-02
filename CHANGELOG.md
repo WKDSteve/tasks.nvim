@@ -7,6 +7,9 @@ the version is not tagged yet (the repository is not published).
 
 ### Fixed
 
+- Three more calls of git start the installed program and never a `git.exe` of the working folder: the merge driver, the
+  merge of two task files while pushing, and the version, hooks folder and hooks of `tasks commit`. Spec
+  `tasks_start_argv_spec`.
 - A long value in `tasks-vault.json` or `tasks/machines.json` is cut between two characters when a message names it. An
   `ä` at the limit showed as `�` in `tasks.hello`. Spec `tasks_shown_spec`.
 - The text of a task, meeting, contact, report, rule, learning path or milestone over `body_bytes` (256 KiB) is cut
